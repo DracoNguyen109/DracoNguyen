@@ -3,11 +3,12 @@ import { Title } from '@angular/platform-browser';
 import { RouterOutlet } from '@angular/router';
 import { PortfolioService } from './services/portfolio.service';
 import { UpdateNoticeComponent } from './components/update-notice.component';
+import { AmbientComponent } from './components/ambient.component';
 
 @Component({
   selector: 'app-root',
-  imports: [RouterOutlet, UpdateNoticeComponent],
-  template: `<router-outlet /><app-update-notice />`,
+  imports: [RouterOutlet, UpdateNoticeComponent, AmbientComponent],
+  template: `<app-ambient /><router-outlet /><app-update-notice />`,
 })
 export class AppComponent {
   private readonly portfolio = inject(PortfolioService);

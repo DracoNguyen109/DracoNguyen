@@ -1,16 +1,18 @@
 import { Component, computed, inject } from '@angular/core';
 import { PortfolioService } from '../services/portfolio.service';
+import { RevealDirective } from '../animations/reveal.directive';
 
 @Component({
   selector: 'app-pricing',
+  imports: [RevealDirective],
   template: `
     <section id="pricing" class="section">
       <div class="container">
-        <h2 class="section-title">{{ pr().title }}</h2>
+        <h2 class="section-title" appReveal>{{ pr().title }}</h2>
         @if (pr().intro) {
-          <p class="intro">{{ pr().intro }}</p>
+          <p class="intro" appReveal [revealDelay]="0.1">{{ pr().intro }}</p>
         }
-        <div class="grid">
+        <div class="grid" appReveal="stagger">
           @for (plan of pr().items; track $index) {
             <article class="plan glass" [class.highlighted]="plan.highlighted">
               @if (plan.badge) {

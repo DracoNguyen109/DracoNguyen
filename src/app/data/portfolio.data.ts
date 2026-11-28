@@ -85,13 +85,19 @@ export interface PortfolioData {
     subjectPrefix: string;
   };
   // ----- Giao diện chung -----
-  site: { title: string; favicon: string; logoText: string; updateMessage: string; updateButton: string };
+  site: {
+    title: string;
+    favicon: string;
+    logoText: string;
+    updateMessage: string;
+    updateButton: string;
+    introEnabled: boolean;
+    introSignature: string;
+  };
   nav: {
     about: string;
-    experience: string;
     projects: string;
     pricing: string;
-    contact: string;
     menuIcon: string;
   };
   footer: { text: string; socials: SocialLink[] };
@@ -124,8 +130,8 @@ export const newSocial = (): SocialLink => ({ label: 'Mạng xã hội', url: 'h
 
 export const DEFAULT_DATA: PortfolioData = {
   profile: {
-    name: 'Nguyễn Văn A',
-    role: 'Nhiếp ảnh gia',
+    name: 'Draco Nguyen',
+    role: 'Photographer',
     avatar: '',
     bio: [
       'Xin chào! Mình là nhiếp ảnh gia chuyên chụp ảnh cưới, chân dung và sự kiện, với niềm đam mê lưu giữ những khoảnh khắc tự nhiên và chân thật nhất.',
@@ -219,7 +225,7 @@ export const DEFAULT_DATA: PortfolioData = {
     ],
   },
   hero: {
-    greeting: 'Xin chào, mình là',
+    greeting: 'Mình là',
     tagline: 'Lưu giữ những khoảnh khắc đẹp nhất của bạn qua ống kính.',
     primaryButton: 'Xem dự án',
     secondaryButton: 'Đặt lịch chụp',
@@ -237,22 +243,22 @@ export const DEFAULT_DATA: PortfolioData = {
     subjectPrefix: 'Đặt lịch chụp từ',
   },
   site: {
-    title: 'Nguyễn Văn A | Nhiếp ảnh gia',
+    title: 'Draco Nguyen | Photographer',
     favicon: '',
-    logoText: 'Nguyễn Văn A',
+    logoText: 'Draco Nguyen',
     updateMessage: 'Đã có bản cập nhật mới',
     updateButton: 'Tải lại trang',
+    introEnabled: true,
+    introSignature: '/intro/signature.png',
   },
   nav: {
     about: 'Giới thiệu',
-    experience: 'Kinh nghiệm',
     projects: 'Dự án',
     pricing: 'Bảng giá',
-    contact: 'Liên hệ',
     menuIcon: '',
   },
   footer: {
-    text: '© {year} Nguyễn Văn A Photography',
+    text: '© {year} Draco Nguyen Photography',
     socials: [
       { label: 'Facebook', url: 'https://facebook.com/', icon: '' },
       { label: 'Instagram', url: 'https://instagram.com/', icon: '' },

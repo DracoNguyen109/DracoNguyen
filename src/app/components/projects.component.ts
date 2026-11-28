@@ -1,17 +1,20 @@
-import { Component, HostListener, computed, inject, signal } from '@angular/core';
+import { Component, ElementRef, HostListener, computed, inject, signal } from '@angular/core';
 import { Project } from '../data/portfolio.data';
 import { PortfolioService } from '../services/portfolio.service';
+import { RevealDirective } from '../animations/reveal.directive';
+import { loadGsap, prefersReducedMotion } from '../animations/motion';
 
 @Component({
   selector: 'app-projects',
+  imports: [RevealDirective],
   template: `
     <section id="projects" class="section section-alt">
       <div class="container">
-        <h2 class="section-title">{{ d().projects.title }}</h2>
+        <h2 class="section-title" appReveal>{{ d().projects.title }}</h2>
         @if (d().projects.intro) {
-          <p class="intro">{{ d().projects.intro }}</p>
+          <p class="intro" appReveal [revealDelay]="0.1">{{ d().projects.intro }}</p>
         }
-        <div class="grid">
+        <div class="grid" appReveal="stagger">
           @for (project of d().projects.items; track $index) {
             <button type="button" class="card glass" (click)="openAlbum(project)" [disabled]="!photosOf(project).length">
               <div class="cover">
@@ -154,6 +157,7 @@ import { PortfolioService } from '../services/portfolio.service';
 })
 export class ProjectsComponent {
   readonly d = inject(PortfolioService).data;
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   readonly album = signal<Project | null>(null);
   readonly index = signal(0);
   readonly photos = computed(() => {
@@ -171,9 +175,12 @@ export class ProjectsComponent {
     this.album.set(p);
     this.index.set(0);
     document.body.style.overflow = 'hidden';
+    this.animate('open');
   }
 
-  close(): void {
+  async close(): Promise<void> {
+    if (!this.album()) return;
+    await this.animate('close');
     this.album.set(null);
     document.body.style.overflow = '';
   }
@@ -181,7 +188,29 @@ export class ProjectsComponent {
   step(delta: number, event?: Event): void {
     event?.stopPropagation();
     const n = this.photos().length;
-    if (n) this.index.update((i) => (i + delta + n) % n);
+    if (!n) return;
+    this.index.update((i) => (i + delta + n) % n);
+    this.animate(delta > 0 ? 'next' : 'prev');
+  }
+
+  /** Hiệu ứng album (GSAP): mở/đóng mờ dần, chuyển ảnh trượt nhẹ. Chỉ transform + opacity. */
+  private async animate(kind: 'open' | 'close' | 'next' | 'prev'): Promise<void> {
+    if (prefersReducedMotion()) return;
+    const { gsap } = await loadGsap();
+    await new Promise(requestAnimationFrame); // chờ Angular vẽ lightbox / ảnh mới
+    const box = this.host.nativeElement.querySelector<HTMLElement>('.lightbox');
+    const img = this.host.nativeElement.querySelector<HTMLElement>('.lb-img');
+    if (!box || !img) return;
+    gsap.killTweensOf([box, img]);
+    if (kind === 'open') {
+      gsap.fromTo(box, { opacity: 0 }, { opacity: 1, duration: 0.3, ease: 'power2.out' });
+      gsap.fromTo(img, { opacity: 0, scale: 0.94 }, { opacity: 1, scale: 1, duration: 0.5, ease: 'power3.out' });
+    } else if (kind === 'close') {
+      await gsap.to(box, { opacity: 0, duration: 0.22, ease: 'power2.in' });
+    } else {
+      const x = kind === 'next' ? 40 : -40;
+      gsap.fromTo(img, { opacity: 0, x }, { opacity: 1, x: 0, duration: 0.4, ease: 'power3.out' });
+    }
   }
 
   @HostListener('document:keydown', ['$event'])

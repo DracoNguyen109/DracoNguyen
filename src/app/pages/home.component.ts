@@ -3,11 +3,11 @@ import { PortfolioService } from '../services/portfolio.service';
 import { NavbarComponent } from '../components/navbar.component';
 import { HeroComponent } from '../components/hero.component';
 import { AboutComponent } from '../components/about.component';
-import { ExperienceComponent } from '../components/experience.component';
 import { ProjectsComponent } from '../components/projects.component';
 import { PricingComponent } from '../components/pricing.component';
 import { ContactComponent } from '../components/contact.component';
 import { FooterComponent } from '../components/footer.component';
+import { IntroComponent } from '../components/intro.component';
 
 @Component({
   selector: 'app-home',
@@ -15,19 +15,20 @@ import { FooterComponent } from '../components/footer.component';
     NavbarComponent,
     HeroComponent,
     AboutComponent,
-    ExperienceComponent,
     ProjectsComponent,
     PricingComponent,
     ContactComponent,
     FooterComponent,
+    IntroComponent,
   ],
   template: `
+    <!-- Intro nằm ngoài @if để màn đen hiện ngay từ đầu, trước khi dữ liệu tải xong -->
+    <app-intro />
     @if (portfolio.loaded()) {
       <app-navbar />
       <main>
         <app-hero />
         <app-about />
-        <app-experience />
         <app-projects />
         <app-pricing />
         <app-contact />

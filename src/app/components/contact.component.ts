@@ -1,17 +1,18 @@
 import { Component, inject } from '@angular/core';
 import { FormsModule, NgForm } from '@angular/forms';
 import { PortfolioService } from '../services/portfolio.service';
+import { RevealDirective } from '../animations/reveal.directive';
 
 @Component({
   selector: 'app-contact',
-  imports: [FormsModule],
+  imports: [FormsModule, RevealDirective],
   template: `
     <section id="contact" class="section">
       <div class="container narrow">
-        <h2 class="section-title">{{ d().contact.title }}</h2>
-        <p class="intro">{{ d().contact.intro }}</p>
+        <h2 class="section-title" appReveal>{{ d().contact.title }}</h2>
+        <p class="intro" appReveal [revealDelay]="0.1">{{ d().contact.intro }}</p>
 
-        <form class="glass" #f="ngForm" (ngSubmit)="send(f)">
+        <form class="glass" appReveal="scale" #f="ngForm" (ngSubmit)="send(f)">
           <label>
             {{ d().contact.nameLabel }}
             <input name="name" [(ngModel)]="model.name" required />

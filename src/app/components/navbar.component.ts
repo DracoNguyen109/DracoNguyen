@@ -1,15 +1,13 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { AfterViewInit, Component, ElementRef, computed, inject, signal, viewChild } from '@angular/core';
 import { PortfolioService } from '../services/portfolio.service';
+import { loadGsap, prefersReducedMotion, useMotion } from '../animations/motion';
 
 @Component({
   selector: 'app-navbar',
   template: `
     <header class="navbar">
       <div class="container inner">
-        <a href="#home" class="logo">
-          <span class="logo-dot"></span>
-          {{ d().site.logoText }}
-        </a>
+        <a href="#home" class="logo">{{ d().site.logoText }}</a>
 
         <button class="toggle" (click)="open.set(!open())" aria-label="Menu" [attr.aria-expanded]="open()">
           @if (d().nav.menuIcon) {
@@ -25,39 +23,49 @@ import { PortfolioService } from '../services/portfolio.service';
           }
         </nav>
       </div>
+      <div class="progress" #progress></div>
     </header>
   `,
   styles: `
+    /* Header dính trên cùng, đi theo khi cuộn trang */
     .navbar {
-      position: sticky;
+      position: fixed;
       top: 0;
-      z-index: 10;
+      left: 0;
+      right: 0;
+      z-index: 20;
       background: var(--nav-bg);
-      backdrop-filter: blur(14px);
-      -webkit-backdrop-filter: blur(14px);
+      backdrop-filter: blur(16px) saturate(160%);
+      -webkit-backdrop-filter: blur(16px) saturate(160%);
       border-bottom: 1px solid var(--border);
     }
+    /* Chia 2 bên: tên sát trái, các nút sát phải (tràn hết chiều ngang, không bó vào container) */
     .inner {
       display: flex;
       align-items: center;
       justify-content: space-between;
       height: 72px;
+      max-width: none;
+      padding: 0 clamp(20px, 3vw, 40px);
+    }
+    /* Vạch tiến độ cuộn: GSAP chỉnh scaleX từ 0 → 1 (mặc định ẩn, chỉ là trang trí) */
+    .progress {
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: -1px;
+      height: 2px;
+      transform: scaleX(0);
+      transform-origin: left center;
+      background: linear-gradient(90deg, var(--primary-deep), var(--primary-light));
+      box-shadow: var(--glow);
+      pointer-events: none;
     }
     .logo {
-      display: flex;
-      align-items: center;
-      gap: 10px;
       font-weight: 800;
-      font-size: 1.15rem;
+      font-size: 1.2rem;
       letter-spacing: -0.01em;
       color: var(--text);
-    }
-    .logo-dot {
-      width: 10px;
-      height: 10px;
-      border-radius: 50%;
-      background: var(--primary-hover);
-      box-shadow: var(--glow-strong);
     }
     nav {
       display: flex;
@@ -113,17 +121,33 @@ import { PortfolioService } from '../services/portfolio.service';
     }
   `,
 })
-export class NavbarComponent {
+export class NavbarComponent implements AfterViewInit {
   readonly d = inject(PortfolioService).data;
   readonly open = signal(false);
+  private readonly progress = viewChild.required<ElementRef<HTMLElement>>('progress');
+  private readonly motion = useMotion();
+
+  async ngAfterViewInit(): Promise<void> {
+    if (prefersReducedMotion()) return;
+    const { gsap } = await loadGsap();
+    if (this.motion.destroyed) return;
+    const bar = this.progress().nativeElement;
+    this.motion.add(
+      gsap.context(() => {
+        gsap.to(bar, {
+          scaleX: 1,
+          ease: 'none',
+          scrollTrigger: { trigger: document.documentElement, start: 'top top', end: 'bottom bottom', scrub: 0.3 },
+        });
+      }),
+    );
+  }
   readonly links = computed(() => {
     const nav = this.d().nav;
     return [
       { id: 'about', label: nav.about },
-      { id: 'experience', label: nav.experience },
       { id: 'projects', label: nav.projects },
       { id: 'pricing', label: nav.pricing },
-      { id: 'contact', label: nav.contact },
-    ];
+    ].filter((l) => l.label);
   });
 }

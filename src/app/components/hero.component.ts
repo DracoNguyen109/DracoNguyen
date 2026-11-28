@@ -1,33 +1,47 @@
-import { Component, inject } from '@angular/core';
+import { AfterViewInit, Component, ElementRef, inject, viewChild } from '@angular/core';
 import { PortfolioService } from '../services/portfolio.service';
+import { loadGsap, prefersReducedMotion, useMotion } from '../animations/motion';
 
 @Component({
   selector: 'app-hero',
   template: `
-    <section id="home" class="hero">
+    <section id="home" class="hero" #hero>
       @if (d().hero.backgroundImage) {
         <!-- Ảnh hero là phần tử LCP: dùng <img> + fetchpriority="high", không lazy -->
         <img class="bg" [src]="d().hero.backgroundImage" alt="" fetchpriority="high" decoding="async" />
         <div class="overlay"></div>
       }
-      <div class="glow"></div>
-      <div class="container content">
-        <span class="eyebrow">{{ d().hero.greeting }}</span>
-        <h1 class="neon">{{ d().profile.name }}</h1>
-        <h2>{{ d().profile.role }}</h2>
-        <p class="tagline">{{ d().hero.tagline }}</p>
-        <div class="actions">
-          <a href="#projects" class="btn btn-primary">{{ d().hero.primaryButton }}</a>
-          <a href="#pricing" class="btn btn-light">{{ d().hero.secondaryButton }}</a>
-        </div>
+      <div class="container content" #content>
+        <h1>
+          @if (d().hero.greeting) {
+            <span class="greet">{{ d().hero.greeting }}</span>
+          }
+          <span class="name">{{ d().profile.name }}</span>
+        </h1>
+        <p class="role">{{ d().profile.role }}</p>
+        @if (d().hero.tagline) {
+          <p class="tagline">{{ d().hero.tagline }}</p>
+        }
+        @if (d().hero.primaryButton || d().hero.secondaryButton) {
+          <div class="actions">
+            @if (d().hero.primaryButton) {
+              <a href="#projects" class="btn btn-primary">{{ d().hero.primaryButton }}</a>
+            }
+            @if (d().hero.secondaryButton) {
+              <a href="#pricing" class="btn btn-light">{{ d().hero.secondaryButton }}</a>
+            }
+          </div>
+        }
       </div>
     </section>
   `,
   styles: `
     .hero {
       position: relative;
-      min-height: clamp(560px, calc(100vh - 72px), 960px);
-      min-height: clamp(560px, calc(100svh - 72px), 960px);
+      /* chừa chỗ cho header cố định (72px) */
+      padding-top: 72px;
+      min-height: clamp(620px, 100vh, 1000px);
+      min-height: clamp(620px, 100svh, 1000px);
       display: flex;
       align-items: center;
       overflow: hidden;
@@ -36,7 +50,7 @@ import { PortfolioService } from '../services/portfolio.service';
     .bg {
       position: absolute;
       inset: 0;
-      z-index: -3;
+      z-index: -2;
       width: 100%;
       height: 100%;
       object-fit: cover;
@@ -44,26 +58,8 @@ import { PortfolioService } from '../services/portfolio.service';
     .overlay {
       position: absolute;
       inset: 0;
-      z-index: -2;
-      background: linear-gradient(180deg, var(--overlay), var(--bg));
-    }
-    .glow {
-      position: absolute;
-      left: 50%;
-      top: 42%;
       z-index: -1;
-      width: min(720px, 90vw);
-      height: 340px;
-      transform: translate(-50%, -50%);
-      /* Nhiều điểm dừng để ánh sáng tắt dần mượt, không tạo viền vòng tròn */
-      background: radial-gradient(
-        closest-side,
-        var(--halo),
-        var(--halo-mid) 40%,
-        var(--halo-low) 70%,
-        transparent
-      );
-      pointer-events: none;
+      background: linear-gradient(180deg, var(--overlay), var(--bg));
     }
     .content {
       text-align: center;
@@ -71,34 +67,75 @@ import { PortfolioService } from '../services/portfolio.service';
       flex-direction: column;
       align-items: center;
     }
+    /* "Mình là Draco Nguyen": màu trắng, KHÔNG phát sáng */
     h1 {
-      font-size: clamp(3rem, 10vw, 6.5rem);
+      margin: 0;
+      color: var(--text);
+      font-size: clamp(2.6rem, 8.5vw, 6.2rem);
       font-weight: 800;
       letter-spacing: -0.035em;
-      line-height: 1.02;
-      margin: 14px 0 10px;
+      line-height: 1.04;
     }
-    h2 {
-      font-size: clamp(1.3rem, 3.6vw, 2rem);
-      font-weight: 600;
-      color: var(--muted);
-      margin: 0 0 18px;
+    .greet {
+      font-weight: 400;
+      color: var(--text);
+      margin-right: 0.22em;
+    }
+    /* "Photographer": màu tím */
+    .role {
+      margin: 14px 0 0;
+      font-size: clamp(1.5rem, 4.4vw, 3rem);
+      font-weight: 700;
+      letter-spacing: -0.01em;
+      line-height: 1.15;
+      background: linear-gradient(90deg, var(--primary-light), var(--primary));
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
     }
     .tagline {
-      max-width: 580px;
+      max-width: 560px;
+      margin: 22px 0 0;
       font-size: 1.08rem;
       color: var(--muted);
-      margin: 0;
     }
     .actions {
       display: flex;
       gap: 14px;
-      margin-top: 36px;
+      margin-top: 38px;
       flex-wrap: wrap;
       justify-content: center;
     }
+    @media (max-width: 560px) {
+      .greet { display: block; margin: 0 0 4px; font-size: 0.5em; }
+    }
   `,
 })
-export class HeroComponent {
+export class HeroComponent implements AfterViewInit {
   readonly d = inject(PortfolioService).data;
+  private readonly hero = viewChild.required<ElementRef<HTMLElement>>('hero');
+  private readonly content = viewChild.required<ElementRef<HTMLElement>>('content');
+  private readonly motion = useMotion();
+
+  /**
+   * Hiệu ứng hero (GSAP). KHÔNG ẩn tên/ảnh lúc tải trang (giữ LCP).
+   * Khi cuộn xuống: chữ trôi lên + mờ dần, ảnh nền trôi chậm hơn (parallax).
+   */
+  async ngAfterViewInit(): Promise<void> {
+    if (prefersReducedMotion()) return;
+    const { gsap } = await loadGsap();
+    if (this.motion.destroyed) return;
+
+    const hero = this.hero().nativeElement;
+    const content = this.content().nativeElement;
+
+    this.motion.add(
+      gsap.context(() => {
+        const scroll = { trigger: hero, start: 'top top', end: 'bottom top', scrub: true };
+        gsap.to(content, { yPercent: -18, opacity: 0.15, ease: 'none', scrollTrigger: scroll });
+        const bg = hero.querySelector('.bg');
+        if (bg) gsap.to(bg, { yPercent: 12, scale: 1.08, ease: 'none', scrollTrigger: { ...scroll } });
+      }, hero),
+    );
+  }
 }

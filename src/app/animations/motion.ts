@@ -30,6 +30,10 @@ export function loadGsap(): Promise<GsapBundle> {
   gsapPromise ??= Promise.all([import('gsap'), import('gsap/ScrollTrigger')]).then(([g, st]) => {
     g.gsap.registerPlugin(st.ScrollTrigger);
     if (prefersReducedMotion()) g.gsap.globalTimeline.timeScale(20); // gần như tức thì
+    // Ảnh tải xong làm thay đổi chiều cao trang → tính lại vị trí các hiệu ứng cuộn.
+    if (document.readyState !== 'complete') {
+      addEventListener('load', () => st.ScrollTrigger.refresh(), { once: true });
+    }
     return { gsap: g.gsap, ScrollTrigger: st.ScrollTrigger };
   });
   return gsapPromise;
@@ -59,16 +63,24 @@ type Revertible = { revert(): unknown } | { kill(): unknown } | { cancel(): unkn
  */
 export function useMotion() {
   const items: Revertible[] = [];
+  let destroyed = false;
+  const dispose = (item: Revertible) => {
+    if ('revert' in item) item.revert();
+    else if ('kill' in item) item.kill();
+    else item.cancel();
+  };
   inject(DestroyRef).onDestroy(() => {
-    for (const item of items.splice(0)) {
-      if ('revert' in item) item.revert();
-      else if ('kill' in item) item.kill();
-      else item.cancel();
-    }
+    destroyed = true;
+    items.splice(0).forEach(dispose);
   });
   return {
+    /** true nếu component đã bị huỷ (vd: thư viện tải xong khi người dùng đã rời trang). */
+    get destroyed() {
+      return destroyed;
+    },
     add<T extends Revertible>(item: T): T {
-      items.push(item);
+      if (destroyed) dispose(item); // component đã huỷ trước khi thư viện tải xong → dọn ngay
+      else items.push(item);
       return item;
     },
   };
