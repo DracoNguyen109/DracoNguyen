@@ -100,4 +100,4 @@ function handle(fn) {
   };
 }
 
-module.exports = { BUCKET, LIBRARY_PREFIX, HttpError, supabase, requireAdmin, publicUrl, handle };
+module.exports = { BUCKET, LIBRARY_PREFIX, HttpError, getEnv, supabase, requireAdmin, publicUrl, handle };

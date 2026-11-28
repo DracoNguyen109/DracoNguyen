@@ -4,10 +4,8 @@ import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { PortfolioData } from '../../data/portfolio.data';
 import { PortfolioService } from '../../services/portfolio.service';
-import { AdminApiService, LibraryImage } from '../../services/admin-api.service';
-import { ListDef, SECTIONS } from './admin-schema';
-
-const LIBRARY_TAB = 'library';
+import { AdminApiService, LibraryImage, UsageReport, VercelDeployment } from '../../services/admin-api.service';
+import { LIBRARY_TAB, ListDef, SECTIONS, STORAGE_TAB, buildMenu } from './admin-schema';
 
 @Component({
   selector: 'app-admin',
@@ -20,11 +18,20 @@ export class AdminComponent {
   private readonly portfolio = inject(PortfolioService);
 
   readonly sections = SECTIONS;
+  readonly menu = buildMenu();
   readonly libraryTab = LIBRARY_TAB;
-  readonly tab = signal<string>(SECTIONS[0].id);
-  readonly tabLabel = computed(() =>
-    this.tab() === LIBRARY_TAB ? 'Thư viện ảnh' : (SECTIONS.find((s) => s.id === this.tab())?.label ?? ''),
-  );
+  readonly storageTab = STORAGE_TAB;
+  readonly tab = signal<string>(this.menu[0].items[0].id);
+  readonly tabLabel = computed(() => {
+    for (const g of this.menu) {
+      const item = g.items.find((i) => i.id === this.tab());
+      if (item) return { group: g.label, label: item.label };
+    }
+    return { group: '', label: '' };
+  });
+
+  readonly usage = signal<UsageReport | null>(null);
+  readonly usageLoading = signal(false);
 
   readonly busy = signal(false);
   readonly loginError = signal('');
@@ -160,11 +167,86 @@ export class AdminComponent {
     this.dirty = true;
   }
 
-  // ---------- Thư viện ảnh ----------
-  openLibrary(): void {
-    this.tab.set(LIBRARY_TAB);
-    this.loadLibrary();
+  // ---------- Điều hướng ----------
+  selectTab(id: string): void {
+    this.tab.set(id);
+    if (id === LIBRARY_TAB) this.loadLibrary();
+    if (id === STORAGE_TAB) {
+      this.loadLibrary();
+      if (!this.usage()) this.loadUsage();
+    }
   }
+
+  // ---------- Lưu trữ & dung lượng ----------
+  async loadUsage(): Promise<void> {
+    this.usageLoading.set(true);
+    try {
+      this.usage.set(await this.api.getUsage());
+    } catch (e) {
+      this.showToast(errorText(e), true);
+    } finally {
+      this.usageLoading.set(false);
+    }
+  }
+
+  refreshStorage(): void {
+    this.loadUsage();
+    this.loadLibrary(true);
+  }
+
+  percent(used: number | undefined, limit: number): number {
+    return limit > 0 && used ? Math.min(100, (used / limit) * 100) : 0;
+  }
+
+  unusedImages(): LibraryImage[] {
+    const json = JSON.stringify(this.draft);
+    return this.images().filter((img) => !json.includes(img.url));
+  }
+
+  sumSize(images: LibraryImage[]): number {
+    return images.reduce((sum, img) => sum + (img.size || 0), 0);
+  }
+
+  async deleteUnused(): Promise<void> {
+    const unused = this.unusedImages();
+    if (!unused.length) return;
+    if (this.dirty) {
+      this.showToast('Hãy lưu thay đổi trước, để không xoá nhầm ảnh vừa gán mà chưa lưu.', true);
+      return;
+    }
+    const size = this.formatSize(this.sumSize(unused));
+    if (!confirm(`Xoá vĩnh viễn ${unused.length} ảnh không được dùng trên trang (${size})?`)) return;
+    this.busy.set(true);
+    let deleted = 0;
+    for (const img of unused) {
+      try {
+        await this.api.deleteImage(img.path);
+        deleted++;
+        this.images.update((list) => list.filter((i) => i.path !== img.path));
+      } catch (e) {
+        this.showToast(errorText(e), true);
+        break;
+      }
+    }
+    this.busy.set(false);
+    if (deleted) this.showToast(`Đã xoá ${deleted} ảnh không dùng.`);
+    this.loadUsage();
+  }
+
+  async deleteDeployment(d: VercelDeployment): Promise<void> {
+    if (!confirm(`Xoá deployment ${d.url}? Không thể hoàn tác.`)) return;
+    try {
+      await this.api.deleteDeployment(d.id);
+      this.usage.update((u) =>
+        u ? { ...u, vercel: { ...u.vercel, deployments: u.vercel.deployments?.filter((x) => x.id !== d.id) } } : u,
+      );
+      this.showToast('Đã xoá deployment.');
+    } catch (e) {
+      this.showToast(errorText(e), true);
+    }
+  }
+
+  // ---------- Thư viện ảnh ----------
 
   openPicker(obj: any, key: string): void {
     this.picker.set({ obj, key });
@@ -247,8 +329,15 @@ export class AdminComponent {
     this.showToast('Đã copy link ảnh.');
   }
 
-  formatSize(bytes: number): string {
-    return bytes > 1024 * 1024 ? `${(bytes / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`;
+  formatSize(bytes: number | undefined): string {
+    const b = bytes ?? 0;
+    if (b >= 1024 ** 3) return `${(b / 1024 ** 3).toFixed(2)} GB`;
+    if (b >= 1024 ** 2) return `${(b / 1024 ** 2).toFixed(1)} MB`;
+    return `${b ? Math.max(1, Math.round(b / 1024)) : 0} KB`;
+  }
+
+  formatDate(value: number | string | null): string {
+    return value ? new Date(value).toLocaleString('vi-VN') : '';
   }
 
   private showToast(text: string, error = false): void {

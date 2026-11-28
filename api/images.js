@@ -4,17 +4,12 @@
 // DELETE /api/images?path=...   : xoá 1 ảnh
 const { handle, requireAdmin, supabase, publicUrl, HttpError, BUCKET, LIBRARY_PREFIX } = require('./_lib');
 
+// Mọi ảnh đều lưu dạng WebP (trình duyệt đã chuyển đổi trước khi gửi lên).
 const MAX_BYTES = 3 * 1024 * 1024;
-const EXT_BY_TYPE = {
-  'image/jpeg': 'jpg',
-  'image/png': 'png',
-  'image/webp': 'webp',
-  'image/gif': 'gif',
-  'image/svg+xml': 'svg',
-  'image/avif': 'avif',
-  'image/x-icon': 'ico',
-  'image/vnd.microsoft.icon': 'ico',
-};
+
+function isWebp(buffer) {
+  return buffer.length > 12 && buffer.toString('ascii', 0, 4) === 'RIFF' && buffer.toString('ascii', 8, 12) === 'WEBP';
+}
 
 function slugify(name) {
   return (
@@ -77,18 +72,18 @@ module.exports = handle(async (req, res) => {
 
   if (req.method === 'POST') {
     const { name, type, data } = req.body || {};
-    const ext = EXT_BY_TYPE[type];
-    if (!ext) throw new HttpError(400, 'Định dạng ảnh không được hỗ trợ (dùng JPG, PNG, WEBP, GIF, SVG, AVIF, ICO).');
+    if (type !== 'image/webp') throw new HttpError(400, 'Chỉ nhận ảnh WebP. Hãy tải lại trang /admin rồi thử lại.');
     if (typeof data !== 'string' || !data) throw new HttpError(400, 'Thiếu dữ liệu ảnh.');
     const buffer = Buffer.from(data, 'base64');
     if (!buffer.length) throw new HttpError(400, 'Ảnh rỗng.');
     if (buffer.length > MAX_BYTES) throw new HttpError(413, 'Ảnh quá lớn (tối đa 3MB).');
+    if (!isWebp(buffer)) throw new HttpError(400, 'File gửi lên không phải ảnh WebP hợp lệ.');
 
-    const path = `${LIBRARY_PREFIX}${Date.now()}-${slugify(name)}.${ext}`;
+    const path = `${LIBRARY_PREFIX}${Date.now()}-${slugify(name)}.webp`;
     await ensureBucket();
     await supabase(`/storage/v1/object/${BUCKET}/${path}`, {
       method: 'POST',
-      headers: { 'Content-Type': type, 'x-upsert': 'false', 'Cache-Control': 'max-age=31536000' },
+      headers: { 'Content-Type': 'image/webp', 'x-upsert': 'false', 'Cache-Control': 'max-age=31536000' },
       body: buffer,
     });
     return res.status(200).json({ image: toImage(path, buffer.length, new Date().toISOString()) });

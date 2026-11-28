@@ -75,7 +75,28 @@ button:disabled {
 
 .sidebar nav {
   display: grid;
-  gap: 4px;
+  gap: 18px;
+  overflow-y: auto;
+}
+
+.menu-group {
+  display: grid;
+  gap: 2px;
+}
+
+.menu-group-label {
+  padding: 0 12px 4px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+  opacity: 0.7;
+}
+
+.breadcrumb {
+  font-size: 0.8rem;
+  color: var(--muted);
 }
 
 .sidebar nav button,
@@ -341,6 +362,116 @@ figcaption {
 .fig-actions {
   display: flex;
   gap: 6px;
+}
+
+/* ---------- Lưu trữ & dung lượng ---------- */
+.note {
+  margin: 20px 0 0;
+}
+
+.panel-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.panel-head h2,
+.subpanel h3 {
+  margin: 0;
+}
+
+.subpanel {
+  display: grid;
+  gap: 10px;
+  justify-items: start;
+  padding-top: 20px;
+  border-top: 1px solid var(--border);
+}
+
+.subpanel p {
+  margin: 0;
+}
+
+.meter {
+  display: grid;
+  gap: 6px;
+}
+
+.meter-label {
+  display: flex;
+  justify-content: space-between;
+  font-weight: 600;
+}
+
+.bar {
+  height: 10px;
+  border-radius: 5px;
+  background: var(--bg);
+  overflow: hidden;
+}
+
+.fill {
+  height: 100%;
+  background: var(--primary);
+}
+
+.fill.warn {
+  background: #f59e0b;
+}
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.9rem;
+}
+
+.table th,
+.table td {
+  text-align: left;
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--border);
+}
+
+.table th {
+  color: var(--muted);
+  font-weight: 600;
+}
+
+.ellipsis {
+  max-width: 260px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.info-grid {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 6px 20px;
+  margin: 0;
+}
+
+.info-grid dt {
+  color: var(--muted);
+}
+
+.info-grid dd {
+  margin: 0;
+  word-break: break-all;
+}
+
+.small-btn {
+  padding: 4px 10px;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: var(--bg);
+}
+
+.btn.danger {
+  color: #f87171;
+  border-color: rgba(248, 113, 113, 0.5);
 }
 
 /* ---------- Hộp chọn ảnh ---------- */

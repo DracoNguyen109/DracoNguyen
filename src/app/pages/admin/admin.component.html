@@ -17,10 +17,14 @@
     <aside class="sidebar">
       <h2>Quản trị</h2>
       <nav>
-        @for (s of sections; track s.id) {
-          <button type="button" [class.active]="tab() === s.id" (click)="tab.set(s.id)">{{ s.label }}</button>
+        @for (g of menu; track g.label) {
+          <div class="menu-group">
+            <span class="menu-group-label">{{ g.label }}</span>
+            @for (item of g.items; track item.id) {
+              <button type="button" [class.active]="tab() === item.id" (click)="selectTab(item.id)">{{ item.label }}</button>
+            }
+          </div>
         }
-        <button type="button" [class.active]="tab() === libraryTab" (click)="openLibrary()">Thư viện ảnh</button>
       </nav>
       <div class="sidebar-foot">
         <a href="/" target="_blank" rel="noopener">Xem trang ↗</a>
@@ -30,7 +34,10 @@
 
     <main class="content">
       <header class="topbar">
-        <h1>{{ tabLabel() }}</h1>
+        <div>
+          <span class="breadcrumb">{{ tabLabel().group }}</span>
+          <h1>{{ tabLabel().label }}</h1>
+        </div>
         <div class="actions">
           @if (dirty) {
             <span class="dirty">● Chưa lưu</span>
@@ -44,6 +51,8 @@
 
       @if (tab() === libraryTab) {
         <ng-container *ngTemplateOutlet="library; context: { pick: false }" />
+      } @else if (tab() === storageTab) {
+        <ng-container *ngTemplateOutlet="storage" />
       } @else {
         @for (s of sections; track s.id) {
           @if (s.id === tab()) {
@@ -143,8 +152,123 @@
   </div>
 </ng-template>
 
+<!-- Lưu trữ & dung lượng -->
+<ng-template #storage>
+  <div class="library-toolbar">
+    <button type="button" class="btn btn-outline" (click)="refreshStorage()" [disabled]="usageLoading()">
+      {{ usageLoading() ? 'Đang tải...' : 'Làm mới số liệu' }}
+    </button>
+  </div>
+
+  @if (usage(); as u) {
+    <!-- Supabase -->
+    <div class="panel">
+      <div class="panel-head">
+        <h2>Supabase</h2>
+        <a [href]="u.supabase.dashboardUrl" target="_blank" rel="noopener">Mở dashboard Supabase ↗</a>
+      </div>
+      @if (u.supabase.error) {
+        <p class="error">{{ u.supabase.error }}</p>
+      } @else {
+        <div class="meter">
+          <div class="meter-label">
+            <span>Database</span>
+            <span>{{ formatSize(u.supabase.databaseBytes) }} / {{ formatSize(u.supabase.limits.databaseBytes) }}</span>
+          </div>
+          <div class="bar"><div class="fill" [class.warn]="percent(u.supabase.databaseBytes, u.supabase.limits.databaseBytes) > 80" [style.width.%]="percent(u.supabase.databaseBytes, u.supabase.limits.databaseBytes)"></div></div>
+          <small>Nội dung portfolio chiếm {{ formatSize(u.supabase.tableBytes) }}. Phần còn lại là dữ liệu hệ thống của Supabase.</small>
+        </div>
+
+        <div class="meter">
+          <div class="meter-label">
+            <span>Storage (ảnh)</span>
+            <span>{{ formatSize(u.supabase.storageBytes) }} / {{ formatSize(u.supabase.limits.storageBytes) }}</span>
+          </div>
+          <div class="bar"><div class="fill" [class.warn]="percent(u.supabase.storageBytes, u.supabase.limits.storageBytes) > 80" [style.width.%]="percent(u.supabase.storageBytes, u.supabase.limits.storageBytes)"></div></div>
+        </div>
+
+        @if (u.supabase.buckets?.length) {
+          <table class="table">
+            <thead><tr><th>Bucket</th><th>Số file</th><th>Dung lượng</th></tr></thead>
+            <tbody>
+              @for (b of u.supabase.buckets; track b.id) {
+                <tr><td>{{ b.id }}</td><td>{{ b.files }}</td><td>{{ formatSize(b.bytes) }}</td></tr>
+              }
+            </tbody>
+          </table>
+        }
+        <small class="muted">Giới hạn theo gói Free (tham khảo). Băng thông (egress) chỉ xem được trong dashboard Supabase.</small>
+      }
+
+      <div class="subpanel">
+        <h3>Dọn thư viện ảnh</h3>
+        <p class="muted">
+          {{ images().length }} ảnh trong thư viện ({{ formatSize(sumSize(images())) }}) ·
+          <strong>{{ unusedImages().length }}</strong> ảnh không dùng trên trang ({{ formatSize(sumSize(unusedImages())) }})
+        </p>
+        <button type="button" class="btn btn-outline danger" (click)="deleteUnused()" [disabled]="busy() || !unusedImages().length">
+          Xoá {{ unusedImages().length }} ảnh không dùng
+        </button>
+      </div>
+    </div>
+
+    <!-- Vercel -->
+    <div class="panel">
+      <div class="panel-head">
+        <h2>Vercel</h2>
+        <a [href]="u.vercel.dashboardUrl" target="_blank" rel="noopener">Mở dashboard Vercel ↗</a>
+      </div>
+      <dl class="info-grid">
+        <dt>Môi trường</dt><dd>{{ u.vercel.env || 'không rõ (đang chạy ngoài Vercel?)' }}</dd>
+        <dt>Địa chỉ</dt><dd>{{ u.vercel.url || '—' }}</dd>
+        <dt>Region</dt><dd>{{ u.vercel.region || '—' }}</dd>
+        <dt>Nhánh</dt><dd>{{ u.vercel.branch || '—' }}</dd>
+        <dt>Commit</dt><dd>{{ u.vercel.commitSha || '—' }} {{ u.vercel.commitMessage }}</dd>
+      </dl>
+      <small class="muted">Băng thông và số lần gọi hàm xem trong dashboard Vercel → Usage.</small>
+
+      <div class="subpanel">
+        <h3>Deployments</h3>
+        @if (!u.vercel.tokenConfigured) {
+          <p class="muted">
+            Thêm biến <code>VERCEL_TOKEN</code> trên Vercel để xem và xoá các bản deploy cũ.
+            Tạo token tại vercel.com → Account Settings → Tokens.
+          </p>
+        } @else if (u.vercel.error) {
+          <p class="error">{{ u.vercel.error }}</p>
+        } @else {
+          <p class="muted">{{ u.vercel.deployments?.length ?? 0 }} bản deploy gần nhất.</p>
+          <table class="table">
+            <thead><tr><th>Thời gian</th><th>Loại</th><th>Trạng thái</th><th>Commit</th><th></th></tr></thead>
+            <tbody>
+              @for (d of u.vercel.deployments; track d.id) {
+                <tr>
+                  <td>{{ formatDate(d.createdAt) }}</td>
+                  <td>{{ d.target }}</td>
+                  <td>{{ d.state }}</td>
+                  <td class="ellipsis" [title]="d.message || ''">{{ d.message || d.url }}</td>
+                  <td>
+                    @if (d.protected) {
+                      <span class="badge">Đang chạy</span>
+                    } @else {
+                      <button type="button" class="danger small-btn" (click)="deleteDeployment(d)">Xoá</button>
+                    }
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        }
+      </div>
+    </div>
+  } @else if (usageLoading()) {
+    <p class="muted">Đang tải số liệu...</p>
+  }
+</ng-template>
+
 <!-- Thư viện ảnh (tab riêng + hộp chọn ảnh) -->
 <ng-template #library let-pick="pick">
+  <p class="muted note">Mọi ảnh tải lên đều được tự chuyển sang định dạng WebP và lưu vào thư viện.</p>
   <div class="library-toolbar">
     <label class="btn btn-primary">
       + Tải ảnh lên thư viện

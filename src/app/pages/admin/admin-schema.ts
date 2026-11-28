@@ -26,6 +26,27 @@ export interface SectionDef {
   lists?: ListDef[];
 }
 
+/** Các trang đặc biệt (không phải form nội dung). */
+export const LIBRARY_TAB = 'library';
+export const STORAGE_TAB = 'storage';
+
+export interface MenuGroup {
+  label: string;
+  items: { id: string; label: string }[];
+}
+
+/** Menu admin: nhóm lớn → các mục nhỏ. Thêm mục nội dung mới thì nhớ thêm vào đây. */
+export function buildMenu(): MenuGroup[] {
+  const label = (id: string) => SECTIONS.find((s) => s.id === id)!.label;
+  const items = (...ids: string[]) => ids.map((id) => ({ id, label: label(id) }));
+  return [
+    { label: 'Nội dung trang chủ', items: items('hero', 'about', 'skills', 'projects', 'contact') },
+    { label: 'Giao diện chung', items: items('site', 'nav', 'footer') },
+    { label: 'Hình ảnh', items: [{ id: LIBRARY_TAB, label: 'Thư viện ảnh' }] },
+    { label: 'Hệ thống', items: [{ id: STORAGE_TAB, label: 'Lưu trữ & dung lượng' }] },
+  ];
+}
+
 export const SECTIONS: SectionDef[] = [
   {
     id: 'site',

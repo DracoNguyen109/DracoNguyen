@@ -52,6 +52,35 @@ drop policy if exists "Admin tải ảnh lên" on storage.objects;
 drop policy if exists "Admin sửa/xoá ảnh" on storage.objects;
 
 
--- 4) KIỂM TRA ------------------------------------------------------------
+-- 4) THỐNG KÊ DUNG LƯỢNG (cho trang /admin → Lưu trữ & dung lượng) -------
+--    Trả về dung lượng database và tổng dung lượng/số file của từng bucket.
+--    Chỉ server Vercel (service role) được gọi; khách và khoá công khai không gọi được.
+create or replace function public.portfolio_usage()
+returns json
+language sql
+security definer
+set search_path = public, storage, pg_catalog
+as $$
+  select json_build_object(
+    'database_bytes',        pg_database_size(current_database()),
+    'portfolio_table_bytes', pg_total_relation_size('public.portfolio'),
+    'buckets', coalesce((
+      select json_agg(b order by b.id)
+      from (
+        select bucket_id as id,
+               count(*) as files,
+               coalesce(sum((metadata->>'size')::bigint), 0) as bytes
+        from storage.objects
+        group by bucket_id
+      ) b
+    ), '[]'::json)
+  );
+$$;
+
+revoke all on function public.portfolio_usage() from public, anon, authenticated;
+grant execute on function public.portfolio_usage() to service_role;
+
+
+-- 5) KIỂM TRA ------------------------------------------------------------
 --    Kết quả cuối cùng phải hiện 1 dòng: id = 1.
 select id, updated_at, jsonb_typeof(data) as data_type from public.portfolio;

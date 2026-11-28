@@ -9,10 +9,55 @@ export interface LibraryImage {
   createdAt: string;
 }
 
+export interface BucketUsage {
+  id: string;
+  files: number;
+  bytes: number;
+}
+
+export interface VercelDeployment {
+  id: string;
+  url: string;
+  createdAt: number;
+  state: string;
+  target: string;
+  branch: string | null;
+  message: string | null;
+  protected: boolean;
+}
+
+export interface UsageReport {
+  supabase: {
+    projectRef: string;
+    dashboardUrl: string;
+    limits: { databaseBytes: number; storageBytes: number };
+    databaseBytes?: number;
+    tableBytes?: number;
+    storageBytes?: number;
+    buckets?: BucketUsage[];
+    error?: string;
+  };
+  vercel: {
+    env: string | null;
+    url: string | null;
+    region: string | null;
+    branch: string | null;
+    commitMessage: string | null;
+    commitSha: string | null;
+    currentDeploymentId: string | null;
+    tokenConfigured: boolean;
+    dashboardUrl: string;
+    deployments?: VercelDeployment[];
+    error?: string;
+  };
+}
+
 const STORAGE_KEY = 'portfolio-admin-pw';
 const MAX_UPLOAD_BYTES = 3 * 1024 * 1024;
-const COMPRESS_OVER_BYTES = 500 * 1024;
+const KEEP_WEBP_UNDER_BYTES = 500 * 1024;
 const MAX_DIMENSION = 1920;
+const SVG_SIZE = 512;
+const WEBP_QUALITY = 0.85;
 
 /** Gọi các API admin trên Vercel (/api/...). Mật khẩu chỉ được server kiểm tra. */
 @Injectable({ providedIn: 'root' })
@@ -53,6 +98,14 @@ export class AdminApiService {
     await this.request(`/api/images?path=${encodeURIComponent(path)}`, 'DELETE');
   }
 
+  getUsage(): Promise<UsageReport> {
+    return this.request<UsageReport>('/api/usage', 'GET');
+  }
+
+  async deleteDeployment(id: string): Promise<void> {
+    await this.request(`/api/usage?deployment=${encodeURIComponent(id)}`, 'DELETE');
+  }
+
   private async request<T = unknown>(url: string, method: string, body?: unknown, password = this.password): Promise<T> {
     let res: Response;
     try {
@@ -74,35 +127,56 @@ export class AdminApiService {
   }
 }
 
-/** Nén ảnh lớn ngay trên trình duyệt (giới hạn gửi lên Vercel ~4.5MB). */
+/** Mọi ảnh đều được chuyển sang WebP ngay trên trình duyệt trước khi tải lên. */
 async function prepareImage(file: File): Promise<{ name: string; type: string; data: string }> {
   if (!file.type.startsWith('image/')) throw new Error(`"${file.name}" không phải là ảnh.`);
-  let blob: Blob = file;
-  let type = file.type;
-  let name = file.name;
+  const blob = await toWebp(file);
+  if (blob.size > MAX_UPLOAD_BYTES) throw new Error(`"${file.name}" quá lớn sau khi nén (tối đa 3MB).`);
+  const name = file.name.replace(/\.[^.]+$/, '') + '.webp';
+  const data = await blobToBase64(blob);
+  return { name, type: 'image/webp', data };
+}
 
-  const compressible = ['image/jpeg', 'image/png', 'image/webp'].includes(file.type);
-  if (compressible && file.size > COMPRESS_OVER_BYTES) {
-    const bitmap = await createImageBitmap(file);
-    const scale = Math.min(1, MAX_DIMENSION / Math.max(bitmap.width, bitmap.height));
+async function toWebp(file: File): Promise<Blob> {
+  // Ảnh đã là WebP và đủ nhỏ thì giữ nguyên để khỏi giảm chất lượng.
+  if (file.type === 'image/webp' && file.size <= KEEP_WEBP_UNDER_BYTES) return file;
+
+  const url = URL.createObjectURL(file);
+  try {
+    const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+      const el = new Image();
+      el.onload = () => resolve(el);
+      el.onerror = () => reject(new Error(`Trình duyệt không đọc được ảnh "${file.name}".`));
+      el.src = url;
+    });
+    const isSvg = file.type === 'image/svg+xml';
+    let width = img.naturalWidth || SVG_SIZE;
+    let height = img.naturalHeight || SVG_SIZE;
+    // SVG (icon) được phóng tới 512px cho nét; ảnh thường thu nhỏ nếu cạnh dài hơn 1920px.
+    const target = isSvg ? SVG_SIZE : MAX_DIMENSION;
+    const scale = isSvg ? target / Math.max(width, height) : Math.min(1, target / Math.max(width, height));
+    width = Math.max(1, Math.round(width * scale));
+    height = Math.max(1, Math.round(height * scale));
+
     const canvas = document.createElement('canvas');
-    canvas.width = Math.round(bitmap.width * scale);
-    canvas.height = Math.round(bitmap.height * scale);
-    canvas.getContext('2d')!.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-    blob = await new Promise<Blob>((resolve, reject) =>
-      canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('Không nén được ảnh.'))), 'image/webp', 0.85),
-    );
-    type = 'image/webp';
-    name = name.replace(/\.[^.]+$/, '') + '.webp';
+    canvas.width = width;
+    canvas.height = height;
+    canvas.getContext('2d')!.drawImage(img, 0, 0, width, height);
+    const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/webp', WEBP_QUALITY));
+    if (!blob || blob.type !== 'image/webp') {
+      throw new Error('Trình duyệt này không chuyển được ảnh sang WebP. Hãy dùng Chrome, Edge hoặc Firefox.');
+    }
+    return blob;
+  } finally {
+    URL.revokeObjectURL(url);
   }
+}
 
-  if (blob.size > MAX_UPLOAD_BYTES) throw new Error(`"${file.name}" quá lớn (tối đa 3MB).`);
-
-  const data = await new Promise<string>((resolve, reject) => {
+function blobToBase64(blob: Blob): Promise<string> {
+  return new Promise<string>((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = () => resolve(String(reader.result).split(',')[1] ?? '');
     reader.onerror = () => reject(new Error('Không đọc được file ảnh.'));
     reader.readAsDataURL(blob);
   });
-  return { name, type, data };
 }
