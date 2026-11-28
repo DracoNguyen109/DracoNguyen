@@ -13,17 +13,37 @@ class HttpError extends Error {
 }
 
 function getEnv({ needPassword = false } = {}) {
-  const url = (process.env.SUPABASE_URL || '').trim().replace(/\/+$/, '');
+  const rawUrl = (process.env.SUPABASE_URL || '').trim();
   const key = (process.env.SUPABASE_SERVICE_ROLE_KEY || '').trim();
   const password = process.env.ADMIN_PASSWORD || '';
   const missing = [];
-  if (!url) missing.push('SUPABASE_URL');
+  if (!rawUrl) missing.push('SUPABASE_URL');
   if (!key) missing.push('SUPABASE_SERVICE_ROLE_KEY');
   if (needPassword && !password) missing.push('ADMIN_PASSWORD');
   if (missing.length) {
     throw new HttpError(500, `Thiếu biến môi trường trên Vercel: ${missing.join(', ')}. Thêm vào Settings → Environment Variables rồi Redeploy.`);
   }
-  return { url, key, password };
+  return { url: normalizeSupabaseUrl(rawUrl), key, password };
+}
+
+/**
+ * Chỉ giữ phần gốc "https://xxxx.supabase.co".
+ * Tránh lỗi "Invalid path specified in request URL" khi dán URL có thừa đuôi như /rest/v1/.
+ */
+function normalizeSupabaseUrl(raw) {
+  let parsed;
+  try {
+    parsed = new URL(/^https?:\/\//i.test(raw) ? raw : `https://${raw}`);
+  } catch {
+    throw new HttpError(500, `SUPABASE_URL không hợp lệ: "${raw}". Cần dạng https://xxxx.supabase.co`);
+  }
+  if (/(^|\.)supabase\.com$/i.test(parsed.hostname)) {
+    throw new HttpError(
+      500,
+      'SUPABASE_URL đang là link trang quản lý (supabase.com/dashboard...). Cần Project URL dạng https://xxxx.supabase.co, lấy ở Project Settings → Data API.',
+    );
+  }
+  return parsed.origin;
 }
 
 /** Gọi Supabase REST/Storage API bằng service role key. */
