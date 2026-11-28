@@ -11,6 +11,8 @@ export interface TraceStroke {
   d: string; // đường SVG (toạ độ theo kích thước dò)
   length: number;
   width: number; // bề rộng bút đủ phủ kín nét tại đoạn này
+  begin?: number; // (tuỳ chọn) thời điểm bắt đầu vẽ nét, giây — dùng cho đường ký soạn sẵn
+  dur?: number; // (tuỳ chọn) thời gian vẽ nét, giây
 }
 
 export interface SignatureTrace {

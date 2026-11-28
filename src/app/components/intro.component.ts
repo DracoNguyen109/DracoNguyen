@@ -2,6 +2,7 @@ import { Component, ElementRef, HostListener, effect, inject, signal, viewChild 
 import { PortfolioService } from '../services/portfolio.service';
 import { loadGsap, prefersReducedMotion } from '../animations/motion';
 import { SignatureTrace, traceSignature } from '../animations/signature-trace';
+import { DEFAULT_SIGNATURE_SRC, DEFAULT_SIGNATURE_STROKES } from '../animations/default-signature-strokes';
 
 const SESSION_KEY = 'intro-played';
 const TRACE_WIDTH = 600;
@@ -125,7 +126,11 @@ export class IntroComponent {
   private async prepare(src: string): Promise<void> {
     this.src.set(src);
     this.sigUrl.set(`url("${src.replace(/"/g, '%22')}")`);
-    const [trace] = await Promise.all([traceSignature(src, TRACE_WIDTH), loadGsap()]);
+    // Chữ ký mặc định: dùng đường ký soạn sẵn theo video mẫu. Chữ ký khác: tự dò nét.
+    const [trace] = await Promise.all([
+      src === DEFAULT_SIGNATURE_SRC ? Promise.resolve(DEFAULT_SIGNATURE_STROKES) : traceSignature(src, TRACE_WIDTH),
+      loadGsap(),
+    ]);
     if (this.done) return;
     // Không đọc được pixel (ảnh khác domain) → không có nét, chỉ hiện mờ dần cả chữ ký
     this.trace.set(trace ?? (await fallbackTrace(src)));
@@ -161,12 +166,18 @@ export class IntroComponent {
     const zoom = { z: 0 };
 
     const tl = gsap.timeline({ onComplete: () => this.finish() });
-    // 1. Ký theo từng nét bút: nét dài vẽ lâu, nét ngắn vẽ nhanh, nhấc bút rất ngắn giữa các nét
+    const START = 0.2;
     t.strokes.forEach((s, i) => {
-      const duration = Math.max(0.03, (DRAW_TIME * s.length) / total);
-      tl.to(pens[i], { strokeDashoffset: 0, duration, ease: duration > 0.25 ? 'sine.inOut' : 'none' }, i ? '+=0.015' : 0.2);
+      if (s.begin !== undefined && s.dur !== undefined) {
+        // 1a. Đường ký soạn sẵn: đúng thời điểm + tốc độ đều như video mẫu
+        tl.to(pens[i], { strokeDashoffset: 0, duration: s.dur, ease: 'none' }, START + s.begin);
+      } else {
+        // 1b. Tự dò nét: nét dài vẽ lâu, nét ngắn vẽ nhanh, nhấc bút rất ngắn giữa các nét
+        const duration = Math.max(0.03, (DRAW_TIME * s.length) / total);
+        tl.to(pens[i], { strokeDashoffset: 0, duration, ease: duration > 0.25 ? 'sine.inOut' : 'none' }, i ? '+=0.015' : START);
+      }
     });
-    tl.to(fill, { opacity: 1, duration: 0.6, ease: 'sine.out' }, t.strokes.length ? '-=0.2' : 0.2)
+    tl.to(fill, { opacity: 1, duration: 0.6, ease: 'sine.out' }, t.strokes.length ? '-=0.2' : START)
       .to({}, { duration: 0.5 })
       // 2. Nét trắng mờ dần chậm rãi → ô cửa nhìn xuyên vào trang web
       .add(() => this.revealing.set(true))
