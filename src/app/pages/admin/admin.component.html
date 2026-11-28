@@ -338,6 +338,36 @@
   </div>
 
   @if (usage(); as u) {
+    <!-- Giữ Supabase hoạt động -->
+    @if (u.keepalive; as k) {
+      <div class="panel">
+        <div class="panel-head">
+          <h2>Giữ Supabase luôn hoạt động</h2>
+          <button type="button" class="btn btn-outline small" (click)="runKeepalive()" [disabled]="keepaliveRunning()">
+            {{ keepaliveRunning() ? 'Đang chạy...' : 'Chạy thử ngay' }}
+          </button>
+        </div>
+        <p class="muted">
+          Gói Free của Supabase tự tạm dừng project nếu 7 ngày không có hoạt động. Vercel Cron tự gửi tín hiệu hoạt động
+          lúc {{ k.schedule }}, bạn không cần làm gì.
+        </p>
+        @if (keepaliveStatus(); as st) {
+          <div class="status-line" [class]="'status-' + st.level">
+            <span class="dot"></span>
+            <span>{{ st.text }}</span>
+          </div>
+        }
+        <dl class="info-grid">
+          <dt>Lần chạy gần nhất</dt>
+          <dd>{{ k.lastPing ? formatDate(k.lastPing) : 'Chưa có' }}</dd>
+          <dt>Chạy bởi</dt>
+          <dd>{{ k.source === 'vercel-cron' ? 'Tự động (Vercel Cron)' : k.source === 'admin' ? 'Bạn bấm "Chạy thử ngay"' : '—' }}</dd>
+          <dt>CRON_SECRET</dt>
+          <dd>{{ k.cronConfigured ? 'Đã cài trên Vercel' : 'Chưa cài' }}</dd>
+        </dl>
+      </div>
+    }
+
     <!-- 3. Supabase -->
     <div class="panel">
       <div class="panel-head">

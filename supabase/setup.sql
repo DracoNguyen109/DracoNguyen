@@ -95,6 +95,19 @@ revoke all on function public.portfolio_usage() from public, anon, authenticated
 grant execute on function public.portfolio_usage() to service_role;
 
 
--- 5) KIỂM TRA ------------------------------------------------------------
+-- 5) GIỮ SUPABASE HOẠT ĐỘNG (keep-alive) ---------------------------------
+--    Gói Free tự tạm dừng project sau 7 ngày không có hoạt động.
+--    Vercel Cron gọi /api/keepalive mỗi ngày → đọc database + ghi thời điểm vào bảng này.
+--    Bật RLS và KHÔNG tạo policy nào → chỉ server (service role) đọc/ghi được.
+create table if not exists public.keepalive (
+  id        int primary key default 1,
+  pinged_at timestamptz not null default now(),
+  source    text not null default 'manual',
+  constraint keepalive_single_row check (id = 1)
+);
+alter table public.keepalive enable row level security;
+
+
+-- 6) KIỂM TRA ------------------------------------------------------------
 --    Kết quả cuối cùng phải hiện 1 dòng: id = 1.
 select id, updated_at, jsonb_typeof(data) as data_type from public.portfolio;

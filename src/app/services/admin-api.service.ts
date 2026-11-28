@@ -26,7 +26,15 @@ export interface VercelDeployment {
   protected: boolean;
 }
 
+export interface KeepaliveInfo {
+  cronConfigured: boolean;
+  schedule: string;
+  lastPing: string | null;
+  source: string | null;
+}
+
 export interface UsageReport {
+  keepalive?: KeepaliveInfo;
   supabase: {
     projectRef: string;
     dashboardUrl: string;
@@ -108,6 +116,11 @@ export class AdminApiService {
 
   getUsage(): Promise<UsageReport> {
     return this.request<UsageReport>('/api/usage', 'GET');
+  }
+
+  /** Chạy keep-alive ngay (giống việc Vercel Cron làm mỗi ngày). */
+  runKeepalive(): Promise<{ pingedAt: string; ms: number; warning: string | null }> {
+    return this.request('/api/keepalive', 'POST');
   }
 
   async deleteDeployment(id: string): Promise<void> {

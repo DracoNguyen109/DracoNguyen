@@ -85,6 +85,19 @@ export class AdminComponent {
     return collectImageRefs(this.draft);
   });
   readonly breakdown = computed(() => buildBreakdown(this.imageRefs(), this.images()));
+  readonly keepaliveRunning = signal(false);
+  /** Trạng thái giữ Supabase hoạt động: ok / warn / error. */
+  readonly keepaliveStatus = computed(() => {
+    const k = this.usage()?.keepalive;
+    if (!k) return null;
+    if (!k.cronConfigured) {
+      return { level: 'error', text: 'Chưa có biến CRON_SECRET trên Vercel. Việc chạy tự động mỗi ngày đang TẮT.' };
+    }
+    if (!k.lastPing) return { level: 'warn', text: 'Chưa chạy lần nào. Bấm "Chạy thử ngay" để kiểm tra.' };
+    const hours = (Date.now() - new Date(k.lastPing).getTime()) / 3_600_000;
+    if (hours > 48) return { level: 'warn', text: `Lần chạy gần nhất đã ${Math.floor(hours / 24)} ngày trước. Hãy kiểm tra Cron Jobs trên Vercel.` };
+    return { level: 'ok', text: 'Đang hoạt động bình thường.' };
+  });
   readonly oldDeployments = computed(() => (this.usage()?.vercel.deployments ?? []).filter((d) => !d.protected));
   readonly databaseRows = computed(() => {
     const db = this.usage()?.supabase;
@@ -300,6 +313,21 @@ export class AdminComponent {
       this.showToast(errorText(e), true);
     } finally {
       this.usageLoading.set(false);
+    }
+  }
+
+  async runKeepalive(): Promise<void> {
+    this.keepaliveRunning.set(true);
+    try {
+      const r = await this.api.runKeepalive();
+      this.showToast(r.warning ?? `Supabase đã nhận tín hiệu hoạt động (${r.ms} ms).`, !!r.warning);
+      this.usage.update((u) =>
+        u?.keepalive ? { ...u, keepalive: { ...u.keepalive, lastPing: r.pingedAt, source: 'admin' } } : u,
+      );
+    } catch (e) {
+      this.showToast(errorText(e), true);
+    } finally {
+      this.keepaliveRunning.set(false);
     }
   }
 

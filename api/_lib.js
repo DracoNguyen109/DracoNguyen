@@ -72,10 +72,15 @@ async function supabase(path, { method = 'GET', headers = {}, body } = {}) {
 
 const sha256 = (value) => crypto.createHash('sha256').update(String(value)).digest();
 
+/** So sánh 2 chuỗi bí mật mà không lộ thời gian (chống dò). */
+function safeEqual(a, b) {
+  return crypto.timingSafeEqual(sha256(a), sha256(b));
+}
+
 async function requireAdmin(req) {
   const { password } = getEnv({ needPassword: true });
   const given = req.headers['x-admin-password'] || '';
-  if (!crypto.timingSafeEqual(sha256(given), sha256(password))) {
+  if (!safeEqual(given, password)) {
     await new Promise((r) => setTimeout(r, 1000)); // làm chậm việc dò mật khẩu
     throw new HttpError(401, 'Sai mật khẩu.');
   }
@@ -100,4 +105,4 @@ function handle(fn) {
   };
 }
 
-module.exports = { BUCKET, LIBRARY_PREFIX, HttpError, getEnv, supabase, requireAdmin, publicUrl, handle };
+module.exports = { BUCKET, LIBRARY_PREFIX, HttpError, getEnv, supabase, requireAdmin, publicUrl, handle, safeEqual };

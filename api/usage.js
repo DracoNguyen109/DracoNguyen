@@ -8,6 +8,21 @@ const MB = 1024 * 1024;
 const DB_LIMIT = Number(process.env.SUPABASE_PLAN_DB_MB || 500) * MB;
 const STORAGE_LIMIT = Number(process.env.SUPABASE_PLAN_STORAGE_MB || 1024) * MB;
 
+// ---------- Keep-alive ----------
+async function keepaliveInfo() {
+  const info = { cronConfigured: !!process.env.CRON_SECRET, schedule: '10:00 mỗi ngày (giờ Việt Nam)', lastPing: null, source: null };
+  try {
+    const rows = await supabase('/rest/v1/keepalive?id=eq.1&select=pinged_at,source');
+    if (Array.isArray(rows) && rows[0]) {
+      info.lastPing = rows[0].pinged_at;
+      info.source = rows[0].source;
+    }
+  } catch {
+    // Bảng chưa có (chưa chạy lại setup.sql) → để trống.
+  }
+  return info;
+}
+
 // ---------- Supabase ----------
 async function supabaseUsage() {
   const { url } = getEnv();
@@ -107,8 +122,8 @@ module.exports = handle(async (req, res) => {
   await requireAdmin(req);
 
   if (req.method === 'GET') {
-    const [supabaseInfo, vercelInfo] = await Promise.all([supabaseUsage(), vercelUsage()]);
-    return res.status(200).json({ supabase: supabaseInfo, vercel: vercelInfo });
+    const [supabaseInfo, vercelInfo, keepalive] = await Promise.all([supabaseUsage(), vercelUsage(), keepaliveInfo()]);
+    return res.status(200).json({ supabase: supabaseInfo, vercel: vercelInfo, keepalive });
   }
 
   if (req.method === 'DELETE') {
