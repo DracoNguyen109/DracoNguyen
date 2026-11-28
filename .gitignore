@@ -1,0 +1,9 @@
+/dist
+/out-tsc
+/node_modules
+/.angular/cache
+.vscode/*
+!.vscode/extensions.json
+npm-debug.log
+.DS_Store
+Thumbs.db
