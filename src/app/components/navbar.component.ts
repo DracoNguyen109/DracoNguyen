@@ -1,17 +1,23 @@
-import { Component, signal } from '@angular/core';
-import { PROFILE } from '../data/portfolio.data';
+import { Component, computed, inject, signal } from '@angular/core';
+import { PortfolioService } from '../services/portfolio.service';
 
 @Component({
   selector: 'app-navbar',
   template: `
     <header class="navbar">
       <div class="container inner">
-        <a href="#home" class="logo">{{ name }}</a>
+        <a href="#home" class="logo">{{ d().site.logoText }}</a>
 
-        <button class="toggle" (click)="open.set(!open())" aria-label="Mở menu">☰</button>
+        <button class="toggle" (click)="open.set(!open())" aria-label="Menu">
+          @if (d().nav.menuIcon) {
+            <img [src]="d().nav.menuIcon" alt="" />
+          } @else {
+            ☰
+          }
+        </button>
 
         <nav [class.open]="open()">
-          @for (link of links; track link.id) {
+          @for (link of links(); track link.id) {
             <a [href]="'#' + link.id" (click)="open.set(false)">{{ link.label }}</a>
           }
         </nav>
@@ -57,6 +63,11 @@ import { PROFILE } from '../data/portfolio.data';
       font-size: 1.5rem;
       cursor: pointer;
     }
+    .toggle img {
+      width: 24px;
+      height: 24px;
+      display: block;
+    }
     @media (max-width: 720px) {
       .toggle { display: block; }
       nav {
@@ -76,12 +87,15 @@ import { PROFILE } from '../data/portfolio.data';
   `,
 })
 export class NavbarComponent {
-  readonly name = PROFILE.name;
+  readonly d = inject(PortfolioService).data;
   readonly open = signal(false);
-  readonly links = [
-    { id: 'about', label: 'Giới thiệu' },
-    { id: 'skills', label: 'Kỹ năng' },
-    { id: 'projects', label: 'Dự án' },
-    { id: 'contact', label: 'Liên hệ' },
-  ];
+  readonly links = computed(() => {
+    const nav = this.d().nav;
+    return [
+      { id: 'about', label: nav.about },
+      { id: 'skills', label: nav.skills },
+      { id: 'projects', label: nav.projects },
+      { id: 'contact', label: nav.contact },
+    ];
+  });
 }

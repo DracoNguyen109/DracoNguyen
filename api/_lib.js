@@ -1,0 +1,83 @@
+// Hàm dùng chung cho các API trên Vercel. File bắt đầu bằng "_" nên Vercel không biến nó thành 1 route.
+// CHỈ chạy trên server: được phép đọc ADMIN_PASSWORD và SUPABASE_SERVICE_ROLE_KEY.
+const crypto = require('node:crypto');
+
+const BUCKET = 'portfolio';
+const LIBRARY_PREFIX = 'library/';
+
+class HttpError extends Error {
+  constructor(status, message) {
+    super(message);
+    this.status = status;
+  }
+}
+
+function getEnv({ needPassword = false } = {}) {
+  const url = (process.env.SUPABASE_URL || '').trim().replace(/\/+$/, '');
+  const key = (process.env.SUPABASE_SERVICE_ROLE_KEY || '').trim();
+  const password = process.env.ADMIN_PASSWORD || '';
+  const missing = [];
+  if (!url) missing.push('SUPABASE_URL');
+  if (!key) missing.push('SUPABASE_SERVICE_ROLE_KEY');
+  if (needPassword && !password) missing.push('ADMIN_PASSWORD');
+  if (missing.length) {
+    throw new HttpError(500, `Thiếu biến môi trường trên Vercel: ${missing.join(', ')}. Thêm vào Settings → Environment Variables rồi Redeploy.`);
+  }
+  return { url, key, password };
+}
+
+/** Gọi Supabase REST/Storage API bằng service role key. */
+async function supabase(path, { method = 'GET', headers = {}, body } = {}) {
+  const { url, key } = getEnv();
+  const res = await fetch(url + path, {
+    method,
+    headers: { apikey: key, Authorization: `Bearer ${key}`, ...headers },
+    body,
+  });
+  const text = await res.text();
+  let json = null;
+  try {
+    json = text ? JSON.parse(text) : null;
+  } catch {
+    /* không phải JSON */
+  }
+  if (!res.ok) {
+    const detail = (json && (json.message || json.error || json.hint)) || text || res.statusText;
+    const err = new HttpError(502, `Supabase báo lỗi: ${detail}`);
+    err.supabaseStatus = res.status;
+    throw err;
+  }
+  return json;
+}
+
+const sha256 = (value) => crypto.createHash('sha256').update(String(value)).digest();
+
+async function requireAdmin(req) {
+  const { password } = getEnv({ needPassword: true });
+  const given = req.headers['x-admin-password'] || '';
+  if (!crypto.timingSafeEqual(sha256(given), sha256(password))) {
+    await new Promise((r) => setTimeout(r, 1000)); // làm chậm việc dò mật khẩu
+    throw new HttpError(401, 'Sai mật khẩu.');
+  }
+}
+
+function publicUrl(path) {
+  const { url } = getEnv();
+  return `${url}/storage/v1/object/public/${BUCKET}/${path.split('/').map(encodeURIComponent).join('/')}`;
+}
+
+/** Bọc handler: trả lỗi dạng JSON, không cache. */
+function handle(fn) {
+  return async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    try {
+      await fn(req, res);
+    } catch (e) {
+      const status = e instanceof HttpError ? e.status : 500;
+      if (status >= 500) console.error(e);
+      res.status(status).json({ error: e.message || 'Lỗi máy chủ.' });
+    }
+  };
+}
+
+module.exports = { BUCKET, LIBRARY_PREFIX, HttpError, supabase, requireAdmin, publicUrl, handle };

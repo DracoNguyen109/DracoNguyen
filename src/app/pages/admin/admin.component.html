@@ -1,0 +1,190 @@
+@if (!api.loggedIn()) {
+  <div class="login-wrap">
+    <form class="login" (ngSubmit)="login()">
+      <h1>Đăng nhập quản trị</h1>
+      <input type="password" name="password" [(ngModel)]="password" placeholder="Mật khẩu admin" autocomplete="current-password" required />
+      @if (loginError()) {
+        <p class="error">{{ loginError() }}</p>
+      }
+      <button class="btn btn-primary" type="submit" [disabled]="busy() || !password">
+        {{ busy() ? 'Đang kiểm tra...' : 'Đăng nhập' }}
+      </button>
+      <a routerLink="/">← Về trang chủ</a>
+    </form>
+  </div>
+} @else {
+  <div class="admin">
+    <aside class="sidebar">
+      <h2>Quản trị</h2>
+      <nav>
+        @for (s of sections; track s.id) {
+          <button type="button" [class.active]="tab() === s.id" (click)="tab.set(s.id)">{{ s.label }}</button>
+        }
+        <button type="button" [class.active]="tab() === libraryTab" (click)="openLibrary()">Thư viện ảnh</button>
+      </nav>
+      <div class="sidebar-foot">
+        <a href="/" target="_blank" rel="noopener">Xem trang ↗</a>
+        <button type="button" (click)="logout()">Đăng xuất</button>
+      </div>
+    </aside>
+
+    <main class="content">
+      <header class="topbar">
+        <h1>{{ tabLabel() }}</h1>
+        <div class="actions">
+          @if (dirty) {
+            <span class="dirty">● Chưa lưu</span>
+          }
+          <button type="button" class="btn btn-outline" (click)="undo()" [disabled]="!dirty || busy()">Hoàn tác</button>
+          <button type="button" class="btn btn-primary" (click)="save()" [disabled]="!dirty || busy()">
+            {{ busy() ? 'Đang lưu...' : 'Lưu thay đổi' }}
+          </button>
+        </div>
+      </header>
+
+      @if (tab() === libraryTab) {
+        <ng-container *ngTemplateOutlet="library; context: { pick: false }" />
+      } @else {
+        @for (s of sections; track s.id) {
+          @if (s.id === tab()) {
+            <div class="panel">
+              @for (f of s.fields; track f.key) {
+                <ng-container *ngTemplateOutlet="field; context: { $implicit: f, obj: group(s.id) }" />
+              }
+            </div>
+
+            @for (l of s.lists ?? []; track l.key) {
+              <h2 class="list-title">{{ l.label }}</h2>
+              @for (item of list(s.id, l.key); track $index; let i = $index, first = $first, last = $last) {
+                <div class="panel item">
+                  <div class="item-head">
+                    <strong>{{ item[l.titleKey] || '(chưa đặt tên)' }}</strong>
+                    <div class="item-actions">
+                      <button type="button" (click)="moveItem(s.id, l.key, i, -1)" [disabled]="first" title="Lên">↑</button>
+                      <button type="button" (click)="moveItem(s.id, l.key, i, 1)" [disabled]="last" title="Xuống">↓</button>
+                      <button type="button" class="danger" (click)="removeItem(s.id, l, i)">Xoá</button>
+                    </div>
+                  </div>
+                  @for (f of l.fields; track f.key) {
+                    <ng-container *ngTemplateOutlet="field; context: { $implicit: f, obj: item }" />
+                  }
+                </div>
+              }
+              <button type="button" class="btn btn-outline add" (click)="addItem(s.id, l)">+ Thêm {{ l.itemName }}</button>
+            }
+          }
+        }
+      }
+    </main>
+  </div>
+
+  @if (picker()) {
+    <div class="modal-backdrop" (click)="picker.set(null)">
+      <div class="modal" (click)="$event.stopPropagation()">
+        <header>
+          <h2>Chọn ảnh từ thư viện</h2>
+          <button type="button" class="close" (click)="picker.set(null)">✕</button>
+        </header>
+        <ng-container *ngTemplateOutlet="library; context: { pick: true }" />
+      </div>
+    </div>
+  }
+
+  @if (toast(); as t) {
+    <div class="toast" [class.error]="t.error">{{ t.text }}</div>
+  }
+}
+
+<!-- Một ô nhập liệu (dùng chung cho mọi mục) -->
+<ng-template #field let-f let-obj="obj">
+  <div class="field">
+    <span class="label">{{ f.label }}</span>
+    @switch (f.type) {
+      @case ('textarea') {
+        <textarea rows="3" [ngModel]="obj[f.key]" (ngModelChange)="update(obj, f.key, $event)"></textarea>
+      }
+      @case ('paragraphs') {
+        <textarea rows="7" [value]="joinParagraphs(obj[f.key])" (change)="update(obj, f.key, splitParagraphs(valueOf($event)))"></textarea>
+      }
+      @case ('tags') {
+        <input type="text" [value]="joinTags(obj[f.key])" (change)="update(obj, f.key, splitTags(valueOf($event)))" />
+      }
+      @case ('number') {
+        <input type="number" min="0" max="100" [ngModel]="obj[f.key]" (ngModelChange)="updateNumber(obj, f.key, $event)" />
+      }
+      @case ('image') {
+        <div class="image-field">
+          <div class="thumb">
+            @if (obj[f.key]) {
+              <img [src]="obj[f.key]" alt="" />
+            } @else {
+              <span>Chưa có ảnh</span>
+            }
+          </div>
+          <div class="image-actions">
+            <button type="button" class="btn btn-outline small" (click)="openPicker(obj, f.key)">Chọn từ thư viện</button>
+            <label class="btn btn-outline small">
+              Tải ảnh mới
+              <input type="file" accept="image/*" hidden (change)="uploadInto(obj, f.key, $event)" />
+            </label>
+            @if (obj[f.key]) {
+              <button type="button" class="btn small danger" (click)="update(obj, f.key, '')">Bỏ ảnh</button>
+            }
+          </div>
+        </div>
+      }
+      @default {
+        <input [type]="f.type === 'email' ? 'email' : f.type === 'url' ? 'url' : 'text'" [ngModel]="obj[f.key]" (ngModelChange)="update(obj, f.key, $event)" />
+      }
+    }
+    @if (f.hint) {
+      <small>{{ f.hint }}</small>
+    }
+  </div>
+</ng-template>
+
+<!-- Thư viện ảnh (tab riêng + hộp chọn ảnh) -->
+<ng-template #library let-pick="pick">
+  <div class="library-toolbar">
+    <label class="btn btn-primary">
+      + Tải ảnh lên thư viện
+      <input type="file" accept="image/*" multiple hidden (change)="uploadToLibrary($event)" />
+    </label>
+    <button type="button" class="btn btn-outline" (click)="loadLibrary(true)" [disabled]="libraryLoading()">Làm mới</button>
+    <span class="muted">
+      {{ images().length }} ảnh
+      @if (uploading()) {
+        · đang tải lên {{ uploading() }} ảnh...
+      }
+    </span>
+  </div>
+
+  @if (libraryLoading()) {
+    <p class="muted">Đang tải thư viện...</p>
+  } @else if (!images().length) {
+    <p class="muted">Thư viện chưa có ảnh nào. Bấm "Tải ảnh lên thư viện" để thêm.</p>
+  }
+
+  <div class="library-grid">
+    @for (img of images(); track img.path) {
+      <figure [class.pickable]="pick" (click)="pick && choose(img.url)">
+        <div class="img-box"><img [src]="img.url" [alt]="img.name" loading="lazy" /></div>
+        <figcaption>
+          <span class="name" [title]="img.name">{{ img.name }}</span>
+          <span class="meta">
+            {{ formatSize(img.size) }}
+            @if (isUsed(img.url)) {
+              <span class="badge">Đang dùng</span>
+            }
+          </span>
+          @if (!pick) {
+            <span class="fig-actions">
+              <button type="button" (click)="copyUrl(img.url)">Copy link</button>
+              <button type="button" class="danger" (click)="deleteImage(img)">Xoá</button>
+            </span>
+          }
+        </figcaption>
+      </figure>
+    }
+  </div>
+</ng-template>

@@ -1,20 +1,27 @@
-import { Component } from '@angular/core';
-import { PROFILE } from '../data/portfolio.data';
+import { Component, computed, inject } from '@angular/core';
+import { PortfolioService } from '../services/portfolio.service';
 
 @Component({
   selector: 'app-about',
   template: `
     <section id="about" class="section section-alt">
       <div class="container grid">
-        <div class="avatar">{{ initials }}</div>
+        @if (d().about.avatar) {
+          <img class="avatar" [src]="d().about.avatar" [alt]="d().hero.name" />
+        } @else {
+          <div class="avatar initials">{{ initials() }}</div>
+        }
         <div>
-          <h2 class="section-title">Giới thiệu</h2>
-          @for (paragraph of profile.about; track $index) {
+          <h2 class="section-title">{{ d().about.title }}</h2>
+          @for (paragraph of d().about.paragraphs; track $index) {
             <p>{{ paragraph }}</p>
           }
           <ul class="info">
-            <li><strong>Địa điểm:</strong> {{ profile.location }}</li>
-            <li><strong>Email:</strong> <a [href]="'mailto:' + profile.email">{{ profile.email }}</a></li>
+            <li><strong>{{ d().about.locationLabel }}</strong> {{ d().about.location }}</li>
+            <li>
+              <strong>{{ d().about.emailLabel }}</strong>
+              <a [href]="'mailto:' + d().about.email">{{ d().about.email }}</a>
+            </li>
           </ul>
         </div>
       </div>
@@ -31,6 +38,9 @@ import { PROFILE } from '../data/portfolio.data';
       width: 240px;
       height: 240px;
       border-radius: 50%;
+      object-fit: cover;
+    }
+    .initials {
       display: grid;
       place-items: center;
       font-size: 4rem;
@@ -48,17 +58,20 @@ import { PROFILE } from '../data/portfolio.data';
     }
     @media (max-width: 720px) {
       .grid { grid-template-columns: 1fr; justify-items: center; }
-      .avatar { width: 180px; height: 180px; font-size: 3rem; }
+      .avatar { width: 180px; height: 180px; }
+      .initials { font-size: 3rem; }
     }
   `,
 })
 export class AboutComponent {
-  readonly profile = PROFILE;
-  readonly initials = PROFILE.name
-    .split(' ')
-    .filter(Boolean)
-    .map((w) => w[0])
-    .slice(-2)
-    .join('')
-    .toUpperCase();
+  readonly d = inject(PortfolioService).data;
+  readonly initials = computed(() =>
+    this.d()
+      .hero.name.split(' ')
+      .filter(Boolean)
+      .map((w) => w[0])
+      .slice(-2)
+      .join('')
+      .toUpperCase(),
+  );
 }

@@ -1,33 +1,27 @@
-import { Component } from '@angular/core';
-import { NavbarComponent } from './components/navbar.component';
-import { HeroComponent } from './components/hero.component';
-import { AboutComponent } from './components/about.component';
-import { SkillsComponent } from './components/skills.component';
-import { ProjectsComponent } from './components/projects.component';
-import { ContactComponent } from './components/contact.component';
-import { FooterComponent } from './components/footer.component';
+import { Component, effect, inject } from '@angular/core';
+import { Title } from '@angular/platform-browser';
+import { RouterOutlet } from '@angular/router';
+import { PortfolioService } from './services/portfolio.service';
 
 @Component({
   selector: 'app-root',
-  imports: [
-    NavbarComponent,
-    HeroComponent,
-    AboutComponent,
-    SkillsComponent,
-    ProjectsComponent,
-    ContactComponent,
-    FooterComponent,
-  ],
-  template: `
-    <app-navbar />
-    <main>
-      <app-hero />
-      <app-about />
-      <app-skills />
-      <app-projects />
-      <app-contact />
-    </main>
-    <app-footer />
-  `,
+  imports: [RouterOutlet],
+  template: `<router-outlet />`,
 })
-export class AppComponent {}
+export class AppComponent {
+  private readonly portfolio = inject(PortfolioService);
+  private readonly title = inject(Title);
+
+  constructor() {
+    // Tiêu đề tab và favicon cũng sửa được ở /admin.
+    effect(() => {
+      const site = this.portfolio.data().site;
+      this.title.setTitle(site.title);
+      const link = document.querySelector<HTMLLinkElement>('link[rel="icon"]');
+      if (link) {
+        link.removeAttribute('type');
+        link.href = site.favicon || 'favicon.svg';
+      }
+    });
+  }
+}

@@ -1,18 +1,18 @@
-import { Component } from '@angular/core';
-import { PROFILE } from '../data/portfolio.data';
+import { Component, computed, inject } from '@angular/core';
+import { PortfolioService } from '../services/portfolio.service';
 
 @Component({
   selector: 'app-hero',
   template: `
-    <section id="home" class="hero">
+    <section id="home" class="hero" [style.background-image]="background()">
       <div class="container">
-        <p class="hello">Xin chào, mình là</p>
-        <h1>{{ profile.name }}</h1>
-        <h2>{{ profile.role }}</h2>
-        <p class="tagline">{{ profile.tagline }}</p>
+        <p class="hello">{{ d().hero.greeting }}</p>
+        <h1>{{ d().hero.name }}</h1>
+        <h2>{{ d().hero.role }}</h2>
+        <p class="tagline">{{ d().hero.tagline }}</p>
         <div class="actions">
-          <a href="#projects" class="btn btn-primary">Xem dự án</a>
-          <a href="#contact" class="btn btn-outline">Liên hệ</a>
+          <a href="#projects" class="btn btn-primary">{{ d().hero.primaryButton }}</a>
+          <a href="#contact" class="btn btn-outline">{{ d().hero.secondaryButton }}</a>
         </div>
       </div>
     </section>
@@ -22,7 +22,9 @@ import { PROFILE } from '../data/portfolio.data';
       min-height: calc(100vh - 64px);
       display: flex;
       align-items: center;
-      background: radial-gradient(circle at 80% 20%, rgba(99, 102, 241, 0.25), transparent 50%);
+      background-image: radial-gradient(circle at 80% 20%, rgba(99, 102, 241, 0.25), transparent 50%);
+      background-size: cover;
+      background-position: center;
     }
     .hello {
       color: var(--primary-hover);
@@ -54,5 +56,9 @@ import { PROFILE } from '../data/portfolio.data';
   `,
 })
 export class HeroComponent {
-  readonly profile = PROFILE;
+  readonly d = inject(PortfolioService).data;
+  readonly background = computed(() => {
+    const img = this.d().hero.backgroundImage;
+    return img ? `linear-gradient(rgba(15, 23, 42, 0.7), rgba(15, 23, 42, 0.92)), url("${img}")` : null;
+  });
 }

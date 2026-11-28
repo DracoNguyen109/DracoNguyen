@@ -2,6 +2,8 @@
 /out-tsc
 /node_modules
 /.angular/cache
+.env
+.env.*
 .vscode/*
 !.vscode/extensions.json
 npm-debug.log

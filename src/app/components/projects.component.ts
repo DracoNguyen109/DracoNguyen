@@ -1,29 +1,34 @@
-import { Component } from '@angular/core';
-import { PROJECTS } from '../data/portfolio.data';
+import { Component, inject } from '@angular/core';
+import { PortfolioService } from '../services/portfolio.service';
 
 @Component({
   selector: 'app-projects',
   template: `
     <section id="projects" class="section section-alt">
       <div class="container">
-        <h2 class="section-title">Dự án</h2>
+        <h2 class="section-title">{{ d().projects.title }}</h2>
         <div class="grid">
-          @for (project of projects; track project.title) {
+          @for (project of d().projects.items; track $index) {
             <article class="card">
-              <h3>{{ project.title }}</h3>
-              <p>{{ project.description }}</p>
-              <ul class="tags">
-                @for (tag of project.tags; track tag) {
-                  <li>{{ tag }}</li>
-                }
-              </ul>
-              <div class="links">
-                @if (project.demoUrl) {
-                  <a [href]="project.demoUrl" target="_blank" rel="noopener">Demo ↗</a>
-                }
-                @if (project.repoUrl) {
-                  <a [href]="project.repoUrl" target="_blank" rel="noopener">Mã nguồn ↗</a>
-                }
+              @if (project.image) {
+                <img class="cover" [src]="project.image" [alt]="project.title" loading="lazy" />
+              }
+              <div class="body">
+                <h3>{{ project.title }}</h3>
+                <p>{{ project.description }}</p>
+                <ul class="tags">
+                  @for (tag of project.tags; track $index) {
+                    <li>{{ tag }}</li>
+                  }
+                </ul>
+                <div class="links">
+                  @if (project.demoUrl) {
+                    <a [href]="project.demoUrl" target="_blank" rel="noopener">{{ d().projects.demoLabel }}</a>
+                  }
+                  @if (project.repoUrl) {
+                    <a [href]="project.repoUrl" target="_blank" rel="noopener">{{ d().projects.repoLabel }}</a>
+                  }
+                </div>
               </div>
             </article>
           }
@@ -40,7 +45,7 @@ import { PROJECTS } from '../data/portfolio.data';
     .card {
       display: flex;
       flex-direction: column;
-      padding: 28px;
+      overflow: hidden;
       border-radius: var(--radius);
       background: var(--bg);
       border: 1px solid var(--border);
@@ -49,6 +54,18 @@ import { PROJECTS } from '../data/portfolio.data';
     .card:hover {
       transform: translateY(-4px);
       border-color: var(--primary);
+    }
+    .cover {
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      object-fit: cover;
+      display: block;
+    }
+    .body {
+      display: flex;
+      flex-direction: column;
+      flex: 1;
+      padding: 28px;
     }
     h3 { margin: 0 0 12px; }
     p { color: var(--muted); flex: 1; margin: 0 0 16px; }
@@ -71,5 +88,5 @@ import { PROJECTS } from '../data/portfolio.data';
   `,
 })
 export class ProjectsComponent {
-  readonly projects = PROJECTS;
+  readonly d = inject(PortfolioService).data;
 }

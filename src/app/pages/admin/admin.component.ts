@@ -1,0 +1,263 @@
+import { Component, HostListener, computed, effect, inject, signal } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
+import { FormsModule } from '@angular/forms';
+import { RouterLink } from '@angular/router';
+import { PortfolioData } from '../../data/portfolio.data';
+import { PortfolioService } from '../../services/portfolio.service';
+import { AdminApiService, LibraryImage } from '../../services/admin-api.service';
+import { ListDef, SECTIONS } from './admin-schema';
+
+const LIBRARY_TAB = 'library';
+
+@Component({
+  selector: 'app-admin',
+  imports: [FormsModule, RouterLink, NgTemplateOutlet],
+  templateUrl: './admin.component.html',
+  styleUrl: './admin.component.css',
+})
+export class AdminComponent {
+  readonly api = inject(AdminApiService);
+  private readonly portfolio = inject(PortfolioService);
+
+  readonly sections = SECTIONS;
+  readonly libraryTab = LIBRARY_TAB;
+  readonly tab = signal<string>(SECTIONS[0].id);
+  readonly tabLabel = computed(() =>
+    this.tab() === LIBRARY_TAB ? 'Thư viện ảnh' : (SECTIONS.find((s) => s.id === this.tab())?.label ?? ''),
+  );
+
+  readonly busy = signal(false);
+  readonly loginError = signal('');
+  readonly toast = signal<{ text: string; error: boolean } | null>(null);
+  readonly images = signal<LibraryImage[]>([]);
+  readonly libraryLoading = signal(false);
+  readonly uploading = signal(0);
+  readonly picker = signal<{ obj: any; key: string } | null>(null);
+
+  password = '';
+  draft: PortfolioData = structuredClone(this.portfolio.data());
+  dirty = false;
+  private libraryLoaded = false;
+  private toastTimer?: ReturnType<typeof setTimeout>;
+
+  constructor() {
+    // Khi dữ liệu từ Supabase tải xong (hoặc sau khi lưu), cập nhật bản nháp nếu chưa sửa gì.
+    effect(() => {
+      const data = this.portfolio.data();
+      if (!this.dirty) this.draft = structuredClone(data);
+    });
+  }
+
+  @HostListener('window:beforeunload', ['$event'])
+  warnUnsaved(event: BeforeUnloadEvent): void {
+    if (this.dirty) event.preventDefault();
+  }
+
+  // ---------- Đăng nhập ----------
+  async login(): Promise<void> {
+    if (!this.password) return;
+    this.busy.set(true);
+    this.loginError.set('');
+    try {
+      await this.api.login(this.password);
+      this.password = '';
+    } catch (e) {
+      this.loginError.set(errorText(e));
+    } finally {
+      this.busy.set(false);
+    }
+  }
+
+  logout(): void {
+    if (this.dirty && !confirm('Bạn có thay đổi chưa lưu. Vẫn đăng xuất?')) return;
+    this.dirty = false;
+    this.draft = structuredClone(this.portfolio.data());
+    this.api.logout();
+  }
+
+  // ---------- Lưu ----------
+  async save(): Promise<void> {
+    this.busy.set(true);
+    try {
+      await this.api.save(this.draft);
+      this.dirty = false;
+      this.portfolio.set(this.draft);
+      this.showToast('Đã lưu! Trang portfolio đã được cập nhật.');
+    } catch (e) {
+      this.showToast(errorText(e), true);
+    } finally {
+      this.busy.set(false);
+    }
+  }
+
+  undo(): void {
+    if (!confirm('Bỏ tất cả thay đổi chưa lưu?')) return;
+    this.dirty = false;
+    this.draft = structuredClone(this.portfolio.data());
+  }
+
+  // ---------- Sửa dữ liệu ----------
+  group(id: string): any {
+    return (this.draft as any)[id];
+  }
+
+  list(id: string, key: string): any[] {
+    return this.group(id)[key];
+  }
+
+  update(obj: any, key: string, value: unknown): void {
+    obj[key] = value;
+    this.dirty = true;
+  }
+
+  updateNumber(obj: any, key: string, value: unknown): void {
+    const n = Math.round(Number(value));
+    this.update(obj, key, Number.isFinite(n) ? Math.min(100, Math.max(0, n)) : 0);
+  }
+
+  joinTags(tags: string[]): string {
+    return (tags ?? []).join(', ');
+  }
+
+  splitTags(text: string): string[] {
+    return text
+      .split(',')
+      .map((t) => t.trim())
+      .filter(Boolean);
+  }
+
+  joinParagraphs(paragraphs: string[]): string {
+    return (paragraphs ?? []).join('\n\n');
+  }
+
+  splitParagraphs(text: string): string[] {
+    return text
+      .split(/\n\s*\n/)
+      .map((p) => p.trim())
+      .filter(Boolean);
+  }
+
+  valueOf(event: Event): string {
+    return (event.target as HTMLInputElement | HTMLTextAreaElement).value;
+  }
+
+  addItem(sectionId: string, def: ListDef): void {
+    this.list(sectionId, def.key).push(def.create());
+    this.dirty = true;
+  }
+
+  removeItem(sectionId: string, def: ListDef, index: number): void {
+    if (!confirm(`Xoá ${def.itemName} này?`)) return;
+    this.list(sectionId, def.key).splice(index, 1);
+    this.dirty = true;
+  }
+
+  moveItem(sectionId: string, key: string, index: number, delta: number): void {
+    const items = this.list(sectionId, key);
+    const target = index + delta;
+    if (target < 0 || target >= items.length) return;
+    [items[index], items[target]] = [items[target], items[index]];
+    this.dirty = true;
+  }
+
+  // ---------- Thư viện ảnh ----------
+  openLibrary(): void {
+    this.tab.set(LIBRARY_TAB);
+    this.loadLibrary();
+  }
+
+  openPicker(obj: any, key: string): void {
+    this.picker.set({ obj, key });
+    this.loadLibrary();
+  }
+
+  choose(url: string): void {
+    const p = this.picker();
+    if (!p) return;
+    this.update(p.obj, p.key, url);
+    this.picker.set(null);
+  }
+
+  async loadLibrary(force = false): Promise<void> {
+    if (this.libraryLoaded && !force) return;
+    this.libraryLoading.set(true);
+    try {
+      this.images.set(await this.api.listImages());
+      this.libraryLoaded = true;
+    } catch (e) {
+      this.showToast(errorText(e), true);
+    } finally {
+      this.libraryLoading.set(false);
+    }
+  }
+
+  /** Tải ảnh lên thư viện. Trả về các ảnh đã tải thành công. */
+  async uploadFiles(files: FileList | null): Promise<LibraryImage[]> {
+    const done: LibraryImage[] = [];
+    for (const file of Array.from(files ?? [])) {
+      this.uploading.update((n) => n + 1);
+      try {
+        const image = await this.api.uploadImage(file);
+        done.push(image);
+        this.images.update((list) => [image, ...list]);
+      } catch (e) {
+        this.showToast(errorText(e), true);
+      } finally {
+        this.uploading.update((n) => n - 1);
+      }
+    }
+    if (done.length) this.showToast(`Đã thêm ${done.length} ảnh vào thư viện.`);
+    return done;
+  }
+
+  async uploadToLibrary(event: Event): Promise<void> {
+    const input = event.target as HTMLInputElement;
+    await this.uploadFiles(input.files);
+    input.value = '';
+  }
+
+  /** Ảnh mới luôn vào thư viện trước, rồi mới gán vào ô ảnh. */
+  async uploadInto(obj: any, key: string, event: Event): Promise<void> {
+    const input = event.target as HTMLInputElement;
+    const [image] = await this.uploadFiles(input.files);
+    input.value = '';
+    if (image) this.update(obj, key, image.url);
+  }
+
+  isUsed(url: string): boolean {
+    return JSON.stringify(this.draft).includes(url);
+  }
+
+  async deleteImage(image: LibraryImage): Promise<void> {
+    const warning = this.isUsed(image.url)
+      ? 'Ảnh này ĐANG ĐƯỢC DÙNG trên trang. Xoá sẽ làm chỗ đó mất ảnh. Vẫn xoá?'
+      : 'Xoá vĩnh viễn ảnh này khỏi thư viện?';
+    if (!confirm(warning)) return;
+    try {
+      await this.api.deleteImage(image.path);
+      this.images.update((list) => list.filter((i) => i.path !== image.path));
+      this.showToast('Đã xoá ảnh.');
+    } catch (e) {
+      this.showToast(errorText(e), true);
+    }
+  }
+
+  async copyUrl(url: string): Promise<void> {
+    await navigator.clipboard.writeText(url);
+    this.showToast('Đã copy link ảnh.');
+  }
+
+  formatSize(bytes: number): string {
+    return bytes > 1024 * 1024 ? `${(bytes / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`;
+  }
+
+  private showToast(text: string, error = false): void {
+    clearTimeout(this.toastTimer);
+    this.toast.set({ text, error });
+    this.toastTimer = setTimeout(() => this.toast.set(null), error ? 7000 : 3500);
+  }
+}
+
+function errorText(e: unknown): string {
+  return e instanceof Error ? e.message : 'Đã có lỗi xảy ra.';
+}

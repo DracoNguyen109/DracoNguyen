@@ -1,14 +1,14 @@
-import { Component } from '@angular/core';
-import { SKILLS } from '../data/portfolio.data';
+import { Component, inject } from '@angular/core';
+import { PortfolioService } from '../services/portfolio.service';
 
 @Component({
   selector: 'app-skills',
   template: `
     <section id="skills" class="section">
       <div class="container">
-        <h2 class="section-title">Kỹ năng</h2>
+        <h2 class="section-title">{{ d().skills.title }}</h2>
         <div class="grid">
-          @for (skill of skills; track skill.name) {
+          @for (skill of d().skills.items; track $index) {
             <div class="skill">
               <div class="label">
                 <span>{{ skill.name }}</span>
@@ -48,5 +48,5 @@ import { SKILLS } from '../data/portfolio.data';
   `,
 })
 export class SkillsComponent {
-  readonly skills = SKILLS;
+  readonly d = inject(PortfolioService).data;
 }
