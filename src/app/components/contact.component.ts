@@ -11,7 +11,7 @@ import { PortfolioService } from '../services/portfolio.service';
         <h2 class="section-title">{{ d().contact.title }}</h2>
         <p class="intro">{{ d().contact.intro }}</p>
 
-        <form #f="ngForm" (ngSubmit)="send(f)">
+        <form class="glass" #f="ngForm" (ngSubmit)="send(f)">
           <label>
             {{ d().contact.nameLabel }}
             <input name="name" [(ngModel)]="model.name" required />
@@ -30,25 +30,42 @@ import { PortfolioService } from '../services/portfolio.service';
     </section>
   `,
   styles: `
-    .narrow { max-width: 640px; }
+    .narrow { max-width: 680px; }
     .intro { color: var(--muted); margin-top: -16px; }
-    form { display: grid; gap: 20px; margin-top: 32px; }
-    label { display: grid; gap: 8px; font-weight: 500; }
+    form { display: grid; gap: 20px; margin-top: 32px; padding: 32px; }
+    label {
+      display: grid;
+      gap: 8px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
     input, textarea {
       font: inherit;
-      padding: 12px 14px;
-      border-radius: 8px;
+      font-size: 1rem;
+      letter-spacing: normal;
+      text-transform: none;
+      padding: 13px 16px;
+      border-radius: 12px;
       border: 1px solid var(--border);
-      background: var(--bg-alt);
+      background: var(--surface);
       color: var(--text);
       resize: vertical;
+      transition: border-color 0.2s, box-shadow 0.2s;
     }
     input:focus, textarea:focus {
       outline: none;
-      border-color: var(--primary);
+      border-color: var(--border-strong);
+      box-shadow: 0 0 0 3px var(--primary-soft), var(--hover-glow);
     }
     button { justify-self: start; }
-    button:disabled { opacity: 0.5; cursor: not-allowed; }
+    button:disabled { opacity: 0.45; cursor: not-allowed; box-shadow: none; }
+    @media (max-width: 720px) {
+      form { padding: 24px 20px; }
+      button { justify-self: stretch; }
+    }
   `,
 })
 export class ContactComponent {

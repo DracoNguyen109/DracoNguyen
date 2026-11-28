@@ -11,14 +11,14 @@ import { PortfolioService } from '../services/portfolio.service';
           <p class="intro">{{ e().intro }}</p>
         }
         <div class="grid">
-          <div class="stat main">
-            <span class="value">{{ e().years }}</span>
-            <span class="label">{{ e().yearsLabel }}</span>
+          <div class="stat glass main">
+            <span class="eyebrow">{{ e().yearsLabel }}</span>
+            <span class="value neon">{{ e().years }}</span>
           </div>
           @for (h of e().highlights; track $index) {
-            <div class="stat">
+            <div class="stat glass">
+              <span class="eyebrow">{{ h.label }}</span>
               <span class="value">{{ h.value }}</span>
-              <span class="label">{{ h.label }}</span>
             </div>
           }
         </div>
@@ -29,25 +29,27 @@ import { PortfolioService } from '../services/portfolio.service';
     .intro { color: var(--muted); margin: -16px 0 32px; max-width: 640px; }
     .grid {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-      gap: 20px;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 16px;
     }
     .stat {
-      display: grid;
-      gap: 6px;
-      padding: 28px;
-      border-radius: var(--radius);
-      background: var(--bg-alt);
-      border: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      padding: 26px 24px;
     }
     .stat.main {
-      background: linear-gradient(135deg, var(--primary), #a855f7);
-      border-color: transparent;
-      color: #fff;
+      border-color: var(--border-strong);
+      box-shadow: var(--glass-shadow), var(--glow);
     }
-    .value { font-size: 2.6rem; font-weight: 700; line-height: 1; }
-    .label { color: var(--muted); }
-    .main .label { color: rgba(255, 255, 255, 0.85); }
+    .value {
+      font-size: 2.6rem;
+      font-weight: 800;
+      line-height: 1;
+      letter-spacing: -0.02em;
+      font-variant-numeric: tabular-nums;
+    }
+    .main .value { color: var(--primary-light); }
   `,
 })
 export class ExperienceComponent {

@@ -6,11 +6,14 @@ import { PortfolioService } from '../services/portfolio.service';
   template: `
     <header class="navbar">
       <div class="container inner">
-        <a href="#home" class="logo">{{ d().site.logoText }}</a>
+        <a href="#home" class="logo">
+          <span class="logo-dot"></span>
+          {{ d().site.logoText }}
+        </a>
 
-        <button class="toggle" (click)="open.set(!open())" aria-label="Menu">
+        <button class="toggle" (click)="open.set(!open())" aria-label="Menu" [attr.aria-expanded]="open()">
           @if (d().nav.menuIcon) {
-            <img [src]="d().nav.menuIcon" alt="" />
+            <img [src]="d().nav.menuIcon" alt="" width="22" height="22" />
           } @else {
             ☰
           }
@@ -18,7 +21,7 @@ import { PortfolioService } from '../services/portfolio.service';
 
         <nav [class.open]="open()">
           @for (link of links(); track link.id) {
-            <a [href]="'#' + link.id" (click)="open.set(false)">{{ link.label }}</a>
+            <a class="pill" [href]="'#' + link.id" (click)="open.set(false)">{{ link.label }}</a>
           }
         </nav>
       </div>
@@ -29,60 +32,84 @@ import { PortfolioService } from '../services/portfolio.service';
       position: sticky;
       top: 0;
       z-index: 10;
-      background: rgba(15, 23, 42, 0.85);
-      backdrop-filter: blur(8px);
+      background: var(--nav-bg);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
       border-bottom: 1px solid var(--border);
     }
     .inner {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      height: 64px;
+      height: 72px;
     }
     .logo {
-      font-weight: 700;
-      font-size: 1.2rem;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 800;
+      font-size: 1.15rem;
+      letter-spacing: -0.01em;
       color: var(--text);
+    }
+    .logo-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: var(--primary-hover);
+      box-shadow: var(--glow-strong);
     }
     nav {
       display: flex;
-      gap: 28px;
+      gap: 8px;
     }
-    nav a {
-      color: var(--muted);
-      transition: color 0.2s;
-    }
-    nav a:hover {
+    .pill {
+      padding: 8px 18px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: rgba(255, 255, 255, 0.025);
       color: var(--text);
+      font-size: 0.92rem;
+      font-weight: 600;
+      transition: border-color 0.2s, box-shadow 0.2s;
+    }
+    .pill:hover {
+      border-color: var(--border-strong);
+      box-shadow: var(--hover-glow);
     }
     .toggle {
       display: none;
-      background: none;
-      border: none;
+      width: 44px;
+      height: 44px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: rgba(255, 255, 255, 0.03);
       color: var(--text);
-      font-size: 1.5rem;
+      font-size: 1.2rem;
       cursor: pointer;
     }
     .toggle img {
-      width: 24px;
-      height: 24px;
       display: block;
+      margin: auto;
     }
-    @media (max-width: 720px) {
+    @media (max-width: 820px) {
       .toggle { display: block; }
       nav {
         display: none;
         position: absolute;
-        top: 64px;
+        top: 72px;
         left: 0;
         right: 0;
         flex-direction: column;
-        gap: 0;
-        background: var(--bg-alt);
+        gap: 8px;
+        padding: 16px 24px 20px;
+        background: var(--nav-bg-solid);
+        backdrop-filter: blur(14px);
+        -webkit-backdrop-filter: blur(14px);
         border-bottom: 1px solid var(--border);
       }
       nav.open { display: flex; }
-      nav a { padding: 14px 24px; }
+      .pill { text-align: center; padding: 12px 18px; }
     }
   `,
 })

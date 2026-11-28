@@ -201,6 +201,8 @@ export const SECTIONS: SectionDef[] = [
       { key: 'title', label: 'Tiêu đề tab trình duyệt', type: 'text' },
       { key: 'favicon', label: 'Favicon (icon trên tab)', type: 'image', hint: 'Nên dùng ảnh vuông.' },
       { key: 'logoText', label: 'Chữ logo (góc trái menu)', type: 'text' },
+      { key: 'updateMessage', label: 'Thông báo khi có bản cập nhật mới', type: 'text', hint: 'Hiện ở góc dưới phải khi web vừa được deploy bản mới.' },
+      { key: 'updateButton', label: 'Chữ nút tải lại trang', type: 'text' },
     ],
   },
   {

@@ -33,6 +33,8 @@ export interface UsageReport {
     limits: { databaseBytes: number; storageBytes: number };
     databaseBytes?: number;
     tableBytes?: number;
+    contentBytes?: number;
+    tables?: { schema: string; name: string; bytes: number }[];
     storageBytes?: number;
     buckets?: BucketUsage[];
     error?: string;

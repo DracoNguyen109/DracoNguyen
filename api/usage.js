@@ -28,6 +28,8 @@ async function supabaseUsage() {
       ...base,
       databaseBytes: Number(u.database_bytes),
       tableBytes: Number(u.portfolio_table_bytes),
+      contentBytes: Number(u.portfolio_data_bytes || 0),
+      tables: (u.tables || []).map((t) => ({ schema: t.schema, name: t.name, bytes: Number(t.bytes) })),
       storageBytes: buckets.reduce((sum, b) => sum + b.bytes, 0),
       buckets,
     };

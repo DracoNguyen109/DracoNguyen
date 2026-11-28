@@ -4,8 +4,26 @@ import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { PortfolioData } from '../../data/portfolio.data';
 import { PortfolioService } from '../../services/portfolio.service';
+import { UpdateService } from '../../services/update.service';
 import { AdminApiService, LibraryImage, UsageReport, VercelDeployment } from '../../services/admin-api.service';
 import { FieldDef, LIBRARY_TAB, ListDef, SECTIONS, STORAGE_TAB, buildMenu } from './admin-schema';
+import { buildBreakdown, collectImageRefs } from './storage-usage';
+
+export interface ConfirmDialog {
+  title: string;
+  message: string;
+  details?: string[];
+  confirmLabel: string;
+  danger: boolean;
+  resolve: (ok: boolean) => void;
+}
+
+/** Tên dễ hiểu cho các bảng trong database. */
+const TABLE_LABELS: Record<string, string> = {
+  'public.portfolio': 'Nội dung portfolio (chữ, link ảnh)',
+  'storage.objects': 'Danh mục file ảnh',
+  'storage.buckets': 'Danh sách kho ảnh',
+};
 
 @Component({
   selector: 'app-admin',
@@ -15,6 +33,7 @@ import { FieldDef, LIBRARY_TAB, ListDef, SECTIONS, STORAGE_TAB, buildMenu } from
 })
 export class AdminComponent {
   readonly api = inject(AdminApiService);
+  readonly updates = inject(UpdateService);
   private readonly portfolio = inject(PortfolioService);
 
   readonly sections = SECTIONS;
@@ -44,18 +63,76 @@ export class AdminComponent {
   /** Hộp chọn ảnh: "set" = gán 1 ảnh rồi đóng; "append" = thêm/bỏ nhiều ảnh vào album. */
   readonly picker = signal<{ obj: any; key: string; mode: 'set' | 'append' } | null>(null);
 
+  /** Hộp xác nhận (thay cho confirm() của trình duyệt). */
+  readonly dialog = signal<ConfirmDialog | null>(null);
+
+  // Dọn dẹp
+  readonly cleanImages = signal(true);
+  readonly cleanDeployments = signal(true);
+  readonly cleanupProgress = signal<string | null>(null);
+
   password = '';
   draft: PortfolioData = structuredClone(this.portfolio.data());
   dirty = false;
+  /** Tăng mỗi khi bản nháp thay đổi → các computed bên dưới tự tính lại (không tính trong template). */
+  private readonly draftTick = signal(0);
   private libraryLoaded = false;
   private toastTimer?: ReturnType<typeof setTimeout>;
+
+  /** Ảnh nào đang được dùng ở đâu. */
+  readonly imageRefs = computed(() => {
+    this.draftTick();
+    return collectImageRefs(this.draft);
+  });
+  readonly breakdown = computed(() => buildBreakdown(this.imageRefs(), this.images()));
+  readonly oldDeployments = computed(() => (this.usage()?.vercel.deployments ?? []).filter((d) => !d.protected));
+  readonly databaseRows = computed(() => {
+    const db = this.usage()?.supabase;
+    if (!db?.tables || db.databaseBytes === undefined) return [];
+    const rows = db.tables.map((t) => ({
+      label: TABLE_LABELS[`${t.schema}.${t.name}`] ?? `${t.schema}.${t.name}`,
+      bytes: t.bytes,
+    }));
+    const listed = rows.reduce((s, r) => s + r.bytes, 0);
+    rows.push({ label: 'Hệ thống Supabase (còn lại)', bytes: Math.max(0, db.databaseBytes - listed) });
+    return rows;
+  });
 
   constructor() {
     // Khi dữ liệu từ Supabase tải xong (hoặc sau khi lưu), cập nhật bản nháp nếu chưa sửa gì.
     effect(() => {
       const data = this.portfolio.data();
-      if (!this.dirty) this.draft = structuredClone(data);
+      if (!this.dirty) this.resetDraft(data);
     });
+  }
+
+  private resetDraft(data: PortfolioData = this.portfolio.data()): void {
+    this.draft = structuredClone(data);
+    this.dirty = false;
+    this.draftTick.update((n) => n + 1);
+  }
+
+  private markDirty(): void {
+    this.dirty = true;
+    this.draftTick.update((n) => n + 1);
+  }
+
+  // ---------- Hộp xác nhận ----------
+  ask(options: Omit<ConfirmDialog, 'resolve' | 'confirmLabel' | 'danger'> & Partial<Pick<ConfirmDialog, 'confirmLabel' | 'danger'>>): Promise<boolean> {
+    return new Promise((resolve) =>
+      this.dialog.set({ confirmLabel: 'Xác nhận', danger: true, ...options, resolve }),
+    );
+  }
+
+  closeDialog(ok: boolean): void {
+    const d = this.dialog();
+    this.dialog.set(null);
+    d?.resolve(ok);
+  }
+
+  @HostListener('document:keydown.escape')
+  onEscape(): void {
+    if (this.dialog()) this.closeDialog(false);
   }
 
   @HostListener('window:beforeunload', ['$event'])
@@ -78,10 +155,9 @@ export class AdminComponent {
     }
   }
 
-  logout(): void {
-    if (this.dirty && !confirm('Bạn có thay đổi chưa lưu. Vẫn đăng xuất?')) return;
-    this.dirty = false;
-    this.draft = structuredClone(this.portfolio.data());
+  async logout(): Promise<void> {
+    if (this.dirty && !(await this.ask({ title: 'Đăng xuất?', message: 'Bạn có thay đổi chưa lưu. Đăng xuất sẽ mất các thay đổi này.', confirmLabel: 'Vẫn đăng xuất' }))) return;
+    this.resetDraft();
     this.api.logout();
   }
 
@@ -92,6 +168,7 @@ export class AdminComponent {
       await this.api.save(this.draft);
       this.dirty = false;
       this.portfolio.set(this.draft);
+      this.draftTick.update((n) => n + 1);
       this.showToast('Đã lưu! Trang portfolio đã được cập nhật.');
     } catch (e) {
       this.showToast(errorText(e), true);
@@ -100,10 +177,9 @@ export class AdminComponent {
     }
   }
 
-  undo(): void {
-    if (!confirm('Bỏ tất cả thay đổi chưa lưu?')) return;
-    this.dirty = false;
-    this.draft = structuredClone(this.portfolio.data());
+  async undo(): Promise<void> {
+    if (!(await this.ask({ title: 'Hoàn tác?', message: 'Bỏ tất cả thay đổi chưa lưu?', confirmLabel: 'Hoàn tác' }))) return;
+    this.resetDraft();
   }
 
   // ---------- Sửa dữ liệu ----------
@@ -117,7 +193,7 @@ export class AdminComponent {
 
   update(obj: any, key: string, value: unknown): void {
     obj[key] = value;
-    this.dirty = true;
+    this.markDirty();
   }
 
   updateNumber(obj: any, f: FieldDef, value: unknown): void {
@@ -142,7 +218,7 @@ export class AdminComponent {
   // ---------- Album ảnh ----------
   removeImageAt(obj: any, key: string, index: number): void {
     (obj[key] as string[]).splice(index, 1);
-    this.dirty = true;
+    this.markDirty();
   }
 
   moveImage(obj: any, key: string, index: number, delta: number): void {
@@ -150,7 +226,7 @@ export class AdminComponent {
     const target = index + delta;
     if (target < 0 || target >= list.length) return;
     [list[index], list[target]] = [list[target], list[index]];
-    this.dirty = true;
+    this.markDirty();
   }
 
   // ---------- Menu accordion ----------
@@ -186,13 +262,15 @@ export class AdminComponent {
 
   addItem(sectionId: string, def: ListDef): void {
     this.list(sectionId, def.key).push(def.create());
-    this.dirty = true;
+    this.markDirty();
   }
 
-  removeItem(sectionId: string, def: ListDef, index: number): void {
-    if (!confirm(`Xoá ${def.itemName} này?`)) return;
+  async removeItem(sectionId: string, def: ListDef, index: number): Promise<void> {
+    const item = this.list(sectionId, def.key)[index];
+    const name = item?.[def.titleKey] || def.itemName;
+    if (!(await this.ask({ title: `Xoá ${def.itemName}?`, message: `Xoá "${name}" khỏi trang. Ảnh vẫn còn trong thư viện. Thay đổi chỉ áp dụng sau khi bấm "Lưu thay đổi".`, confirmLabel: 'Xoá' }))) return;
     this.list(sectionId, def.key).splice(index, 1);
-    this.dirty = true;
+    this.markDirty();
   }
 
   moveItem(sectionId: string, key: string, index: number, delta: number): void {
@@ -200,7 +278,7 @@ export class AdminComponent {
     const target = index + delta;
     if (target < 0 || target >= items.length) return;
     [items[index], items[target]] = [items[target], items[index]];
-    this.dirty = true;
+    this.markDirty();
   }
 
   // ---------- Điều hướng ----------
@@ -234,43 +312,81 @@ export class AdminComponent {
     return limit > 0 && used ? Math.min(100, (used / limit) * 100) : 0;
   }
 
-  unusedImages(): LibraryImage[] {
-    const json = JSON.stringify(this.draft);
-    return this.images().filter((img) => !json.includes(img.url));
+  /** Nơi một ảnh đang được dùng, dạng "Dự án đã làm › 1. Ảnh cưới › Album ảnh". */
+  usedWhere(url: string): string {
+    return (this.imageRefs().get(url) ?? [])
+      .map((r) => [r.section, r.item, r.field].filter(Boolean).join(' › '))
+      .join('\n');
   }
 
-  sumSize(images: LibraryImage[]): number {
-    return images.reduce((sum, img) => sum + (img.size || 0), 0);
+  cleanupCount(): number {
+    return (this.cleanImages() ? this.breakdown().unused.length : 0) + (this.cleanDeployments() ? this.oldDeployments().length : 0);
   }
 
-  async deleteUnused(): Promise<void> {
-    const unused = this.unusedImages();
-    if (!unused.length) return;
+  /** Dọn bộ nhớ không cần dùng: ảnh không dùng (Supabase) + deployment cũ (Vercel). Luôn hỏi xác nhận. */
+  async runCleanup(): Promise<void> {
     if (this.dirty) {
-      this.showToast('Hãy lưu thay đổi trước, để không xoá nhầm ảnh vừa gán mà chưa lưu.', true);
+      this.showToast('Hãy bấm "Lưu thay đổi" trước, để không xoá nhầm ảnh vừa gán mà chưa lưu.', true);
       return;
     }
-    const size = this.formatSize(this.sumSize(unused));
-    if (!confirm(`Xoá vĩnh viễn ${unused.length} ảnh không được dùng trên trang (${size})?`)) return;
+    const images = this.cleanImages() ? this.breakdown().unused : [];
+    const deployments = this.cleanDeployments() ? this.oldDeployments() : [];
+    if (!images.length && !deployments.length) return;
+
+    const details: string[] = [];
+    if (images.length) {
+      details.push(`${images.length} ảnh không dùng trong thư viện — giải phóng ${this.formatSize(this.breakdown().unusedBytes)} trên Supabase:`);
+      details.push(...images.slice(0, 8).map((i) => `   • ${i.name} (${this.formatSize(i.size)})`));
+      if (images.length > 8) details.push(`   • ... và ${images.length - 8} ảnh khác`);
+    }
+    if (deployments.length) {
+      details.push(`${deployments.length} bản deploy cũ trên Vercel (giữ lại bản đang chạy).`);
+    }
+    const ok = await this.ask({
+      title: 'Xác nhận dọn dẹp bộ nhớ',
+      message: 'Những thứ dưới đây sẽ bị XOÁ VĨNH VIỄN và không thể khôi phục:',
+      details,
+      confirmLabel: `Xác nhận xoá ${images.length + deployments.length} mục`,
+    });
+    if (!ok) return;
+
     this.busy.set(true);
-    let deleted = 0;
-    for (const img of unused) {
+    const total = images.length + deployments.length;
+    let done = 0;
+    let failed = 0;
+    for (const img of images) {
+      this.cleanupProgress.set(`Đang xoá ${++done}/${total}...`);
       try {
         await this.api.deleteImage(img.path);
-        deleted++;
         this.images.update((list) => list.filter((i) => i.path !== img.path));
-      } catch (e) {
-        this.showToast(errorText(e), true);
-        break;
+      } catch {
+        failed++;
       }
     }
+    for (const d of deployments) {
+      this.cleanupProgress.set(`Đang xoá ${++done}/${total}...`);
+      try {
+        await this.api.deleteDeployment(d.id);
+      } catch {
+        failed++;
+      }
+    }
+    this.cleanupProgress.set(null);
     this.busy.set(false);
-    if (deleted) this.showToast(`Đã xoá ${deleted} ảnh không dùng.`);
+    this.showToast(
+      failed ? `Đã dọn ${total - failed}/${total} mục. ${failed} mục bị lỗi, hãy thử lại.` : `Đã dọn xong ${total} mục.`,
+      failed > 0,
+    );
     this.loadUsage();
   }
 
   async deleteDeployment(d: VercelDeployment): Promise<void> {
-    if (!confirm(`Xoá deployment ${d.url}? Không thể hoàn tác.`)) return;
+    const ok = await this.ask({
+      title: 'Xoá bản deploy?',
+      message: `Xoá vĩnh viễn bản deploy ${d.url} (${this.formatDate(d.createdAt)}). Không thể hoàn tác.`,
+      confirmLabel: 'Xoá bản deploy',
+    });
+    if (!ok) return;
     try {
       await this.api.deleteDeployment(d.id);
       this.usage.update((u) =>
@@ -297,7 +413,7 @@ export class AdminComponent {
       const i = list.indexOf(url);
       if (i >= 0) list.splice(i, 1);
       else list.push(url);
-      this.dirty = true;
+      this.markDirty();
       return;
     }
     this.update(p.obj, p.key, url);
@@ -363,19 +479,25 @@ export class AdminComponent {
     input.value = '';
     if (images.length) {
       (obj[key] as string[]).push(...images.map((i) => i.url));
-      this.dirty = true;
+      this.markDirty();
     }
   }
 
   isUsed(url: string): boolean {
-    return JSON.stringify(this.draft).includes(url);
+    return this.imageRefs().has(url);
   }
 
   async deleteImage(image: LibraryImage): Promise<void> {
-    const warning = this.isUsed(image.url)
-      ? 'Ảnh này ĐANG ĐƯỢC DÙNG trên trang. Xoá sẽ làm chỗ đó mất ảnh. Vẫn xoá?'
-      : 'Xoá vĩnh viễn ảnh này khỏi thư viện?';
-    if (!confirm(warning)) return;
+    const used = this.isUsed(image.url);
+    const ok = await this.ask({
+      title: 'Xoá ảnh khỏi thư viện?',
+      message: used
+        ? 'Ảnh này ĐANG ĐƯỢC DÙNG trên trang. Xoá sẽ làm những chỗ dưới đây mất ảnh:'
+        : `Xoá vĩnh viễn "${image.name}" (${this.formatSize(image.size)}). Không thể khôi phục.`,
+      details: used ? this.usedWhere(image.url).split('\n') : undefined,
+      confirmLabel: 'Xoá ảnh',
+    });
+    if (!ok) return;
     try {
       await this.api.deleteImage(image.path);
       this.images.update((list) => list.filter((i) => i.path !== image.path));

@@ -12,7 +12,7 @@ import { PortfolioService } from '../services/portfolio.service';
         }
         <div class="grid">
           @for (plan of pr().items; track $index) {
-            <article class="plan" [class.highlighted]="plan.highlighted">
+            <article class="plan glass" [class.highlighted]="plan.highlighted">
               @if (plan.badge) {
                 <span class="badge">{{ plan.badge }}</span>
               }
@@ -29,7 +29,7 @@ import { PortfolioService } from '../services/portfolio.service';
                   <li>{{ f }}</li>
                 }
               </ul>
-              <a href="#contact" class="btn" [class.btn-primary]="plan.highlighted" [class.btn-outline]="!plan.highlighted">
+              <a href="#contact" class="btn" [class.btn-primary]="plan.highlighted" [class.btn-light]="!plan.highlighted">
                 {{ plan.buttonLabel }}
               </a>
             </article>
@@ -53,31 +53,57 @@ import { PortfolioService } from '../services/portfolio.service';
       position: relative;
       display: flex;
       flex-direction: column;
-      padding: 32px 28px;
-      border-radius: var(--radius);
-      background: var(--bg-alt);
-      border: 1px solid var(--border);
+      padding: 34px 28px 28px;
     }
-    .plan.highlighted { border: 2px solid var(--primary); }
+    .plan.highlighted {
+      border-color: var(--border-strong);
+      box-shadow: var(--glass-shadow), var(--glow-strong);
+    }
     .badge {
       position: absolute;
-      top: -12px;
+      top: -13px;
       left: 28px;
-      padding: 3px 12px;
+      padding: 4px 14px;
       border-radius: 999px;
-      font-size: 0.8rem;
-      font-weight: 600;
-      background: var(--primary);
+      font-size: 0.78rem;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      background: linear-gradient(180deg, var(--primary-hover), var(--primary-deep));
       color: #fff;
+      box-shadow: var(--glow);
     }
-    h3 { margin: 0 0 12px; font-size: 1.2rem; }
+    h3 {
+      margin: 0 0 14px;
+      font-size: 0.82rem;
+      font-weight: 600;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
     .price { display: flex; align-items: baseline; gap: 6px; flex-wrap: wrap; }
-    .amount { font-size: 2rem; font-weight: 700; }
+    .amount { font-size: 2.1rem; font-weight: 800; letter-spacing: -0.02em; }
+    .highlighted .amount { color: var(--primary-light); text-shadow: var(--text-glow); }
     .unit { color: var(--muted); }
     .desc { color: var(--muted); margin: 12px 0 0; }
-    ul { list-style: none; padding: 0; margin: 20px 0 28px; display: grid; gap: 10px; flex: 1; }
-    li { padding-left: 24px; position: relative; }
-    li::before { content: '✓'; position: absolute; left: 0; color: var(--primary-hover); font-weight: 700; }
+    ul {
+      list-style: none;
+      padding: 20px 0 0;
+      margin: 20px 0 28px;
+      display: grid;
+      gap: 10px;
+      flex: 1;
+      border-top: 1px solid var(--border);
+      align-content: start;
+    }
+    li { padding-left: 26px; position: relative; }
+    li::before {
+      content: '✓';
+      position: absolute;
+      left: 0;
+      color: var(--primary-light);
+      font-weight: 700;
+      text-shadow: var(--text-glow);
+    }
     .btn { text-align: center; }
     .note { color: var(--muted); font-size: 0.9rem; margin-top: 24px; }
   `,

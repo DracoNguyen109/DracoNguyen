@@ -53,7 +53,8 @@ drop policy if exists "Admin sửa/xoá ảnh" on storage.objects;
 
 
 -- 4) THỐNG KÊ DUNG LƯỢNG (cho trang /admin → Lưu trữ & dung lượng) -------
---    Trả về dung lượng database và tổng dung lượng/số file của từng bucket.
+--    Trả về: dung lượng database, các bảng lớn nhất, dung lượng nội dung portfolio,
+--    tổng dung lượng/số file của từng bucket.
 --    Chỉ server Vercel (service role) được gọi; khách và khoá công khai không gọi được.
 create or replace function public.portfolio_usage()
 returns json
@@ -64,6 +65,19 @@ as $$
   select json_build_object(
     'database_bytes',        pg_database_size(current_database()),
     'portfolio_table_bytes', pg_total_relation_size('public.portfolio'),
+    'portfolio_data_bytes',  (select coalesce(sum(pg_column_size(data)), 0) from public.portfolio),
+    'tables', coalesce((
+      select json_agg(t order by t.bytes desc)
+      from (
+        select n.nspname as schema, c.relname as name, pg_total_relation_size(c.oid) as bytes
+        from pg_class c
+        join pg_namespace n on n.oid = c.relnamespace
+        where c.relkind = 'r'
+          and n.nspname not in ('pg_catalog', 'information_schema', 'pg_toast')
+        order by pg_total_relation_size(c.oid) desc
+        limit 8
+      ) t
+    ), '[]'::json),
     'buckets', coalesce((
       select json_agg(b order by b.id)
       from (

@@ -117,8 +117,28 @@
     </div>
   }
 
+  @if (dialog(); as dlg) {
+    <div class="modal-backdrop dialog-backdrop" (click)="closeDialog(false)">
+      <div class="dialog" role="alertdialog" aria-modal="true" [attr.aria-label]="dlg.title" (click)="$event.stopPropagation()">
+        <h2>{{ dlg.title }}</h2>
+        <p>{{ dlg.message }}</p>
+        @if (dlg.details?.length) {
+          <ul class="dialog-details">
+            @for (line of dlg.details; track $index) {
+              <li>{{ line }}</li>
+            }
+          </ul>
+        }
+        <div class="dialog-actions">
+          <button type="button" class="btn btn-outline" (click)="closeDialog(false)">Huỷ</button>
+          <button type="button" class="btn btn-primary" [class.danger-fill]="dlg.danger" (click)="closeDialog(true)">{{ dlg.confirmLabel }}</button>
+        </div>
+      </div>
+    </div>
+  }
+
   @if (toast(); as t) {
-    <div class="toast" [class.error]="t.error">{{ t.text }}</div>
+    <div class="toast" [class.error]="t.error" [class.raised]="updates.available()">{{ t.text }}</div>
   }
 }
 
@@ -206,13 +226,119 @@
 <!-- Lưu trữ & dung lượng -->
 <ng-template #storage>
   <div class="library-toolbar">
-    <button type="button" class="btn btn-outline" (click)="refreshStorage()" [disabled]="usageLoading()">
-      {{ usageLoading() ? 'Đang tải...' : 'Làm mới số liệu' }}
+    <button type="button" class="btn btn-outline" (click)="refreshStorage()" [disabled]="usageLoading() || libraryLoading()">
+      {{ usageLoading() || libraryLoading() ? 'Đang tải...' : 'Làm mới số liệu' }}
     </button>
   </div>
 
+  <!-- 1. Dọn dẹp bộ nhớ -->
+  <div class="panel cleanup">
+    <div class="panel-head">
+      <h2>Dọn dẹp bộ nhớ</h2>
+    </div>
+    <p class="muted">Chọn những thứ không cần dùng đến để xoá. Bạn sẽ được hỏi xác nhận trước khi xoá.</p>
+
+    <label class="clean-option">
+      <input type="checkbox" [checked]="cleanImages()" (change)="cleanImages.set(!cleanImages())" [disabled]="!breakdown().unused.length" />
+      <span>
+        <strong>Ảnh không dùng trong thư viện</strong> (Supabase)
+        <small>
+          {{ breakdown().unused.length }} ảnh · {{ formatSize(breakdown().unusedBytes) }}. Là ảnh đã tải lên nhưng không còn nằm ở mục nào trên trang.
+        </small>
+      </span>
+    </label>
+
+    <label class="clean-option">
+      <input type="checkbox" [checked]="cleanDeployments()" (change)="cleanDeployments.set(!cleanDeployments())" [disabled]="!oldDeployments().length" />
+      <span>
+        <strong>Bản deploy cũ</strong> (Vercel)
+        <small>
+          @if (usage()?.vercel?.tokenConfigured) {
+            {{ oldDeployments().length }} bản cũ. Bản đang chạy luôn được giữ lại.
+          } @else {
+            Cần thêm biến <code>VERCEL_TOKEN</code> trên Vercel để dùng mục này.
+          }
+        </small>
+      </span>
+    </label>
+
+    @if (dirty) {
+      <p class="warn-text">Bạn có thay đổi chưa lưu. Hãy bấm "Lưu thay đổi" trước khi dọn dẹp.</p>
+    }
+    <div class="cleanup-actions">
+      <button type="button" class="btn btn-primary danger-fill" (click)="runCleanup()" [disabled]="busy() || dirty || !cleanupCount()">
+        Dọn dẹp {{ cleanupCount() }} mục
+      </button>
+      @if (cleanupProgress()) {
+        <span class="muted">{{ cleanupProgress() }}</span>
+      }
+    </div>
+  </div>
+
+  <!-- 2. Ảnh theo từng mục -->
+  <div class="panel">
+    <div class="panel-head">
+      <h2>Ảnh chiếm bao nhiêu theo từng mục</h2>
+    </div>
+    @let b = breakdown();
+    <div class="summary">
+      <div><span class="muted">Thư viện</span><strong>{{ images().length }} ảnh · {{ formatSize(b.libraryBytes) }}</strong></div>
+      <div><span class="muted">Đang dùng trên trang</span><strong>{{ b.usedCount }} ảnh · {{ formatSize(b.usedBytes) }}</strong></div>
+      <div><span class="muted">Không dùng</span><strong>{{ b.unused.length }} ảnh · {{ formatSize(b.unusedBytes) }}</strong></div>
+    </div>
+
+    @if (libraryLoading()) {
+      <p class="muted">Đang tải thư viện...</p>
+    } @else {
+      <div class="breakdown">
+        @for (row of b.rows; track row.label) {
+          <details>
+            <summary>
+              <span class="bd-label">{{ row.label }}</span>
+              <span class="bd-bar"><span [style.width.%]="percent(row.bytes, b.libraryBytes)"></span></span>
+              <span class="bd-count">{{ row.count }} ảnh</span>
+              <span class="bd-size">{{ formatSize(row.bytes) }}</span>
+            </summary>
+            @for (c of row.children; track c.label) {
+              <div class="bd-child">
+                <span class="bd-label">{{ c.label }}</span>
+                <span class="bd-bar"><span [style.width.%]="percent(c.bytes, b.libraryBytes)"></span></span>
+                <span class="bd-count">{{ c.count }} ảnh</span>
+                <span class="bd-size">{{ formatSize(c.bytes) }}</span>
+              </div>
+            }
+          </details>
+        } @empty {
+          <p class="muted">Chưa có ảnh nào được dùng trên trang.</p>
+        }
+
+        @if (b.unused.length) {
+          <details class="unused">
+            <summary>
+              <span class="bd-label">Không dùng (có thể dọn)</span>
+              <span class="bd-bar"><span [style.width.%]="percent(b.unusedBytes, b.libraryBytes)"></span></span>
+              <span class="bd-count">{{ b.unused.length }} ảnh</span>
+              <span class="bd-size">{{ formatSize(b.unusedBytes) }}</span>
+            </summary>
+            @for (img of b.unused; track img.path) {
+              <div class="bd-child">
+                <span class="bd-label"><img class="bd-thumb" [src]="img.url" alt="" loading="lazy" width="28" height="28" /> {{ img.name }}</span>
+                <span class="bd-bar"><span [style.width.%]="percent(img.size, b.libraryBytes)"></span></span>
+                <span class="bd-count"></span>
+                <span class="bd-size">{{ formatSize(img.size) }}</span>
+              </div>
+            }
+          </details>
+        }
+      </div>
+      @if (b.missing.length) {
+        <p class="warn-text">{{ b.missing.length }} ảnh đang dùng trên trang nhưng không có trong thư viện (đã bị xoá hoặc là link ngoài). Hãy kiểm tra lại các ô ảnh.</p>
+      }
+    }
+  </div>
+
   @if (usage(); as u) {
-    <!-- Supabase -->
+    <!-- 3. Supabase -->
     <div class="panel">
       <div class="panel-head">
         <h2>Supabase</h2>
@@ -227,8 +353,20 @@
             <span>{{ formatSize(u.supabase.databaseBytes) }} / {{ formatSize(u.supabase.limits.databaseBytes) }}</span>
           </div>
           <div class="bar"><div class="fill" [class.warn]="percent(u.supabase.databaseBytes, u.supabase.limits.databaseBytes) > 80" [style.width.%]="percent(u.supabase.databaseBytes, u.supabase.limits.databaseBytes)"></div></div>
-          <small>Nội dung portfolio chiếm {{ formatSize(u.supabase.tableBytes) }}. Phần còn lại là dữ liệu hệ thống của Supabase.</small>
         </div>
+        @if (databaseRows().length) {
+          <table class="table">
+            <thead><tr><th>Thành phần trong database</th><th>Dung lượng</th></tr></thead>
+            <tbody>
+              @for (r of databaseRows(); track r.label) {
+                <tr><td>{{ r.label }}</td><td>{{ formatSize(r.bytes) }}</td></tr>
+              }
+            </tbody>
+          </table>
+          <small class="muted">Riêng phần chữ + link ảnh của portfolio: {{ formatSize(u.supabase.contentBytes) }}. Phần "Hệ thống" do Supabase tự quản lý, không cần và không thể dọn.</small>
+        } @else {
+          <small class="muted">Chạy lại file supabase/setup.sql để xem chi tiết từng thành phần.</small>
+        }
 
         <div class="meter">
           <div class="meter-label">
@@ -237,33 +375,21 @@
           </div>
           <div class="bar"><div class="fill" [class.warn]="percent(u.supabase.storageBytes, u.supabase.limits.storageBytes) > 80" [style.width.%]="percent(u.supabase.storageBytes, u.supabase.limits.storageBytes)"></div></div>
         </div>
-
         @if (u.supabase.buckets?.length) {
           <table class="table">
-            <thead><tr><th>Bucket</th><th>Số file</th><th>Dung lượng</th></tr></thead>
+            <thead><tr><th>Kho ảnh (bucket)</th><th>Số file</th><th>Dung lượng</th></tr></thead>
             <tbody>
-              @for (b of u.supabase.buckets; track b.id) {
-                <tr><td>{{ b.id }}</td><td>{{ b.files }}</td><td>{{ formatSize(b.bytes) }}</td></tr>
+              @for (bk of u.supabase.buckets; track bk.id) {
+                <tr><td>{{ bk.id }}</td><td>{{ bk.files }}</td><td>{{ formatSize(bk.bytes) }}</td></tr>
               }
             </tbody>
           </table>
         }
         <small class="muted">Giới hạn theo gói Free (tham khảo). Băng thông (egress) chỉ xem được trong dashboard Supabase.</small>
       }
-
-      <div class="subpanel">
-        <h3>Dọn thư viện ảnh</h3>
-        <p class="muted">
-          {{ images().length }} ảnh trong thư viện ({{ formatSize(sumSize(images())) }}) ·
-          <strong>{{ unusedImages().length }}</strong> ảnh không dùng trên trang ({{ formatSize(sumSize(unusedImages())) }})
-        </p>
-        <button type="button" class="btn btn-outline danger" (click)="deleteUnused()" [disabled]="busy() || !unusedImages().length">
-          Xoá {{ unusedImages().length }} ảnh không dùng
-        </button>
-      </div>
     </div>
 
-    <!-- Vercel -->
+    <!-- 4. Vercel -->
     <div class="panel">
       <div class="panel-head">
         <h2>Vercel</h2>
@@ -276,10 +402,10 @@
         <dt>Nhánh</dt><dd>{{ u.vercel.branch || '—' }}</dd>
         <dt>Commit</dt><dd>{{ u.vercel.commitSha || '—' }} {{ u.vercel.commitMessage }}</dd>
       </dl>
-      <small class="muted">Băng thông và số lần gọi hàm xem trong dashboard Vercel → Usage.</small>
+      <small class="muted">Vercel không tính dung lượng lưu trữ cho các bản deploy. Băng thông và số lần gọi hàm xem trong dashboard Vercel → Usage.</small>
 
       <div class="subpanel">
-        <h3>Deployments</h3>
+        <h3>Các bản deploy</h3>
         @if (!u.vercel.tokenConfigured) {
           <p class="muted">
             Thêm biến <code>VERCEL_TOKEN</code> trên Vercel để xem và xoá các bản deploy cũ.
@@ -288,7 +414,7 @@
         } @else if (u.vercel.error) {
           <p class="error">{{ u.vercel.error }}</p>
         } @else {
-          <p class="muted">{{ u.vercel.deployments?.length ?? 0 }} bản deploy gần nhất.</p>
+          <p class="muted">{{ u.vercel.deployments?.length ?? 0 }} bản deploy gần nhất · {{ oldDeployments().length }} bản cũ có thể xoá.</p>
           <table class="table">
             <thead><tr><th>Thời gian</th><th>Loại</th><th>Trạng thái</th><th>Commit</th><th></th></tr></thead>
             <tbody>

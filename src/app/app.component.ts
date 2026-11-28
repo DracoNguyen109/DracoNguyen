@@ -2,11 +2,12 @@ import { Component, effect, inject } from '@angular/core';
 import { Title } from '@angular/platform-browser';
 import { RouterOutlet } from '@angular/router';
 import { PortfolioService } from './services/portfolio.service';
+import { UpdateNoticeComponent } from './components/update-notice.component';
 
 @Component({
   selector: 'app-root',
-  imports: [RouterOutlet],
-  template: `<router-outlet />`,
+  imports: [RouterOutlet, UpdateNoticeComponent],
+  template: `<router-outlet /><app-update-notice />`,
 })
 export class AppComponent {
   private readonly portfolio = inject(PortfolioService);

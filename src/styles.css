@@ -1,13 +1,52 @@
+/* =====================================================================
+   Phong cách: nền đen · ánh sáng tím · thẻ kính trong suốt · neon tím
+   Mọi màu dùng biến dưới đây — không viết cứng mã màu trong component.
+   ===================================================================== */
 :root {
-  --bg: #0f172a;
-  --bg-alt: #1e293b;
-  --text: #e2e8f0;
-  --muted: #94a3b8;
-  --primary: #6366f1;
-  --primary-hover: #818cf8;
-  --border: #334155;
-  --radius: 12px;
-  --max-width: 1080px;
+  /* Nền */
+  --bg: #07060c;
+  --surface: #110f19; /* nền đặc cho ô nhập, ô nhỏ */
+  --bg-alt: rgba(255, 255, 255, 0.035);
+
+  /* Kính */
+  --glass: linear-gradient(160deg, rgba(255, 255, 255, 0.065), rgba(255, 255, 255, 0.015));
+  --glass-blur: blur(16px) saturate(140%);
+  --glass-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 12px 40px rgba(0, 0, 0, 0.35);
+
+  /* Chữ */
+  --text: #f5f3fa;
+  --muted: #a6a0b8;
+
+  /* Tím neon */
+  --primary: #8b5cf6;
+  --primary-hover: #a78bfa;
+  --primary-light: #c4b5fd;
+  --primary-deep: #6d28d9;
+  --primary-soft: rgba(139, 92, 246, 0.14);
+  --glow: 0 0 22px rgba(139, 92, 246, 0.45);
+  --glow-strong: 0 0 34px rgba(139, 92, 246, 0.7);
+  --text-glow: 0 0 18px rgba(167, 139, 250, 0.7), 0 0 46px rgba(139, 92, 246, 0.45);
+
+  /* Viền */
+  --border: rgba(255, 255, 255, 0.09);
+  --border-strong: rgba(167, 139, 250, 0.55);
+
+  /* Trạng thái */
+  --success: #4ade80;
+  --warning: #fbbf24;
+  --danger: #f87171;
+
+  /* Lớp phủ, thanh menu, quầng sáng */
+  --overlay: rgba(7, 6, 12, 0.72);
+  --nav-bg: rgba(7, 6, 12, 0.6);
+  --nav-bg-solid: rgba(7, 6, 12, 0.92);
+  --halo: rgba(139, 92, 246, 0.28);
+  --halo-mid: rgba(139, 92, 246, 0.14);
+  --halo-low: rgba(139, 92, 246, 0.05);
+  --hover-glow: 0 0 16px rgba(139, 92, 246, 0.3);
+
+  --radius: 18px;
+  --max-width: 1120px;
 }
 
 *,
@@ -18,7 +57,8 @@
 
 html {
   scroll-behavior: smooth;
-  scroll-padding-top: 72px;
+  scroll-padding-top: 80px;
+  color-scheme: dark;
 }
 
 body {
@@ -27,11 +67,30 @@ body {
   background: var(--bg);
   color: var(--text);
   line-height: 1.6;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Quầng sáng tím cố định phía sau toàn trang (không ảnh hưởng bố cục) */
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  /* Nhiều điểm dừng → ánh sáng tắt dần mượt, không tạo viền vòng tròn */
+  background:
+    radial-gradient(60% 42% at 50% -8%, rgba(139, 92, 246, 0.24), rgba(139, 92, 246, 0.1) 40%, rgba(139, 92, 246, 0.03) 70%, transparent 100%),
+    radial-gradient(48% 42% at 0% 100%, rgba(109, 40, 217, 0.26), rgba(109, 40, 217, 0.1) 40%, rgba(109, 40, 217, 0.03) 70%, transparent 100%),
+    radial-gradient(40% 36% at 100% 78%, rgba(139, 92, 246, 0.16), rgba(139, 92, 246, 0.06) 40%, rgba(139, 92, 246, 0.02) 70%, transparent 100%);
 }
 
 a {
   color: var(--primary-hover);
   text-decoration: none;
+}
+
+::selection {
+  background: rgba(139, 92, 246, 0.45);
 }
 
 .container {
@@ -45,50 +104,136 @@ a {
 }
 
 .section-alt {
-  background: var(--bg-alt);
+  background: transparent;
+}
+
+/* Nhãn nhỏ in hoa, giãn chữ */
+.eyebrow {
+  display: block;
+  font-size: 0.78rem;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--muted);
 }
 
 .section-title {
-  font-size: 2rem;
+  font-size: clamp(1.9rem, 4vw, 2.7rem);
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
   margin: 0 0 40px;
 }
 
 .section-title::after {
   content: '';
   display: block;
-  width: 56px;
-  height: 4px;
-  margin-top: 12px;
+  width: 48px;
+  height: 3px;
+  margin-top: 14px;
   border-radius: 2px;
-  background: var(--primary);
+  background: linear-gradient(90deg, var(--primary-light), var(--primary));
+  box-shadow: var(--glow);
 }
 
-.btn {
+/* Chữ phát sáng neon */
+.neon {
+  color: #fff;
+  text-shadow: var(--text-glow);
+}
+
+/* Thẻ kính trong suốt */
+.glass {
+  background: var(--glass);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--glass-shadow);
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur);
+}
+
+/* Chip / tag */
+.chip {
   display: inline-block;
-  padding: 12px 24px;
-  border-radius: 8px;
-  border: 1px solid var(--primary);
+  padding: 3px 11px;
+  border-radius: 999px;
+  font-size: 0.78rem;
   font-weight: 600;
-  font-size: 1rem;
+  color: var(--primary-light);
+  background: var(--primary-soft);
+  border: 1px solid rgba(167, 139, 250, 0.35);
+}
+
+/* Nút dạng viên thuốc */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 12px 26px;
+  border-radius: 999px;
+  border: 1px solid transparent;
+  font: inherit;
+  font-weight: 600;
   cursor: pointer;
-  transition: background 0.2s, color 0.2s;
+  transition: background-color 0.2s, box-shadow 0.2s, border-color 0.2s, color 0.2s;
 }
 
 .btn-primary {
-  background: var(--primary);
+  background: linear-gradient(180deg, var(--primary-hover) -30%, var(--primary) 45%, var(--primary-deep) 130%);
+  border-color: rgba(196, 181, 253, 0.35);
   color: #fff;
+  box-shadow: var(--glow);
 }
 
-.btn-primary:hover {
-  background: var(--primary-hover);
+.btn-primary:hover:not(:disabled) {
+  box-shadow: var(--glow-strong);
 }
 
 .btn-outline {
-  background: transparent;
-  color: var(--primary-hover);
+  background: rgba(255, 255, 255, 0.03);
+  border-color: var(--border);
+  color: var(--text);
 }
 
-.btn-outline:hover {
-  background: var(--primary);
-  color: #fff;
+.btn-outline:hover:not(:disabled) {
+  border-color: var(--border-strong);
+  box-shadow: 0 0 18px rgba(139, 92, 246, 0.25);
+}
+
+.btn-light {
+  background: #fff;
+  color: var(--bg);
+}
+
+.btn-light:hover:not(:disabled) {
+  box-shadow: 0 0 26px rgba(255, 255, 255, 0.35);
+}
+
+/* Thanh cuộn tối */
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(167, 139, 250, 0.25);
+  border-radius: 999px;
+  border: 2px solid var(--bg);
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+@media (max-width: 720px) {
+  .section {
+    padding: 72px 0;
+  }
+
+  /* Giảm độ mờ kính trên điện thoại cho mượt hơn */
+  .glass {
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+  }
 }

@@ -13,10 +13,10 @@ import { PortfolioService } from '../services/portfolio.service';
         }
         <div class="grid">
           @for (project of d().projects.items; track $index) {
-            <button type="button" class="card" (click)="openAlbum(project)" [disabled]="!photosOf(project).length">
+            <button type="button" class="card glass" (click)="openAlbum(project)" [disabled]="!photosOf(project).length">
               <div class="cover">
                 @if (project.cover || project.images[0]) {
-                  <img [src]="project.cover || project.images[0]" [alt]="project.title" loading="lazy" />
+                  <img [src]="project.cover || project.images[0]" [alt]="project.title" width="400" height="300" loading="lazy" decoding="async" />
                 }
                 @if (photosOf(project).length) {
                   <span class="count">{{ photosOf(project).length }} {{ d().projects.photosLabel }}</span>
@@ -24,7 +24,7 @@ import { PortfolioService } from '../services/portfolio.service';
               </div>
               <div class="body">
                 @if (project.category) {
-                  <span class="category">{{ project.category }}</span>
+                  <span class="chip category">{{ project.category }}</span>
                 }
                 <h3>{{ project.title }}</h3>
                 @if (project.date || project.location) {
@@ -71,44 +71,48 @@ import { PortfolioService } from '../services/portfolio.service';
       font: inherit;
       color: inherit;
       cursor: pointer;
-      border-radius: var(--radius);
-      background: var(--bg);
-      border: 1px solid var(--border);
-      transition: transform 0.2s, border-color 0.2s;
+      transition: transform 0.25s, border-color 0.25s, box-shadow 0.25s;
     }
     .card:disabled { cursor: default; }
-    .card:not(:disabled):hover { transform: translateY(-4px); border-color: var(--primary); }
+    .card:not(:disabled):hover {
+      transform: translateY(-4px);
+      border-color: var(--border-strong);
+      box-shadow: var(--glass-shadow), var(--glow);
+    }
     .cover {
       position: relative;
+      overflow: hidden;
       aspect-ratio: 4 / 3;
-      background: linear-gradient(135deg, var(--bg-alt), var(--border));
+      background: radial-gradient(circle at 50% 40%, var(--primary-soft), transparent 70%), var(--surface);
     }
-    .cover img { width: 100%; height: 100%; object-fit: cover; display: block; transition: transform 0.4s; }
+    .cover img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+      transition: transform 0.5s;
+    }
     .card:not(:disabled):hover .cover img { transform: scale(1.04); }
-    .cover { overflow: hidden; }
     .count {
       position: absolute;
       right: 12px;
       bottom: 12px;
-      padding: 4px 10px;
+      padding: 4px 12px;
       border-radius: 999px;
-      font-size: 0.8rem;
-      background: rgba(0, 0, 0, 0.6);
-      color: #fff;
-    }
-    .body { display: grid; gap: 6px; padding: 22px; }
-    .category {
-      justify-self: start;
-      font-size: 0.75rem;
+      font-size: 0.78rem;
       font-weight: 600;
-      text-transform: uppercase;
-      letter-spacing: 0.05em;
-      color: var(--primary-hover);
+      background: var(--nav-bg);
+      border: 1px solid var(--border);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      color: var(--text);
     }
-    h3 { margin: 0; font-size: 1.2rem; }
-    .meta { color: var(--muted); font-size: 0.9rem; }
+    .body { display: grid; gap: 6px; padding: 22px 22px 24px; }
+    .category { justify-self: start; margin-bottom: 4px; }
+    h3 { margin: 0; font-size: 1.2rem; font-weight: 700; }
+    .meta { color: var(--muted); font-size: 0.88rem; }
     p { color: var(--muted); margin: 6px 0 0; }
-    .view { margin-top: 8px; font-weight: 600; color: var(--primary-hover); }
+    .view { margin-top: 10px; font-weight: 600; color: var(--primary-light); }
 
     .lightbox {
       position: fixed;
@@ -116,22 +120,31 @@ import { PortfolioService } from '../services/portfolio.service';
       z-index: 50;
       display: grid;
       place-items: center;
-      padding: 56px 64px;
-      background: rgba(0, 0, 0, 0.92);
+      padding: 64px 72px;
+      background: var(--nav-bg-solid);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
     }
-    .lb-img { max-width: 100%; max-height: calc(100vh - 112px); object-fit: contain; }
-    .lb-title { position: absolute; top: 18px; left: 24px; color: #fff; }
+    .lb-img {
+      max-width: 100%;
+      max-height: calc(100vh - 128px);
+      object-fit: contain;
+      border-radius: 12px;
+      box-shadow: 0 0 60px var(--halo);
+    }
+    .lb-title { position: absolute; top: 20px; left: 24px; color: var(--muted); font-weight: 600; }
     .lb-close, .lb-nav {
       position: absolute;
-      border: none;
-      background: rgba(255, 255, 255, 0.1);
-      color: #fff;
+      border: 1px solid var(--border);
+      background: rgba(255, 255, 255, 0.05);
+      color: var(--text);
       cursor: pointer;
       border-radius: 50%;
+      transition: border-color 0.2s, box-shadow 0.2s;
     }
-    .lb-close { top: 12px; right: 16px; width: 40px; height: 40px; font-size: 1.1rem; }
-    .lb-nav { top: 50%; transform: translateY(-50%); width: 48px; height: 48px; font-size: 2rem; line-height: 1; }
-    .lb-nav:hover, .lb-close:hover { background: rgba(255, 255, 255, 0.25); }
+    .lb-close { top: 14px; right: 16px; width: 42px; height: 42px; font-size: 1rem; }
+    .lb-nav { top: 50%; transform: translateY(-50%); width: 50px; height: 50px; font-size: 1.8rem; line-height: 1; }
+    .lb-nav:hover, .lb-close:hover { border-color: var(--border-strong); box-shadow: var(--hover-glow); }
     .prev { left: 8px; }
     .next { right: 8px; }
     @media (max-width: 720px) {

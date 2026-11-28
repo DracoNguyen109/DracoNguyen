@@ -9,9 +9,9 @@ import { PortfolioService } from '../services/portfolio.service';
         <span>{{ text() }}</span>
         <nav>
           @for (s of d().footer.socials; track $index) {
-            <a [href]="s.url" target="_blank" rel="noopener" [title]="s.label">
+            <a class="social" [href]="s.url" target="_blank" rel="noopener" [title]="s.label">
               @if (s.icon) {
-                <img [src]="s.icon" [alt]="s.label" />
+                <img [src]="s.icon" [alt]="s.label" width="20" height="20" loading="lazy" />
               } @else {
                 {{ s.label }}
               }
@@ -24,8 +24,9 @@ import { PortfolioService } from '../services/portfolio.service';
   styles: `
     footer {
       border-top: 1px solid var(--border);
-      padding: 28px 0;
+      padding: 32px 0;
       color: var(--muted);
+      font-size: 0.92rem;
     }
     .inner {
       display: flex;
@@ -34,10 +35,21 @@ import { PortfolioService } from '../services/portfolio.service';
       flex-wrap: wrap;
       gap: 16px;
     }
-    nav { display: flex; align-items: center; gap: 20px; }
-    nav a { color: var(--muted); }
-    nav a:hover { color: var(--text); }
-    nav img { width: 24px; height: 24px; display: block; }
+    nav { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .social {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 7px 14px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: rgba(255, 255, 255, 0.025);
+      color: var(--muted);
+      font-weight: 600;
+      transition: border-color 0.2s, box-shadow 0.2s, color 0.2s;
+    }
+    .social:hover { color: var(--text); border-color: var(--border-strong); box-shadow: var(--hover-glow); }
+    .social img { display: block; }
   `,
 })
 export class FooterComponent {

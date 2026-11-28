@@ -6,12 +6,14 @@ import { PortfolioService } from '../services/portfolio.service';
   template: `
     <section id="about" class="section section-alt">
       <div class="container grid">
-        @if (p().avatar) {
-          <img class="avatar" [src]="p().avatar" [alt]="p().name" />
-        } @else {
-          <div class="avatar initials">{{ initials() }}</div>
-        }
-        <div>
+        <div class="avatar-frame glass">
+          @if (p().avatar) {
+            <img class="avatar" [src]="p().avatar" [alt]="p().name" width="280" height="350" loading="lazy" decoding="async" />
+          } @else {
+            <div class="avatar initials">{{ initials() }}</div>
+          }
+        </div>
+        <div class="text glass">
           <h2 class="section-title">{{ d().about.title }}</h2>
           @for (paragraph of p().bio; track $index) {
             <p>{{ paragraph }}</p>
@@ -40,36 +42,48 @@ import { PortfolioService } from '../services/portfolio.service';
   styles: `
     .grid {
       display: grid;
-      grid-template-columns: 280px 1fr;
-      gap: 56px;
-      align-items: center;
+      grid-template-columns: 300px 1fr;
+      gap: 28px;
+      align-items: stretch;
+    }
+    .avatar-frame {
+      align-self: start;
+      padding: 10px;
+      border-color: var(--border-strong);
+      box-shadow: var(--glass-shadow), var(--glow);
     }
     .avatar {
-      width: 280px;
-      height: 350px;
-      border-radius: var(--radius);
+      display: block;
+      width: 100%;
+      height: auto;
+      aspect-ratio: 4 / 5;
+      border-radius: calc(var(--radius) - 6px);
       object-fit: cover;
     }
     .initials {
       display: grid;
       place-items: center;
-      font-size: 4rem;
-      font-weight: 700;
+      font-size: 4.5rem;
+      font-weight: 800;
       color: #fff;
-      background: linear-gradient(135deg, var(--primary), #a855f7);
+      text-shadow: var(--text-glow);
+      background: radial-gradient(circle at 50% 35%, var(--primary-soft), transparent 70%), var(--surface);
     }
+    .text { padding: 36px 40px; }
     p { color: var(--muted); }
     .info {
       list-style: none;
-      padding: 0;
+      padding: 20px 0 0;
       margin: 24px 0 0;
       display: grid;
-      gap: 8px;
+      gap: 10px;
+      border-top: 1px solid var(--border);
     }
-    @media (max-width: 720px) {
-      .grid { grid-template-columns: 1fr; justify-items: center; }
-      .avatar { width: 220px; height: 275px; }
-      .initials { font-size: 3rem; }
+    .info strong { color: var(--text); margin-right: 4px; }
+    @media (max-width: 820px) {
+      .grid { grid-template-columns: 1fr; }
+      .avatar-frame { width: min(300px, 100%); justify-self: center; }
+      .text { padding: 28px 24px; }
     }
   `,
 })

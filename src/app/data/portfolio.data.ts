@@ -85,7 +85,7 @@ export interface PortfolioData {
     subjectPrefix: string;
   };
   // ----- Giao diện chung -----
-  site: { title: string; favicon: string; logoText: string };
+  site: { title: string; favicon: string; logoText: string; updateMessage: string; updateButton: string };
   nav: {
     about: string;
     experience: string;
@@ -236,7 +236,13 @@ export const DEFAULT_DATA: PortfolioData = {
     recipientEmail: 'you@example.com',
     subjectPrefix: 'Đặt lịch chụp từ',
   },
-  site: { title: 'Nguyễn Văn A | Nhiếp ảnh gia', favicon: '', logoText: 'Nguyễn Văn A' },
+  site: {
+    title: 'Nguyễn Văn A | Nhiếp ảnh gia',
+    favicon: '',
+    logoText: 'Nguyễn Văn A',
+    updateMessage: 'Đã có bản cập nhật mới',
+    updateButton: 'Tải lại trang',
+  },
   nav: {
     about: 'Giới thiệu',
     experience: 'Kinh nghiệm',
