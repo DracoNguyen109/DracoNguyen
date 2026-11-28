@@ -5,7 +5,7 @@ import { RouterLink } from '@angular/router';
 import { PortfolioData } from '../../data/portfolio.data';
 import { PortfolioService } from '../../services/portfolio.service';
 import { AdminApiService, LibraryImage, UsageReport, VercelDeployment } from '../../services/admin-api.service';
-import { LIBRARY_TAB, ListDef, SECTIONS, STORAGE_TAB, buildMenu } from './admin-schema';
+import { FieldDef, LIBRARY_TAB, ListDef, SECTIONS, STORAGE_TAB, buildMenu } from './admin-schema';
 
 @Component({
   selector: 'app-admin',
@@ -29,6 +29,8 @@ export class AdminComponent {
     }
     return { group: '', label: '' };
   });
+  /** Accordion: mỗi lần chỉ mở 1 nhóm lớn. */
+  readonly openGroup = signal<string | null>(this.menu[0].label);
 
   readonly usage = signal<UsageReport | null>(null);
   readonly usageLoading = signal(false);
@@ -39,7 +41,8 @@ export class AdminComponent {
   readonly images = signal<LibraryImage[]>([]);
   readonly libraryLoading = signal(false);
   readonly uploading = signal(0);
-  readonly picker = signal<{ obj: any; key: string } | null>(null);
+  /** Hộp chọn ảnh: "set" = gán 1 ảnh rồi đóng; "append" = thêm/bỏ nhiều ảnh vào album. */
+  readonly picker = signal<{ obj: any; key: string; mode: 'set' | 'append' } | null>(null);
 
   password = '';
   draft: PortfolioData = structuredClone(this.portfolio.data());
@@ -117,9 +120,42 @@ export class AdminComponent {
     this.dirty = true;
   }
 
-  updateNumber(obj: any, key: string, value: unknown): void {
-    const n = Math.round(Number(value));
-    this.update(obj, key, Number.isFinite(n) ? Math.min(100, Math.max(0, n)) : 0);
+  updateNumber(obj: any, f: FieldDef, value: unknown): void {
+    let n = Math.round(Number(value));
+    if (!Number.isFinite(n)) n = 0;
+    if (f.min !== undefined) n = Math.max(f.min, n);
+    if (f.max !== undefined) n = Math.min(f.max, n);
+    this.update(obj, f.key, n);
+  }
+
+  joinLines(lines: string[]): string {
+    return (lines ?? []).join('\n');
+  }
+
+  splitLines(text: string): string[] {
+    return text
+      .split('\n')
+      .map((l) => l.trim())
+      .filter(Boolean);
+  }
+
+  // ---------- Album ảnh ----------
+  removeImageAt(obj: any, key: string, index: number): void {
+    (obj[key] as string[]).splice(index, 1);
+    this.dirty = true;
+  }
+
+  moveImage(obj: any, key: string, index: number, delta: number): void {
+    const list = obj[key] as string[];
+    const target = index + delta;
+    if (target < 0 || target >= list.length) return;
+    [list[index], list[target]] = [list[target], list[index]];
+    this.dirty = true;
+  }
+
+  // ---------- Menu accordion ----------
+  toggleGroup(label: string): void {
+    this.openGroup.set(this.openGroup() === label ? null : label);
   }
 
   joinTags(tags: string[]): string {
@@ -248,16 +284,30 @@ export class AdminComponent {
 
   // ---------- Thư viện ảnh ----------
 
-  openPicker(obj: any, key: string): void {
-    this.picker.set({ obj, key });
+  openPicker(obj: any, key: string, mode: 'set' | 'append' = 'set'): void {
+    this.picker.set({ obj, key, mode });
     this.loadLibrary();
   }
 
   choose(url: string): void {
     const p = this.picker();
     if (!p) return;
+    if (p.mode === 'append') {
+      const list = p.obj[p.key] as string[];
+      const i = list.indexOf(url);
+      if (i >= 0) list.splice(i, 1);
+      else list.push(url);
+      this.dirty = true;
+      return;
+    }
     this.update(p.obj, p.key, url);
     this.picker.set(null);
+  }
+
+  isPicked(url: string): boolean {
+    const p = this.picker();
+    if (!p) return false;
+    return p.mode === 'append' ? (p.obj[p.key] as string[]).includes(url) : p.obj[p.key] === url;
   }
 
   async loadLibrary(force = false): Promise<void> {
@@ -304,6 +354,17 @@ export class AdminComponent {
     const [image] = await this.uploadFiles(input.files);
     input.value = '';
     if (image) this.update(obj, key, image.url);
+  }
+
+  /** Tải nhiều ảnh mới vào thư viện rồi thêm hết vào album. */
+  async uploadIntoAlbum(obj: any, key: string, event: Event): Promise<void> {
+    const input = event.target as HTMLInputElement;
+    const images = await this.uploadFiles(input.files);
+    input.value = '';
+    if (images.length) {
+      (obj[key] as string[]).push(...images.map((i) => i.url));
+      this.dirty = true;
+    }
   }
 
   isUsed(url: string): boolean {

@@ -93,8 +93,9 @@ export class NavbarComponent {
     const nav = this.d().nav;
     return [
       { id: 'about', label: nav.about },
-      { id: 'skills', label: nav.skills },
+      { id: 'experience', label: nav.experience },
       { id: 'projects', label: nav.projects },
+      { id: 'pricing', label: nav.pricing },
       { id: 'contact', label: nav.contact },
     ];
   });

@@ -1,13 +1,26 @@
 // Mô tả các ô nhập ở trang /admin. Mỗi trường hiển thị trên portfolio phải có mặt ở đây.
-import { PortfolioData, newProject, newSkill, newSocial } from '../../data/portfolio.data';
+import { PortfolioData, newHighlight, newPlan, newProject, newSocial } from '../../data/portfolio.data';
 
-export type FieldType = 'text' | 'textarea' | 'image' | 'number' | 'tags' | 'paragraphs' | 'email' | 'url';
+export type FieldType =
+  | 'text'
+  | 'textarea'
+  | 'image' // 1 ảnh
+  | 'images' // album nhiều ảnh
+  | 'number'
+  | 'checkbox'
+  | 'tags' // cách nhau bằng dấu phẩy
+  | 'lines' // mỗi dòng 1 mục
+  | 'paragraphs' // cách nhau bằng dòng trống
+  | 'email'
+  | 'url';
 
 export interface FieldDef {
   key: string;
   label: string;
   type: FieldType;
   hint?: string;
+  min?: number;
+  max?: number;
 }
 
 export interface ListDef {
@@ -40,7 +53,8 @@ export function buildMenu(): MenuGroup[] {
   const label = (id: string) => SECTIONS.find((s) => s.id === id)!.label;
   const items = (...ids: string[]) => ids.map((id) => ({ id, label: label(id) }));
   return [
-    { label: 'Nội dung trang chủ', items: items('hero', 'about', 'skills', 'projects', 'contact') },
+    { label: 'Nội dung toàn trang', items: items('profile', 'projects', 'experience', 'pricing') },
+    { label: 'Các phần trên trang', items: items('hero', 'about', 'contact') },
     { label: 'Giao diện chung', items: items('site', 'nav', 'footer') },
     { label: 'Hình ảnh', items: [{ id: LIBRARY_TAB, label: 'Thư viện ảnh' }] },
     { label: 'Hệ thống', items: [{ id: STORAGE_TAB, label: 'Lưu trữ & dung lượng' }] },
@@ -48,77 +62,28 @@ export function buildMenu(): MenuGroup[] {
 }
 
 export const SECTIONS: SectionDef[] = [
+  // ---------------- Nội dung toàn trang ----------------
   {
-    id: 'site',
-    label: 'Chung',
+    id: 'profile',
+    label: 'Thông tin cá nhân',
     fields: [
-      { key: 'title', label: 'Tiêu đề tab trình duyệt', type: 'text' },
-      { key: 'favicon', label: 'Favicon (icon trên tab)', type: 'image', hint: 'Nên dùng ảnh vuông, PNG/SVG/ICO.' },
-      { key: 'logoText', label: 'Chữ logo (góc trái menu)', type: 'text' },
-    ],
-  },
-  {
-    id: 'nav',
-    label: 'Menu',
-    fields: [
-      { key: 'about', label: 'Mục "Giới thiệu"', type: 'text' },
-      { key: 'skills', label: 'Mục "Kỹ năng"', type: 'text' },
-      { key: 'projects', label: 'Mục "Dự án"', type: 'text' },
-      { key: 'contact', label: 'Mục "Liên hệ"', type: 'text' },
-      { key: 'menuIcon', label: 'Icon nút menu (trên điện thoại)', type: 'image', hint: 'Để trống sẽ dùng ký hiệu ☰.' },
-    ],
-  },
-  {
-    id: 'hero',
-    label: 'Phần mở đầu',
-    fields: [
-      { key: 'greeting', label: 'Lời chào', type: 'text' },
-      { key: 'name', label: 'Tên', type: 'text' },
-      { key: 'role', label: 'Vị trí / nghề nghiệp', type: 'text' },
-      { key: 'tagline', label: 'Câu giới thiệu ngắn', type: 'textarea' },
-      { key: 'primaryButton', label: 'Chữ nút chính', type: 'text' },
-      { key: 'secondaryButton', label: 'Chữ nút phụ', type: 'text' },
-      { key: 'backgroundImage', label: 'Ảnh nền', type: 'image' },
-    ],
-  },
-  {
-    id: 'about',
-    label: 'Giới thiệu',
-    fields: [
-      { key: 'title', label: 'Tiêu đề mục', type: 'text' },
-      { key: 'avatar', label: 'Ảnh đại diện', type: 'image', hint: 'Để trống sẽ hiện chữ cái đầu của tên.' },
-      { key: 'paragraphs', label: 'Nội dung', type: 'paragraphs', hint: 'Cách nhau 1 dòng trống để tách đoạn.' },
-      { key: 'locationLabel', label: 'Nhãn địa điểm', type: 'text' },
-      { key: 'location', label: 'Địa điểm', type: 'text' },
-      { key: 'emailLabel', label: 'Nhãn email', type: 'text' },
-      { key: 'email', label: 'Email hiển thị', type: 'email' },
-    ],
-  },
-  {
-    id: 'skills',
-    label: 'Kỹ năng',
-    fields: [{ key: 'title', label: 'Tiêu đề mục', type: 'text' }],
-    lists: [
-      {
-        key: 'items',
-        label: 'Danh sách kỹ năng',
-        itemName: 'kỹ năng',
-        titleKey: 'name',
-        fields: [
-          { key: 'name', label: 'Tên kỹ năng', type: 'text' },
-          { key: 'level', label: 'Mức độ (0 - 100)', type: 'number' },
-        ],
-        create: newSkill,
-      },
+      { key: 'name', label: 'Họ tên', type: 'text', hint: 'Hiện ở phần mở đầu và các chỗ khác trên trang.' },
+      { key: 'role', label: 'Nghề nghiệp / chức danh', type: 'text' },
+      { key: 'avatar', label: 'Ảnh đại diện', type: 'image', hint: 'Nên dùng ảnh dọc. Để trống sẽ hiện chữ cái đầu của tên.' },
+      { key: 'bio', label: 'Giới thiệu bản thân', type: 'paragraphs', hint: 'Cách nhau 1 dòng trống để tách đoạn.' },
+      { key: 'location', label: 'Địa điểm', type: 'text', hint: 'Để trống sẽ ẩn.' },
+      { key: 'email', label: 'Email', type: 'email', hint: 'Để trống sẽ ẩn.' },
+      { key: 'phone', label: 'Số điện thoại', type: 'text', hint: 'Để trống sẽ ẩn.' },
     ],
   },
   {
     id: 'projects',
-    label: 'Dự án',
+    label: 'Dự án đã làm',
     fields: [
       { key: 'title', label: 'Tiêu đề mục', type: 'text' },
-      { key: 'demoLabel', label: 'Chữ link demo', type: 'text' },
-      { key: 'repoLabel', label: 'Chữ link mã nguồn', type: 'text' },
+      { key: 'intro', label: 'Lời giới thiệu', type: 'textarea' },
+      { key: 'viewLabel', label: 'Chữ "Xem album"', type: 'text' },
+      { key: 'photosLabel', label: 'Chữ đơn vị ảnh (vd: "ảnh")', type: 'text' },
     ],
     lists: [
       {
@@ -128,14 +93,89 @@ export const SECTIONS: SectionDef[] = [
         titleKey: 'title',
         fields: [
           { key: 'title', label: 'Tên dự án', type: 'text' },
-          { key: 'image', label: 'Ảnh dự án', type: 'image' },
+          { key: 'category', label: 'Thể loại (vd: Ảnh cưới, Kỷ yếu...)', type: 'text' },
+          { key: 'date', label: 'Thời gian', type: 'text' },
+          { key: 'location', label: 'Địa điểm chụp', type: 'text' },
           { key: 'description', label: 'Mô tả', type: 'textarea' },
-          { key: 'tags', label: 'Tag', type: 'tags', hint: 'Cách nhau bằng dấu phẩy.' },
-          { key: 'demoUrl', label: 'Link demo', type: 'url', hint: 'Để trống sẽ ẩn link.' },
-          { key: 'repoUrl', label: 'Link mã nguồn', type: 'url', hint: 'Để trống sẽ ẩn link.' },
+          { key: 'cover', label: 'Ảnh bìa', type: 'image', hint: 'Để trống sẽ dùng ảnh đầu tiên trong album.' },
+          { key: 'images', label: 'Album ảnh', type: 'images', hint: 'Khách bấm vào dự án sẽ xem các ảnh này ở chế độ phóng to.' },
         ],
         create: newProject,
       },
+    ],
+  },
+  {
+    id: 'experience',
+    label: 'Kinh nghiệm',
+    fields: [
+      { key: 'title', label: 'Tiêu đề mục', type: 'text' },
+      { key: 'intro', label: 'Lời giới thiệu', type: 'textarea' },
+      { key: 'years', label: 'Số năm kinh nghiệm', type: 'number', min: 0, max: 100 },
+      { key: 'yearsLabel', label: 'Chữ đi kèm số năm', type: 'text' },
+    ],
+    lists: [
+      {
+        key: 'highlights',
+        label: 'Thành tích nổi bật',
+        itemName: 'thành tích',
+        titleKey: 'label',
+        fields: [
+          { key: 'value', label: 'Con số (vd: 300+)', type: 'text' },
+          { key: 'label', label: 'Mô tả (vd: Buổi chụp)', type: 'text' },
+        ],
+        create: newHighlight,
+      },
+    ],
+  },
+  {
+    id: 'pricing',
+    label: 'Bảng giá',
+    fields: [
+      { key: 'title', label: 'Tiêu đề mục', type: 'text' },
+      { key: 'intro', label: 'Lời giới thiệu', type: 'textarea' },
+      { key: 'note', label: 'Ghi chú cuối bảng giá', type: 'textarea' },
+    ],
+    lists: [
+      {
+        key: 'items',
+        label: 'Các gói chụp',
+        itemName: 'gói chụp',
+        titleKey: 'name',
+        fields: [
+          { key: 'name', label: 'Tên gói', type: 'text' },
+          { key: 'price', label: 'Giá', type: 'text', hint: 'Ghi tự do, vd: 1.500.000đ hoặc "Liên hệ".' },
+          { key: 'unit', label: 'Đơn vị (vd: /buổi)', type: 'text' },
+          { key: 'description', label: 'Mô tả ngắn', type: 'textarea' },
+          { key: 'features', label: 'Quyền lợi', type: 'lines', hint: 'Mỗi dòng 1 quyền lợi.' },
+          { key: 'highlighted', label: 'Làm nổi bật gói này', type: 'checkbox' },
+          { key: 'badge', label: 'Nhãn (vd: Phổ biến)', type: 'text', hint: 'Để trống sẽ ẩn.' },
+          { key: 'buttonLabel', label: 'Chữ trên nút', type: 'text' },
+        ],
+        create: newPlan,
+      },
+    ],
+  },
+
+  // ---------------- Các phần trên trang ----------------
+  {
+    id: 'hero',
+    label: 'Phần mở đầu',
+    fields: [
+      { key: 'greeting', label: 'Lời chào', type: 'text' },
+      { key: 'tagline', label: 'Câu giới thiệu ngắn', type: 'textarea' },
+      { key: 'primaryButton', label: 'Chữ nút chính (tới Dự án)', type: 'text' },
+      { key: 'secondaryButton', label: 'Chữ nút phụ (tới Bảng giá)', type: 'text' },
+      { key: 'backgroundImage', label: 'Ảnh nền', type: 'image', hint: 'Nên dùng ảnh ngang, đẹp nhất của bạn.' },
+    ],
+  },
+  {
+    id: 'about',
+    label: 'Giới thiệu',
+    fields: [
+      { key: 'title', label: 'Tiêu đề mục', type: 'text', hint: 'Nội dung giới thiệu sửa ở "Thông tin cá nhân".' },
+      { key: 'locationLabel', label: 'Nhãn địa điểm', type: 'text' },
+      { key: 'emailLabel', label: 'Nhãn email', type: 'text' },
+      { key: 'phoneLabel', label: 'Nhãn điện thoại', type: 'text' },
     ],
   },
   {
@@ -150,6 +190,29 @@ export const SECTIONS: SectionDef[] = [
       { key: 'submitLabel', label: 'Chữ nút gửi', type: 'text' },
       { key: 'recipientEmail', label: 'Email nhận lời nhắn', type: 'email' },
       { key: 'subjectPrefix', label: 'Tiêu đề email (đứng trước tên người gửi)', type: 'text' },
+    ],
+  },
+
+  // ---------------- Giao diện chung ----------------
+  {
+    id: 'site',
+    label: 'Chung',
+    fields: [
+      { key: 'title', label: 'Tiêu đề tab trình duyệt', type: 'text' },
+      { key: 'favicon', label: 'Favicon (icon trên tab)', type: 'image', hint: 'Nên dùng ảnh vuông.' },
+      { key: 'logoText', label: 'Chữ logo (góc trái menu)', type: 'text' },
+    ],
+  },
+  {
+    id: 'nav',
+    label: 'Menu',
+    fields: [
+      { key: 'about', label: 'Mục "Giới thiệu"', type: 'text' },
+      { key: 'experience', label: 'Mục "Kinh nghiệm"', type: 'text' },
+      { key: 'projects', label: 'Mục "Dự án"', type: 'text' },
+      { key: 'pricing', label: 'Mục "Bảng giá"', type: 'text' },
+      { key: 'contact', label: 'Mục "Liên hệ"', type: 'text' },
+      { key: 'menuIcon', label: 'Icon nút menu (trên điện thoại)', type: 'image', hint: 'Để trống sẽ dùng ký hiệu ☰.' },
     ],
   },
   {

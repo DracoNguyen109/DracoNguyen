@@ -7,12 +7,12 @@ import { PortfolioService } from '../services/portfolio.service';
     <section id="home" class="hero" [style.background-image]="background()">
       <div class="container">
         <p class="hello">{{ d().hero.greeting }}</p>
-        <h1>{{ d().hero.name }}</h1>
-        <h2>{{ d().hero.role }}</h2>
+        <h1>{{ d().profile.name }}</h1>
+        <h2>{{ d().profile.role }}</h2>
         <p class="tagline">{{ d().hero.tagline }}</p>
         <div class="actions">
           <a href="#projects" class="btn btn-primary">{{ d().hero.primaryButton }}</a>
-          <a href="#contact" class="btn btn-outline">{{ d().hero.secondaryButton }}</a>
+          <a href="#pricing" class="btn btn-outline">{{ d().hero.secondaryButton }}</a>
         </div>
       </div>
     </section>

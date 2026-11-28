@@ -6,22 +6,32 @@ import { PortfolioService } from '../services/portfolio.service';
   template: `
     <section id="about" class="section section-alt">
       <div class="container grid">
-        @if (d().about.avatar) {
-          <img class="avatar" [src]="d().about.avatar" [alt]="d().hero.name" />
+        @if (p().avatar) {
+          <img class="avatar" [src]="p().avatar" [alt]="p().name" />
         } @else {
           <div class="avatar initials">{{ initials() }}</div>
         }
         <div>
           <h2 class="section-title">{{ d().about.title }}</h2>
-          @for (paragraph of d().about.paragraphs; track $index) {
+          @for (paragraph of p().bio; track $index) {
             <p>{{ paragraph }}</p>
           }
           <ul class="info">
-            <li><strong>{{ d().about.locationLabel }}</strong> {{ d().about.location }}</li>
-            <li>
-              <strong>{{ d().about.emailLabel }}</strong>
-              <a [href]="'mailto:' + d().about.email">{{ d().about.email }}</a>
-            </li>
+            @if (p().location) {
+              <li><strong>{{ d().about.locationLabel }}</strong> {{ p().location }}</li>
+            }
+            @if (p().email) {
+              <li>
+                <strong>{{ d().about.emailLabel }}</strong>
+                <a [href]="'mailto:' + p().email">{{ p().email }}</a>
+              </li>
+            }
+            @if (p().phone) {
+              <li>
+                <strong>{{ d().about.phoneLabel }}</strong>
+                <a [href]="tel()">{{ p().phone }}</a>
+              </li>
+            }
           </ul>
         </div>
       </div>
@@ -30,14 +40,14 @@ import { PortfolioService } from '../services/portfolio.service';
   styles: `
     .grid {
       display: grid;
-      grid-template-columns: 240px 1fr;
+      grid-template-columns: 280px 1fr;
       gap: 56px;
       align-items: center;
     }
     .avatar {
-      width: 240px;
-      height: 240px;
-      border-radius: 50%;
+      width: 280px;
+      height: 350px;
+      border-radius: var(--radius);
       object-fit: cover;
     }
     .initials {
@@ -58,16 +68,18 @@ import { PortfolioService } from '../services/portfolio.service';
     }
     @media (max-width: 720px) {
       .grid { grid-template-columns: 1fr; justify-items: center; }
-      .avatar { width: 180px; height: 180px; }
+      .avatar { width: 220px; height: 275px; }
       .initials { font-size: 3rem; }
     }
   `,
 })
 export class AboutComponent {
   readonly d = inject(PortfolioService).data;
+  readonly p = computed(() => this.d().profile);
+  readonly tel = computed(() => 'tel:' + this.p().phone.replace(/[^\d+]/g, ''));
   readonly initials = computed(() =>
-    this.d()
-      .hero.name.split(' ')
+    this.p()
+      .name.split(' ')
       .filter(Boolean)
       .map((w) => w[0])
       .slice(-2)

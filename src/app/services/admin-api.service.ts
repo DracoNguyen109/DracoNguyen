@@ -52,29 +52,35 @@ export interface UsageReport {
   };
 }
 
-const STORAGE_KEY = 'portfolio-admin-pw';
+const LEGACY_STORAGE_KEY = 'portfolio-admin-pw';
 const MAX_UPLOAD_BYTES = 3 * 1024 * 1024;
 const KEEP_WEBP_UNDER_BYTES = 500 * 1024;
 const MAX_DIMENSION = 1920;
 const SVG_SIZE = 512;
 const WEBP_QUALITY = 0.85;
 
-/** Gọi các API admin trên Vercel (/api/...). Mật khẩu chỉ được server kiểm tra. */
+/**
+ * Gọi các API admin trên Vercel (/api/...). Mật khẩu chỉ được server kiểm tra.
+ * Đăng nhập CHỈ giữ trong bộ nhớ của tab: đóng tab, đóng trình duyệt hay tải lại trang là tự đăng xuất.
+ */
 @Injectable({ providedIn: 'root' })
 export class AdminApiService {
-  private password = sessionStorage.getItem(STORAGE_KEY) ?? '';
-  readonly loggedIn = signal(!!this.password);
+  private password = '';
+  readonly loggedIn = signal(false);
+
+  constructor() {
+    // Xoá mật khẩu do phiên bản cũ từng lưu trong sessionStorage.
+    sessionStorage.removeItem(LEGACY_STORAGE_KEY);
+  }
 
   async login(password: string): Promise<void> {
     await this.request('/api/login', 'POST', undefined, password);
     this.password = password;
-    sessionStorage.setItem(STORAGE_KEY, password);
     this.loggedIn.set(true);
   }
 
   logout(): void {
     this.password = '';
-    sessionStorage.removeItem(STORAGE_KEY);
     this.loggedIn.set(false);
   }
 

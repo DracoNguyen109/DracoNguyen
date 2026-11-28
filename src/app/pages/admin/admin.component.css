@@ -75,7 +75,8 @@ button:disabled {
 
 .sidebar nav {
   display: grid;
-  gap: 18px;
+  align-content: start;
+  gap: 6px;
   overflow-y: auto;
 }
 
@@ -84,14 +85,34 @@ button:disabled {
   gap: 2px;
 }
 
-.menu-group-label {
-  padding: 0 12px 4px;
-  font-size: 0.72rem;
+.sidebar nav .menu-group-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
   font-weight: 700;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+  color: var(--text);
+}
+
+.chevron {
+  font-size: 0.8rem;
   color: var(--muted);
-  opacity: 0.7;
+  transition: transform 0.2s;
+}
+
+.menu-group.open .chevron {
+  transform: rotate(90deg);
+}
+
+.menu-items {
+  display: grid;
+  gap: 2px;
+  margin-left: 12px;
+  padding-left: 8px;
+  border-left: 1px solid var(--border);
+}
+
+.sidebar nav .menu-item {
+  font-size: 0.92rem;
 }
 
 .breadcrumb {
@@ -286,6 +307,68 @@ button.danger {
   display: flex;
   gap: 8px;
   flex-wrap: wrap;
+}
+
+/* ---------- Ô tích + album ---------- */
+.check {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+}
+
+.check input {
+  width: 18px;
+  height: 18px;
+}
+
+.album {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(110px, 1fr));
+  gap: 10px;
+  margin-bottom: 8px;
+}
+
+.album-item {
+  position: relative;
+  aspect-ratio: 1;
+  border-radius: 8px;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  background: var(--bg);
+}
+
+.album-item img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.album-actions {
+  position: absolute;
+  inset: auto 0 0 0;
+  display: flex;
+  justify-content: center;
+  gap: 4px;
+  padding: 4px;
+  background: rgba(0, 0, 0, 0.6);
+}
+
+.album-actions button {
+  padding: 2px 8px;
+  border: none;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.15);
+  color: #fff;
+}
+
+.image-actions .muted {
+  align-self: center;
+}
+
+figure.picked {
+  border-color: var(--primary);
+  box-shadow: 0 0 0 2px var(--primary);
 }
 
 /* ---------- Thư viện ảnh ---------- */
@@ -539,11 +622,6 @@ figcaption {
   .sidebar {
     position: static;
     height: auto;
-  }
-
-  .sidebar nav {
-    display: flex;
-    flex-wrap: wrap;
   }
 
   .sidebar-foot {

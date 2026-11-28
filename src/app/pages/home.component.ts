@@ -3,8 +3,9 @@ import { PortfolioService } from '../services/portfolio.service';
 import { NavbarComponent } from '../components/navbar.component';
 import { HeroComponent } from '../components/hero.component';
 import { AboutComponent } from '../components/about.component';
-import { SkillsComponent } from '../components/skills.component';
+import { ExperienceComponent } from '../components/experience.component';
 import { ProjectsComponent } from '../components/projects.component';
+import { PricingComponent } from '../components/pricing.component';
 import { ContactComponent } from '../components/contact.component';
 import { FooterComponent } from '../components/footer.component';
 
@@ -14,8 +15,9 @@ import { FooterComponent } from '../components/footer.component';
     NavbarComponent,
     HeroComponent,
     AboutComponent,
-    SkillsComponent,
+    ExperienceComponent,
     ProjectsComponent,
+    PricingComponent,
     ContactComponent,
     FooterComponent,
   ],
@@ -25,8 +27,9 @@ import { FooterComponent } from '../components/footer.component';
       <main>
         <app-hero />
         <app-about />
-        <app-skills />
+        <app-experience />
         <app-projects />
+        <app-pricing />
         <app-contact />
       </main>
       <app-footer />
