@@ -137,6 +137,10 @@
     </div>
   }
 
+  @if (editing(); as job) {
+    <app-image-editor [source]="job.source" [position]="job.position" [multiple]="job.multiple" (done)="onEditorDone($event)" />
+  }
+
   @if (dialog(); as dlg) {
     <div class="modal-backdrop dialog-backdrop" (click)="closeDialog('cancel')">
       <div class="dialog" role="alertdialog" aria-modal="true" [attr.aria-label]="dlg.title" (click)="$event.stopPropagation()">
@@ -199,6 +203,7 @@
               <div class="album-actions">
                 <button type="button" (click)="moveImage(obj, f.key, i, -1)" [disabled]="first" title="Sang trái">←</button>
                 <button type="button" (click)="moveImage(obj, f.key, i, 1)" [disabled]="last" title="Sang phải">→</button>
+                <button type="button" (click)="editAlbumImage(obj, f.key, i)" title="Cắt / chỉnh ảnh (lưu thành ảnh mới)">Cắt</button>
                 <button type="button" class="danger" (click)="removeImageAt(obj, f.key, i)" title="Bỏ khỏi album">✕</button>
               </div>
             </div>
@@ -231,6 +236,7 @@
               <input type="file" accept="image/*" hidden (change)="uploadInto(obj, f.key, $event)" />
             </label>
             @if (obj[f.key]) {
+              <button type="button" class="btn btn-outline small" (click)="editInto(obj, f.key)">Cắt / chỉnh</button>
               <button type="button" class="btn small danger" (click)="update(obj, f.key, '')">Bỏ ảnh</button>
             }
           </div>
@@ -498,7 +504,7 @@
 
 <!-- Thư viện ảnh (tab riêng + hộp chọn ảnh) -->
 <ng-template #library let-pick="pick">
-  <p class="muted note">Mọi ảnh tải lên đều được tự chuyển sang định dạng WebP và lưu vào thư viện.</p>
+  <p class="muted note">Trước khi tải lên, bạn có thể cắt, xoay, lật, căn thẳng và chỉnh màu ảnh. Mọi ảnh đều được tự chuyển sang WebP và lưu vào thư viện.</p>
   <div class="library-toolbar">
     <label class="btn btn-primary">
       + Tải ảnh lên thư viện
@@ -533,6 +539,7 @@
           </span>
           @if (!pick) {
             <span class="fig-actions">
+              <button type="button" (click)="editExisting(img.url)">Cắt / chỉnh</button>
               <button type="button" (click)="copyUrl(img.url)">Copy link</button>
               <button type="button" class="danger" (click)="deleteImage(img)">Xoá</button>
             </span>

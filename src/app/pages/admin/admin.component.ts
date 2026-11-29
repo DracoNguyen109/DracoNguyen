@@ -8,6 +8,7 @@ import { UpdateService } from '../../services/update.service';
 import { AdminApiService, LibraryImage, UsageReport, VercelDeployment } from '../../services/admin-api.service';
 import { CHATS_TAB, FieldDef, LIBRARY_TAB, ListDef, SECTIONS, STORAGE_TAB, buildMenu } from './admin-schema';
 import { ChatInboxComponent } from './chat-inbox.component';
+import { EditorResult, ImageEditorComponent } from './image-editor.component';
 import { buildBreakdown, collectImageRefs } from './storage-usage';
 
 export interface ConfirmDialog {
@@ -40,7 +41,7 @@ const TABLE_LABELS: Record<string, string> = {
 
 @Component({
   selector: 'app-admin',
-  imports: [FormsModule, RouterLink, NgTemplateOutlet, ChatInboxComponent],
+  imports: [FormsModule, RouterLink, NgTemplateOutlet, ChatInboxComponent, ImageEditorComponent],
   templateUrl: './admin.component.html',
   styleUrl: './admin.component.css',
 })
@@ -78,6 +79,8 @@ export class AdminComponent {
   readonly images = signal<LibraryImage[]>([]);
   readonly libraryLoading = signal(false);
   readonly uploading = signal(0);
+  /** Ảnh đang mở trong hộp "Cắt & chỉnh ảnh" (trước khi tải lên). */
+  readonly editing = signal<EditorJob | null>(null);
   /** Hộp chọn ảnh: "set" = gán 1 ảnh rồi đóng; "append" = thêm/bỏ nhiều ảnh vào album. */
   readonly picker = signal<{ obj: any; key: string; mode: 'set' | 'append' } | null>(null);
 
@@ -569,23 +572,83 @@ export class AdminComponent {
     }
   }
 
-  /** Tải ảnh lên thư viện. Trả về các ảnh đã tải thành công. */
+  /**
+   * Tải ảnh lên thư viện. Mỗi ảnh được mở trong hộp "Cắt & chỉnh ảnh" trước khi tải
+   * (cắt, xoay, lật, căn thẳng, chỉnh màu — hoặc dùng ảnh gốc). Ảnh trước được tải lên
+   * trong lúc bạn chỉnh ảnh sau. Trả về các ảnh đã tải thành công, đúng thứ tự đã chọn.
+   */
   async uploadFiles(files: FileList | null): Promise<LibraryImage[]> {
-    const done: LibraryImage[] = [];
-    for (const file of Array.from(files ?? [])) {
-      this.uploading.update((n) => n + 1);
-      try {
-        const image = await this.api.uploadImage(file);
-        done.push(image);
-        this.images.update((list) => [image, ...list]);
-      } catch (e) {
-        this.showToast(errorText(e), true);
-      } finally {
-        this.uploading.update((n) => n - 1);
+    const list = Array.from(files ?? []);
+    const jobs: Promise<LibraryImage | null>[] = [];
+    let editAll = true;
+    for (let i = 0; i < list.length; i++) {
+      let file = list[i];
+      if (editAll && isEditable(file)) {
+        const result = await this.editImage(file, list.length > 1 ? `Ảnh ${i + 1}/${list.length}` : '', list.length > 1);
+        if (result === 'cancel') break;
+        if (result === 'skip') continue;
+        if (result === 'originalAll') editAll = false;
+        else if (result !== 'original') file = result.file;
       }
+      jobs.push(this.uploadOne(file));
     }
+    const done = (await Promise.all(jobs)).filter((x): x is LibraryImage => x !== null);
     if (done.length) this.showToast(`Đã thêm ${done.length} ảnh vào thư viện.`);
     return done;
+  }
+
+  private async uploadOne(file: File): Promise<LibraryImage | null> {
+    this.uploading.update((n) => n + 1);
+    try {
+      const image = await this.api.uploadImage(file);
+      this.images.update((list) => [image, ...list]);
+      return image;
+    } catch (e) {
+      this.showToast(errorText(e), true);
+      return null;
+    } finally {
+      this.uploading.update((n) => n - 1);
+    }
+  }
+
+  private editImage(source: File | string, position = '', multiple = false): Promise<EditorResult> {
+    return new Promise((resolve) => this.editing.set({ source, position, multiple, resolve }));
+  }
+
+  onEditorDone(result: EditorResult): void {
+    const job = this.editing();
+    this.editing.set(null);
+    job?.resolve(result);
+  }
+
+  /**
+   * Cắt / chỉnh lại ảnh đã có: bản đã chỉnh được lưu thành ẢNH MỚI trong thư viện
+   * (ảnh gốc giữ nguyên). Trả về ảnh mới, hoặc null nếu huỷ.
+   */
+  async editExisting(url: string): Promise<LibraryImage | null> {
+    const result = await this.editImage(url);
+    if (typeof result !== 'object') return null;
+    const image = await this.uploadOne(result.file);
+    if (image) this.showToast('Đã lưu bản đã chỉnh thành ảnh mới trong thư viện (ảnh gốc vẫn giữ nguyên).');
+    return image;
+  }
+
+  /** Cắt / chỉnh ảnh đang gắn ở 1 ô ảnh → gắn luôn bản mới vào ô đó. */
+  async editInto(obj: any, key: string): Promise<void> {
+    const url = obj[key];
+    if (!url) return;
+    const image = await this.editExisting(url);
+    if (image) this.update(obj, key, image.url);
+  }
+
+  /** Cắt / chỉnh 1 ảnh trong album → thay đúng vị trí đó bằng bản mới. */
+  async editAlbumImage(obj: any, key: string, index: number): Promise<void> {
+    const list = obj[key] as string[];
+    const image = await this.editExisting(list[index]);
+    if (image) {
+      list[index] = image.url;
+      this.markDirty();
+    }
   }
 
   async uploadToLibrary(event: Event): Promise<void> {
@@ -658,6 +721,18 @@ export class AdminComponent {
     this.toast.set({ text, error });
     this.toastTimer = setTimeout(() => this.toast.set(null), error ? 7000 : 3500);
   }
+}
+
+interface EditorJob {
+  source: File | string;
+  position: string;
+  multiple: boolean;
+  resolve: (result: EditorResult) => void;
+}
+
+/** SVG (icon) và GIF (ảnh động) tải thẳng, không qua hộp cắt ảnh. */
+function isEditable(file: File): boolean {
+  return file.type.startsWith('image/') && file.type !== 'image/svg+xml' && file.type !== 'image/gif';
 }
 
 function errorText(e: unknown): string {
