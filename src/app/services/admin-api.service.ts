@@ -27,6 +27,24 @@ export interface VercelDeployment {
   protected: boolean;
 }
 
+export interface ChatConversation {
+  id: string;
+  created_at: string;
+  updated_at: string;
+  last_message: string;
+  last_role: 'user' | 'model' | 'owner';
+  message_count: number;
+  unread_admin: number;
+  bot_paused: boolean;
+}
+
+export interface ChatMessageRow {
+  id: number;
+  role: 'user' | 'model' | 'owner';
+  text: string;
+  created_at: string;
+}
+
 export interface KeepaliveInfo {
   cronConfigured: boolean;
   schedule: string;
@@ -76,7 +94,8 @@ const WEBP_QUALITY = 0.85;
  */
 @Injectable({ providedIn: 'root' })
 export class AdminApiService {
-  private password = '';
+  /** Token phiên do server ký (mật khẩu chỉ gửi 1 lần lúc đăng nhập). Chỉ giữ trong bộ nhớ của tab. */
+  private token = '';
   private readonly portfolio = inject(PortfolioService);
   readonly loggedIn = signal(false);
 
@@ -85,18 +104,20 @@ export class AdminApiService {
     sessionStorage.removeItem(LEGACY_STORAGE_KEY);
   }
 
-  async login(password: string): Promise<void> {
-    await this.request('/api/login', 'POST', undefined, password);
+  /** Đăng nhập. Trả về weakPassword = true nếu mật khẩu admin quá ngắn (nên đổi). */
+  async login(password: string): Promise<{ weakPassword: boolean }> {
+    const res = await this.request<{ token: string; weakPassword?: boolean }>('/api/login', 'POST', undefined, { 'x-admin-password': password });
     // Khách chỉ nhận bản đã bỏ các mục riêng tư (2 file của chatbot) → admin tải lại bản đầy đủ
     // trước khi được sửa, để lúc lưu không ghi đè mất 2 file đó.
-    const full = await this.request<{ data: unknown }>('/api/portfolio', 'GET', undefined, password);
+    const full = await this.request<{ data: unknown }>('/api/portfolio?full=1', 'GET', undefined, { 'x-admin-token': res.token });
     if (full.data) this.portfolio.set(mergeWithDefaults(full.data));
-    this.password = password;
+    this.token = res.token;
     this.loggedIn.set(true);
+    return { weakPassword: Boolean(res.weakPassword) };
   }
 
   logout(): void {
-    this.password = '';
+    this.token = '';
     this.loggedIn.set(false);
   }
 
@@ -129,16 +150,44 @@ export class AdminApiService {
     return this.request('/api/keepalive', 'POST');
   }
 
+  // ---------- Lịch sử trò chuyện chatbot ----------
+  /** Tổng số tin khách gửi mà admin chưa đọc (hiện trên menu). */
+  readonly chatUnread = signal(0);
+
+  async listChats(): Promise<ChatConversation[]> {
+    const res = await this.request<{ conversations: ChatConversation[]; unread: number }>('/api/chats', 'GET');
+    this.chatUnread.set(res.unread);
+    return res.conversations;
+  }
+
+  getChat(id: string): Promise<{ messages: ChatMessageRow[]; botPaused: boolean }> {
+    return this.request(`/api/chats?id=${encodeURIComponent(id)}`, 'GET');
+  }
+
+  replyChat(id: string, text: string): Promise<{ message: ChatMessageRow; botPaused: boolean }> {
+    return this.request('/api/chats', 'POST', { id, text });
+  }
+
+  async setBotPaused(id: string, botPaused: boolean): Promise<void> {
+    await this.request('/api/chats', 'PATCH', { id, botPaused });
+  }
+
+  async deleteChat(id: string): Promise<void> {
+    await this.request(`/api/chats?id=${encodeURIComponent(id)}`, 'DELETE');
+  }
+
   async deleteDeployment(id: string): Promise<void> {
     await this.request(`/api/usage?deployment=${encodeURIComponent(id)}`, 'DELETE');
   }
 
-  private async request<T = unknown>(url: string, method: string, body?: unknown, password = this.password): Promise<T> {
+  private async request<T = unknown>(url: string, method: string, body?: unknown, auth?: Record<string, string>): Promise<T> {
+    const usingSession = !auth;
     let res: Response;
     try {
       res = await fetch(url, {
         method,
-        headers: { 'Content-Type': 'application/json', 'x-admin-password': password },
+        cache: 'no-store',
+        headers: { 'Content-Type': 'application/json', ...(auth ?? { 'x-admin-token': this.token }) },
         body: body === undefined ? undefined : JSON.stringify(body),
       });
     } catch {
@@ -147,8 +196,11 @@ export class AdminApiService {
     if (!res.headers.get('content-type')?.includes('application/json')) {
       throw new Error('Không tìm thấy API. Trang /admin chỉ hoạt động trên Vercel (hoặc khi chạy "npx vercel dev").');
     }
+    // Server cấp token mới khi token cũ đã dùng lâu → đang làm việc không bị đăng xuất giữa chừng.
+    const renewed = res.headers.get('x-admin-token-renew');
+    if (renewed && usingSession && this.token) this.token = renewed;
     const json = await res.json();
-    if (res.status === 401 && password === this.password) this.logout();
+    if (res.status === 401 && usingSession) this.logout();
     if (!res.ok) throw new Error(json?.error ?? `Lỗi máy chủ (${res.status}).`);
     return json as T;
   }

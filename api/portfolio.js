@@ -1,14 +1,22 @@
-// GET /api/portfolio : ai cũng đọc được nội dung portfolio (trừ các mục riêng tư của chatbot).
-//                      Gửi kèm đúng mật khẩu admin (header x-admin-password) thì trả về đầy đủ.
-// PUT /api/portfolio : chỉ admin, lưu toàn bộ nội dung { data }.
-const { handle, requireAdmin, isAdmin, readPortfolio, supabase, HttpError, PRIVATE_KEYS } = require('./_lib');
+// GET /api/portfolio        : ai cũng đọc được nội dung portfolio (đã bỏ các mục riêng tư của chatbot).
+//                              Được CDN của Vercel cache 60 giây → bị dội nhiều request (DDoS) cũng không
+//                              đánh thẳng vào Supabase, và trang tải nhanh hơn.
+// GET /api/portfolio?full=1 : chỉ admin (token), trả về đầy đủ, không cache.
+// PUT /api/portfolio        : chỉ admin, lưu toàn bộ nội dung { data }.
+const { handle, requireAdmin, readPortfolio, supabase, HttpError, PRIVATE_KEYS } = require('./_lib');
 
 const MAX_JSON_BYTES = 1024 * 1024;
 
 module.exports = handle(async (req, res) => {
   if (req.method === 'GET') {
+    if (req.query && req.query.full) {
+      await requireAdmin(req);
+      return res.status(200).json(await readPortfolio());
+    }
     const { data, updatedAt } = await readPortfolio();
-    if (data && !isAdmin(req)) for (const key of PRIVATE_KEYS) delete data[key];
+    if (data) for (const key of PRIVATE_KEYS) delete data[key];
+    // CDN giữ bản này 60 giây, sau đó vẫn trả bản cũ trong lúc lấy bản mới ở nền (không ai phải chờ).
+    res.setHeader('Cache-Control', 'public, max-age=0, s-maxage=60, stale-while-revalidate=600');
     return res.status(200).json({ data, updatedAt });
   }
 

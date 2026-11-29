@@ -1,4 +1,4 @@
-import { Component, ElementRef, HostListener, computed, inject, signal, viewChild } from '@angular/core';
+import { Component, ElementRef, HostListener, OnDestroy, OnInit, computed, inject, signal, viewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { PortfolioService } from '../services/portfolio.service';
 import { UpdateService } from '../services/update.service';
@@ -6,17 +6,25 @@ import { loadAnime, prefersReducedMotion, useMotion } from '../animations/motion
 import { PlainPipe, RichPipe, stripRich } from '../shared/rich-text';
 
 interface ChatMessage {
-  role: 'user' | 'model';
+  /** id trong database (0 = chưa lưu, vd: tin lỗi hoặc tin đang gửi). */
+  id: number;
+  role: 'user' | 'model' | 'owner';
   text: string;
   error?: boolean;
+  pending?: boolean;
 }
 
-const STORAGE_KEY = 'chatbot-history';
+const HISTORY_KEY = 'chatbot-history-v2';
+const CONVERSATION_KEY = 'chatbot-conversation';
 const MAX_INPUT = 1000;
+const POLL_OPEN_MS = 10_000; // đang mở khung chat: hỏi tin mới mỗi 10 giây
+const POLL_CLOSED_MS = 60_000; // đang thu gọn: mỗi 60 giây (để hiện số tin mới trên nút)
 
 /**
  * Chatbot AI ở góc dưới phải trang chủ. Trình duyệt chỉ gọi /api/chat;
  * server mới giữ GEMINI_API_KEY và tự ghép nội dung trang + 2 file ở /admin cho Gemini.
+ * Lịch sử trò chuyện được lưu trên server (admin xem ở /admin → Chatbot AI → Lịch sử trò chuyện).
+ * Chủ trang trả lời từ /admin → hiện ở đây là tin nhắn trực tiếp từ chủ trang.
  * Mọi chữ/ảnh trên khung chat sửa ở /admin → Chatbot AI → Giao diện chatbot.
  */
 @Component({
@@ -48,13 +56,26 @@ const MAX_INPUT = 1000;
           }
           @for (m of messages(); track $index) {
             @if (m.role === 'user') {
-              <p class="msg user">{{ m.text }}</p>
+              <p class="msg user" [class.pending]="m.pending">{{ m.text }}</p>
+            } @else if (m.role === 'owner') {
+              <div class="msg owner">
+                <span class="owner-head">
+                  <strong [innerHTML]="ownerName() | rich"></strong>
+                  @if (c().ownerBadge) {
+                    <span class="chip" [innerHTML]="c().ownerBadge | rich"></span>
+                  }
+                </span>
+                <p [innerHTML]="m.text | rich"></p>
+              </div>
             } @else {
               <p class="msg model" [class.error]="m.error" [innerHTML]="m.text | rich"></p>
             }
           }
           @if (loading()) {
             <p class="msg model typing" [innerHTML]="c().typingText | rich"></p>
+          }
+          @if (paused() && !loading() && c().pausedNotice) {
+            <p class="notice" [innerHTML]="c().pausedNotice | rich"></p>
           }
           @if (!messages().length && c().suggestions.length) {
             <div class="suggestions">
@@ -86,6 +107,9 @@ const MAX_INPUT = 1000;
           <img [src]="c().launcherIcon" alt="" width="22" height="22" decoding="async" />
         }
         <span [innerHTML]="c().launcherLabel | rich"></span>
+        @if (unread()) {
+          <span class="badge" [attr.aria-label]="unread() + ' tin mới'">{{ unread() }}</span>
+        }
       </button>
     }
   `,
@@ -205,6 +229,52 @@ const MAX_INPUT = 1000;
     .msg.error {
       color: var(--muted);
     }
+    .msg.pending {
+      opacity: 0.6;
+    }
+    /* Tin nhắn trực tiếp từ chủ trang: viền tím sáng để khác với bot */
+    .msg.owner {
+      align-self: flex-start;
+      display: grid;
+      gap: 6px;
+      border: 1px solid var(--border-strong);
+      background: var(--primary-soft);
+      box-shadow: var(--hover-glow);
+      border-bottom-left-radius: 6px;
+    }
+    .msg.owner p {
+      margin: 0;
+    }
+    .owner-head {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      font-size: 0.82rem;
+    }
+    .owner-head .chip {
+      font-size: 0.7rem;
+      padding: 1px 8px;
+    }
+    .notice {
+      margin: 0;
+      align-self: center;
+      text-align: center;
+      font-size: 0.8rem;
+      color: var(--muted);
+    }
+    .badge {
+      display: grid;
+      place-items: center;
+      min-width: 22px;
+      height: 22px;
+      padding: 0 6px;
+      border-radius: 999px;
+      font-size: 0.75rem;
+      font-weight: 800;
+      color: var(--primary-deep);
+      background: var(--text);
+    }
     .typing {
       color: var(--muted);
     }
@@ -267,7 +337,7 @@ const MAX_INPUT = 1000;
     }
   `,
 })
-export class ChatbotComponent {
+export class ChatbotComponent implements OnInit, OnDestroy {
   private readonly portfolio = inject(PortfolioService);
   readonly updates = inject(UpdateService);
   private readonly motion = useMotion();
@@ -275,6 +345,7 @@ export class ChatbotComponent {
   readonly c = computed(() => this.portfolio.data().chatbot);
   readonly avatar = computed(() => this.c().avatar || this.portfolio.data().profile.avatar);
   readonly initial = computed(() => (stripRich(this.portfolio.data().profile.name) || '?').trim().charAt(0).toUpperCase());
+  readonly ownerName = computed(() => this.portfolio.data().profile.name);
   readonly maxInput = MAX_INPUT;
   readonly stripText = stripRich;
 
@@ -282,6 +353,17 @@ export class ChatbotComponent {
   readonly loading = signal(false);
   readonly draft = signal('');
   readonly messages = signal<ChatMessage[]>(readHistory());
+  /** Số tin mới của chủ trang đến lúc khung chat đang thu gọn. */
+  readonly unread = signal(0);
+  /** Chủ trang đang tự trả lời (bot AI tạm dừng) → hiện thông báo "đã gửi tới chủ trang". */
+  readonly paused = signal(false);
+
+  private conversationId = localStorage.getItem(CONVERSATION_KEY) || '';
+  private pollTimer?: ReturnType<typeof setTimeout>;
+  private polling = false;
+  private readonly onVisible = () => {
+    if (document.visibilityState === 'visible') this.schedulePoll(0);
+  };
 
   private readonly panel = viewChild<ElementRef<HTMLElement>>('panel');
   private readonly list = viewChild<ElementRef<HTMLElement>>('list');
@@ -292,8 +374,20 @@ export class ChatbotComponent {
     if (this.open()) this.close();
   }
 
+  ngOnInit(): void {
+    if (this.conversationId) this.schedulePoll(0); // khách cũ quay lại → lấy tin chủ trang trả lời khi vắng mặt
+    document.addEventListener('visibilitychange', this.onVisible);
+  }
+
+  ngOnDestroy(): void {
+    clearTimeout(this.pollTimer);
+    document.removeEventListener('visibilitychange', this.onVisible);
+  }
+
   toggle(): void {
     this.open.set(true);
+    this.unread.set(0);
+    this.schedulePoll(POLL_OPEN_MS);
     requestAnimationFrame(() => {
       this.scrollToBottom();
       this.input()?.nativeElement.focus();
@@ -304,43 +398,62 @@ export class ChatbotComponent {
   async close(): Promise<void> {
     await this.animatePanel(false);
     this.open.set(false);
+    this.schedulePoll(POLL_CLOSED_MS);
   }
 
   async send(text = this.draft()): Promise<void> {
     const question = text.trim().slice(0, MAX_INPUT);
     if (!question || this.loading()) return;
     this.draft.set('');
-    this.push({ role: 'user', text: question });
+    if (!this.conversationId) {
+      this.conversationId = newConversationId();
+      localStorage.setItem(CONVERSATION_KEY, this.conversationId);
+    }
+    this.append([{ id: 0, role: 'user', text: question, pending: true }]);
     this.loading.set(true);
 
-    let reply: ChatMessage;
     try {
-      const history = this.messages()
-        .filter((m) => !m.error)
-        .map(({ role, text }) => ({ role, text }));
       const res = await fetch('/api/chat', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ messages: history }),
+        body: JSON.stringify({ conversationId: this.conversationId, text: question, after: this.lastId() }),
         signal: AbortSignal.timeout(40000),
       });
       const json = res.headers.get('content-type')?.includes('application/json') ? await res.json() : null;
-      reply =
-        res.ok && json?.reply
-          ? { role: 'model', text: plainText(json.reply) }
-          : { role: 'model', text: res.status === 429 && json?.error ? json.error : this.c().errorMessage, error: true };
+      if (res.ok && Array.isArray(json?.messages)) {
+        this.messages.update((list) => list.filter((m) => !m.pending));
+        this.append(toMessages(json.messages));
+        this.paused.set(Boolean(json.botPaused));
+      } else {
+        this.markSent();
+        this.append([{ id: 0, role: 'model', text: res.status === 429 && json?.error ? json.error : this.c().errorMessage, error: true }]);
+      }
     } catch {
-      reply = { role: 'model', text: this.c().errorMessage, error: true };
+      this.markSent();
+      this.append([{ id: 0, role: 'model', text: this.c().errorMessage, error: true }]);
     }
     this.loading.set(false);
-    this.push(reply);
     this.input()?.nativeElement.focus();
   }
 
-  private push(message: ChatMessage): void {
-    this.messages.update((list) => [...list, message]);
+  /** id lớn nhất đã có → chỉ hỏi server các tin mới hơn. */
+  private lastId(): number {
+    return this.messages().reduce((max, m) => Math.max(max, m.id), 0);
+  }
+
+  private markSent(): void {
+    this.messages.update((list) => list.map((m) => (m.pending ? { ...m, pending: false } : m)));
+  }
+
+  /** Thêm tin mới (bỏ tin trùng id), lưu vào máy khách để lần sau mở trang hiện ngay. */
+  private append(items: ChatMessage[]): void {
+    if (!items.length) return;
+    const known = new Set(this.messages().filter((m) => m.id).map((m) => m.id));
+    const fresh = items.filter((m) => !m.id || !known.has(m.id));
+    if (!fresh.length) return;
+    this.messages.update((list) => [...list, ...fresh]);
     try {
-      sessionStorage.setItem(STORAGE_KEY, JSON.stringify(this.messages().filter((m) => !m.error).slice(-30)));
+      localStorage.setItem(HISTORY_KEY, JSON.stringify(this.messages().filter((m) => !m.error && !m.pending).slice(-50)));
     } catch {
       /* hết chỗ lưu → bỏ qua */
     }
@@ -348,6 +461,43 @@ export class ChatbotComponent {
       this.scrollToBottom();
       this.animateLastMessage();
     });
+  }
+
+  /** Hỏi server có tin mới không (chủ trang trả lời từ /admin). Chỉ chạy khi tab đang hiển thị. */
+  private schedulePoll(delay: number): void {
+    clearTimeout(this.pollTimer);
+    if (!this.conversationId) return;
+    this.pollTimer = setTimeout(() => this.poll(), delay);
+  }
+
+  private async poll(): Promise<void> {
+    if (this.polling || document.visibilityState !== 'visible' || this.loading()) {
+      this.schedulePoll(this.open() ? POLL_OPEN_MS : POLL_CLOSED_MS);
+      return;
+    }
+    this.polling = true;
+    try {
+      const res = await fetch(`/api/chat?c=${encodeURIComponent(this.conversationId)}&after=${this.lastId()}`, {
+        cache: 'no-store',
+        signal: AbortSignal.timeout(15000),
+      });
+      if (res.ok) {
+        const json = await res.json();
+        const items = toMessages(Array.isArray(json?.messages) ? json.messages : []);
+        const before = this.lastId();
+        this.append(items);
+        const ownerNew = items.filter((m) => m.role === 'owner' && m.id > before).length;
+        if (ownerNew) {
+          this.paused.set(true);
+          if (!this.open()) this.unread.update((n) => n + ownerNew);
+        }
+      }
+    } catch {
+      /* mạng lỗi → thử lại lần sau */
+    } finally {
+      this.polling = false;
+      this.schedulePoll(this.open() ? POLL_OPEN_MS : POLL_CLOSED_MS);
+    }
   }
 
   private scrollToBottom(): void {
@@ -384,13 +534,30 @@ export class ChatbotComponent {
 
 function readHistory(): ChatMessage[] {
   try {
-    const saved = JSON.parse(sessionStorage.getItem(STORAGE_KEY) || '[]');
-    return Array.isArray(saved)
-      ? saved.filter((m) => (m?.role === 'user' || m?.role === 'model') && typeof m.text === 'string')
-      : [];
+    const saved = JSON.parse(localStorage.getItem(HISTORY_KEY) || '[]');
+    return Array.isArray(saved) ? toMessages(saved) : [];
   } catch {
     return [];
   }
+}
+
+function toMessages(raw: unknown[]): ChatMessage[] {
+  return raw
+    .filter((m: any) => ['user', 'model', 'owner'].includes(m?.role) && typeof m.text === 'string')
+    .map((m: any) => ({
+      id: Number(m.id) || 0,
+      role: m.role,
+      text: m.role === 'model' ? plainText(m.text) : m.text,
+    }));
+}
+
+function newConversationId(): string {
+  if (typeof crypto.randomUUID === 'function') return crypto.randomUUID();
+  const b = crypto.getRandomValues(new Uint8Array(16));
+  b[6] = (b[6] & 0x0f) | 0x40;
+  b[8] = (b[8] & 0x3f) | 0x80;
+  const h = [...b].map((x) => x.toString(16).padStart(2, '0')).join('');
+  return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`;
 }
 
 /** Bỏ ký hiệu Markdown không hỗ trợ (# tiêu đề, "* " đầu dòng). **đậm** và *nghiêng* vẫn được hiển thị. */

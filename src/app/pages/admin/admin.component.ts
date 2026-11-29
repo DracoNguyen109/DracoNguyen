@@ -1,4 +1,4 @@
-import { Component, HostListener, computed, effect, inject, signal } from '@angular/core';
+import { Component, DestroyRef, HostListener, computed, effect, inject, signal } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
@@ -6,7 +6,8 @@ import { PortfolioData } from '../../data/portfolio.data';
 import { PortfolioService } from '../../services/portfolio.service';
 import { UpdateService } from '../../services/update.service';
 import { AdminApiService, LibraryImage, UsageReport, VercelDeployment } from '../../services/admin-api.service';
-import { FieldDef, LIBRARY_TAB, ListDef, SECTIONS, STORAGE_TAB, buildMenu } from './admin-schema';
+import { CHATS_TAB, FieldDef, LIBRARY_TAB, ListDef, SECTIONS, STORAGE_TAB, buildMenu } from './admin-schema';
+import { ChatInboxComponent } from './chat-inbox.component';
 import { buildBreakdown, collectImageRefs } from './storage-usage';
 
 export interface ConfirmDialog {
@@ -31,11 +32,15 @@ const TABLE_LABELS: Record<string, string> = {
   'public.portfolio': 'Nội dung portfolio (chữ, link ảnh)',
   'storage.objects': 'Danh mục file ảnh',
   'storage.buckets': 'Danh sách kho ảnh',
+  'public.rate_limits': 'Bộ đếm chống spam / dò mật khẩu',
+  'public.chat_messages': 'Tin nhắn chatbot',
+  'public.chat_conversations': 'Danh sách cuộc trò chuyện',
+  'public.keepalive': 'Nhật ký giữ Supabase hoạt động',
 };
 
 @Component({
   selector: 'app-admin',
-  imports: [FormsModule, RouterLink, NgTemplateOutlet],
+  imports: [FormsModule, RouterLink, NgTemplateOutlet, ChatInboxComponent],
   templateUrl: './admin.component.html',
   styleUrl: './admin.component.css',
 })
@@ -48,6 +53,11 @@ export class AdminComponent {
   readonly menu = buildMenu();
   readonly libraryTab = LIBRARY_TAB;
   readonly storageTab = STORAGE_TAB;
+  readonly chatsTab = CHATS_TAB;
+  /** Truyền cho hộp thư trò chuyện: dùng chung hộp xác nhận + thông báo của trang admin. */
+  readonly askFn = (o: { title: string; message: string; confirmLabel?: string }) => this.ask(o);
+  readonly notifyFn = (text: string, error = false) => this.showToast(text, error);
+  private unreadTimer?: ReturnType<typeof setInterval>;
   readonly tab = signal<string>(this.menu[0].items[0].id);
   readonly tabLabel = computed(() => {
     for (const g of this.menu) {
@@ -125,6 +135,17 @@ export class AdminComponent {
       const data = this.portfolio.data();
       if (!this.dirty) this.resetDraft(data);
     });
+    // Số tin nhắn khách chưa đọc trên menu: kiểm tra khi đăng nhập và mỗi 60 giây (chỉ khi tab đang hiển thị).
+    effect(() => {
+      clearInterval(this.unreadTimer);
+      if (!this.api.loggedIn()) return;
+      const check = () => {
+        if (document.visibilityState === 'visible' && this.tab() !== CHATS_TAB) this.api.listChats().catch(() => undefined);
+      };
+      check();
+      this.unreadTimer = setInterval(check, 60_000);
+    });
+    inject(DestroyRef).onDestroy(() => clearInterval(this.unreadTimer));
   }
 
   private resetDraft(data: PortfolioData = this.portfolio.data()): void {
@@ -237,8 +258,11 @@ export class AdminComponent {
     this.busy.set(true);
     this.loginError.set('');
     try {
-      await this.api.login(this.password);
+      const { weakPassword } = await this.api.login(this.password);
       this.password = '';
+      if (weakPassword) {
+        this.showToast('Mật khẩu admin đang ngắn hơn 12 ký tự, dễ bị dò. Hãy đổi ADMIN_PASSWORD trên Vercel cho dài và khó đoán hơn.', true);
+      }
     } catch (e) {
       this.loginError.set(errorText(e));
     } finally {
@@ -629,7 +653,7 @@ export class AdminComponent {
     return value ? new Date(value).toLocaleString('vi-VN') : '';
   }
 
-  private showToast(text: string, error = false): void {
+  showToast(text: string, error = false): void {
     clearTimeout(this.toastTimer);
     this.toast.set({ text, error });
     this.toastTimer = setTimeout(() => this.toast.set(null), error ? 7000 : 3500);

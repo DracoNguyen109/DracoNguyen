@@ -961,3 +961,27 @@ figcaption {
     padding: 0 16px 48px;
   }
 }
+
+/* Số tin nhắn khách chưa đọc trên menu */
+.menu-badge {
+  display: inline-grid;
+  place-items: center;
+  min-width: 20px;
+  height: 20px;
+  margin-left: 6px;
+  padding: 0 6px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 800;
+  background: var(--primary);
+  color: var(--text);
+  box-shadow: var(--glow);
+}
+
+.menu-group-head .group-badge {
+  margin-left: auto;
+}
+
+.group-badge + .chevron {
+  margin-left: 8px;
+}

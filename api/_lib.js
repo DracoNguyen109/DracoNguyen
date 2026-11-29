@@ -77,20 +77,157 @@ function safeEqual(a, b) {
   return crypto.timingSafeEqual(sha256(a), sha256(b));
 }
 
-async function requireAdmin(req) {
-  const { password } = getEnv({ needPassword: true });
-  const given = req.headers['x-admin-password'] || '';
-  if (!safeEqual(given, password)) {
-    await new Promise((r) => setTimeout(r, 1000)); // làm chậm việc dò mật khẩu
-    throw new HttpError(401, 'Sai mật khẩu.');
+// ---------------------------------------------------------------------
+// ĐĂNG NHẬP ADMIN: mật khẩu chỉ gửi 1 lần ở /api/login, server trả về token phiên có chữ ký HMAC.
+// Các request admin sau đó gửi token trong header "x-admin-token" (không gửi lại mật khẩu).
+// Đổi ADMIN_PASSWORD trên Vercel → mọi token cũ tự mất hiệu lực.
+// ---------------------------------------------------------------------
+const TOKEN_TTL_MS = 12 * 60 * 60 * 1000; // token sống 12 giờ
+const TOKEN_RENEW_AFTER_MS = 60 * 60 * 1000; // dùng quá 1 giờ thì cấp token mới (đang làm việc không bị đăng xuất)
+
+const b64url = (buf) => Buffer.from(buf).toString('base64url');
+
+function tokenKey(password) {
+  return sha256(`portfolio-admin-session:${password}`);
+}
+
+function signToken(password, now = Date.now()) {
+  const payload = b64url(JSON.stringify({ iat: now, exp: now + TOKEN_TTL_MS }));
+  const sig = b64url(crypto.createHmac('sha256', tokenKey(password)).update(payload).digest());
+  return `${payload}.${sig}`;
+}
+
+/** Trả về payload nếu token hợp lệ và chưa hết hạn, ngược lại null. */
+function verifyToken(token, password) {
+  if (typeof token !== 'string' || token.length > 500 || !password) return null;
+  const [payload, sig] = token.split('.');
+  if (!payload || !sig) return null;
+  const expected = b64url(crypto.createHmac('sha256', tokenKey(password)).update(payload).digest());
+  if (!safeEqual(sig, expected)) return null;
+  try {
+    const data = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8'));
+    return typeof data.exp === 'number' && data.exp > Date.now() ? data : null;
+  } catch {
+    return null;
   }
 }
 
-/** true nếu request có đúng mật khẩu admin (không báo lỗi, dùng để quyết định trả dữ liệu riêng tư). */
+/** Kiểm tra mật khẩu (chỉ dùng ở /api/login). */
+function checkPassword(given) {
+  const { password } = getEnv({ needPassword: true });
+  return typeof given === 'string' && given.length <= 200 && safeEqual(given, password);
+}
+
+/** Bắt buộc phải có token admin hợp lệ. Gần hết hạn thì gửi kèm token mới (header x-admin-token-renew). */
+async function requireAdmin(req) {
+  const { password } = getEnv({ needPassword: true });
+  const data = verifyToken(req.headers['x-admin-token'], password);
+  if (!data) throw new HttpError(401, 'Phiên đăng nhập đã hết hạn hoặc không hợp lệ. Hãy đăng nhập lại.');
+  if (Date.now() - data.iat > TOKEN_RENEW_AFTER_MS && req._res) {
+    req._res.setHeader('x-admin-token-renew', signToken(password));
+  }
+}
+
+/** true nếu request có token admin hợp lệ (không báo lỗi). */
 function isAdmin(req) {
   const password = process.env.ADMIN_PASSWORD || '';
-  const given = req.headers['x-admin-password'] || '';
-  return Boolean(password && given) && safeEqual(given, password);
+  return Boolean(verifyToken(req.headers['x-admin-token'], password));
+}
+
+// ---------------------------------------------------------------------
+// GIỚI HẠN TẦN SUẤT (chống dò mật khẩu, chống spam/DDoS tầng ứng dụng)
+// 2 lớp:
+//  1) Bộ nhớ của từng máy chủ: rẻ, chặn ngay các đợt dội request dồn dập.
+//  2) Bảng public.rate_limits trên Supabase (hàm rate_limit_hit): đếm CHUNG cho mọi máy chủ Vercel,
+//     kẻ tấn công không lách được bằng cách rơi vào máy chủ khác.
+//     Chưa chạy lại setup.sql thì tự dùng lớp 1 (có cảnh báo trong log).
+// ---------------------------------------------------------------------
+
+/** IP thật của người gọi (Vercel tự ghi đè các header này nên không giả mạo được). */
+function clientIp(req) {
+  const raw = req.headers['x-real-ip'] || req.headers['x-forwarded-for'] || (req.socket && req.socket.remoteAddress) || 'unknown';
+  return String(raw).split(',')[0].trim().slice(0, 64);
+}
+
+const memoryHits = new Map();
+function memoryHit(key, max, windowSec) {
+  const now = Date.now();
+  let entry = memoryHits.get(key);
+  if (!entry || now - entry.start > windowSec * 1000) entry = { start: now, hits: 0 };
+  entry.hits++;
+  memoryHits.set(key, entry);
+  if (memoryHits.size > 10000) memoryHits.clear();
+  return { allowed: entry.hits <= max, retryAfter: Math.ceil((entry.start + windowSec * 1000 - now) / 1000) };
+}
+
+let persistentWarned = false;
+async function persistentHit(key, max, windowSec) {
+  try {
+    const r = await supabase('/rest/v1/rpc/rate_limit_hit', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ p_key: key, p_max: max, p_window_seconds: windowSec }),
+    });
+    return { allowed: Boolean(r && r.allowed), retryAfter: Number((r && r.retry_after) || windowSec) };
+  } catch (e) {
+    if (!persistentWarned) {
+      persistentWarned = true;
+      console.warn(`[rate-limit] Không dùng được public.rate_limit_hit (${e.message}). Hãy chạy lại supabase/setup.sql.`);
+    }
+    return { allowed: true, retryAfter: 0 };
+  }
+}
+
+/**
+ * Áp dụng các luật giới hạn. Vượt luật nào thì báo lỗi 429 kèm header Retry-After.
+ * rules: [{ key: 'chat-ip:1.2.3.4', max: 20, windowSec: 600, message?: '...' }, ...]
+ */
+async function rateLimit(req, rules) {
+  for (const rule of rules) {
+    const m = memoryHit(rule.key, rule.max, rule.windowSec);
+    if (!m.allowed) throw tooMany(req, rule, m.retryAfter);
+  }
+  // memoryOnly: luật cho request rất thường xuyên (vd: hỏi tin mới), không tốn 1 lần gọi Supabase mỗi request.
+  const shared = rules.filter((rule) => !rule.memoryOnly);
+  const results = await Promise.all(shared.map((rule) => persistentHit(rule.key, rule.max, rule.windowSec)));
+  results.forEach((r, i) => {
+    if (!r.allowed) throw tooMany(req, shared[i], r.retryAfter);
+  });
+}
+
+/** Xoá bộ đếm (vd: đăng nhập đúng thì xoá số lần sai). */
+async function resetRateLimit(key) {
+  memoryHits.delete(key);
+  try {
+    await supabase(`/rest/v1/rate_limits?key=eq.${encodeURIComponent(key)}`, { method: 'DELETE' });
+  } catch {
+    /* chưa có bảng → bỏ qua */
+  }
+}
+
+function tooMany(req, rule, retryAfter) {
+  const seconds = Math.max(1, Math.round(retryAfter));
+  if (req._res) req._res.setHeader('Retry-After', String(seconds));
+  const minutes = Math.ceil(seconds / 60);
+  return new HttpError(429, rule.message || `Bạn thao tác quá nhanh. Vui lòng thử lại sau ${minutes} phút.`);
+}
+
+/** Chỉ cho trang web của chính mình gọi (chặn web khác lấy API chatbot của bạn để dùng). */
+function requireSameOrigin(req, { allowMissingOrigin = false } = {}) {
+  const site = req.headers['sec-fetch-site'];
+  if (site && site !== 'same-origin') throw new HttpError(403, 'Không được phép.');
+  const origin = req.headers.origin;
+  const host = req.headers['x-forwarded-host'] || req.headers.host;
+  // Trình duyệt không gửi Origin với GET cùng trang → GET chỉ dựa vào Sec-Fetch-Site ở trên.
+  if (!origin && allowMissingOrigin) return;
+  if (!origin || !host) throw new HttpError(403, 'Không được phép.');
+  let originHost;
+  try {
+    originHost = new URL(origin).host;
+  } catch {
+    throw new HttpError(403, 'Không được phép.');
+  }
+  if (originHost !== host) throw new HttpError(403, 'Không được phép.');
 }
 
 /** Các mục chỉ admin + server được đọc (khớp PRIVATE_KEYS trong portfolio.data.ts). */
@@ -109,16 +246,25 @@ function publicUrl(path) {
   return `${url}/storage/v1/object/public/${BUCKET}/${path.split('/').map(encodeURIComponent).join('/')}`;
 }
 
-/** Bọc handler: trả lỗi dạng JSON, không cache. */
+/**
+ * Bọc handler: trả lỗi dạng JSON, mặc định không cache.
+ * Lỗi nội bộ (lỗi code, lỗi chi tiết từ Supabase) chỉ hiện đầy đủ cho admin; khách chỉ thấy câu chung
+ * để không lộ cấu trúc hệ thống cho kẻ tấn công. Chi tiết luôn được ghi vào Vercel Logs.
+ */
 function handle(fn) {
   return async (req, res) => {
+    req._res = res;
     res.setHeader('Cache-Control', 'no-store');
+    res.setHeader('X-Content-Type-Options', 'nosniff');
     try {
       await fn(req, res);
     } catch (e) {
       const status = e instanceof HttpError ? e.status : 500;
       if (status >= 500) console.error(e);
-      res.status(status).json({ error: e.message || 'Lỗi máy chủ.' });
+      const internal = !(e instanceof HttpError) || e.supabaseStatus !== undefined;
+      const message = internal && !isAdmin(req) ? 'Lỗi máy chủ, vui lòng thử lại sau.' : e.message || 'Lỗi máy chủ.';
+      res.setHeader('Cache-Control', 'no-store');
+      res.status(status).json({ error: message });
     }
   };
 }
@@ -132,6 +278,12 @@ module.exports = {
   supabase,
   requireAdmin,
   isAdmin,
+  checkPassword,
+  signToken,
+  clientIp,
+  rateLimit,
+  resetRateLimit,
+  requireSameOrigin,
   readPortfolio,
   publicUrl,
   handle,

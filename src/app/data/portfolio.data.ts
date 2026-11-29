@@ -116,6 +116,8 @@ export interface PortfolioData {
     closeLabel: string;
     typingText: string;
     errorMessage: string;
+    ownerBadge: string;
+    pausedNotice: string;
   };
   /** "File" yêu cầu khi trả lời. RIÊNG TƯ: /api/portfolio không trả về cho khách, chỉ server chatbot đọc. */
   chatbotRules: { content: string };
@@ -302,6 +304,8 @@ export const DEFAULT_DATA: PortfolioData = {
     closeLabel: 'Đóng',
     typingText: 'Đang trả lời...',
     errorMessage: 'Xin lỗi, trợ lý đang bận. Bạn thử lại sau hoặc liên hệ trực tiếp qua form bên dưới nhé.',
+    ownerBadge: 'Trả lời trực tiếp',
+    pausedNotice: 'Tin nhắn đã được gửi tới Draco. Bạn chờ chút nhé, mình sẽ trả lời ngay tại đây.',
   },
   chatbotRules: {
     content: [

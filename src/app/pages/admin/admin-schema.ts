@@ -44,6 +44,7 @@ export interface SectionDef {
 /** Các trang đặc biệt (không phải form nội dung). */
 export const LIBRARY_TAB = 'library';
 export const STORAGE_TAB = 'storage';
+export const CHATS_TAB = 'chats';
 
 export interface MenuGroup {
   label: string;
@@ -58,7 +59,7 @@ export function buildMenu(): MenuGroup[] {
     { label: 'Nội dung toàn trang', items: items('profile', 'projects', 'experience', 'pricing') },
     { label: 'Các phần trên trang', items: items('hero', 'about', 'contact') },
     { label: 'Giao diện chung', items: items('site', 'nav', 'footer') },
-    { label: 'Chatbot AI', items: items('chatbot', 'chatbotRules', 'chatbotKnowledge') },
+    { label: 'Chatbot AI', items: [{ id: CHATS_TAB, label: 'Lịch sử trò chuyện' }, ...items('chatbot', 'chatbotRules', 'chatbotKnowledge')] },
     { label: 'Hình ảnh', items: [{ id: LIBRARY_TAB, label: 'Thư viện ảnh' }] },
     { label: 'Hệ thống', items: [{ id: STORAGE_TAB, label: 'Lưu trữ & dung lượng' }] },
   ];
@@ -258,6 +259,8 @@ export const SECTIONS: SectionDef[] = [
       { key: 'closeLabel', label: 'Chữ nút đóng (cho trình đọc màn hình)', type: 'text' },
       { key: 'typingText', label: 'Chữ khi đang chờ trả lời', type: 'text' },
       { key: 'errorMessage', label: 'Thông báo khi lỗi', type: 'textarea' },
+      { key: 'ownerBadge', label: 'Nhãn trên tin bạn trả lời trực tiếp', type: 'text', hint: 'Hiện cạnh tên của bạn (lấy từ "Thông tin cá nhân"). Để trống sẽ ẩn nhãn.' },
+      { key: 'pausedNotice', label: 'Thông báo khi bot đang tạm dừng', type: 'textarea', hint: 'Hiện cho khách khi bạn đang tự trả lời cuộc trò chuyện đó (bot AI không trả lời).' },
     ],
   },
   {

@@ -26,15 +26,14 @@ on conflict (id) do nothing;
 
 
 -- 2) BẢO MẬT BẢNG (Row Level Security) --------------------------------
---    Ai cũng ĐỌC được. Không ai sửa được qua khoá công khai.
---    Chỉ server Vercel (dùng SUPABASE_SERVICE_ROLE_KEY, sau khi kiểm tra
---    ADMIN_PASSWORD) mới ghi được, vì service role bỏ qua RLS.
+--    Bật RLS và KHÔNG có policy nào → khoá công khai (anon key) không đọc, không sửa được.
+--    Khách xem trang đọc nội dung qua /api/portfolio (server Vercel, đã bỏ các mục riêng tư).
+--    Chỉ server Vercel (dùng SUPABASE_SERVICE_ROLE_KEY, sau khi kiểm tra đăng nhập admin)
+--    mới đọc/ghi trực tiếp được, vì service role bỏ qua RLS.
 alter table public.portfolio enable row level security;
 
+-- Policy cũ cho phép ai cũng đọc trực tiếp (lộ 2 file riêng tư của chatbot) → xoá
 drop policy if exists "Ai cũng xem được" on public.portfolio;
-create policy "Ai cũng xem được"
-  on public.portfolio for select
-  using (true);
 
 -- Xoá policy cũ của hướng dẫn trước (đăng nhập bằng Supabase Auth), không còn dùng
 drop policy if exists "Chỉ admin được sửa" on public.portfolio;
@@ -108,6 +107,128 @@ create table if not exists public.keepalive (
 alter table public.keepalive enable row level security;
 
 
--- 6) KIỂM TRA ------------------------------------------------------------
+-- 6) GIỚI HẠN TẦN SUẤT (chống dò mật khẩu admin, chống spam chatbot) -------
+--    Server Vercel gọi hàm rate_limit_hit(key, max, window) mỗi lần đăng nhập / hỏi chatbot.
+--    Bộ đếm dùng chung cho mọi máy chủ Vercel. Bật RLS, không policy → chỉ server dùng được.
+create table if not exists public.rate_limits (
+  key          text primary key,
+  hits         int not null default 0,
+  window_start timestamptz not null default now()
+);
+alter table public.rate_limits enable row level security;
+
+create or replace function public.rate_limit_hit(p_key text, p_max int, p_window_seconds int)
+returns json
+language plpgsql
+security definer
+set search_path = public, pg_catalog
+as $$
+declare
+  r public.rate_limits;
+  win interval := make_interval(secs => p_window_seconds);
+begin
+  insert into public.rate_limits as t (key, hits, window_start)
+  values (left(p_key, 200), 1, now())
+  on conflict (key) do update set
+    hits         = case when t.window_start < now() - win then 1 else t.hits + 1 end,
+    window_start = case when t.window_start < now() - win then now() else t.window_start end
+  returning * into r;
+
+  -- Thỉnh thoảng dọn bộ đếm cũ hơn 2 ngày cho bảng luôn nhỏ
+  if random() < 0.02 then
+    delete from public.rate_limits where window_start < now() - interval '2 days';
+  end if;
+
+  return json_build_object(
+    'allowed',     r.hits <= p_max,
+    'hits',        r.hits,
+    'retry_after', greatest(1, ceil(extract(epoch from (r.window_start + win - now())))::int)
+  );
+end;
+$$;
+
+revoke all on function public.rate_limit_hit(text, int, int) from public, anon, authenticated;
+grant execute on function public.rate_limit_hit(text, int, int) to service_role;
+
+
+-- 7) LỊCH SỬ TRÒ CHUYỆN CHATBOT -------------------------------------------
+--    Mỗi khách có 1 cuộc trò chuyện (id ngẫu nhiên do trình duyệt tạo, lưu ở máy khách).
+--    role: 'user' = khách, 'model' = chatbot AI, 'owner' = chủ trang trả lời trực tiếp từ /admin.
+--    Bật RLS, không policy → chỉ server Vercel đọc/ghi.
+create table if not exists public.chat_conversations (
+  id            uuid primary key,
+  created_at    timestamptz not null default now(),
+  updated_at    timestamptz not null default now(),
+  last_message  text not null default '',
+  last_role     text not null default 'user',
+  message_count int not null default 0,
+  unread_admin  int not null default 0,
+  bot_paused    boolean not null default false
+);
+alter table public.chat_conversations enable row level security;
+create index if not exists chat_conversations_updated_idx on public.chat_conversations (updated_at desc);
+
+create table if not exists public.chat_messages (
+  id              bigint generated always as identity primary key,
+  conversation_id uuid not null references public.chat_conversations(id) on delete cascade,
+  role            text not null check (role in ('user', 'model', 'owner')),
+  text            text not null,
+  created_at      timestamptz not null default now()
+);
+alter table public.chat_messages enable row level security;
+create index if not exists chat_messages_conversation_idx on public.chat_messages (conversation_id, id);
+
+-- Thêm 1 tin nhắn + cập nhật thông tin cuộc trò chuyện trong 1 lần gọi.
+-- Chủ trang trả lời → chatbot AI tự tạm dừng ở cuộc trò chuyện đó (admin bật lại được).
+create or replace function public.chat_add_message(p_conversation uuid, p_role text, p_text text)
+returns json
+language plpgsql
+security definer
+set search_path = public, pg_catalog
+as $$
+declare
+  m public.chat_messages;
+  c public.chat_conversations;
+begin
+  if p_role not in ('user', 'model', 'owner') then
+    raise exception 'role không hợp lệ';
+  end if;
+
+  insert into public.chat_conversations (id) values (p_conversation)
+  on conflict (id) do nothing;
+
+  select * into c from public.chat_conversations where id = p_conversation for update;
+  if c.message_count >= 500 then
+    raise exception 'Cuộc trò chuyện đã quá dài';
+  end if;
+
+  insert into public.chat_messages (conversation_id, role, text)
+  values (p_conversation, p_role, left(p_text, 4000))
+  returning * into m;
+
+  update public.chat_conversations set
+    updated_at    = now(),
+    last_message  = left(p_text, 200),
+    last_role     = p_role,
+    message_count = message_count + 1,
+    unread_admin  = case when p_role = 'user' then unread_admin + 1
+                         when p_role = 'owner' then 0
+                         else unread_admin end,
+    bot_paused    = case when p_role = 'owner' then true else bot_paused end
+  where id = p_conversation
+  returning * into c;
+
+  return json_build_object(
+    'id', m.id, 'role', m.role, 'text', m.text, 'created_at', m.created_at,
+    'bot_paused', c.bot_paused
+  );
+end;
+$$;
+
+revoke all on function public.chat_add_message(uuid, text, text) from public, anon, authenticated;
+grant execute on function public.chat_add_message(uuid, text, text) to service_role;
+
+
+-- 8) KIỂM TRA ------------------------------------------------------------
 --    Kết quả cuối cùng phải hiện 1 dòng: id = 1.
 select id, updated_at, jsonb_typeof(data) as data_type from public.portfolio;

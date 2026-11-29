@@ -21,6 +21,9 @@
           <div class="menu-group" [class.open]="openGroup() === g.label">
             <button type="button" class="menu-group-head" (click)="toggleGroup(g.label)" [attr.aria-expanded]="openGroup() === g.label">
               <span>{{ g.label }}</span>
+              @if (openGroup() !== g.label && api.chatUnread() && g.items[0].id === chatsTab) {
+                <span class="menu-badge group-badge">{{ api.chatUnread() }}</span>
+              }
               <span class="chevron">▸</span>
             </button>
             @if (openGroup() === g.label) {
@@ -28,6 +31,9 @@
                 @for (item of g.items; track item.id) {
                   <button type="button" class="menu-item" [class.active]="tab() === item.id" (click)="selectTab(item.id)">
                     {{ item.label }}
+                    @if (item.id === chatsTab && api.chatUnread()) {
+                      <span class="menu-badge">{{ api.chatUnread() }}</span>
+                    }
                   </button>
                 }
               </div>
@@ -74,6 +80,8 @@
         <ng-container *ngTemplateOutlet="library; context: { pick: false }" />
       } @else if (tab() === storageTab) {
         <ng-container *ngTemplateOutlet="storage" />
+      } @else if (tab() === chatsTab) {
+        <app-chat-inbox [ask]="askFn" [notify]="notifyFn" />
       } @else {
         @for (s of sections; track s.id) {
           @if (s.id === tab()) {
