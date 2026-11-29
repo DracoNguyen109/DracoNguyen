@@ -1,43 +1,44 @@
 import { Component, ElementRef, HostListener, computed, inject, signal } from '@angular/core';
 import { Project } from '../data/portfolio.data';
 import { PortfolioService } from '../services/portfolio.service';
+import { RichPipe, PlainPipe } from '../shared/rich-text';
 import { RevealDirective } from '../animations/reveal.directive';
 import { loadGsap, prefersReducedMotion } from '../animations/motion';
 
 @Component({
   selector: 'app-projects',
-  imports: [RevealDirective],
+  imports: [RichPipe, PlainPipe, RevealDirective],
   template: `
     <section id="projects" class="section section-alt">
       <div class="container">
-        <h2 class="section-title" appReveal>{{ d().projects.title }}</h2>
+        <h2 class="section-title" appReveal><span [innerHTML]="d().projects.title | rich"></span></h2>
         @if (d().projects.intro) {
-          <p class="intro" appReveal [revealDelay]="0.1">{{ d().projects.intro }}</p>
+          <p class="intro" appReveal [revealDelay]="0.1"><span [innerHTML]="d().projects.intro | rich"></span></p>
         }
         <div class="grid" appReveal="stagger">
           @for (project of d().projects.items; track $index) {
             <button type="button" class="card glass" (click)="openAlbum(project)" [disabled]="!photosOf(project).length">
               <div class="cover">
                 @if (project.cover || project.images[0]) {
-                  <img [src]="project.cover || project.images[0]" [alt]="project.title" width="400" height="300" loading="lazy" decoding="async" />
+                  <img [src]="project.cover || project.images[0]" [alt]="project.title | plain" width="400" height="300" loading="lazy" decoding="async" />
                 }
                 @if (photosOf(project).length) {
-                  <span class="count">{{ photosOf(project).length }} {{ d().projects.photosLabel }}</span>
+                  <span class="count">{{ photosOf(project).length }} <span [innerHTML]="d().projects.photosLabel | rich"></span></span>
                 }
               </div>
               <div class="body">
                 @if (project.category) {
-                  <span class="chip category">{{ project.category }}</span>
+                  <span class="chip category"><span [innerHTML]="project.category | rich"></span></span>
                 }
-                <h3>{{ project.title }}</h3>
+                <h3><span [innerHTML]="project.title | rich"></span></h3>
                 @if (project.date || project.location) {
-                  <span class="meta">{{ project.date }}{{ project.date && project.location ? ' · ' : '' }}{{ project.location }}</span>
+                  <span class="meta"><span [innerHTML]="project.date | rich"></span>{{ project.date && project.location ? ' · ' : '' }}<span [innerHTML]="project.location | rich"></span></span>
                 }
                 @if (project.description) {
-                  <p>{{ project.description }}</p>
+                  <p><span [innerHTML]="project.description | rich"></span></p>
                 }
                 @if (photosOf(project).length) {
-                  <span class="view">{{ d().projects.viewLabel }} →</span>
+                  <span class="view"><span [innerHTML]="d().projects.viewLabel | rich"></span> →</span>
                 }
               </div>
             </button>
@@ -49,12 +50,12 @@ import { loadGsap, prefersReducedMotion } from '../animations/motion';
     @if (album(); as a) {
       <div class="lightbox" (click)="close()">
         <button type="button" class="lb-close" (click)="close()" aria-label="Đóng">✕</button>
-        <div class="lb-title">{{ a.title }} · {{ index() + 1 }}/{{ photos().length }}</div>
+        <div class="lb-title"><span [innerHTML]="a.title | rich"></span> · {{ index() + 1 }}/{{ photos().length }}</div>
         @if (photos().length > 1) {
           <button type="button" class="lb-nav prev" (click)="step(-1, $event)" aria-label="Ảnh trước">‹</button>
           <button type="button" class="lb-nav next" (click)="step(1, $event)" aria-label="Ảnh sau">›</button>
         }
-        <img class="lb-img" [src]="photos()[index()]" [alt]="a.title" (click)="$event.stopPropagation()" />
+        <img class="lb-img" [src]="photos()[index()]" [alt]="a.title | plain" (click)="$event.stopPropagation()" />
       </div>
     }
   `,

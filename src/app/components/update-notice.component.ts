@@ -1,20 +1,22 @@
 import { Component, inject } from '@angular/core';
 import { PortfolioService } from '../services/portfolio.service';
 import { UpdateService } from '../services/update.service';
+import { RichPipe } from '../shared/rich-text';
 
 /** Thông báo "Có bản cập nhật mới" ở góc dưới phải (trang chủ + trang admin). */
 @Component({
   selector: 'app-update-notice',
+  imports: [RichPipe],
   template: `
     @if (updates.available()) {
       <div class="notice glass" role="status">
         <div class="text">
-          <strong>{{ d().site.updateMessage }}</strong>
+          <strong [innerHTML]="d().site.updateMessage | rich"></strong>
           @if (isAdmin()) {
             <small>Tải lại sẽ đăng xuất admin. Hãy lưu thay đổi trước.</small>
           }
         </div>
-        <button type="button" class="btn btn-light" (click)="updates.reload()">{{ d().site.updateButton }}</button>
+        <button type="button" class="btn btn-light" (click)="updates.reload()"><span [innerHTML]="d().site.updateButton | rich"></span></button>
         <button type="button" class="close" (click)="updates.dismiss()" aria-label="Đóng">✕</button>
       </div>
     }

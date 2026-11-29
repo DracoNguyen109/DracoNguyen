@@ -1,13 +1,15 @@
 import { AfterViewInit, Component, ElementRef, computed, inject, signal, viewChild } from '@angular/core';
 import { PortfolioService } from '../services/portfolio.service';
+import { RichPipe } from '../shared/rich-text';
 import { loadGsap, prefersReducedMotion, useMotion } from '../animations/motion';
 
 @Component({
   selector: 'app-navbar',
+  imports: [RichPipe],
   template: `
     <header class="navbar">
       <div class="container inner">
-        <a href="#home" class="logo">{{ d().site.logoText }}</a>
+        <a href="#home" class="logo"><span [innerHTML]="d().site.logoText | rich"></span></a>
 
         <button class="toggle" (click)="open.set(!open())" aria-label="Menu" [attr.aria-expanded]="open()">
           @if (d().nav.menuIcon) {
@@ -19,7 +21,7 @@ import { loadGsap, prefersReducedMotion, useMotion } from '../animations/motion'
 
         <nav [class.open]="open()">
           @for (link of links(); track link.id) {
-            <a class="pill" [href]="'#' + link.id" (click)="open.set(false)">{{ link.label }}</a>
+            <a class="pill" [href]="'#' + link.id" (click)="open.set(false)"><span [innerHTML]="link.label | rich"></span></a>
           }
         </nav>
       </div>

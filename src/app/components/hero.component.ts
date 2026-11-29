@@ -1,9 +1,11 @@
 import { AfterViewInit, Component, ElementRef, inject, viewChild } from '@angular/core';
 import { PortfolioService } from '../services/portfolio.service';
+import { RichPipe } from '../shared/rich-text';
 import { loadGsap, prefersReducedMotion, useMotion } from '../animations/motion';
 
 @Component({
   selector: 'app-hero',
+  imports: [RichPipe],
   template: `
     <section id="home" class="hero" #hero>
       @if (d().hero.backgroundImage) {
@@ -14,21 +16,21 @@ import { loadGsap, prefersReducedMotion, useMotion } from '../animations/motion'
       <div class="container content" #content>
         <h1>
           @if (d().hero.greeting) {
-            <span class="greet">{{ d().hero.greeting }}</span>
+            <span class="greet"><span [innerHTML]="d().hero.greeting | rich"></span></span>
           }
-          <span class="name">{{ d().profile.name }}</span>
+          <span class="name"><span [innerHTML]="d().profile.name | rich"></span></span>
         </h1>
-        <p class="role">{{ d().profile.role }}</p>
+        <p class="role"><span [innerHTML]="d().profile.role | rich"></span></p>
         @if (d().hero.tagline) {
-          <p class="tagline">{{ d().hero.tagline }}</p>
+          <p class="tagline"><span [innerHTML]="d().hero.tagline | rich"></span></p>
         }
         @if (d().hero.primaryButton || d().hero.secondaryButton) {
           <div class="actions">
             @if (d().hero.primaryButton) {
-              <a href="#projects" class="btn btn-primary">{{ d().hero.primaryButton }}</a>
+              <a href="#projects" class="btn btn-primary"><span [innerHTML]="d().hero.primaryButton | rich"></span></a>
             }
             @if (d().hero.secondaryButton) {
-              <a href="#pricing" class="btn btn-light">{{ d().hero.secondaryButton }}</a>
+              <a href="#pricing" class="btn btn-light"><span [innerHTML]="d().hero.secondaryButton | rich"></span></a>
             }
           </div>
         }

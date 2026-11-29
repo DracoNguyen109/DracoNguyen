@@ -1,19 +1,21 @@
 import { Component, computed, inject } from '@angular/core';
 import { PortfolioService } from '../services/portfolio.service';
+import { RichPipe, PlainPipe } from '../shared/rich-text';
 
 @Component({
   selector: 'app-footer',
+  imports: [RichPipe, PlainPipe],
   template: `
     <footer>
       <div class="container inner">
-        <span>{{ text() }}</span>
+        <span><span [innerHTML]="text() | rich"></span></span>
         <nav>
           @for (s of d().footer.socials; track $index) {
-            <a class="social" [href]="s.url" target="_blank" rel="noopener" [title]="s.label">
+            <a class="social" [href]="s.url" target="_blank" rel="noopener" [title]="s.label | plain">
               @if (s.icon) {
-                <img [src]="s.icon" [alt]="s.label" width="20" height="20" loading="lazy" />
+                <img [src]="s.icon" [alt]="s.label | plain" width="20" height="20" loading="lazy" />
               } @else {
-                {{ s.label }}
+                <span [innerHTML]="s.label | rich"></span>
               }
             </a>
           }

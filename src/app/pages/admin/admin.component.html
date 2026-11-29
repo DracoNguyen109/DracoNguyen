@@ -46,13 +46,25 @@
         <div>
           <span class="breadcrumb">{{ tabLabel().group }}</span>
           <h1>{{ tabLabel().label }}</h1>
+          <p class="shortcut-hint">Bôi đen chữ rồi bấm <kbd>Ctrl</kbd>+<kbd>B</kbd> đậm · <kbd>Ctrl</kbd>+<kbd>I</kbd> nghiêng · <kbd>Ctrl</kbd>+<kbd>U</kbd> gạch chân · <kbd>Ctrl</kbd>+<kbd>S</kbd> lưu</p>
         </div>
         <div class="actions">
+          <button
+            type="button"
+            class="btn btn-outline chat-toggle"
+            [class.on]="chatbotOn()"
+            (click)="toggleChatbot()"
+            [disabled]="busy()"
+            [attr.aria-pressed]="chatbotOn()"
+            title="Hiện/ẩn chatbot ở góc dưới phải trang chủ (lưu ngay)"
+          >
+            <span class="dot"></span>Chatbot: {{ chatbotOn() ? 'Đang hiện' : 'Đang ẩn' }}
+          </button>
           @if (dirty) {
             <span class="dirty">● Chưa lưu</span>
           }
           <button type="button" class="btn btn-outline" (click)="undo()" [disabled]="!dirty || busy()">Hoàn tác</button>
-          <button type="button" class="btn btn-primary" (click)="save()" [disabled]="!dirty || busy()">
+          <button type="button" class="btn btn-primary" (click)="save()" [disabled]="!dirty || busy()" title="Ctrl+S">
             {{ busy() ? 'Đang lưu...' : 'Lưu thay đổi' }}
           </button>
         </div>
@@ -118,7 +130,7 @@
   }
 
   @if (dialog(); as dlg) {
-    <div class="modal-backdrop dialog-backdrop" (click)="closeDialog(false)">
+    <div class="modal-backdrop dialog-backdrop" (click)="closeDialog('cancel')">
       <div class="dialog" role="alertdialog" aria-modal="true" [attr.aria-label]="dlg.title" (click)="$event.stopPropagation()">
         <h2>{{ dlg.title }}</h2>
         <p>{{ dlg.message }}</p>
@@ -130,8 +142,11 @@
           </ul>
         }
         <div class="dialog-actions">
-          <button type="button" class="btn btn-outline" (click)="closeDialog(false)">Huỷ</button>
-          <button type="button" class="btn btn-primary" [class.danger-fill]="dlg.danger" (click)="closeDialog(true)">{{ dlg.confirmLabel }}</button>
+          <button type="button" class="btn btn-outline" (click)="closeDialog('cancel')">Huỷ</button>
+          @if (dlg.altLabel) {
+            <button type="button" class="btn btn-outline" (click)="closeDialog('alt')">{{ dlg.altLabel }}</button>
+          }
+          <button type="button" class="btn btn-primary" [class.danger-fill]="dlg.danger" (click)="closeDialog('ok')">{{ dlg.confirmLabel }}</button>
         </div>
       </div>
     </div>

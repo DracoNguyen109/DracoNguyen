@@ -1,44 +1,45 @@
 import { Component, computed, inject } from '@angular/core';
 import { PortfolioService } from '../services/portfolio.service';
+import { RichPipe } from '../shared/rich-text';
 import { RevealDirective } from '../animations/reveal.directive';
 
 @Component({
   selector: 'app-pricing',
-  imports: [RevealDirective],
+  imports: [RichPipe, RevealDirective],
   template: `
     <section id="pricing" class="section">
       <div class="container">
-        <h2 class="section-title" appReveal>{{ pr().title }}</h2>
+        <h2 class="section-title" appReveal><span [innerHTML]="pr().title | rich"></span></h2>
         @if (pr().intro) {
-          <p class="intro" appReveal [revealDelay]="0.1">{{ pr().intro }}</p>
+          <p class="intro" appReveal [revealDelay]="0.1"><span [innerHTML]="pr().intro | rich"></span></p>
         }
         <div class="grid" appReveal="stagger">
           @for (plan of pr().items; track $index) {
             <article class="plan glass" [class.highlighted]="plan.highlighted">
               @if (plan.badge) {
-                <span class="badge">{{ plan.badge }}</span>
+                <span class="badge"><span [innerHTML]="plan.badge | rich"></span></span>
               }
-              <h3>{{ plan.name }}</h3>
+              <h3><span [innerHTML]="plan.name | rich"></span></h3>
               <div class="price">
-                <span class="amount">{{ plan.price }}</span>
-                <span class="unit">{{ plan.unit }}</span>
+                <span class="amount"><span [innerHTML]="plan.price | rich"></span></span>
+                <span class="unit"><span [innerHTML]="plan.unit | rich"></span></span>
               </div>
               @if (plan.description) {
-                <p class="desc">{{ plan.description }}</p>
+                <p class="desc"><span [innerHTML]="plan.description | rich"></span></p>
               }
               <ul>
                 @for (f of plan.features; track $index) {
-                  <li>{{ f }}</li>
+                  <li><span [innerHTML]="f | rich"></span></li>
                 }
               </ul>
               <a href="#contact" class="btn" [class.btn-primary]="plan.highlighted" [class.btn-light]="!plan.highlighted">
-                {{ plan.buttonLabel }}
+                <span [innerHTML]="plan.buttonLabel | rich"></span>
               </a>
             </article>
           }
         </div>
         @if (pr().note) {
-          <p class="note">{{ pr().note }}</p>
+          <p class="note"><span [innerHTML]="pr().note | rich"></span></p>
         }
       </div>
     </section>

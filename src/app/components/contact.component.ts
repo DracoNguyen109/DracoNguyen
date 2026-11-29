@@ -1,31 +1,32 @@
 import { Component, inject } from '@angular/core';
 import { FormsModule, NgForm } from '@angular/forms';
 import { PortfolioService } from '../services/portfolio.service';
+import { RichPipe } from '../shared/rich-text';
 import { RevealDirective } from '../animations/reveal.directive';
 
 @Component({
   selector: 'app-contact',
-  imports: [FormsModule, RevealDirective],
+  imports: [RichPipe, FormsModule, RevealDirective],
   template: `
     <section id="contact" class="section">
       <div class="container narrow">
-        <h2 class="section-title" appReveal>{{ d().contact.title }}</h2>
-        <p class="intro" appReveal [revealDelay]="0.1">{{ d().contact.intro }}</p>
+        <h2 class="section-title" appReveal><span [innerHTML]="d().contact.title | rich"></span></h2>
+        <p class="intro" appReveal [revealDelay]="0.1"><span [innerHTML]="d().contact.intro | rich"></span></p>
 
         <form class="glass" appReveal="scale" #f="ngForm" (ngSubmit)="send(f)">
           <label>
-            {{ d().contact.nameLabel }}
+            <span [innerHTML]="d().contact.nameLabel | rich"></span>
             <input name="name" [(ngModel)]="model.name" required />
           </label>
           <label>
-            {{ d().contact.emailLabel }}
+            <span [innerHTML]="d().contact.emailLabel | rich"></span>
             <input name="email" type="email" [(ngModel)]="model.email" required email />
           </label>
           <label>
-            {{ d().contact.messageLabel }}
+            <span [innerHTML]="d().contact.messageLabel | rich"></span>
             <textarea name="message" rows="5" [(ngModel)]="model.message" required></textarea>
           </label>
-          <button class="btn btn-primary" type="submit" [disabled]="f.invalid">{{ d().contact.submitLabel }}</button>
+          <button class="btn btn-primary" type="submit" [disabled]="f.invalid"><span [innerHTML]="d().contact.submitLabel | rich"></span></button>
         </form>
       </div>
     </section>

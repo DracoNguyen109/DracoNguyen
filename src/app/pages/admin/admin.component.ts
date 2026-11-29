@@ -14,9 +14,17 @@ export interface ConfirmDialog {
   message: string;
   details?: string[];
   confirmLabel: string;
+  /** Nút thứ 3 (vd: "Không lưu"), nằm giữa "Huỷ" và nút chính. */
+  altLabel?: string;
   danger: boolean;
-  resolve: (ok: boolean) => void;
+  resolve: (choice: DialogChoice) => void;
 }
+
+export type DialogChoice = 'ok' | 'alt' | 'cancel';
+type DialogOptions = Omit<ConfirmDialog, 'resolve' | 'confirmLabel' | 'danger'> & Partial<Pick<ConfirmDialog, 'confirmLabel' | 'danger'>>;
+
+/** Phím tắt định dạng chữ → ký hiệu (xem shared/rich-text.ts). */
+const FORMAT_KEYS: Record<string, string> = { KeyB: '**', KeyI: '*', KeyU: '__' };
 
 /** Tên dễ hiểu cho các bảng trong database. */
 const TABLE_LABELS: Record<string, string> = {
@@ -131,21 +139,91 @@ export class AdminComponent {
   }
 
   // ---------- Hộp xác nhận ----------
-  ask(options: Omit<ConfirmDialog, 'resolve' | 'confirmLabel' | 'danger'> & Partial<Pick<ConfirmDialog, 'confirmLabel' | 'danger'>>): Promise<boolean> {
-    return new Promise((resolve) =>
-      this.dialog.set({ confirmLabel: 'Xác nhận', danger: true, ...options, resolve }),
-    );
+  ask(options: DialogOptions): Promise<boolean> {
+    return this.askChoice(options).then((c) => c === 'ok');
   }
 
-  closeDialog(ok: boolean): void {
+  /** Hộp xác nhận có thể có 3 nút: trả về 'ok' (nút chính), 'alt' (nút thứ 3) hoặc 'cancel'. */
+  askChoice(options: DialogOptions): Promise<DialogChoice> {
+    return new Promise((resolve) => this.dialog.set({ confirmLabel: 'Xác nhận', danger: true, ...options, resolve }));
+  }
+
+  closeDialog(choice: DialogChoice): void {
     const d = this.dialog();
     this.dialog.set(null);
-    d?.resolve(ok);
+    d?.resolve(choice);
   }
 
   @HostListener('document:keydown.escape')
   onEscape(): void {
-    if (this.dialog()) this.closeDialog(false);
+    if (this.dialog()) this.closeDialog('cancel');
+  }
+
+  /**
+   * Còn thay đổi chưa lưu → hỏi "Bạn muốn lưu không?" (Lưu / Không lưu / Huỷ).
+   * Trả về true nếu được phép rời đi. Dùng cho Đăng xuất và khi rời trang /admin (canDeactivate).
+   */
+  async confirmLeave(): Promise<boolean> {
+    if (!this.dirty || !this.api.loggedIn()) return true;
+    const choice = await this.askChoice({
+      title: 'Bạn muốn lưu thay đổi không?',
+      message: 'Bạn có thay đổi chưa lưu. Nếu không lưu, các thay đổi này sẽ mất.',
+      confirmLabel: 'Lưu',
+      altLabel: 'Không lưu',
+      danger: false,
+    });
+    if (choice === 'cancel') return false;
+    if (choice === 'ok') {
+      await this.save();
+      return !this.dirty; // lưu lỗi → ở lại trang
+    }
+    this.resetDraft();
+    return true;
+  }
+
+  // ---------- Phím tắt ----------
+  /** Ctrl+S: lưu. Ctrl+B / Ctrl+I / Ctrl+U: in đậm / nghiêng / gạch chân chữ đang bôi đen. */
+  @HostListener('document:keydown', ['$event'])
+  onShortcut(event: KeyboardEvent): void {
+    if (!this.api.loggedIn() || !(event.ctrlKey || event.metaKey) || event.altKey || event.shiftKey) return;
+    if (event.code === 'KeyS') {
+      event.preventDefault();
+      if (this.dialog()) return;
+      if (this.dirty && !this.busy()) this.save();
+      else if (!this.dirty) this.showToast('Không có thay đổi nào cần lưu.');
+      return;
+    }
+    const mark = FORMAT_KEYS[event.code];
+    const el = event.target;
+    if (!mark || !isTextField(el)) return;
+    event.preventDefault();
+    toggleFormat(el, mark);
+  }
+
+  // ---------- Bật/tắt chatbot nhanh ----------
+  /** Trạng thái chatbot ĐÃ LƯU (đang áp dụng trên trang). */
+  readonly chatbotOn = computed(() => this.portfolio.data().chatbot.enabled);
+
+  /** Bật/tắt chatbot và lưu ngay, không đụng tới các thay đổi khác đang chưa lưu. */
+  async toggleChatbot(): Promise<void> {
+    const next = !this.chatbotOn();
+    const saved = structuredClone(this.portfolio.data());
+    saved.chatbot.enabled = next;
+    this.busy.set(true);
+    try {
+      await this.api.save(saved);
+      const wasDirty = this.dirty;
+      this.portfolio.set(saved); // chưa sửa gì → bản nháp tự cập nhật theo
+      if (wasDirty) {
+        this.draft.chatbot.enabled = next;
+        this.draftTick.update((n) => n + 1);
+      }
+      this.showToast(next ? 'Đã hiện chatbot trên trang.' : 'Đã ẩn chatbot trên trang.');
+    } catch (e) {
+      this.showToast(errorText(e), true);
+    } finally {
+      this.busy.set(false);
+    }
   }
 
   @HostListener('window:beforeunload', ['$event'])
@@ -169,7 +247,7 @@ export class AdminComponent {
   }
 
   async logout(): Promise<void> {
-    if (this.dirty && !(await this.ask({ title: 'Đăng xuất?', message: 'Bạn có thay đổi chưa lưu. Đăng xuất sẽ mất các thay đổi này.', confirmLabel: 'Vẫn đăng xuất' }))) return;
+    if (!(await this.confirmLeave())) return;
     this.resetDraft();
     this.api.logout();
   }
@@ -560,4 +638,82 @@ export class AdminComponent {
 
 function errorText(e: unknown): string {
   return e instanceof Error ? e.message : 'Đã có lỗi xảy ra.';
+}
+
+// ---------- Định dạng chữ bằng phím tắt ----------
+type TextField = HTMLInputElement | HTMLTextAreaElement;
+
+function isTextField(el: EventTarget | null): el is TextField {
+  if (el instanceof HTMLTextAreaElement) return !el.readOnly;
+  return el instanceof HTMLInputElement && (el.type === 'text' || el.type === 'search') && !el.readOnly;
+}
+
+/** Số dấu * liên tiếp ở đầu (fromEnd = false) hoặc cuối chuỗi. */
+function starRun(text: string, fromEnd: boolean): number {
+  const m = fromEnd ? text.match(/\*+$/) : text.match(/^\*+/);
+  return m ? m[0].length : 0;
+}
+
+/** Chữ có đang được bọc bởi ký hiệu mark không (left = phần trước, right = phần sau). */
+function isWrapped(left: string, right: string, mark: string): boolean {
+  if (mark === '__') return left.endsWith('__') && right.startsWith('__');
+  const l = starRun(left, true);
+  const r = starRun(right, false);
+  return mark === '*' ? l % 2 === 1 && r % 2 === 1 : l >= 2 && r >= 2;
+}
+
+/**
+ * Bôi đen chữ rồi bấm phím tắt: thêm ký hiệu định dạng; bấm lần nữa: bỏ định dạng.
+ * Chọn nhiều dòng thì định dạng từng dòng (vì mỗi dòng/đoạn hiển thị riêng).
+ */
+function toggleFormat(el: TextField, mark: string): void {
+  const start = el.selectionStart ?? 0;
+  const end = el.selectionEnd ?? start;
+  const value = el.value;
+  const n = mark.length;
+  const selected = value.slice(start, end);
+
+  // 1) Ký hiệu nằm ngay ngoài vùng chọn: **[chữ]** → bỏ.
+  if (selected && isWrapped(value.slice(0, start), value.slice(end), mark)) {
+    replaceRange(el, start - n, end + n, selected, start - n, end - n);
+    return;
+  }
+  // 2) Vùng chọn gồm cả ký hiệu: [**chữ**] → bỏ.
+  if (selected.length > 2 * n && !selected.includes('\n') && isWrapped(selected.slice(0, n * 2), selected.slice(-n * 2), mark)) {
+    const inner = selected.slice(n, -n);
+    replaceRange(el, start, end, inner, start, start + inner.length);
+    return;
+  }
+  // 3) Chưa chọn gì: chèn cặp ký hiệu, con trỏ nằm giữa.
+  if (!selected) {
+    replaceRange(el, start, end, mark + mark, start + n, start + n);
+    return;
+  }
+  // 4) Bọc vùng chọn (từng dòng nếu nhiều dòng; khoảng trắng đầu/cuối để ngoài ký hiệu).
+  const wrapped = selected
+    .split('\n')
+    .map((line) => {
+      const m = line.match(/^(\s*)(.*?)(\s*)$/)!;
+      return m[2] ? `${m[1]}${mark}${m[2]}${mark}${m[3]}` : line;
+    })
+    .join('\n');
+  replaceRange(el, start, end, wrapped, start, start + wrapped.length);
+}
+
+/** Thay chữ trong ô nhập, giữ được Ctrl+Z, rồi báo cho Angular biết giá trị đã đổi. */
+function replaceRange(el: TextField, from: number, to: number, text: string, selStart: number, selEnd: number): void {
+  el.focus();
+  el.setSelectionRange(from, to);
+  // execCommand giữ lịch sử Ctrl+Z; trình duyệt không hỗ trợ thì dùng setRangeText.
+  const ok = typeof document.execCommand === 'function' && document.execCommand('insertText', false, text);
+  if (!ok) {
+    el.setRangeText(text, from, to);
+    el.dispatchEvent(new Event('input', { bubbles: true }));
+  }
+  el.dispatchEvent(new Event('change', { bubbles: true }));
+  el.setSelectionRange(selStart, selEnd);
+  // Ô dạng "mỗi dòng 1 mục" được Angular vẽ lại sau sự kiện change → chọn lại vùng chữ.
+  setTimeout(() => {
+    if (document.activeElement === el) el.setSelectionRange(selStart, selEnd);
+  });
 }

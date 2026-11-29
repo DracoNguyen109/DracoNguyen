@@ -1,5 +1,6 @@
 import { Component, computed, inject } from '@angular/core';
 import { PortfolioService } from '../services/portfolio.service';
+import { RichPipe, PlainPipe, stripRich } from '../shared/rich-text';
 import { RevealDirective } from '../animations/reveal.directive';
 import { CountUpDirective } from '../animations/count-up.directive';
 
@@ -10,7 +11,7 @@ import { CountUpDirective } from '../animations/count-up.directive';
  */
 @Component({
   selector: 'app-about',
-  imports: [RevealDirective, CountUpDirective],
+  imports: [RichPipe, PlainPipe, RevealDirective, CountUpDirective],
   template: `
     <section id="about" class="section">
       <div class="container">
@@ -18,32 +19,32 @@ import { CountUpDirective } from '../animations/count-up.directive';
           <div class="portrait">
             <span class="halo"></span>
             @if (p().avatar) {
-              <img class="avatar" [src]="p().avatar" [alt]="p().name" width="420" height="525" loading="lazy" decoding="async" />
+              <img class="avatar" [src]="p().avatar" [alt]="p().name | plain" width="420" height="525" loading="lazy" decoding="async" />
             } @else {
               <div class="avatar initials">{{ initials() }}</div>
             }
           </div>
 
           <div class="bio glass">
-            <h2 class="section-title">{{ d().about.title }}</h2>
+            <h2 class="section-title"><span [innerHTML]="d().about.title | rich"></span></h2>
             @for (paragraph of p().bio; track $index) {
-              <p>{{ paragraph }}</p>
+              <p><span [innerHTML]="paragraph | rich"></span></p>
             }
             @if (p().location || p().email || p().phone) {
               <ul class="info">
                 @if (p().location) {
-                  <li><span class="eyebrow">{{ d().about.locationLabel }}</span> {{ p().location }}</li>
+                  <li><span class="eyebrow"><span [innerHTML]="d().about.locationLabel | rich"></span></span> <span [innerHTML]="p().location | rich"></span></li>
                 }
                 @if (p().email) {
                   <li>
-                    <span class="eyebrow">{{ d().about.emailLabel }}</span>
-                    <a [href]="'mailto:' + p().email">{{ p().email }}</a>
+                    <span class="eyebrow"><span [innerHTML]="d().about.emailLabel | rich"></span></span>
+                    <a [href]="'mailto:' + p().email">{{ p().email | plain }}</a>
                   </li>
                 }
                 @if (p().phone) {
                   <li>
-                    <span class="eyebrow">{{ d().about.phoneLabel }}</span>
-                    <a [href]="tel()">{{ p().phone }}</a>
+                    <span class="eyebrow"><span [innerHTML]="d().about.phoneLabel | rich"></span></span>
+                    <a [href]="tel()">{{ p().phone | plain }}</a>
                   </li>
                 }
               </ul>
@@ -53,18 +54,18 @@ import { CountUpDirective } from '../animations/count-up.directive';
 
         <!-- Kinh nghiệm (nằm dưới phần giới thiệu) -->
         <div id="experience" class="experience">
-          <h3 class="sub" appReveal>{{ e().title }}</h3>
+          <h3 class="sub" appReveal><span [innerHTML]="e().title | rich"></span></h3>
           @if (e().intro) {
-            <p class="sub-intro" appReveal [revealDelay]="0.1">{{ e().intro }}</p>
+            <p class="sub-intro" appReveal [revealDelay]="0.1"><span [innerHTML]="e().intro | rich"></span></p>
           }
           <div class="stats" appReveal="stagger">
             <div class="stat glass main">
-              <span class="eyebrow">{{ e().yearsLabel }}</span>
+              <span class="eyebrow"><span [innerHTML]="e().yearsLabel | rich"></span></span>
               <span class="value" [appCountUp]="e().years"></span>
             </div>
             @for (h of e().highlights; track $index) {
               <div class="stat glass">
-                <span class="eyebrow">{{ h.label }}</span>
+                <span class="eyebrow"><span [innerHTML]="h.label | rich"></span></span>
                 <span class="value" [appCountUp]="h.value"></span>
               </div>
             }
@@ -186,8 +187,8 @@ export class AboutComponent {
   readonly e = computed(() => this.d().experience);
   readonly tel = computed(() => 'tel:' + this.p().phone.replace(/[^\d+]/g, ''));
   readonly initials = computed(() =>
-    this.p()
-      .name.split(' ')
+    stripRich(this.p().name)
+      .split(' ')
       .filter(Boolean)
       .map((w) => w[0])
       .slice(-2)

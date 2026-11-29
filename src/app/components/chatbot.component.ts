@@ -3,6 +3,7 @@ import { FormsModule } from '@angular/forms';
 import { PortfolioService } from '../services/portfolio.service';
 import { UpdateService } from '../services/update.service';
 import { loadAnime, prefersReducedMotion, useMotion } from '../animations/motion';
+import { PlainPipe, RichPipe, stripRich } from '../shared/rich-text';
 
 interface ChatMessage {
   role: 'user' | 'model';
@@ -20,10 +21,10 @@ const MAX_INPUT = 1000;
  */
 @Component({
   selector: 'app-chatbot',
-  imports: [FormsModule],
+  imports: [FormsModule, RichPipe, PlainPipe],
   template: `
     @if (open()) {
-      <section #panel class="panel glass" role="dialog" [attr.aria-label]="c().title" [class.raised]="updates.available()">
+      <section #panel class="panel glass" role="dialog" [attr.aria-label]="c().title | plain" [class.raised]="updates.available()">
         <header>
           <span class="avatar">
             @if (avatar()) {
@@ -33,28 +34,32 @@ const MAX_INPUT = 1000;
             }
           </span>
           <div class="head-text">
-            <strong>{{ c().title }}</strong>
+            <strong [innerHTML]="c().title | rich"></strong>
             @if (c().subtitle) {
-              <small>{{ c().subtitle }}</small>
+              <small [innerHTML]="c().subtitle | rich"></small>
             }
           </div>
-          <button type="button" class="close" (click)="close()" [attr.aria-label]="c().closeLabel" [title]="c().closeLabel">✕</button>
+          <button type="button" class="close" (click)="close()" [attr.aria-label]="c().closeLabel | plain" [title]="c().closeLabel | plain">✕</button>
         </header>
 
         <div #list class="messages" aria-live="polite">
           @if (c().greeting) {
-            <p class="msg model">{{ c().greeting }}</p>
+            <p class="msg model" [innerHTML]="c().greeting | rich"></p>
           }
           @for (m of messages(); track $index) {
-            <p class="msg" [class.user]="m.role === 'user'" [class.model]="m.role === 'model'" [class.error]="m.error">{{ m.text }}</p>
+            @if (m.role === 'user') {
+              <p class="msg user">{{ m.text }}</p>
+            } @else {
+              <p class="msg model" [class.error]="m.error" [innerHTML]="m.text | rich"></p>
+            }
           }
           @if (loading()) {
-            <p class="msg model typing">{{ c().typingText }}</p>
+            <p class="msg model typing" [innerHTML]="c().typingText | rich"></p>
           }
           @if (!messages().length && c().suggestions.length) {
             <div class="suggestions">
               @for (s of c().suggestions; track $index) {
-                <button type="button" class="chip" (click)="send(s)">{{ s }}</button>
+                <button type="button" class="chip" (click)="send(stripText(s))" [innerHTML]="s | rich"></button>
               }
             </div>
           }
@@ -67,12 +72,12 @@ const MAX_INPUT = 1000;
             name="message"
             autocomplete="off"
             [maxlength]="maxInput"
-            [placeholder]="c().placeholder"
-            [attr.aria-label]="c().placeholder"
+            [placeholder]="c().placeholder | plain"
+            [attr.aria-label]="c().placeholder | plain"
             [ngModel]="draft()"
             (ngModelChange)="draft.set($event)"
           />
-          <button type="submit" class="btn btn-primary" [disabled]="loading() || !draft().trim()">{{ c().sendLabel }}</button>
+          <button type="submit" class="btn btn-primary" [disabled]="loading() || !draft().trim()" [innerHTML]="c().sendLabel | rich"></button>
         </form>
       </section>
     } @else {
@@ -80,7 +85,7 @@ const MAX_INPUT = 1000;
         @if (c().launcherIcon) {
           <img [src]="c().launcherIcon" alt="" width="22" height="22" decoding="async" />
         }
-        <span>{{ c().launcherLabel }}</span>
+        <span [innerHTML]="c().launcherLabel | rich"></span>
       </button>
     }
   `,
@@ -269,8 +274,9 @@ export class ChatbotComponent {
 
   readonly c = computed(() => this.portfolio.data().chatbot);
   readonly avatar = computed(() => this.c().avatar || this.portfolio.data().profile.avatar);
-  readonly initial = computed(() => (this.portfolio.data().profile.name || '?').trim().charAt(0).toUpperCase());
+  readonly initial = computed(() => (stripRich(this.portfolio.data().profile.name) || '?').trim().charAt(0).toUpperCase());
   readonly maxInput = MAX_INPUT;
+  readonly stripText = stripRich;
 
   readonly open = signal(false);
   readonly loading = signal(false);
@@ -387,10 +393,9 @@ function readHistory(): ChatMessage[] {
   }
 }
 
-/** Bỏ ký hiệu Markdown còn sót (**đậm**, # tiêu đề) vì khung chat hiển thị chữ thường. */
+/** Bỏ ký hiệu Markdown không hỗ trợ (# tiêu đề, "* " đầu dòng). **đậm** và *nghiêng* vẫn được hiển thị. */
 function plainText(text: string): string {
   return text
-    .replace(/\*\*(.+?)\*\*/g, '$1')
     .replace(/^#{1,6}\s+/gm, '')
     .replace(/^\s*\*\s+/gm, '- ')
     .trim();

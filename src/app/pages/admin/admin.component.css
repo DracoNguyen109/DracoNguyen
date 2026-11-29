@@ -222,6 +222,51 @@ button:disabled {
   font-size: 0.9rem;
 }
 
+.actions {
+  flex-wrap: wrap;
+}
+
+/* Gợi ý phím tắt dưới tiêu đề */
+.shortcut-hint {
+  margin: 4px 0 0;
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+
+.shortcut-hint kbd {
+  display: inline-block;
+  padding: 0 6px;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  font: inherit;
+  font-size: 0.74rem;
+  line-height: 1.6;
+}
+
+@media (max-width: 720px) {
+  .shortcut-hint {
+    display: none; /* điện thoại không có phím Ctrl */
+  }
+}
+
+/* Nút hiện/ẩn chatbot */
+.chat-toggle .dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--muted);
+}
+
+.chat-toggle.on {
+  border-color: var(--border-strong);
+}
+
+.chat-toggle.on .dot {
+  background: var(--primary-light);
+  box-shadow: var(--glow);
+}
+
 /* ---------- Form ---------- */
 .panel {
   display: grid;
