@@ -86,6 +86,24 @@ async function requireAdmin(req) {
   }
 }
 
+/** true nếu request có đúng mật khẩu admin (không báo lỗi, dùng để quyết định trả dữ liệu riêng tư). */
+function isAdmin(req) {
+  const password = process.env.ADMIN_PASSWORD || '';
+  const given = req.headers['x-admin-password'] || '';
+  return Boolean(password && given) && safeEqual(given, password);
+}
+
+/** Các mục chỉ admin + server được đọc (khớp PRIVATE_KEYS trong portfolio.data.ts). */
+const PRIVATE_KEYS = ['chatbotRules', 'chatbotKnowledge'];
+
+/** Đọc toàn bộ nội dung portfolio (kể cả mục riêng tư). Chỉ dùng trong server. */
+async function readPortfolio() {
+  const rows = await supabase('/rest/v1/portfolio?id=eq.1&select=data,updated_at');
+  const row = Array.isArray(rows) ? rows[0] : null;
+  const data = row && row.data && Object.keys(row.data).length ? row.data : null;
+  return { data, updatedAt: row ? row.updated_at : null };
+}
+
 function publicUrl(path) {
   const { url } = getEnv();
   return `${url}/storage/v1/object/public/${BUCKET}/${path.split('/').map(encodeURIComponent).join('/')}`;
@@ -105,4 +123,17 @@ function handle(fn) {
   };
 }
 
-module.exports = { BUCKET, LIBRARY_PREFIX, HttpError, getEnv, supabase, requireAdmin, publicUrl, handle, safeEqual };
+module.exports = {
+  BUCKET,
+  LIBRARY_PREFIX,
+  PRIVATE_KEYS,
+  HttpError,
+  getEnv,
+  supabase,
+  requireAdmin,
+  isAdmin,
+  readPortfolio,
+  publicUrl,
+  handle,
+  safeEqual,
+};

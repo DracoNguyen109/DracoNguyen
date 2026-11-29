@@ -148,7 +148,7 @@
     <span class="label">{{ f.label }}</span>
     @switch (f.type) {
       @case ('textarea') {
-        <textarea rows="3" [ngModel]="obj[f.key]" (ngModelChange)="update(obj, f.key, $event)"></textarea>
+        <textarea [rows]="f.rows ?? 3" [ngModel]="obj[f.key]" (ngModelChange)="update(obj, f.key, $event)"></textarea>
       }
       @case ('paragraphs') {
         <textarea rows="7" [value]="joinParagraphs(obj[f.key])" (change)="update(obj, f.key, splitParagraphs(valueOf($event)))"></textarea>

@@ -21,6 +21,8 @@ export interface FieldDef {
   hint?: string;
   min?: number;
   max?: number;
+  /** Số dòng của ô textarea (mặc định 3). */
+  rows?: number;
 }
 
 export interface ListDef {
@@ -56,6 +58,7 @@ export function buildMenu(): MenuGroup[] {
     { label: 'Nội dung toàn trang', items: items('profile', 'projects', 'experience', 'pricing') },
     { label: 'Các phần trên trang', items: items('hero', 'about', 'contact') },
     { label: 'Giao diện chung', items: items('site', 'nav', 'footer') },
+    { label: 'Chatbot AI', items: items('chatbot', 'chatbotRules', 'chatbotKnowledge') },
     { label: 'Hình ảnh', items: [{ id: LIBRARY_TAB, label: 'Thư viện ảnh' }] },
     { label: 'Hệ thống', items: [{ id: STORAGE_TAB, label: 'Lưu trữ & dung lượng' }] },
   ];
@@ -233,6 +236,53 @@ export const SECTIONS: SectionDef[] = [
           { key: 'icon', label: 'Icon', type: 'image', hint: 'Lấy icon từ flaticon.com. Để trống sẽ hiện tên.' },
         ],
         create: newSocial,
+      },
+    ],
+  },
+
+  // ---------------- Chatbot AI ----------------
+  {
+    id: 'chatbot',
+    label: 'Giao diện chatbot',
+    fields: [
+      { key: 'enabled', label: 'Bật chatbot ở góc dưới phải trang chủ', type: 'checkbox', hint: 'Cần thêm GEMINI_API_KEY trên Vercel thì chatbot mới trả lời được.' },
+      { key: 'launcherLabel', label: 'Chữ trên nút mở chat', type: 'text' },
+      { key: 'launcherIcon', label: 'Icon nút mở chat', type: 'image', hint: 'Lấy icon từ flaticon.com. Để trống sẽ chỉ hiện chữ.' },
+      { key: 'title', label: 'Tiêu đề khung chat', type: 'text' },
+      { key: 'subtitle', label: 'Dòng phụ dưới tiêu đề', type: 'text', hint: 'Để trống sẽ ẩn.' },
+      { key: 'avatar', label: 'Ảnh đại diện của trợ lý', type: 'image', hint: 'Để trống sẽ dùng chữ cái đầu của tên.' },
+      { key: 'greeting', label: 'Lời chào đầu tiên', type: 'textarea' },
+      { key: 'suggestions', label: 'Câu hỏi gợi ý', type: 'lines', hint: 'Mỗi dòng 1 câu. Khách bấm vào là gửi luôn.' },
+      { key: 'placeholder', label: 'Chữ mờ trong ô nhập', type: 'text' },
+      { key: 'sendLabel', label: 'Chữ nút gửi', type: 'text' },
+      { key: 'closeLabel', label: 'Chữ nút đóng (cho trình đọc màn hình)', type: 'text' },
+      { key: 'typingText', label: 'Chữ khi đang chờ trả lời', type: 'text' },
+      { key: 'errorMessage', label: 'Thông báo khi lỗi', type: 'textarea' },
+    ],
+  },
+  {
+    id: 'chatbotRules',
+    label: 'Yêu cầu khi trả lời',
+    fields: [
+      {
+        key: 'content',
+        label: 'Nội dung file "Yêu cầu khi trả lời"',
+        type: 'textarea',
+        rows: 18,
+        hint: 'Cách chatbot phải trả lời: giọng văn, độ dài, xưng hô, điều được/không được nói... File này RIÊNG TƯ: khách không xem được, chỉ chatbot đọc.',
+      },
+    ],
+  },
+  {
+    id: 'chatbotKnowledge',
+    label: 'Thông tin của tôi',
+    fields: [
+      {
+        key: 'content',
+        label: 'Nội dung file "Thông tin của tôi"',
+        type: 'textarea',
+        rows: 18,
+        hint: 'Những điều chatbot cần biết thêm về bạn (thiết bị, chính sách cọc, lịch làm việc...). Mọi nội dung đang hiện trên trang (thông tin cá nhân, dự án, bảng giá, liên hệ...) chatbot đã TỰ ĐỌC được, không cần chép lại. File này RIÊNG TƯ như file trên.',
       },
     ],
   },

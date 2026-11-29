@@ -1,15 +1,15 @@
-// GET /api/portfolio : ai cũng đọc được nội dung portfolio.
+// GET /api/portfolio : ai cũng đọc được nội dung portfolio (trừ các mục riêng tư của chatbot).
+//                      Gửi kèm đúng mật khẩu admin (header x-admin-password) thì trả về đầy đủ.
 // PUT /api/portfolio : chỉ admin, lưu toàn bộ nội dung { data }.
-const { handle, requireAdmin, supabase, HttpError } = require('./_lib');
+const { handle, requireAdmin, isAdmin, readPortfolio, supabase, HttpError, PRIVATE_KEYS } = require('./_lib');
 
 const MAX_JSON_BYTES = 1024 * 1024;
 
 module.exports = handle(async (req, res) => {
   if (req.method === 'GET') {
-    const rows = await supabase('/rest/v1/portfolio?id=eq.1&select=data,updated_at');
-    const row = Array.isArray(rows) ? rows[0] : null;
-    const data = row && row.data && Object.keys(row.data).length ? row.data : null;
-    return res.status(200).json({ data, updatedAt: row ? row.updated_at : null });
+    const { data, updatedAt } = await readPortfolio();
+    if (data && !isAdmin(req)) for (const key of PRIVATE_KEYS) delete data[key];
+    return res.status(200).json({ data, updatedAt });
   }
 
   if (req.method === 'PUT') {

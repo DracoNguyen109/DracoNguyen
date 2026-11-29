@@ -8,6 +8,7 @@ import { PricingComponent } from '../components/pricing.component';
 import { ContactComponent } from '../components/contact.component';
 import { FooterComponent } from '../components/footer.component';
 import { IntroComponent } from '../components/intro.component';
+import { ChatbotComponent } from '../components/chatbot.component';
 
 @Component({
   selector: 'app-home',
@@ -20,6 +21,7 @@ import { IntroComponent } from '../components/intro.component';
     ContactComponent,
     FooterComponent,
     IntroComponent,
+    ChatbotComponent,
   ],
   template: `
     <!-- Intro nằm ngoài @if để màn đen hiện ngay từ đầu, trước khi dữ liệu tải xong -->
@@ -34,6 +36,12 @@ import { IntroComponent } from '../components/intro.component';
         <app-contact />
       </main>
       <app-footer />
+      <!-- Chatbot tải sau cùng (lúc trình duyệt rảnh) để không ảnh hưởng LCP -->
+      @if (portfolio.data().chatbot.enabled) {
+        @defer (on idle) {
+          <app-chatbot />
+        }
+      }
     }
   `,
 })

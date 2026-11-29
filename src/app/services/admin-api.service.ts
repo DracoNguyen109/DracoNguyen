@@ -1,5 +1,6 @@
-import { Injectable, signal } from '@angular/core';
-import { PortfolioData } from '../data/portfolio.data';
+import { Injectable, inject, signal } from '@angular/core';
+import { PortfolioData, mergeWithDefaults } from '../data/portfolio.data';
+import { PortfolioService } from './portfolio.service';
 
 export interface LibraryImage {
   path: string;
@@ -76,6 +77,7 @@ const WEBP_QUALITY = 0.85;
 @Injectable({ providedIn: 'root' })
 export class AdminApiService {
   private password = '';
+  private readonly portfolio = inject(PortfolioService);
   readonly loggedIn = signal(false);
 
   constructor() {
@@ -85,6 +87,10 @@ export class AdminApiService {
 
   async login(password: string): Promise<void> {
     await this.request('/api/login', 'POST', undefined, password);
+    // Khách chỉ nhận bản đã bỏ các mục riêng tư (2 file của chatbot) → admin tải lại bản đầy đủ
+    // trước khi được sửa, để lúc lưu không ghi đè mất 2 file đó.
+    const full = await this.request<{ data: unknown }>('/api/portfolio', 'GET', undefined, password);
+    if (full.data) this.portfolio.set(mergeWithDefaults(full.data));
     this.password = password;
     this.loggedIn.set(true);
   }

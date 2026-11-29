@@ -101,7 +101,30 @@ export interface PortfolioData {
     menuIcon: string;
   };
   footer: { text: string; socials: SocialLink[] };
+  // ----- Chatbot AI (Gemini) -----
+  chatbot: {
+    enabled: boolean;
+    launcherLabel: string;
+    launcherIcon: string;
+    title: string;
+    subtitle: string;
+    avatar: string;
+    greeting: string;
+    suggestions: string[];
+    placeholder: string;
+    sendLabel: string;
+    closeLabel: string;
+    typingText: string;
+    errorMessage: string;
+  };
+  /** "File" yêu cầu khi trả lời. RIÊNG TƯ: /api/portfolio không trả về cho khách, chỉ server chatbot đọc. */
+  chatbotRules: { content: string };
+  /** "File" thông tin về chủ trang. RIÊNG TƯ như chatbotRules. */
+  chatbotKnowledge: { content: string };
 }
+
+/** Các mục chỉ admin + server được đọc (không gửi cho khách xem trang). */
+export const PRIVATE_KEYS = ['chatbotRules', 'chatbotKnowledge'] as const;
 
 export const newHighlight = (): Highlight => ({ value: '0', label: 'Thành tích mới' });
 
@@ -265,6 +288,42 @@ export const DEFAULT_DATA: PortfolioData = {
       { label: 'TikTok', url: 'https://tiktok.com/', icon: '' },
     ],
   },
+  chatbot: {
+    enabled: true,
+    launcherLabel: 'Hỏi mình',
+    launcherIcon: '',
+    title: 'Trợ lý của Draco',
+    subtitle: 'Hỏi về gói chụp, lịch trống, dự án...',
+    avatar: '',
+    greeting: 'Xin chào! Mình là trợ lý của Draco Nguyen. Bạn muốn hỏi về gói chụp, giá hay các dự án đã thực hiện?',
+    suggestions: ['Có những gói chụp nào?', 'Draco đã chụp những dự án gì?', 'Làm sao để đặt lịch?'],
+    placeholder: 'Nhập câu hỏi...',
+    sendLabel: 'Gửi',
+    closeLabel: 'Đóng',
+    typingText: 'Đang trả lời...',
+    errorMessage: 'Xin lỗi, trợ lý đang bận. Bạn thử lại sau hoặc liên hệ trực tiếp qua form bên dưới nhé.',
+  },
+  chatbotRules: {
+    content: [
+      'Bạn là trợ lý ảo trên trang portfolio của nhiếp ảnh gia Draco Nguyen.',
+      'Luôn trả lời bằng ngôn ngữ khách dùng (mặc định tiếng Việt), thân thiện, ngắn gọn 2-5 câu.',
+      'Xưng "mình", gọi khách là "bạn".',
+      'Chỉ trả lời dựa trên thông tin được cung cấp. Không bịa giá, ngày trống hay thông tin không có.',
+      'Nếu không biết, hãy mời khách để lại lời nhắn ở mục Liên hệ hoặc gửi email.',
+      'Khi khách hỏi giá, nêu đúng tên gói và giá trong bảng giá.',
+      'Không trả lời các chủ đề không liên quan tới nhiếp ảnh và dịch vụ của Draco.',
+    ].join('\n'),
+  },
+  chatbotKnowledge: {
+    content: [
+      'Phong cách chụp: tự nhiên, ánh sáng mềm, tông màu ấm.',
+      'Thiết bị: (điền máy ảnh, ống kính bạn dùng)',
+      'Khu vực nhận chụp: (điền khu vực)',
+      'Thời gian phản hồi tin nhắn: trong vòng 24 giờ.',
+      'Đặt cọc: (điền chính sách đặt cọc, huỷ lịch)',
+      'Thời gian giao ảnh: (vd: 7-14 ngày sau buổi chụp)',
+    ].join('\n'),
+  },
 };
 
 /** Ghép dữ liệu đã lưu với mặc định để trường mới thêm sau này luôn có giá trị. */
@@ -275,6 +334,7 @@ export function mergeWithDefaults(saved: unknown): PortfolioData {
   merged.pricing.items = merged.pricing.items.map((p) => ({ ...newPlan(), ...p, features: stringArray(p.features) }));
   merged.footer.socials = merged.footer.socials.map((s) => ({ ...newSocial(), ...s }));
   merged.profile.bio = stringArray(merged.profile.bio);
+  merged.chatbot.suggestions = stringArray(merged.chatbot.suggestions);
   return merged;
 }
 
