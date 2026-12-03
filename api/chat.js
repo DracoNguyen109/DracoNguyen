@@ -77,7 +77,7 @@ function buildSystemPrompt(data) {
     '',
     '# NỘI DUNG ĐANG HIỆN TRÊN TRANG WEB (khách đang nhìn thấy)',
     'Dạng JSON. profile = thông tin cá nhân, experience = kinh nghiệm, projects = các dự án/album đã chụp, ' +
-      'pricing = bảng giá các gói chụp, hero = phần mở đầu, about = giới thiệu, contact = form liên hệ, nav = menu, footer = chân trang & mạng xã hội.',
+      'pricing = bảng giá các gói chụp, hero = phần mở đầu, about = giới thiệu, contact = form liên hệ, gallery = trang "Ảnh của bạn" (khách nhập mã khách hàng để xem kho ảnh), nav = menu (các trang: Home, Bảng giá, Ảnh của bạn), footer = chân trang & mạng xã hội.',
     JSON.stringify(visibleContent(data)),
     '',
     '# LƯU Ý CHUNG',

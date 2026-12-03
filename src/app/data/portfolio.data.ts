@@ -95,10 +95,22 @@ export interface PortfolioData {
     introSignature: string;
   };
   nav: {
-    about: string;
-    projects: string;
+    home: string;
     pricing: string;
+    gallery: string;
     menuIcon: string;
+  };
+  /** Trang "Ảnh của bạn": khách nhập mã để vào kho ảnh của mình. */
+  gallery: {
+    title: string;
+    intro: string;
+    codeLabel: string;
+    codePlaceholder: string;
+    submitLabel: string;
+    emptyError: string;
+    resultTitle: string;
+    resultMessage: string;
+    backLabel: string;
   };
   footer: { text: string; socials: SocialLink[] };
   // ----- Chatbot AI (Gemini) -----
@@ -277,10 +289,21 @@ export const DEFAULT_DATA: PortfolioData = {
     introSignature: '/intro/signature.png',
   },
   nav: {
-    about: 'Giới thiệu',
-    projects: 'Dự án',
+    home: 'Home',
     pricing: 'Bảng giá',
+    gallery: 'Ảnh của bạn',
     menuIcon: '',
+  },
+  gallery: {
+    title: 'Ảnh của bạn',
+    intro: 'Nhập mã khách hàng mà Draco đã gửi cho bạn để xem kho ảnh buổi chụp.',
+    codeLabel: 'Mã khách hàng',
+    codePlaceholder: 'Ví dụ: DN2026-001',
+    submitLabel: 'Xem ảnh',
+    emptyError: 'Bạn chưa nhập mã khách hàng.',
+    resultTitle: 'Kho ảnh {code}',
+    resultMessage: 'Kho ảnh của bạn đang được chuẩn bị. Bạn quay lại sau nhé!',
+    backLabel: 'Nhập mã khác',
   },
   footer: {
     text: '© {year} Draco Nguyen Photography',

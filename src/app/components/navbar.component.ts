@@ -1,15 +1,16 @@
 import { AfterViewInit, Component, ElementRef, computed, inject, signal, viewChild } from '@angular/core';
+import { NavigationEnd, Router, RouterLink, RouterLinkActive } from '@angular/router';
 import { PortfolioService } from '../services/portfolio.service';
 import { RichPipe } from '../shared/rich-text';
 import { loadGsap, prefersReducedMotion, useMotion } from '../animations/motion';
 
 @Component({
   selector: 'app-navbar',
-  imports: [RichPipe],
+  imports: [RichPipe, RouterLink, RouterLinkActive],
   template: `
     <header class="navbar">
       <div class="container inner">
-        <a href="#home" class="logo"><span [innerHTML]="d().site.logoText | rich"></span></a>
+        <a routerLink="/" class="logo"><span [innerHTML]="d().site.logoText | rich"></span></a>
 
         <button class="toggle" (click)="open.set(!open())" aria-label="Menu" [attr.aria-expanded]="open()">
           @if (d().nav.menuIcon) {
@@ -21,7 +22,15 @@ import { loadGsap, prefersReducedMotion, useMotion } from '../animations/motion'
 
         <nav [class.open]="open()">
           @for (link of links(); track link.id) {
-            <a class="pill" [href]="'#' + link.id" (click)="open.set(false)"><span [innerHTML]="link.label | rich"></span></a>
+            <a
+              class="pill"
+              [routerLink]="link.path"
+              routerLinkActive="active"
+              ariaCurrentWhenActive="page"
+              [routerLinkActiveOptions]="{ exact: link.exact }"
+              (click)="open.set(false)"
+              ><span [innerHTML]="link.label | rich"></span
+            ></a>
           }
         </nav>
       </div>
@@ -87,6 +96,12 @@ import { loadGsap, prefersReducedMotion, useMotion } from '../animations/motion'
       border-color: var(--border-strong);
       box-shadow: var(--hover-glow);
     }
+    /* Nút của trang đang xem: tím gradient phát sáng */
+    .pill.active {
+      border-color: transparent;
+      background: linear-gradient(135deg, var(--primary-deep), var(--primary-light));
+      box-shadow: var(--glow);
+    }
     .toggle {
       display: none;
       width: 44px;
@@ -128,10 +143,11 @@ export class NavbarComponent implements AfterViewInit {
   readonly open = signal(false);
   private readonly progress = viewChild.required<ElementRef<HTMLElement>>('progress');
   private readonly motion = useMotion();
+  private readonly router = inject(Router);
 
   async ngAfterViewInit(): Promise<void> {
     if (prefersReducedMotion()) return;
-    const { gsap } = await loadGsap();
+    const { gsap, ScrollTrigger } = await loadGsap();
     if (this.motion.destroyed) return;
     const bar = this.progress().nativeElement;
     this.motion.add(
@@ -143,13 +159,18 @@ export class NavbarComponent implements AfterViewInit {
         });
       }),
     );
+    // Chuyển trang thì chiều cao trang đổi → tính lại vạch tiến độ và các hiệu ứng cuộn.
+    const sub = this.router.events.subscribe((e) => {
+      if (e instanceof NavigationEnd) requestAnimationFrame(() => ScrollTrigger.refresh());
+    });
+    this.motion.add({ cancel: () => sub.unsubscribe() });
   }
   readonly links = computed(() => {
     const nav = this.d().nav;
     return [
-      { id: 'about', label: nav.about },
-      { id: 'projects', label: nav.projects },
-      { id: 'pricing', label: nav.pricing },
+      { id: 'home', path: '/', exact: true, label: nav.home },
+      { id: 'pricing', path: '/bang-gia', exact: false, label: nav.pricing },
+      { id: 'gallery', path: '/anh-cua-ban', exact: false, label: nav.gallery },
     ].filter((l) => l.label);
   });
 }

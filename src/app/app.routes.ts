@@ -1,8 +1,28 @@
 import { Routes } from '@angular/router';
+import { SiteLayoutComponent } from './pages/site-layout.component';
 import { HomeComponent } from './pages/home.component';
 
 export const routes: Routes = [
-  { path: '', component: HomeComponent },
+  {
+    // Các trang công khai dùng chung menu, chân trang, intro, chatbot.
+    path: '',
+    component: SiteLayoutComponent,
+    children: [
+      { path: '', component: HomeComponent },
+      {
+        path: 'bang-gia',
+        loadComponent: () => import('./pages/pricing-page.component').then((m) => m.PricingPageComponent),
+      },
+      {
+        path: 'anh-cua-ban',
+        loadComponent: () => import('./pages/gallery-page.component').then((m) => m.GalleryPageComponent),
+      },
+      {
+        path: 'anh-cua-ban/:code',
+        loadComponent: () => import('./pages/gallery-page.component').then((m) => m.GalleryPageComponent),
+      },
+    ],
+  },
   {
     path: 'admin',
     loadComponent: () => import('./pages/admin/admin.component').then((m) => m.AdminComponent),

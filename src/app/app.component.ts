@@ -1,5 +1,6 @@
 import { Component, effect, inject } from '@angular/core';
 import { Title } from '@angular/platform-browser';
+import { ViewportScroller } from '@angular/common';
 import { RouterOutlet } from '@angular/router';
 import { PortfolioService } from './services/portfolio.service';
 import { UpdateNoticeComponent } from './components/update-notice.component';
@@ -16,6 +17,8 @@ export class AppComponent {
   private readonly title = inject(Title);
 
   constructor() {
+    // Cuộn tới #mục (vd: Liên hệ) thì chừa chỗ cho header cố định 72px.
+    inject(ViewportScroller).setOffset([0, 80]);
     // Tiêu đề tab và favicon cũng sửa được ở /admin.
     effect(() => {
       const site = this.portfolio.data().site;

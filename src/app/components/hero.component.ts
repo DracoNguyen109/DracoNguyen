@@ -1,11 +1,12 @@
 import { AfterViewInit, Component, ElementRef, inject, viewChild } from '@angular/core';
 import { PortfolioService } from '../services/portfolio.service';
+import { RouterLink } from '@angular/router';
 import { RichPipe } from '../shared/rich-text';
 import { loadGsap, prefersReducedMotion, useMotion } from '../animations/motion';
 
 @Component({
   selector: 'app-hero',
-  imports: [RichPipe],
+  imports: [RichPipe, RouterLink],
   template: `
     <section id="home" class="hero" #hero>
       @if (d().hero.backgroundImage) {
@@ -27,10 +28,10 @@ import { loadGsap, prefersReducedMotion, useMotion } from '../animations/motion'
         @if (d().hero.primaryButton || d().hero.secondaryButton) {
           <div class="actions">
             @if (d().hero.primaryButton) {
-              <a href="#projects" class="btn btn-primary"><span [innerHTML]="d().hero.primaryButton | rich"></span></a>
+              <a routerLink="/" fragment="projects" class="btn btn-primary"><span [innerHTML]="d().hero.primaryButton | rich"></span></a>
             }
             @if (d().hero.secondaryButton) {
-              <a href="#pricing" class="btn btn-light"><span [innerHTML]="d().hero.secondaryButton | rich"></span></a>
+              <a routerLink="/bang-gia" class="btn btn-light"><span [innerHTML]="d().hero.secondaryButton | rich"></span></a>
             }
           </div>
         }

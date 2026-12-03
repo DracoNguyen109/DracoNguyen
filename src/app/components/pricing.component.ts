@@ -1,11 +1,12 @@
 import { Component, computed, inject } from '@angular/core';
 import { PortfolioService } from '../services/portfolio.service';
+import { RouterLink } from '@angular/router';
 import { RichPipe } from '../shared/rich-text';
 import { RevealDirective } from '../animations/reveal.directive';
 
 @Component({
   selector: 'app-pricing',
-  imports: [RichPipe, RevealDirective],
+  imports: [RichPipe, RevealDirective, RouterLink],
   template: `
     <section id="pricing" class="section">
       <div class="container">
@@ -32,7 +33,7 @@ import { RevealDirective } from '../animations/reveal.directive';
                   <li><span [innerHTML]="f | rich"></span></li>
                 }
               </ul>
-              <a href="#contact" class="btn" [class.btn-primary]="plan.highlighted" [class.btn-light]="!plan.highlighted">
+              <a routerLink="/bang-gia" fragment="contact" class="btn" [class.btn-primary]="plan.highlighted" [class.btn-light]="!plan.highlighted">
                 <span [innerHTML]="plan.buttonLabel | rich"></span>
               </a>
             </article>

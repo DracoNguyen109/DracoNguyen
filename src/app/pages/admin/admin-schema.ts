@@ -57,7 +57,7 @@ export function buildMenu(): MenuGroup[] {
   const items = (...ids: string[]) => ids.map((id) => ({ id, label: label(id) }));
   return [
     { label: 'Nội dung toàn trang', items: items('profile', 'projects', 'experience', 'pricing') },
-    { label: 'Các phần trên trang', items: items('hero', 'about', 'contact') },
+    { label: 'Các phần trên trang', items: items('hero', 'about', 'contact', 'gallery') },
     { label: 'Giao diện chung', items: items('site', 'nav', 'footer') },
     { label: 'Chatbot AI', items: [{ id: CHATS_TAB, label: 'Lịch sử trò chuyện' }, ...items('chatbot', 'chatbotRules', 'chatbotKnowledge')] },
     { label: 'Hình ảnh', items: [{ id: LIBRARY_TAB, label: 'Thư viện ảnh' }] },
@@ -196,6 +196,21 @@ export const SECTIONS: SectionDef[] = [
       { key: 'subjectPrefix', label: 'Tiêu đề email (đứng trước tên người gửi)', type: 'text' },
     ],
   },
+  {
+    id: 'gallery',
+    label: 'Trang "Ảnh của bạn"',
+    fields: [
+      { key: 'title', label: 'Tiêu đề trang', type: 'text' },
+      { key: 'intro', label: 'Lời hướng dẫn', type: 'textarea' },
+      { key: 'codeLabel', label: 'Nhãn ô nhập mã', type: 'text' },
+      { key: 'codePlaceholder', label: 'Chữ gợi ý trong ô nhập mã', type: 'text' },
+      { key: 'submitLabel', label: 'Chữ nút xem ảnh', type: 'text' },
+      { key: 'emptyError', label: 'Báo lỗi khi chưa nhập mã', type: 'text' },
+      { key: 'resultTitle', label: 'Tiêu đề kho ảnh', type: 'text', hint: '{code} sẽ tự thay bằng mã khách nhập.' },
+      { key: 'resultMessage', label: 'Thông báo trong kho ảnh', type: 'textarea', hint: 'Tạm thời hiện câu này cho mọi mã (kho ảnh sẽ làm kỹ hơn sau).' },
+      { key: 'backLabel', label: 'Chữ nút "Nhập mã khác"', type: 'text' },
+    ],
+  },
 
   // ---------------- Giao diện chung ----------------
   {
@@ -215,9 +230,9 @@ export const SECTIONS: SectionDef[] = [
     id: 'nav',
     label: 'Menu',
     fields: [
-      { key: 'about', label: 'Nút "Giới thiệu"', type: 'text', hint: 'Bấm vào sẽ cuộn tới phần Giới thiệu. Để trống sẽ ẩn nút.' },
-      { key: 'projects', label: 'Nút "Dự án"', type: 'text', hint: 'Để trống sẽ ẩn nút.' },
-      { key: 'pricing', label: 'Nút "Bảng giá"', type: 'text', hint: 'Để trống sẽ ẩn nút.' },
+      { key: 'home', label: 'Nút trang "Home"', type: 'text', hint: 'Trang chủ (/). Nút của trang đang xem sẽ có màu tím. Để trống sẽ ẩn nút.' },
+      { key: 'pricing', label: 'Nút trang "Bảng giá"', type: 'text', hint: 'Trang /bang-gia. Để trống sẽ ẩn nút.' },
+      { key: 'gallery', label: 'Nút trang "Ảnh của bạn"', type: 'text', hint: 'Trang /anh-cua-ban. Để trống sẽ ẩn nút.' },
       { key: 'menuIcon', label: 'Icon nút menu (trên điện thoại)', type: 'image', hint: 'Để trống sẽ dùng ký hiệu ☰.' },
     ],
   },
