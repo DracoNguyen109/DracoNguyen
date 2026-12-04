@@ -1,7 +1,7 @@
 // Tính chi tiết dung lượng ảnh theo từng mục nội dung (dựa vào admin-schema).
 import { PortfolioData } from '../../data/portfolio.data';
 import { LibraryImage } from '../../services/admin-api.service';
-import { FieldDef, SECTIONS } from './admin-schema';
+import { FieldDef, ListDef, SECTIONS } from './admin-schema';
 
 export interface ImageRef {
   section: string;
@@ -41,14 +41,19 @@ export function collectImageRefs(data: PortfolioData): Map<string, ImageRef[]> {
       if (f.type === 'images') for (const url of obj?.[f.key] ?? []) add(url, { section, item, field: f.label });
     }
   };
+  // Danh sách lồng nhau (Thể loại → Thể loại con → Album): tên mục ghi đủ đường dẫn "Tốt nghiệp › Lễ tốt nghiệp › UMP".
+  const scanList = (owner: any, l: ListDef, section: string, prefix: string) => {
+    (owner?.[l.key] ?? []).forEach((it: any, i: number) => {
+      const name = it?.[l.titleKey] || `${l.itemName} ${i + 1}`;
+      const path = prefix ? `${prefix} › ${name}` : `${i + 1}. ${name}`;
+      scan(it, l.fields, section, path);
+      for (const sub of l.lists ?? []) scanList(it, sub, section, prefix ? path : name);
+    });
+  };
   for (const s of SECTIONS) {
     const group: any = (data as any)[s.id];
     scan(group, s.fields, s.label);
-    for (const l of s.lists ?? []) {
-      (group?.[l.key] ?? []).forEach((it: any, i: number) =>
-        scan(it, l.fields, s.label, `${i + 1}. ${it?.[l.titleKey] || l.itemName}`),
-      );
-    }
+    for (const l of s.lists ?? []) scanList(group, l, s.label, '');
   }
   return refs;
 }

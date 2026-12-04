@@ -76,7 +76,7 @@ function buildSystemPrompt(data) {
     knowledge || '(không có)',
     '',
     '# NỘI DUNG ĐANG HIỆN TRÊN TRANG WEB (khách đang nhìn thấy)',
-    'Dạng JSON. profile = thông tin cá nhân (bio = tiểu sử, equipment = thiết bị, fields = lĩnh vực chụp), experience = kinh nghiệm, projects = các dự án/album đã chụp (categories = các thể loại, mỗi dự án có category = thể loại và group = nhóm), ' +
+    'Dạng JSON. profile = thông tin cá nhân (bio = tiểu sử, equipment = thiết bị, fields = lĩnh vực chụp), experience = kinh nghiệm, projects = các dự án đã chụp, phân cấp categories (thể loại) → groups (thể loại con) → albums (từng album/buổi chụp), ' +
       'pricing = bảng giá các gói chụp, hero = phần mở đầu, about = giới thiệu, contact = form liên hệ, gallery = trang "Ảnh của bạn" (khách nhập mã khách hàng để xem kho ảnh), nav = menu (các trang: Home, Bảng giá, Ảnh của bạn), footer = chân trang & mạng xã hội.',
     JSON.stringify(visibleContent(data)),
     '',

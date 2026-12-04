@@ -152,7 +152,9 @@ export class AdminComponent {
   }
 
   private resetDraft(data: PortfolioData = this.portfolio.data()): void {
+    const old = this.draft;
     this.draft = structuredClone(data);
+    this.carryOpenState(old, this.draft);
     this.dirty = false;
     this.draftTick.update((n) => n + 1);
   }
@@ -400,26 +402,94 @@ export class AdminComponent {
     return (event.target as HTMLInputElement | HTMLTextAreaElement).value;
   }
 
-  addItem(sectionId: string, def: ListDef): void {
-    this.list(sectionId, def.key).push(def.create());
+  addItem(items: any[], def: ListDef): void {
+    const item = def.create();
+    items.push(item);
+    if (def.collapsible) this.openItems.add(item); // mục mới mở sẵn để điền luôn
     this.markDirty();
   }
 
-  async removeItem(sectionId: string, def: ListDef, index: number): Promise<void> {
-    const item = this.list(sectionId, def.key)[index];
+  async removeItem(items: any[], def: ListDef, index: number): Promise<void> {
+    const item = items[index];
     const name = item?.[def.titleKey] || def.itemName;
-    if (!(await this.ask({ title: `Xoá ${def.itemName}?`, message: `Xoá "${name}" khỏi trang. Ảnh vẫn còn trong thư viện. Thay đổi chỉ áp dụng sau khi bấm "Lưu thay đổi".`, confirmLabel: 'Xoá' }))) return;
-    this.list(sectionId, def.key).splice(index, 1);
+    const counts = new Map<string, number>();
+    countDeep(item, def, counts);
+    const inside = [...counts].filter(([, n]) => n).map(([name, n]) => `${n} ${name}`);
+    const extra = inside.length ? ` Mọi thứ bên trong (${inside.join(', ')}) cũng bị xoá.` : '';
+    if (
+      !(await this.ask({
+        title: `Xoá ${def.itemName}?`,
+        message: `Xoá "${name}" khỏi trang.${extra} Ảnh vẫn còn trong thư viện. Thay đổi chỉ áp dụng sau khi bấm "Lưu thay đổi".`,
+        confirmLabel: 'Xoá',
+      }))
+    )
+      return;
+    items.splice(index, 1);
     this.markDirty();
   }
 
-  moveItem(sectionId: string, key: string, index: number, delta: number): void {
-    const items = this.list(sectionId, key);
+  moveItem(items: any[], index: number, delta: number): void {
     const target = index + delta;
     if (target < 0 || target >= items.length) return;
     [items[index], items[target]] = [items[target], items[index]];
     this.markDirty();
   }
+
+  /** "Chuyển sang…": đưa mục sang danh sách khác (vd: album sang thể loại con khác), xếp cuối danh sách đó. */
+  moveTo(items: any[], index: number, def: ListDef, event: Event): void {
+    const select = event.target as HTMLSelectElement;
+    const target = def.moveTargets?.(this.draft)[Number(select.value)];
+    select.value = '';
+    if (!target || target.list === items) return;
+    const [item] = items.splice(index, 1);
+    target.list.push(item);
+    this.markDirty();
+    this.showToast(`Đã chuyển "${item?.[def.titleKey] || def.itemName}" sang ${target.label}.`);
+  }
+
+  // ---------- Mở / thu gọn mục trong danh sách phân cấp ----------
+  /** Mục đang mở (theo chính object trong bản nháp). */
+  private openItems = new WeakSet<object>();
+
+  isOpen(item: object): boolean {
+    return this.openItems.has(item);
+  }
+
+  toggleOpen(item: object): void {
+    if (this.openItems.has(item)) this.openItems.delete(item);
+    else this.openItems.add(item);
+  }
+
+  /** Bản nháp được tạo lại (sau khi lưu / hoàn tác): mục nào đang mở ở vị trí nào thì vẫn mở ở vị trí đó. */
+  private carryOpenState(from: any, to: any): void {
+    if (!from || from === to) return;
+    const walk = (a: any[], b: any[], def: ListDef) => {
+      (a ?? []).forEach((item, i) => {
+        const next = b?.[i];
+        if (!next) return;
+        if (this.openItems.has(item)) this.openItems.add(next);
+        for (const sub of def.lists ?? []) walk(item?.[sub.key], next[sub.key], sub);
+      });
+    };
+    for (const sec of SECTIONS) for (const l of sec.lists ?? []) walk(from[sec.id]?.[l.key], to[sec.id]?.[l.key], l);
+  }
+
+  hasNested(def: ListDef): boolean {
+    return !!def.lists?.length;
+  }
+
+  /** Mở / thu gọn toàn bộ cây bên dưới danh sách này. */
+  expandAll(items: any[], def: ListDef, open: boolean): void {
+    for (const item of items ?? []) {
+      if (def.collapsible) open ? this.openItems.add(item) : this.openItems.delete(item);
+      for (const sub of def.lists ?? []) this.expandAll(item[sub.key], sub, open);
+    }
+  }
+
+  thumbOf(def: ListDef, item: any): string {
+    return (def.thumbKey && item[def.thumbKey]) || (def.imagesKey && item[def.imagesKey]?.[0]) || '';
+  }
+
 
   // ---------- Điều hướng ----------
   selectTab(id: string): void {
@@ -770,6 +840,15 @@ function isTextField(el: EventTarget | null): el is TextField {
 }
 
 /** Số dấu * liên tiếp ở đầu (fromEnd = false) hoặc cuối chuỗi. */
+/** Đếm số mục ở mọi cấp bên dưới 1 mục, vd: 1 thể loại → "2 thể loại con, 5 album". */
+function countDeep(item: any, def: ListDef, acc: Map<string, number>): void {
+  for (const sub of def.lists ?? []) {
+    const children: any[] = item?.[sub.key] ?? [];
+    acc.set(sub.itemName, (acc.get(sub.itemName) ?? 0) + children.length);
+    for (const child of children) countDeep(child, sub, acc);
+  }
+}
+
 function starRun(text: string, fromEnd: boolean): number {
   const m = fromEnd ? text.match(/\*+$/) : text.match(/^\*+/);
   return m ? m[0].length : 0;

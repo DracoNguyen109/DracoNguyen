@@ -7,12 +7,9 @@ export interface Highlight {
   label: string;
 }
 
+/** 1 album ảnh (1 buổi chụp). Nằm trong Thể loại → Thể loại con → Album. */
 export interface Project {
   title: string;
-  /** Thể loại: trùng tên 1 nút trong projects.categories (vd: Tốt nghiệp). */
-  category: string;
-  /** Tên cuộn phim bên trong thể loại (vd: Lễ tốt nghiệp, Pre-graduation). */
-  group: string;
   date: string;
   location: string;
   description: string;
@@ -20,8 +17,16 @@ export interface Project {
   images: string[];
 }
 
+/** Thể loại con (vd: Lễ tốt nghiệp, Pre-graduation): hiện thành 1 cuộn phim ngang. */
+export interface ProjectGroup {
+  name: string;
+  albums: Project[];
+}
+
+/** Thể loại (vd: Tốt nghiệp, Concept, Sự kiện): 1 nút ở mục Dự án. */
 export interface ProjectCategory {
   name: string;
+  groups: ProjectGroup[];
 }
 
 export interface PricingPlan {
@@ -72,8 +77,8 @@ export interface PortfolioData {
     emptyCategory: string;
     emptyAlbum: string;
     closeLabel: string;
+    /** Phân cấp: Thể loại → Thể loại con → Album. */
     categories: ProjectCategory[];
-    items: Project[];
   };
   pricing: {
     title: string;
@@ -170,8 +175,6 @@ export const newHighlight = (): Highlight => ({ value: '0', label: 'Thành tích
 
 export const newProject = (): Project => ({
   title: 'Dự án mới',
-  category: '',
-  group: '',
   date: '',
   location: '',
   description: '',
@@ -179,7 +182,9 @@ export const newProject = (): Project => ({
   images: [],
 });
 
-export const newCategory = (): ProjectCategory => ({ name: 'Thể loại mới' });
+export const newGroup = (): ProjectGroup => ({ name: 'Thể loại con mới', albums: [] });
+
+export const newCategory = (): ProjectCategory => ({ name: 'Thể loại mới', groups: [] });
 
 export const newPlan = (): PricingPlan => ({
   name: 'Gói mới',
@@ -229,13 +234,22 @@ export const DEFAULT_DATA: PortfolioData = {
     emptyCategory: 'Chưa có dự án nào trong thể loại này.',
     emptyAlbum: 'Album này chưa có ảnh.',
     closeLabel: 'Đóng',
-    categories: [{ name: 'Tốt nghiệp' }, { name: 'Concept' }, { name: 'Sự kiện' }],
-    items: [
-      { title: 'UMP', category: 'Tốt nghiệp', group: 'Lễ tốt nghiệp', date: '11-05-2025', location: '', description: '', cover: '', images: [] },
-      { title: 'UEH', category: 'Tốt nghiệp', group: 'Lễ tốt nghiệp', date: '20-06-2025', location: '', description: '', cover: '', images: [] },
-      { title: 'HCMUS', category: 'Tốt nghiệp', group: 'Pre-graduation', date: '02-04-2025', location: '', description: '', cover: '', images: [] },
-      { title: 'Hoàng hôn', category: 'Concept', group: 'Chân dung', date: '2025', location: '', description: '', cover: '', images: [] },
-      { title: 'Year End Party', category: 'Sự kiện', group: 'Doanh nghiệp', date: '2025', location: '', description: '', cover: '', images: [] },
+    categories: [
+      {
+        name: 'Tốt nghiệp',
+        groups: [
+          {
+            name: 'Lễ tốt nghiệp',
+            albums: [
+              { title: 'UMP', date: '11-05-2025', location: '', description: '', cover: '', images: [] },
+              { title: 'UEH', date: '20-06-2025', location: '', description: '', cover: '', images: [] },
+            ],
+          },
+          { name: 'Pre-graduation', albums: [{ title: 'HCMUS', date: '02-04-2025', location: '', description: '', cover: '', images: [] }] },
+        ],
+      },
+      { name: 'Concept', groups: [{ name: 'Chân dung', albums: [{ title: 'Hoàng hôn', date: '2025', location: '', description: '', cover: '', images: [] }] }] },
+      { name: 'Sự kiện', groups: [{ name: 'Doanh nghiệp', albums: [{ title: 'Year End Party', date: '2025', location: '', description: '', cover: '', images: [] }] }] },
     ],
   },
   pricing: {
@@ -381,8 +395,15 @@ export const DEFAULT_DATA: PortfolioData = {
 export function mergeWithDefaults(saved: unknown): PortfolioData {
   const merged = deepMerge(structuredClone(DEFAULT_DATA), migrateLegacy(saved)) as PortfolioData;
   merged.experience.highlights = merged.experience.highlights.map((h) => ({ ...newHighlight(), ...h }));
-  merged.projects.items = merged.projects.items.map((p) => ({ ...newProject(), ...p, images: stringArray(p.images) }));
-  merged.projects.categories = merged.projects.categories.map((c) => ({ ...newCategory(), ...c }));
+  merged.projects.categories = objectArray(merged.projects.categories).map((c: any) => ({
+    ...newCategory(),
+    ...c,
+    groups: objectArray(c.groups).map((g: any) => ({
+      ...newGroup(),
+      ...g,
+      albums: objectArray(g.albums).map((a: any) => ({ ...newProject(), ...a, images: stringArray(a.images) })),
+    })),
+  }));
   merged.pricing.items = merged.pricing.items.map((p) => ({ ...newPlan(), ...p, features: stringArray(p.features) }));
   merged.footer.socials = merged.footer.socials.map((s) => ({ ...newSocial(), ...s }));
   merged.profile.bio = stringArray(merged.profile.bio);
@@ -406,11 +427,28 @@ function migrateLegacy(saved: unknown): unknown {
       email: s.about?.email,
     };
   }
-  // Dự án cũ: "image" → "cover"
+  // Dự án cũ: danh sách phẳng "items" (mỗi album tự ghi category + group) → Thể loại → Thể loại con → Album.
   if (Array.isArray(s.projects?.items)) {
-    s.projects.items = s.projects.items.map((p: any) => (p && p.image && !p.cover ? { ...p, cover: p.image } : p));
+    const cats: any[] = objectArray(s.projects.categories).map((c: any) => ({ name: c.name ?? '', groups: objectArray(c.groups) }));
+    for (const raw of objectArray(s.projects.items)) {
+      const { category, group, image, ...album } = raw;
+      if (image && !album.cover) album.cover = image; // bản rất cũ: "image" → "cover"
+      const catName = typeof category === 'string' && category.trim() ? category.trim() : 'Khác';
+      let cat = cats.find((c) => c.name.trim() === catName);
+      if (!cat) cats.push((cat = { name: catName, groups: [] }));
+      const groupName = typeof group === 'string' ? group.trim() : '';
+      let g = cat.groups.find((x: any) => (x.name ?? '').trim() === groupName);
+      if (!g) cat.groups.push((g = { name: groupName, albums: [] }));
+      (g.albums ??= []).push(album);
+    }
+    s.projects.categories = cats;
+    delete s.projects.items;
   }
   return s;
+}
+
+function objectArray(value: unknown): any[] {
+  return Array.isArray(value) ? value.filter((v) => v && typeof v === 'object' && !Array.isArray(v)) : [];
 }
 
 function stringArray(value: unknown): string[] {

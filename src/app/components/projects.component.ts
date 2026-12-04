@@ -54,7 +54,7 @@ interface Roll {
 
       @if (selected()) {
         <div class="rolls" id="project-rolls" role="tabpanel">
-          @for (roll of rolls(); track roll.name) {
+          @for (roll of rolls(); track $index) {
             <div class="roll-wrap">
               @if (roll.name) {
                 <div class="container">
@@ -421,19 +421,15 @@ export class ProjectsComponent implements OnDestroy {
 
   readonly categories = computed(() => [...new Set(this.d().projects.categories.map((c) => c.name.trim()).filter(Boolean))]);
 
-  /** Dự án của thể loại đang chọn, gom theo tên cuộn (giữ thứ tự xuất hiện). */
+  /** Các cuộn phim của thể loại đang chọn = các thể loại con có album (gộp nếu trùng tên thể loại). */
   readonly rolls = computed<Roll[]>(() => {
     const cat = this.selected();
     if (!cat) return [];
-    const map = new Map<string, Project[]>();
-    for (const p of this.d().projects.items) {
-      if (p.category.trim() !== cat) continue;
-      const key = p.group.trim();
-      const list = map.get(key);
-      if (list) list.push(p);
-      else map.set(key, [p]);
-    }
-    return [...map].map(([name, items]) => ({ name, items }));
+    return this.d()
+      .projects.categories.filter((c) => c.name.trim() === cat)
+      .flatMap((c) => c.groups)
+      .filter((g) => g.albums.length)
+      .map((g) => ({ name: g.name.trim(), items: g.albums }));
   });
 
   readonly photos = computed(() => {

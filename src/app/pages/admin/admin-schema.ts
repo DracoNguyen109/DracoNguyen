@@ -1,5 +1,5 @@
 // Mô tả các ô nhập ở trang /admin. Mỗi trường hiển thị trên portfolio phải có mặt ở đây.
-import { PortfolioData, newCategory, newHighlight, newPlan, newProject, newSocial } from '../../data/portfolio.data';
+import { PortfolioData, newCategory, newGroup, newHighlight, newPlan, newProject, newSocial } from '../../data/portfolio.data';
 
 export type FieldType =
   | 'text'
@@ -39,6 +39,17 @@ export interface ListDef {
   titleKey: string;
   fields: FieldDef[];
   create: () => object;
+  /** Danh sách con bên trong mỗi mục (phân cấp, vd: Thể loại → Thể loại con → Album). */
+  lists?: ListDef[];
+  /** Mục thu gọn được (bấm tên để mở/đóng). Mặc định thu gọn, mục mới thêm thì mở sẵn. */
+  collapsible?: boolean;
+  /** Ô ảnh dùng làm ảnh nhỏ cạnh tên mục (dự phòng: ảnh đầu tiên của imagesKey). */
+  thumbKey?: string;
+  imagesKey?: string;
+  /** Dòng tóm tắt cạnh tên mục (vd: "2 thể loại con · 5 album"). */
+  summary?: (item: any) => string;
+  /** Nơi có thể chuyển mục này sang (vd: chuyển album sang thể loại con khác). */
+  moveTargets?: (d: PortfolioData) => { label: string; list: any[] }[];
 }
 
 export interface SectionDef {
@@ -105,34 +116,56 @@ export const SECTIONS: SectionDef[] = [
     lists: [
       {
         key: 'categories',
-        label: 'Các nút thể loại',
+        label: 'Thể loại → Thể loại con → Album',
         itemName: 'thể loại',
         titleKey: 'name',
-        fields: [{ key: 'name', label: 'Tên thể loại (chữ trên nút)', type: 'text', hint: 'Đổi tên thì nhớ chọn lại thể loại cho các dự án bên dưới.' }],
+        collapsible: true,
+        summary: (c) => {
+          const albums = c.groups.reduce((n: number, g: any) => n + g.albums.length, 0);
+          return `${c.groups.length} thể loại con · ${albums} album`;
+        },
+        fields: [{ key: 'name', label: 'Tên thể loại (chữ trên nút)', type: 'text', hint: 'Mỗi thể loại là 1 nút ở mục Dự án (vd: Tốt nghiệp, Concept, Sự kiện).' }],
         create: newCategory,
-      },
-      {
-        key: 'items',
-        label: 'Danh sách dự án',
-        itemName: 'dự án',
-        titleKey: 'title',
-        fields: [
-          { key: 'title', label: 'Tên dự án', type: 'text' },
+        lists: [
           {
-            key: 'category',
-            label: 'Thể loại',
-            type: 'select',
-            options: (d) => d.projects.categories.map((c) => c.name).filter(Boolean),
-            hint: 'Dự án hiện khi khách bấm nút thể loại này. Thêm/đổi tên thể loại ở "Các nút thể loại" phía trên.',
+            key: 'groups',
+            label: 'Thể loại con',
+            itemName: 'thể loại con',
+            titleKey: 'name',
+            collapsible: true,
+            summary: (g) => `${g.albums.length} album`,
+            moveTargets: (d) => d.projects.categories.map((c) => ({ label: c.name || '(chưa đặt tên)', list: c.groups })),
+            fields: [
+              { key: 'name', label: 'Tên thể loại con', type: 'text', hint: 'Mỗi thể loại con là 1 cuộn phim ngang (vd: Lễ tốt nghiệp, Pre-graduation). Để trống sẽ ẩn tiêu đề cuộn.' },
+            ],
+            create: newGroup,
+            lists: [
+              {
+                key: 'albums',
+                label: 'Album',
+                itemName: 'album',
+                titleKey: 'title',
+                collapsible: true,
+                thumbKey: 'cover',
+                imagesKey: 'images',
+                summary: (a) => [a.date, `${new Set([a.cover, ...a.images].filter(Boolean)).size} ảnh`].filter(Boolean).join(' · '),
+                moveTargets: (d) =>
+                  d.projects.categories.flatMap((c) =>
+                    c.groups.map((g) => ({ label: `${c.name || '(chưa đặt tên)'} › ${g.name || '(không tên)'}`, list: g.albums })),
+                  ),
+                fields: [
+                  { key: 'title', label: 'Tên album', type: 'text', hint: 'Hiện ở cuối thẻ album và góc trái cửa sổ xem ảnh.' },
+                  { key: 'date', label: 'Ngày chụp', type: 'text', hint: 'Hiện ở góc trên thẻ album và góc phải cửa sổ xem ảnh.' },
+                  { key: 'location', label: 'Địa điểm chụp', type: 'text', hint: 'Để trống sẽ ẩn.' },
+                  { key: 'description', label: 'Mô tả', type: 'textarea', hint: 'Hiện trong cửa sổ xem ảnh. Để trống sẽ ẩn.' },
+                  { key: 'cover', label: 'Ảnh bìa', type: 'image', hint: 'Để trống sẽ dùng ảnh đầu tiên trong album.' },
+                  { key: 'images', label: 'Ảnh trong album', type: 'images', hint: 'Khách bấm vào album sẽ thấy các ảnh này, bấm 1 ảnh để xem phóng to.' },
+                ],
+                create: newProject,
+              },
+            ],
           },
-          { key: 'group', label: 'Tên cuộn phim (vd: Lễ tốt nghiệp, Pre-graduation)', type: 'text', hint: 'Các dự án cùng thể loại và cùng tên cuộn sẽ nằm chung 1 hàng cuộn ngang.' },
-          { key: 'date', label: 'Ngày chụp', type: 'text', hint: 'Hiện ở góc trên thẻ album và góc phải cửa sổ xem ảnh.' },
-          { key: 'location', label: 'Địa điểm chụp', type: 'text' },
-          { key: 'description', label: 'Mô tả', type: 'textarea' },
-          { key: 'cover', label: 'Ảnh bìa', type: 'image', hint: 'Để trống sẽ dùng ảnh đầu tiên trong album.' },
-          { key: 'images', label: 'Album ảnh', type: 'images', hint: 'Khách bấm vào dự án sẽ xem các ảnh này ở chế độ phóng to.' },
         ],
-        create: newProject,
       },
     ],
   },

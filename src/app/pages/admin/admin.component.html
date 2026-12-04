@@ -93,22 +93,13 @@
 
             @for (l of s.lists ?? []; track l.key) {
               <h2 class="list-title">{{ l.label }}</h2>
-              @for (item of list(s.id, l.key); track $index; let i = $index, first = $first, last = $last) {
-                <div class="panel item">
-                  <div class="item-head">
-                    <strong>{{ item[l.titleKey] || '(chưa đặt tên)' }}</strong>
-                    <div class="item-actions">
-                      <button type="button" (click)="moveItem(s.id, l.key, i, -1)" [disabled]="first" title="Lên">↑</button>
-                      <button type="button" (click)="moveItem(s.id, l.key, i, 1)" [disabled]="last" title="Xuống">↓</button>
-                      <button type="button" class="danger" (click)="removeItem(s.id, l, i)">Xoá</button>
-                    </div>
-                  </div>
-                  @for (f of l.fields; track f.key) {
-                    <ng-container *ngTemplateOutlet="field; context: { $implicit: f, obj: item }" />
-                  }
+              @if (hasNested(l)) {
+                <div class="tree-tools">
+                  <button type="button" class="btn btn-outline small" (click)="expandAll(list(s.id, l.key), l, true)">Mở hết</button>
+                  <button type="button" class="btn btn-outline small" (click)="expandAll(list(s.id, l.key), l, false)">Thu gọn hết</button>
                 </div>
               }
-              <button type="button" class="btn btn-outline add" (click)="addItem(s.id, l)">+ Thêm {{ l.itemName }}</button>
+              <ng-container *ngTemplateOutlet="listBlock; context: { $implicit: l, items: list(s.id, l.key), depth: 0 }" />
             }
           }
         }
@@ -168,6 +159,65 @@
     <div class="toast" [class.error]="t.error" [class.raised]="updates.available()">{{ t.text }}</div>
   }
 }
+
+<!-- Một danh sách (có thể lồng nhau: Thể loại → Thể loại con → Album) -->
+<ng-template #listBlock let-l let-items="items" let-depth="depth">
+  <div class="list-block" [class.nested]="depth > 0" [attr.data-depth]="depth">
+    @for (item of items; track item; let i = $index, first = $first, last = $last) {
+      @let open = !l.collapsible || isOpen(item);
+      <div class="panel item" [class.collapsed]="!open" [class.tree-item]="l.collapsible">
+        <div class="item-head">
+          @if (l.collapsible) {
+            <button type="button" class="item-toggle" (click)="toggleOpen(item)" [attr.aria-expanded]="open">
+              <span class="chevron" [class.open]="open">▸</span>
+              @if (thumbOf(l, item); as t) {
+                <img class="item-thumb" [src]="t" alt="" width="40" height="40" loading="lazy" decoding="async" />
+              }
+              <span class="item-name">
+                <span class="item-kind">{{ l.itemName }}</span>
+                <strong>{{ item[l.titleKey] || '(chưa đặt tên)' }}</strong>
+              </span>
+              @if (l.summary) {
+                <span class="item-summary">{{ l.summary(item) }}</span>
+              }
+            </button>
+          } @else {
+            <strong>{{ item[l.titleKey] || '(chưa đặt tên)' }}</strong>
+          }
+          <div class="item-actions">
+            @if (l.moveTargets) {
+              <select class="move-select" title="Chuyển {{ l.itemName }} này sang chỗ khác" (change)="moveTo(items, i, l, $event)">
+                <option value="">Chuyển sang…</option>
+                @for (t of l.moveTargets(draft); track $index) {
+                  <option [value]="$index" [disabled]="t.list === items">{{ t.label }}</option>
+                }
+              </select>
+            }
+            <button type="button" (click)="moveItem(items, i, -1)" [disabled]="first" title="Lên">↑</button>
+            <button type="button" (click)="moveItem(items, i, 1)" [disabled]="last" title="Xuống">↓</button>
+            <button type="button" class="danger" (click)="removeItem(items, l, i)">Xoá</button>
+          </div>
+        </div>
+        @if (open) {
+          @for (f of l.fields; track f.key) {
+            <ng-container *ngTemplateOutlet="field; context: { $implicit: f, obj: item }" />
+          }
+          @for (sub of l.lists ?? []; track sub.key) {
+            <div class="sub-list">
+              <h3 class="sub-title">{{ sub.label }} <span class="muted">({{ item[sub.key].length }})</span></h3>
+              <ng-container *ngTemplateOutlet="listBlock; context: { $implicit: sub, items: item[sub.key], depth: depth + 1 }" />
+            </div>
+          }
+        }
+      </div>
+    } @empty {
+      @if (depth > 0) {
+        <p class="muted empty-list">Chưa có {{ l.itemName }} nào.</p>
+      }
+    }
+    <button type="button" class="btn btn-outline add" [class.small]="depth > 0" (click)="addItem(items, l)">+ Thêm {{ l.itemName }}</button>
+  </div>
+</ng-template>
 
 <!-- Một ô nhập liệu (dùng chung cho mọi mục) -->
 <ng-template #field let-f let-obj="obj">

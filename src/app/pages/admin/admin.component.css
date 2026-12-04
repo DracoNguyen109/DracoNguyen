@@ -1026,3 +1026,127 @@ select option {
   background: var(--surface);
   color: var(--text);
 }
+
+/* ----- Danh sách phân cấp (Thể loại → Thể loại con → Album) ----- */
+.tree-tools {
+  display: flex;
+  gap: 8px;
+  margin: 12px 0 4px;
+}
+.list-block.nested {
+  display: grid;
+  gap: 10px;
+  padding-left: 14px;
+  border-left: 2px solid var(--primary-soft);
+}
+.list-block.nested > .add {
+  justify-self: start;
+}
+.sub-list {
+  display: grid;
+  gap: 10px;
+  margin-top: 8px;
+}
+.sub-title {
+  margin: 6px 0 0;
+  font-size: 0.95rem;
+  font-weight: 700;
+}
+.tree-item.collapsed {
+  padding-top: 12px;
+  padding-bottom: 12px;
+}
+.tree-item.collapsed .item-head {
+  padding-bottom: 0;
+  border-bottom: none;
+}
+.item-toggle {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.item-toggle:hover strong {
+  color: var(--primary-light);
+}
+.item-toggle .chevron {
+  flex: none;
+  color: var(--muted);
+  transition: transform 0.2s;
+}
+.item-toggle .chevron.open {
+  transform: rotate(90deg);
+}
+.item-thumb {
+  flex: none;
+  width: 40px;
+  height: 40px;
+  object-fit: cover;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+}
+.item-name {
+  display: grid;
+  min-width: 0;
+}
+.item-name strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  transition: color 0.2s;
+}
+.item-kind {
+  font-size: 0.7rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.item-summary {
+  margin-left: auto;
+  padding-left: 8px;
+  font-size: 0.82rem;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.item-actions {
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+.move-select {
+  width: auto;
+  max-width: 190px;
+  padding: 4px 8px;
+  border-radius: 6px;
+  font-size: 0.85rem;
+}
+.empty-list {
+  margin: 0;
+}
+@media (max-width: 720px) {
+  .item-head {
+    flex-wrap: wrap;
+  }
+  .item-summary {
+    display: none;
+  }
+}
+/* Khung con bên trong khung cha: không chồng thêm lớp kính (tránh nền xám dần), chỉ giữ viền mảnh */
+.list-block.nested > .panel {
+  background: rgba(255, 255, 255, 0.015);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  box-shadow: none;
+  padding: 16px 18px;
+}
+.list-block.nested > .panel:not(.collapsed) {
+  border-color: var(--border-strong);
+}
