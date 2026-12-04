@@ -1,14 +1,16 @@
 import { Component } from '@angular/core';
 import { PricingComponent } from '../components/pricing.component';
 import { ContactComponent } from '../components/contact.component';
+import { BookingFormComponent } from '../components/booking-form.component';
 
-/** Trang Bảng giá (/bang-gia). Có form Liên hệ bên dưới để nút "Đặt lịch" của từng gói cuộn tới. */
+/** Trang Bảng giá (/bang-gia): các gói (theo loại hình chụp) → "Chọn gói" → lịch + form đặt lịch → Liên hệ. */
 @Component({
   selector: 'app-pricing-page',
-  imports: [PricingComponent, ContactComponent],
+  imports: [PricingComponent, BookingFormComponent, ContactComponent],
   template: `
     <div class="page">
       <app-pricing />
+      <app-booking-form />
       <app-contact />
     </div>
   `,

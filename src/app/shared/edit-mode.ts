@@ -4,13 +4,27 @@
 //
 // Trang trong iframe:
 //   - không tự tải dữ liệu, chờ /admin gửi bản nháp đang sửa ('preview-data') rồi hiển thị y như trang thật;
-//   - các phần tử có [appEdit] / [appEditAdd] (edit-target.directive.ts) hiện nút "Sửa" / "+ Thêm" khi rê chuột
-//     (vẽ bởi edit-overlay.ts, chỉ tải khi ở chế độ này) → gửi về /admin ('edit' / 'add') để mở khung sửa.
+//   - giữ Ctrl: vùng có [appEdit] (edit-target.directive.ts) dưới chuột được viền sáng; Ctrl + bấm → gửi về /admin
+//     ('edit') để mở khung sửa (trong đó có cả nút "+ Thêm" lấy từ [appEditAdd]). Vẽ bởi edit-overlay.ts, chỉ tải ở chế độ này.
 
 /** Tin nhắn /admin → trang trong iframe. */
 export type ToPreview = { type: 'preview-data'; data: unknown } | { type: 'navigate'; url: string };
 /** Tin nhắn trang trong iframe → /admin. */
-export type FromPreview = { type: 'ready' } | { type: 'edit'; target: string } | { type: 'add'; target: string } | { type: 'route'; url: string };
+/** 1 lựa chọn trong khung sửa: đích + tên hiển thị. */
+export interface EditOption {
+  target: string;
+  label: string;
+}
+/**
+ * 'edit': Ctrl + bấm vào 1 vùng → mở khung sửa vùng trong cùng (target), kèm các nút "+ Thêm" (adds)
+ * và các vùng lớn hơn chứa nó (parents) để chuyển sang sửa.
+ */
+export type FromPreview =
+  | { type: 'ready' }
+  | { type: 'edit'; target: string; label: string; adds: EditOption[]; parents: EditOption[] }
+  | { type: 'route'; url: string }
+  /** Ctrl+S khi đang bấm trong khung xem trước → /admin lưu. */
+  | { type: 'save' };
 
 function detect(): boolean {
   if (typeof window === 'undefined' || window.parent === window) return false;

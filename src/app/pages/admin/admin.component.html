@@ -60,7 +60,7 @@
                 <button type="button" [class.active]="previewPath() === pg.url || (pg.url !== '/' && previewPath().startsWith(pg.url))" (click)="showPage(pg.url)">{{ pg.label }}</button>
               }
             </div>
-            <span class="muted preview-hint">Rê chuột vào phần muốn đổi trên trang → bấm <b>Sửa</b> hoặc <b>+ Thêm</b>. Trang cập nhật ngay khi bạn gõ.</span>
+            <span class="muted preview-hint">Giữ <kbd>Ctrl</kbd> + bấm vào phần muốn sửa trên trang (có cả thêm mới). Bấm thường để dùng trang như khách. Trang cập nhật ngay khi bạn gõ.</span>
             <div class="seg">
               <button type="button" [class.active]="device() === 'desktop'" (click)="device.set('desktop')">Máy tính</button>
               <button type="button" [class.active]="device() === 'mobile'" (click)="device.set('mobile')">Điện thoại</button>
@@ -81,6 +81,23 @@
               <button type="button" class="close" (click)="drawer.set(null)" aria-label="Đóng khung sửa">✕</button>
             </header>
             <div class="drawer-body">
+              @if (drawer(); as d) {
+                @if (d.adds.length) {
+                  <div class="drawer-adds">
+                    @for (a of d.adds; track a.target) {
+                      <button type="button" class="btn btn-outline small" (click)="addAt(a.target)">+ {{ a.label }}</button>
+                    }
+                  </div>
+                }
+                @if (d.parents.length) {
+                  <p class="drawer-parents">
+                    <span class="muted">Sửa phần lớn hơn:</span>
+                    @for (pt of d.parents; track pt.target) {
+                      <button type="button" class="link-btn" (click)="openDrawer(pt.target)">{{ pt.label }}</button>
+                    }
+                  </p>
+                }
+              }
               @for (b of drawerBlocks(); track $index) {
                 @switch (b.kind) {
                   @case ('section') {
@@ -350,6 +367,11 @@
       }
       @case ('lines') {
         <textarea rows="5" [value]="joinLines(obj[f.key])" (change)="update(obj, f.key, splitLines(valueOf($event)))"></textarea>
+      }
+      @case ('schedule') {
+        <div class="schedule-field">
+          <app-booking-calendar [labels]="obj" [busy]="obj[f.key]" mode="admin" [minOffset]="-12" [maxOffset]="24" (slot)="toggleBusy(obj, f.key, $event.key)" />
+        </div>
       }
       @case ('checkbox') {
         <label class="check">

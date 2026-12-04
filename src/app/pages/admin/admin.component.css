@@ -216,6 +216,37 @@ button:disabled {
   overscroll-behavior: contain;
   padding: 16px 18px 40px;
 }
+.drawer-adds {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+.drawer-parents {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  margin: 0 0 16px;
+  font-size: 0.85rem;
+}
+.link-btn {
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--primary-light);
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.preview-hint kbd {
+  padding: 0 5px;
+  border-radius: 5px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  font: inherit;
+  font-size: 0.75rem;
+}
 .drawer-block + .drawer-block {
   margin-top: 26px;
   padding-top: 20px;
@@ -1446,3 +1477,6 @@ select option {
     grid-template-columns: 1fr;
   }
 }
+
+/* Lịch bận (ô 'schedule') */
+.schedule-field { padding: 14px; border: 1px solid var(--border); border-radius: 14px; background: var(--bg-alt); }

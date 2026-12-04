@@ -1,13 +1,14 @@
 import { Component, computed, inject } from '@angular/core';
 import { PortfolioService } from '../services/portfolio.service';
-import { RouterLink } from '@angular/router';
 import { RichPipe } from '../shared/rich-text';
 import { RevealDirective } from '../animations/reveal.directive';
 import { EditTargetDirective } from '../shared/edit-target.directive';
+import { PricingPlan } from '../data/portfolio.data';
+import { BookingState, serviceName } from './booking-form.component';
 
 @Component({
   selector: 'app-pricing',
-  imports: [EditTargetDirective, RichPipe, RevealDirective, RouterLink],
+  imports: [EditTargetDirective, RichPipe, RevealDirective],
   template: `
     <section id="pricing" class="section" appEdit="pricing:title,intro,note" appEditLabel="mục Bảng giá" appEditAdd="pricing/items" appEditAddLabel="Thêm gói chụp">
       <div class="container">
@@ -15,9 +16,14 @@ import { EditTargetDirective } from '../shared/edit-target.directive';
         @if (pr().intro) {
           <p class="intro" appReveal [revealDelay]="0.1"><span [innerHTML]="pr().intro | rich"></span></p>
         }
+        @for (g of groups(); track $index) {
+        @if (g.name) {
+          <h3 class="cat" appReveal><span [innerHTML]="g.name | rich"></span></h3>
+        }
         <div class="grid" appReveal="stagger">
-          @for (plan of pr().items; track $index) {
-            <article class="plan glass" [class.highlighted]="plan.highlighted" [appEdit]="'pricing/items/' + $index" appEditLabel="gói chụp">
+          @for (p of g.plans; track p.index) {
+            @let plan = p.plan;
+            <article class="plan glass" [class.highlighted]="plan.highlighted" [class.chosen]="isChosen(plan)" [appEdit]="'pricing/items/' + p.index" appEditLabel="gói chụp">
               @if (plan.badge) {
                 <span class="badge"><span [innerHTML]="plan.badge | rich"></span></span>
               }
@@ -34,12 +40,13 @@ import { EditTargetDirective } from '../shared/edit-target.directive';
                   <li><span [innerHTML]="f | rich"></span></li>
                 }
               </ul>
-              <a routerLink="/bang-gia" fragment="contact" class="btn" [class.btn-primary]="plan.highlighted" [class.btn-light]="!plan.highlighted">
+              <button type="button" class="btn" [class.btn-primary]="plan.highlighted || isChosen(plan)" [class.btn-light]="!plan.highlighted && !isChosen(plan)" (click)="choose(plan)">
                 <span [innerHTML]="plan.buttonLabel | rich"></span>
-              </a>
+              </button>
             </article>
           }
         </div>
+        }
         @if (pr().note) {
           <p class="note"><span [innerHTML]="pr().note | rich"></span></p>
         }
@@ -77,7 +84,17 @@ import { EditTargetDirective } from '../shared/edit-target.directive';
       color: #fff;
       box-shadow: var(--glow);
     }
-    h3 {
+    .cat {
+      margin: 40px 0 22px;
+      font-size: 1.3rem;
+      font-weight: 800;
+      letter-spacing: -0.01em;
+      color: var(--text);
+      text-transform: none;
+    }
+    .cat:first-of-type { margin-top: 8px; }
+    .plan.chosen { border-color: var(--primary-light); box-shadow: var(--glass-shadow), var(--glow-strong); }
+    .plan h3 {
       margin: 0 0 14px;
       font-size: 0.82rem;
       font-weight: 600;
@@ -115,5 +132,27 @@ import { EditTargetDirective } from '../shared/edit-target.directive';
 })
 export class PricingComponent {
   private readonly d = inject(PortfolioService).data;
+  private readonly state = inject(BookingState);
   readonly pr = computed(() => this.d().pricing);
+  /** Gói gom theo loại hình chụp (thứ tự theo gói đầu tiên của mỗi loại). */
+  readonly groups = computed(() => {
+    const out: { name: string; plans: { plan: PricingPlan; index: number }[] }[] = [];
+    this.pr().items.forEach((plan, index) => {
+      const name = (plan.category ?? '').trim();
+      let g = out.find((x) => x.name === name);
+      if (!g) out.push((g = { name, plans: [] }));
+      g.plans.push({ plan, index });
+    });
+    return out;
+  });
+
+  isChosen(plan: PricingPlan): boolean {
+    return !!this.state.service() && this.state.service() === serviceName(plan);
+  }
+
+  /** "Chọn gói": điền gói vào form đặt lịch rồi cuộn xuống lịch + form. */
+  choose(plan: PricingPlan): void {
+    this.state.service.set(serviceName(plan));
+    document.getElementById('booking')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
 }

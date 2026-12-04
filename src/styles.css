@@ -24,6 +24,7 @@
   /* Chữ */
   --text: #f5f3fa;
   --muted: #a6a0b8;
+  --faint: rgba(166, 160, 184, 0.32); /* ngày đã qua / ngày ngoài tháng trong lịch chụp */
 
   /* Tím neon */
   --primary: #8b5cf6;
@@ -31,6 +32,7 @@
   --primary-light: #c4b5fd;
   --primary-deep: #6d28d9;
   --primary-soft: rgba(139, 92, 246, 0.14);
+  --busy: linear-gradient(180deg, rgba(167, 139, 250, 0.95), rgba(109, 40, 217, 0.95)); /* buổi đã có lịch */
   --glow: 0 0 22px rgba(139, 92, 246, 0.45);
   --glow-strong: 0 0 34px rgba(139, 92, 246, 0.7);
   --text-glow: 0 0 18px rgba(167, 139, 250, 0.7), 0 0 46px rgba(139, 92, 246, 0.45);

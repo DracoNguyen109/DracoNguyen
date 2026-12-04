@@ -30,6 +30,8 @@ export interface ProjectCategory {
 }
 
 export interface PricingPlan {
+  /** Loại hình chụp (vd: Chân dung, Tốt nghiệp). Các gói cùng loại hình gom vào 1 nút lọc trên trang Bảng giá. */
+  category: string;
   name: string;
   price: string;
   unit: string;
@@ -85,6 +87,50 @@ export interface PortfolioData {
     intro: string;
     note: string;
     items: PricingPlan[];
+  };
+  /**
+   * Lịch chụp + đặt lịch. Lịch chia mỗi ngày 2 buổi Sáng / Chiều; buổi bận (chỉ admin sửa) hiện màu tím.
+   * Trang chủ: mục "Lịch chụp" + nút Đặt lịch (sang trang Bảng giá). Trang Bảng giá: lịch + form đặt lịch.
+   */
+  booking: {
+    title: string;
+    intro: string;
+    /** Tên tháng trên lịch, {m} = tháng, {y} = năm. */
+    monthFormat: string;
+    /** 7 thứ trong tuần, bắt đầu từ Chủ nhật. */
+    weekdays: string[];
+    prevLabel: string;
+    nextLabel: string;
+    morningLabel: string;
+    afternoonLabel: string;
+    busyLabel: string;
+    freeLabel: string;
+    bookButton: string;
+    /** Các buổi bận: "YYYY-MM-DD:am" (sáng) / "YYYY-MM-DD:pm" (chiều). Chỉ sửa ở /admin (bấm vào lịch). */
+    busy: string[];
+    /** Giờ chia buổi sáng / chiều (HH:mm). Sáng: trước giờ này, chiều: từ giờ này. */
+    splitTime: string;
+    formTitle: string;
+    formIntro: string;
+    nameLabel: string;
+    namePlaceholder: string;
+    serviceLabel: string;
+    servicePlaceholder: string;
+    timeLabel: string;
+    startLabel: string;
+    endLabel: string;
+    submitLabel: string;
+    invalidMessage: string;
+    conflictMessage: string;
+    dialogTitle: string;
+    zaloLabel: string;
+    messengerLabel: string;
+    backLabel: string;
+    copiedNotice: string;
+    zaloUrl: string;
+    messengerUrl: string;
+    /** Nội dung tin nhắn gửi qua Zalo / Messenger: {name}, {service}, {start}, {end}. */
+    messageTemplate: string;
   };
   // ----- Các phần trên trang -----
   hero: {
@@ -186,6 +232,7 @@ export const newGroup = (): ProjectGroup => ({ name: 'Thể loại con mới', a
 export const newCategory = (): ProjectCategory => ({ name: 'Thể loại mới', groups: [] });
 
 export const newPlan = (): PricingPlan => ({
+  category: '',
   name: 'Gói mới',
   price: '0đ',
   unit: '/buổi',
@@ -193,7 +240,7 @@ export const newPlan = (): PricingPlan => ({
   features: [],
   highlighted: false,
   badge: '',
-  buttonLabel: 'Đặt lịch',
+  buttonLabel: 'Chọn gói',
 });
 
 export const newSocial = (): SocialLink => ({ label: 'Mạng xã hội', url: 'https://', icon: '' });
@@ -257,6 +304,7 @@ export const DEFAULT_DATA: PortfolioData = {
     note: 'Giá chưa bao gồm chi phí di chuyển ngoài thành phố.',
     items: [
       {
+        category: 'Chân dung',
         name: 'Cơ bản',
         price: '1.500.000đ',
         unit: '/buổi',
@@ -264,9 +312,10 @@ export const DEFAULT_DATA: PortfolioData = {
         features: ['2 giờ chụp', '1 địa điểm', '30 ảnh chỉnh sửa', 'Gửi ảnh online'],
         highlighted: false,
         badge: '',
-        buttonLabel: 'Đặt lịch',
+        buttonLabel: 'Chọn gói',
       },
       {
+        category: 'Couple & gia đình',
         name: 'Tiêu chuẩn',
         price: '3.000.000đ',
         unit: '/buổi',
@@ -274,9 +323,10 @@ export const DEFAULT_DATA: PortfolioData = {
         features: ['4 giờ chụp', '2 địa điểm', '80 ảnh chỉnh sửa', 'Gửi ảnh online', 'Hỗ trợ tạo dáng'],
         highlighted: true,
         badge: 'Phổ biến',
-        buttonLabel: 'Đặt lịch',
+        buttonLabel: 'Chọn gói',
       },
       {
+        category: 'Cưới & sự kiện',
         name: 'Cao cấp',
         price: '6.000.000đ',
         unit: '/ngày',
@@ -284,9 +334,44 @@ export const DEFAULT_DATA: PortfolioData = {
         features: ['Cả ngày chụp', 'Không giới hạn địa điểm', '200 ảnh chỉnh sửa', 'Album in 30x30', 'Video highlight 1 phút'],
         highlighted: false,
         badge: '',
-        buttonLabel: 'Đặt lịch',
+        buttonLabel: 'Chọn gói',
       },
     ],
+  },
+  booking: {
+    title: 'Lịch chụp',
+    intro: 'Buổi màu tím là đã có lịch. Chọn buổi còn trống rồi đặt lịch nhé!',
+    monthFormat: 'Tháng {m} / {y}',
+    weekdays: ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'],
+    prevLabel: 'Tháng trước',
+    nextLabel: 'Tháng sau',
+    morningLabel: 'Sáng',
+    afternoonLabel: 'Chiều',
+    busyLabel: 'Đã có lịch',
+    freeLabel: 'Còn trống',
+    bookButton: 'Đặt lịch',
+    busy: [],
+    splitTime: '12:00',
+    formTitle: 'Đặt lịch chụp',
+    formIntro: 'Chọn gói ở trên, xem buổi còn trống trên lịch rồi điền thông tin.',
+    nameLabel: 'Tên của bạn',
+    namePlaceholder: 'Nguyễn Văn A',
+    serviceLabel: 'Loại dịch vụ',
+    servicePlaceholder: 'Chưa chọn gói',
+    timeLabel: 'Thời gian',
+    startLabel: 'Bắt đầu',
+    endLabel: 'Kết thúc',
+    submitLabel: 'Đặt lịch',
+    invalidMessage: 'Bạn điền đủ tên, gói chụp và thời gian (giờ kết thúc phải sau giờ bắt đầu) nhé.',
+    conflictMessage: 'Trùng lịch! Hãy liên hệ với Draco để trao đổi rõ hơn.',
+    dialogTitle: 'Thông tin đặt lịch',
+    zaloLabel: 'Gửi qua Zalo',
+    messengerLabel: 'Gửi qua Messenger',
+    backLabel: 'Sửa lại',
+    copiedNotice: 'Nội dung đã được sao chép. Nếu khung chat chưa tự điền, bạn chỉ cần dán (Ctrl+V / giữ để dán) rồi gửi.',
+    zaloUrl: 'https://zalo.me/0900000000',
+    messengerUrl: 'https://m.me/',
+    messageTemplate: ['Xin chào Draco, mình muốn đặt lịch chụp:', '- Tên: {name}', '- Dịch vụ: {service}', '- Thời gian: {start} → {end}'].join(String.fromCharCode(10)),
   },
   hero: {
     greeting: 'Mình là',
@@ -408,6 +493,8 @@ export function mergeWithDefaults(saved: unknown): PortfolioData {
   merged.profile.equipment = stringArray(merged.profile.equipment);
   merged.profile.fields = stringArray(merged.profile.fields);
   merged.chatbot.suggestions = stringArray(merged.chatbot.suggestions);
+  merged.booking.busy = stringArray(merged.booking.busy);
+  merged.booking.weekdays = stringArray(merged.booking.weekdays);
   return merged;
 }
 

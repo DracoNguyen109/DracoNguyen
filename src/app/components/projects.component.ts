@@ -113,7 +113,7 @@ import { EditTargetDirective } from '../shared/edit-target.directive';
               </div>
             </div>
           } @empty {
-            <div class="container" [appEditAdd]="'projects/categories/' + categoryIndex(selected()!) + '/groups'" appEditAddLabel="Thêm thể loại con">
+            <div class="container" [appEdit]="'projects/categories/' + categoryIndex(selected()!)" appEditLabel="thể loại" [appEditAdd]="'projects/categories/' + categoryIndex(selected()!) + '/groups'" appEditAddLabel="Thêm thể loại con">
               <p class="empty"><span [innerHTML]="d().projects.emptyCategory | rich"></span></p>
             </div>
           }

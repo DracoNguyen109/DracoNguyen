@@ -9,12 +9,13 @@ import { UpdateService } from '../../services/update.service';
 import { AdminApiService, LibraryImage, UsageReport, VercelDeployment } from '../../services/admin-api.service';
 import { CHATS_TAB, FieldDef, LIBRARY_TAB, ListDef, SECTIONS, STORAGE_TAB, buildMenu } from './admin-schema';
 import { DrawerBlock, resolveList, resolveTarget, withIndex } from './visual-edit';
-import type { FromPreview } from '../../shared/edit-mode';
+import type { EditOption, FromPreview } from '../../shared/edit-mode';
 import { ChatInboxComponent } from './chat-inbox.component';
 import { EditorResult, ImageEditorComponent } from './image-editor.component';
 import { buildBreakdown, collectImageRefs } from './storage-usage';
 import { ImageEdit, baseImageUrl, parseImage, withEdit } from '../../shared/image-edit';
 import { EditedImgComponent } from '../../shared/edited-img.component';
+import { BookingCalendarComponent } from '../../components/booking-calendar.component';
 
 export interface ConfirmDialog {
   title: string;
@@ -46,7 +47,7 @@ const TABLE_LABELS: Record<string, string> = {
 
 @Component({
   selector: 'app-admin',
-  imports: [FormsModule, RouterLink, NgTemplateOutlet, ChatInboxComponent, ImageEditorComponent, EditedImgComponent],
+  imports: [FormsModule, RouterLink, NgTemplateOutlet, ChatInboxComponent, ImageEditorComponent, EditedImgComponent, BookingCalendarComponent],
   templateUrl: './admin.component.html',
   styleUrl: './admin.component.css',
 })
@@ -98,11 +99,11 @@ export class AdminComponent {
   /** Địa chỉ cố định của khung xem trước (cùng web, có ?edit). */
   readonly previewSrc = inject(DomSanitizer).bypassSecurityTrustResourceUrl('/?edit');
   private readonly frame = viewChild<ElementRef<HTMLIFrameElement>>('previewFrame');
-  /** Đích đang mở trong khung sửa bên phải (null = đóng). */
-  readonly drawer = signal<string | null>(null);
+  /** Khung sửa bên phải (null = đóng): vùng đang sửa + các nút "+ Thêm" + các vùng lớn hơn chứa nó. */
+  readonly drawer = signal<{ target: string; adds: EditOption[]; parents: EditOption[] } | null>(null);
   readonly drawerBlocks = computed<DrawerBlock[]>(() => {
     this.draftTick();
-    const target = this.drawer();
+    const target = this.drawer()?.target;
     return target ? resolveTarget(this.draft, target) : [];
   });
   private previewRaf = 0;
@@ -230,9 +231,12 @@ export class AdminComponent {
     if (!win || event.source !== win || event.origin !== location.origin) return;
     const msg = event.data as FromPreview;
     if (msg?.type === 'ready') this.sendToPreview({ type: 'preview-data', data: this.draft });
-    else if (msg?.type === 'edit') this.openDrawer(msg.target);
-    else if (msg?.type === 'add') this.addAt(msg.target);
+    else if (msg?.type === 'edit') this.drawer.set({ target: msg.target, adds: msg.adds ?? [], parents: msg.parents ?? [] });
     else if (msg?.type === 'route') this.previewPath.set(msg.url || '/');
+    else if (msg?.type === 'save' && !this.dialog()) {
+      if (this.dirty && !this.busy()) this.save();
+      else if (!this.dirty) this.showToast('Không có thay đổi nào cần lưu.');
+    }
   }
 
   showPage(url: string): void {
@@ -240,8 +244,10 @@ export class AdminComponent {
     this.sendToPreview({ type: 'navigate', url });
   }
 
+  /** Chuyển khung sửa sang vùng khác (giữ các nút "+ Thêm"). */
   openDrawer(target: string): void {
-    this.drawer.set(target);
+    const d = this.drawer();
+    this.drawer.set({ target, adds: d?.adds ?? [], parents: (d?.parents ?? []).filter((p) => p.target !== target) });
   }
 
   /** "+ Thêm ..." trên trang: thêm mục mới vào đúng danh sách rồi mở khung sửa mục đó. */
@@ -258,7 +264,8 @@ export class AdminComponent {
     const to = block.index + delta;
     if (to < 0 || to >= block.items.length) return;
     this.moveItem(block.items, block.index, delta);
-    this.drawer.set(this.drawer()!.replace(block.target, withIndex(block.target, to)));
+    const d = this.drawer()!;
+    this.drawer.set({ ...d, target: d.target.replace(block.target, withIndex(block.target, to)) });
   }
 
   async removeDrawerItem(block: Extract<DrawerBlock, { kind: 'item' }>): Promise<void> {
@@ -439,6 +446,13 @@ export class AdminComponent {
   update(obj: any, key: string, value: unknown): void {
     obj[key] = value;
     this.markDirty();
+  }
+
+  /** Lịch bận: bấm 1 buổi để bật / tắt "đã có lịch". Giữ danh sách sắp xếp theo ngày cho dễ đọc. */
+  toggleBusy(obj: any, key: string, slot: string): void {
+    const cur: string[] = Array.isArray(obj[key]) ? obj[key] : [];
+    const next = cur.includes(slot) ? cur.filter((s) => s !== slot) : [...cur, slot].sort();
+    this.update(obj, key, next);
   }
 
   updateNumber(obj: any, f: FieldDef, value: unknown): void {
