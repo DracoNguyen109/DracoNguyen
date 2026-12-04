@@ -1,14 +1,11 @@
-import { Component, ElementRef, computed, inject, signal, viewChild } from '@angular/core';
-import { loadGsap, prefersReducedMotion, useMotion } from '../animations/motion';
+import { Component, computed, inject } from '@angular/core';
 import { PortfolioService } from '../services/portfolio.service';
 import { RichPipe, PlainPipe, stripRich } from '../shared/rich-text';
 import { RevealDirective } from '../animations/reveal.directive';
 import { CountUpDirective } from '../animations/count-up.directive';
 
-type AboutTab = 'bio' | 'equipment' | 'fields' | 'experience';
-
 /**
- * Giới thiệu: ảnh đại diện (trái) + thẻ kính (phải) chia 4 thẻ: Tiểu sử · Thiết bị · Lĩnh vực · Kinh nghiệm.
+ * Giới thiệu: ảnh đại diện (trái) + thẻ kính (phải) hiện lần lượt từ trên xuống: Tiểu sử · Thiết bị · Lĩnh vực · Kinh nghiệm.
  * Ảnh đại diện hợp nhất là ảnh đã TÁCH NỀN (PNG/WebP trong suốt) — có quầng sáng tím phía sau,
  * phần đáy ảnh mờ dần. Ảnh có nền thường vẫn hiển thị đẹp (bo góc).
  */
@@ -32,27 +29,13 @@ import { EditedImgComponent } from '../shared/edited-img.component';
           <div class="bio glass">
             <h2 class="section-title"><span [innerHTML]="d().about.title | rich"></span></h2>
 
-            <!-- 4 thẻ: Tiểu sử · Thiết bị · Lĩnh vực · Kinh nghiệm -->
-            <div class="tabs" role="tablist">
-              @for (t of tabs(); track t.id) {
-                <button
-                  type="button"
-                  role="tab"
-                  class="tab"
-                  [id]="'about-tab-' + t.id"
-                  [class.active]="current() === t.id"
-                  [attr.aria-selected]="current() === t.id"
-                  aria-controls="about-panel"
-                  (click)="select(t.id)"
-                >
-                  <span [innerHTML]="t.label | rich"></span>
-                </button>
-              }
-            </div>
-
-            <div class="panel" id="about-panel" role="tabpanel" [attr.aria-labelledby]="'about-tab-' + current()" #panel>
-              @switch (current()) {
-                @case ('bio') {
+            <!-- Tiểu sử · Thiết bị · Lĩnh vực · Kinh nghiệm: hiện hết, xếp từ trên xuống (phần trống thì ẩn) -->
+            <div class="blocks">
+              @if (show().bio) {
+                <section class="block">
+                  @if (d().about.bioTab) {
+                    <h3 class="block-title"><span [innerHTML]="d().about.bioTab | rich"></span></h3>
+                  }
                   @for (paragraph of p().bio; track $index) {
                     <p><span [innerHTML]="paragraph | rich"></span></p>
                   }
@@ -75,8 +58,13 @@ import { EditedImgComponent } from '../shared/edited-img.component';
                       }
                     </ul>
                   }
-                }
-                @case ('equipment') {
+                </section>
+              }
+              @if (show().equipment) {
+                <section class="block">
+                  @if (d().about.equipmentTab) {
+                    <h3 class="block-title"><span [innerHTML]="d().about.equipmentTab | rich"></span></h3>
+                  }
                   <ul class="list">
                     @for (line of equipment(); track $index) {
                       <li>
@@ -87,34 +75,40 @@ import { EditedImgComponent } from '../shared/edited-img.component';
                       </li>
                     }
                   </ul>
-                }
-                @case ('fields') {
+                </section>
+              }
+              @if (show().fields) {
+                <section class="block">
+                  @if (d().about.fieldsTab) {
+                    <h3 class="block-title"><span [innerHTML]="d().about.fieldsTab | rich"></span></h3>
+                  }
                   <div class="fields">
                     @for (field of p().fields; track $index) {
                       <span class="chip"><span [innerHTML]="field | rich"></span></span>
                     }
                   </div>
-                }
-                @case ('experience') {
-                  <div id="experience">
-                    @if (e().intro) {
-                      <p><span [innerHTML]="e().intro | rich"></span></p>
-                    }
-                    <div class="stats">
-                      <div class="stat main">
-                        <span class="eyebrow"><span [innerHTML]="e().yearsLabel | rich"></span></span>
-                        <span class="value" [appCountUp]="e().years"></span>
-                      </div>
-                      @for (h of e().highlights; track $index) {
-                        <div class="stat">
-                          <span class="eyebrow"><span [innerHTML]="h.label | rich"></span></span>
-                          <span class="value" [appCountUp]="h.value"></span>
-                        </div>
-                      }
-                    </div>
-                  </div>
-                }
+                </section>
               }
+              <section class="block" id="experience">
+                @if (e().title) {
+                  <h3 class="block-title"><span [innerHTML]="e().title | rich"></span></h3>
+                }
+                @if (e().intro) {
+                  <p><span [innerHTML]="e().intro | rich"></span></p>
+                }
+                <div class="stats">
+                  <div class="stat main">
+                    <span class="eyebrow"><span [innerHTML]="e().yearsLabel | rich"></span></span>
+                    <span class="value" [appCountUp]="e().years"></span>
+                  </div>
+                  @for (h of e().highlights; track $index) {
+                    <div class="stat">
+                      <span class="eyebrow"><span [innerHTML]="h.label | rich"></span></span>
+                      <span class="value" [appCountUp]="h.value"></span>
+                    </div>
+                  }
+                </div>
+              </section>
             </div>
           </div>
         </div>
@@ -126,12 +120,14 @@ import { EditedImgComponent } from '../shared/edited-img.component';
       display: grid;
       grid-template-columns: minmax(260px, 5fr) 7fr;
       gap: clamp(28px, 5vw, 64px);
-      align-items: center;
+      align-items: start;
     }
 
     /* ----- Ảnh đại diện ----- */
     .portrait {
-      position: relative;
+      /* nội dung bên phải dài → ảnh đại diện dính theo khi cuộn (máy tính) */
+      position: sticky;
+      top: 96px;
       display: grid;
       place-items: end center;
       isolation: isolate;
@@ -177,36 +173,16 @@ import { EditedImgComponent } from '../shared/edited-img.component';
     /* ----- Thẻ giới thiệu ----- */
     .bio { padding: clamp(28px, 4vw, 44px); }
     .bio .section-title { margin-bottom: 20px; }
-    .tabs {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 8px;
-      padding-bottom: 20px;
-      margin-bottom: 22px;
-      border-bottom: 1px solid var(--border);
-    }
-    .tab {
-      padding: 8px 16px;
-      border-radius: 999px;
-      border: 1px solid var(--border);
-      background: rgba(255, 255, 255, 0.025);
-      color: var(--muted);
-      font: inherit;
-      font-size: 0.9rem;
-      font-weight: 600;
-      cursor: pointer;
-      transition: border-color 0.2s, box-shadow 0.2s, color 0.2s;
-    }
-    .tab:hover { border-color: var(--border-strong); box-shadow: var(--hover-glow); color: var(--text); }
-    .tab.active {
+    .blocks { display: grid; gap: 28px; }
+    .block + .block { padding-top: 26px; border-top: 1px solid var(--border); }
+    .block-title {
+      margin: 0 0 14px;
+      font-size: 1.15rem;
+      font-weight: 800;
+      letter-spacing: -0.01em;
       color: var(--text);
-      border-color: transparent;
-      background: linear-gradient(135deg, var(--primary-deep), var(--primary-light));
-      box-shadow: var(--glow);
     }
-    /* giữ chiều cao tối thiểu để đổi thẻ ít bị nhảy */
-    .panel { min-height: 210px; }
-    .panel p { color: var(--muted); margin: 0 0 14px; }
+    .block p { color: var(--muted); margin: 0 0 14px; }
     .info {
       list-style: none;
       display: grid;
@@ -230,7 +206,7 @@ import { EditedImgComponent } from '../shared/edited-img.component';
     .fields { display: flex; flex-wrap: wrap; gap: 10px; }
     .fields .chip { font-size: 0.95rem; padding: 8px 16px; }
 
-    /* ----- Kinh nghiệm (thẻ thứ 4) ----- */
+    /* ----- Kinh nghiệm ----- */
     .stats {
       display: grid;
       grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
@@ -259,7 +235,7 @@ import { EditedImgComponent } from '../shared/edited-img.component';
 
     @media (max-width: 820px) {
       .intro { grid-template-columns: 1fr; }
-      .portrait { max-width: 340px; width: 100%; justify-self: center; }
+      .portrait { position: relative; top: auto; max-width: 340px; width: 100%; justify-self: center; }
     }
   `,
 })
@@ -278,21 +254,14 @@ export class AboutComponent {
       .toUpperCase(),
   );
 
-  /** Các thẻ có nội dung (thẻ trống thì ẩn). Kinh nghiệm luôn có. */
-  readonly tabs = computed(() => {
-    const d = this.d();
-    const all: { id: AboutTab; label: string; show: boolean }[] = [
-      { id: 'bio', label: d.about.bioTab, show: d.profile.bio.length > 0 || !!(d.profile.location || d.profile.email || d.profile.phone) },
-      { id: 'equipment', label: d.about.equipmentTab, show: d.profile.equipment.length > 0 },
-      { id: 'fields', label: d.about.fieldsTab, show: d.profile.fields.length > 0 },
-      { id: 'experience', label: d.experience.title, show: true },
-    ];
-    return all.filter((t) => t.show && t.label);
-  });
-  private readonly active = signal<AboutTab>('bio');
-  readonly current = computed<AboutTab>(() => {
-    const tabs = this.tabs();
-    return tabs.some((t) => t.id === this.active()) ? this.active() : (tabs[0]?.id ?? 'experience');
+  /** Phần nào có nội dung thì hiện (Kinh nghiệm luôn hiện). */
+  readonly show = computed(() => {
+    const p = this.p();
+    return {
+      bio: p.bio.length > 0 || !!(p.location || p.email || p.phone),
+      equipment: p.equipment.length > 0,
+      fields: p.fields.length > 0,
+    };
   });
 
   /** "Máy ảnh: Sony A7 IV" → nhãn nhỏ "Máy ảnh" + "Sony A7 IV". Không có dấu ":" thì chỉ hiện chữ. */
@@ -302,25 +271,4 @@ export class AboutComponent {
       return i > 0 && i < 40 ? { label: line.slice(0, i).trim(), value: line.slice(i + 1).trim() } : { label: '', value: line };
     }),
   );
-
-  private readonly panel = viewChild<ElementRef<HTMLElement>>('panel');
-  private readonly motion = useMotion();
-
-  select(id: AboutTab): void {
-    if (id === this.current()) return;
-    this.active.set(id);
-    this.animatePanel();
-  }
-
-  /** Đổi thẻ: nội dung mới trượt lên + hiện dần (GSAP, chỉ transform + opacity). */
-  private async animatePanel(): Promise<void> {
-    if (prefersReducedMotion()) return;
-    const { gsap } = await loadGsap();
-    await new Promise(requestAnimationFrame); // chờ Angular vẽ nội dung thẻ mới
-    const el = this.panel()?.nativeElement;
-    if (!el || this.motion.destroyed) return;
-    const items = el.querySelectorAll(':scope > *, :scope > * > li, .stat, .chip');
-    gsap.killTweensOf(items);
-    this.motion.add(gsap.fromTo(items, { opacity: 0, y: 14 }, { opacity: 1, y: 0, duration: 0.45, stagger: 0.04, ease: 'power3.out', clearProps: 'transform,opacity' }));
-  }
 }

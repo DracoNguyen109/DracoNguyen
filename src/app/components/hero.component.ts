@@ -83,10 +83,15 @@ import { EditedImgComponent } from '../shared/edited-img.component';
       letter-spacing: -0.035em;
       line-height: 1.04;
     }
+    /* "Xin chào, mình là" 1 dòng riêng, tên nằm trọn ở dòng dưới (không bị ngắt giữa tên). */
     .greet {
+      display: block;
       font-weight: 400;
       color: var(--text);
-      margin-right: 0.22em;
+    }
+    .name {
+      display: block;
+      white-space: nowrap;
     }
     /* "Photographer": màu tím */
     .role {
