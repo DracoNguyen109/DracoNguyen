@@ -322,6 +322,28 @@ export class AdminComponent {
     this.update(obj, f.key, n);
   }
 
+  /** Nút − / + của ô số. Bấm kèm Shift thì bước gấp 10. */
+  stepNumber(obj: any, f: FieldDef, dir: 1 | -1, e: MouseEvent): void {
+    const step = (f.step ?? 1) * (e.shiftKey ? 10 : 1);
+    this.updateNumber(obj, f, (Number(obj[f.key]) || 0) + dir * step);
+  }
+
+  /** Nút − / + của ô chữ có con số (vd: "300+" → "301+"): chỉ đổi con số, giữ chữ trước/sau. */
+  stepText(obj: any, f: FieldDef, dir: 1 | -1, e: MouseEvent): void {
+    const step = (f.step ?? 1) * (e.shiftKey ? 10 : 1);
+    const text = String(obj[f.key] ?? '');
+    const m = text.match(/^(\D*)(\d+)(.*)$/);
+    const next = m ? `${m[1]}${Math.max(0, Number(m[2]) + dir * step)}${m[3]}` : String(Math.max(0, dir * step)) + text;
+    this.update(obj, f.key, next);
+  }
+
+  /** Lựa chọn của ô 'select'. Giá trị hiện tại không còn trong danh sách thì vẫn giữ để không mất dữ liệu. */
+  optionsFor(f: FieldDef, current: string): { value: string; label: string }[] {
+    const list = [...new Set(f.options?.(this.draft) ?? [])].map((v) => ({ value: v, label: v }));
+    if (current && !list.some((o) => o.value === current)) list.push({ value: current, label: `${current} (không còn trong danh sách)` });
+    return list;
+  }
+
   joinLines(lines: string[]): string {
     return (lines ?? []).join('\n');
   }

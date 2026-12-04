@@ -1,12 +1,13 @@
 // Mô tả các ô nhập ở trang /admin. Mỗi trường hiển thị trên portfolio phải có mặt ở đây.
-import { PortfolioData, newHighlight, newPlan, newProject, newSocial } from '../../data/portfolio.data';
+import { PortfolioData, newCategory, newHighlight, newPlan, newProject, newSocial } from '../../data/portfolio.data';
 
 export type FieldType =
   | 'text'
   | 'textarea'
   | 'image' // 1 ảnh
   | 'images' // album nhiều ảnh
-  | 'number'
+  | 'number' // có nút − / +
+  | 'select' // chọn 1 trong danh sách (options)
   | 'checkbox'
   | 'tags' // cách nhau bằng dấu phẩy
   | 'lines' // mỗi dòng 1 mục
@@ -23,6 +24,12 @@ export interface FieldDef {
   max?: number;
   /** Số dòng của ô textarea (mặc định 3). */
   rows?: number;
+  /** Bước của nút − / + (mặc định 1). Bấm kèm Shift thì gấp 10. */
+  step?: number;
+  /** Ô chữ có con số (vd: "300+"): hiện nút − / + để tăng giảm con số, giữ nguyên chữ đi kèm. */
+  stepper?: boolean;
+  /** Các lựa chọn của ô 'select', lấy từ bản nháp đang sửa. */
+  options?: (d: PortfolioData) => string[];
 }
 
 export interface ListDef {
@@ -74,7 +81,9 @@ export const SECTIONS: SectionDef[] = [
       { key: 'name', label: 'Họ tên', type: 'text', hint: 'Hiện ở phần mở đầu và các chỗ khác trên trang.' },
       { key: 'role', label: 'Nghề nghiệp / chức danh', type: 'text', hint: 'Hiện màu tím dưới tên ở phần mở đầu.' },
       { key: 'avatar', label: 'Ảnh đại diện', type: 'image', hint: 'Đẹp nhất là ảnh dọc ĐÃ TÁCH NỀN (PNG nền trong suốt), độ trong suốt được giữ khi chuyển sang WebP. Để trống sẽ hiện chữ cái đầu của tên.' },
-      { key: 'bio', label: 'Giới thiệu bản thân', type: 'paragraphs', hint: 'Cách nhau 1 dòng trống để tách đoạn.' },
+      { key: 'bio', label: 'Tiểu sử', type: 'paragraphs', hint: 'Hiện ở thẻ "Tiểu sử" trong phần Giới thiệu. Cách nhau 1 dòng trống để tách đoạn.' },
+      { key: 'equipment', label: 'Thiết bị', type: 'lines', hint: 'Hiện ở thẻ "Thiết bị". Mỗi dòng 1 món (vd: Máy ảnh: Sony A7 IV). Để trống sẽ ẩn thẻ.' },
+      { key: 'fields', label: 'Lĩnh vực chụp', type: 'lines', hint: 'Hiện ở thẻ "Lĩnh vực". Mỗi dòng 1 lĩnh vực. Để trống sẽ ẩn thẻ.' },
       { key: 'location', label: 'Địa điểm', type: 'text', hint: 'Để trống sẽ ẩn.' },
       { key: 'email', label: 'Email', type: 'email', hint: 'Để trống sẽ ẩn.' },
       { key: 'phone', label: 'Số điện thoại', type: 'text', hint: 'Để trống sẽ ẩn.' },
@@ -88,8 +97,20 @@ export const SECTIONS: SectionDef[] = [
       { key: 'intro', label: 'Lời giới thiệu', type: 'textarea' },
       { key: 'viewLabel', label: 'Chữ "Xem album"', type: 'text' },
       { key: 'photosLabel', label: 'Chữ đơn vị ảnh (vd: "ảnh")', type: 'text' },
+      { key: 'chooseHint', label: 'Dòng nhắc dưới các nút thể loại', type: 'text', hint: 'Lúc đầu chưa hiện dự án nào, khách bấm 1 nút thể loại thì mới hiện. Để trống sẽ ẩn.' },
+      { key: 'emptyCategory', label: 'Thông báo khi thể loại chưa có dự án', type: 'text' },
+      { key: 'emptyAlbum', label: 'Thông báo khi album chưa có ảnh', type: 'text' },
+      { key: 'closeLabel', label: 'Chữ nút đóng cửa sổ xem ảnh', type: 'text' },
     ],
     lists: [
+      {
+        key: 'categories',
+        label: 'Các nút thể loại',
+        itemName: 'thể loại',
+        titleKey: 'name',
+        fields: [{ key: 'name', label: 'Tên thể loại (chữ trên nút)', type: 'text', hint: 'Đổi tên thì nhớ chọn lại thể loại cho các dự án bên dưới.' }],
+        create: newCategory,
+      },
       {
         key: 'items',
         label: 'Danh sách dự án',
@@ -97,8 +118,15 @@ export const SECTIONS: SectionDef[] = [
         titleKey: 'title',
         fields: [
           { key: 'title', label: 'Tên dự án', type: 'text' },
-          { key: 'category', label: 'Thể loại (vd: Ảnh cưới, Kỷ yếu...)', type: 'text' },
-          { key: 'date', label: 'Thời gian', type: 'text' },
+          {
+            key: 'category',
+            label: 'Thể loại',
+            type: 'select',
+            options: (d) => d.projects.categories.map((c) => c.name).filter(Boolean),
+            hint: 'Dự án hiện khi khách bấm nút thể loại này. Thêm/đổi tên thể loại ở "Các nút thể loại" phía trên.',
+          },
+          { key: 'group', label: 'Tên cuộn phim (vd: Lễ tốt nghiệp, Pre-graduation)', type: 'text', hint: 'Các dự án cùng thể loại và cùng tên cuộn sẽ nằm chung 1 hàng cuộn ngang.' },
+          { key: 'date', label: 'Ngày chụp', type: 'text', hint: 'Hiện ở góc trên thẻ album và góc phải cửa sổ xem ảnh.' },
           { key: 'location', label: 'Địa điểm chụp', type: 'text' },
           { key: 'description', label: 'Mô tả', type: 'textarea' },
           { key: 'cover', label: 'Ảnh bìa', type: 'image', hint: 'Để trống sẽ dùng ảnh đầu tiên trong album.' },
@@ -114,7 +142,7 @@ export const SECTIONS: SectionDef[] = [
     fields: [
       { key: 'title', label: 'Tiêu đề mục', type: 'text' },
       { key: 'intro', label: 'Lời giới thiệu', type: 'textarea' },
-      { key: 'years', label: 'Số năm kinh nghiệm', type: 'number', min: 0, max: 100 },
+      { key: 'years', label: 'Số năm kinh nghiệm', type: 'number', min: 0, max: 100, hint: 'Bấm − / + để giảm / tăng.' },
       { key: 'yearsLabel', label: 'Chữ đi kèm số năm', type: 'text' },
     ],
     lists: [
@@ -124,7 +152,7 @@ export const SECTIONS: SectionDef[] = [
         itemName: 'thành tích',
         titleKey: 'label',
         fields: [
-          { key: 'value', label: 'Con số (vd: 300+)', type: 'text' },
+          { key: 'value', label: 'Con số (vd: 300+)', type: 'text', stepper: true, hint: 'Bấm − / + để giảm / tăng (giữ Shift khi bấm: 10 đơn vị). Chữ đi kèm như "+" được giữ nguyên.' },
           { key: 'label', label: 'Mô tả (vd: Buổi chụp)', type: 'text' },
         ],
         create: newHighlight,
@@ -167,8 +195,9 @@ export const SECTIONS: SectionDef[] = [
     fields: [
       { key: 'greeting', label: 'Chữ đứng trước tên (vd: Mình là)', type: 'text', hint: 'Tên và chức danh (màu tím) sửa ở "Thông tin cá nhân".' },
       { key: 'tagline', label: 'Câu giới thiệu ngắn', type: 'textarea', hint: 'Để trống sẽ ẩn.' },
-      { key: 'primaryButton', label: 'Chữ nút chính (tới Dự án)', type: 'text', hint: 'Để trống sẽ ẩn nút.' },
-      { key: 'secondaryButton', label: 'Chữ nút phụ (tới Bảng giá)', type: 'text', hint: 'Để trống sẽ ẩn nút.' },
+      { key: 'primaryButton', label: 'Chữ nút "Dự án"', type: 'text', hint: 'Cuộn tới mục Dự án. Để trống sẽ ẩn nút.' },
+      { key: 'secondaryButton', label: 'Chữ nút "Bảng giá"', type: 'text', hint: 'Mở trang Bảng giá. Để trống sẽ ẩn nút.' },
+      { key: 'contactButton', label: 'Chữ nút "Liên hệ"', type: 'text', hint: 'Cuộn tới mục Liên hệ. Để trống sẽ ẩn nút.' },
       { key: 'backgroundImage', label: 'Ảnh nền', type: 'image', hint: 'Nên dùng ảnh ngang, đẹp nhất của bạn.' },
     ],
   },
@@ -176,7 +205,10 @@ export const SECTIONS: SectionDef[] = [
     id: 'about',
     label: 'Giới thiệu',
     fields: [
-      { key: 'title', label: 'Tiêu đề mục', type: 'text', hint: 'Nội dung giới thiệu sửa ở "Thông tin cá nhân".' },
+      { key: 'title', label: 'Tiêu đề mục', type: 'text', hint: 'Nội dung tiểu sử, thiết bị, lĩnh vực sửa ở "Thông tin cá nhân"; thẻ Kinh nghiệm sửa ở "Kinh nghiệm".' },
+      { key: 'bioTab', label: 'Chữ thẻ "Tiểu sử"', type: 'text' },
+      { key: 'equipmentTab', label: 'Chữ thẻ "Thiết bị"', type: 'text' },
+      { key: 'fieldsTab', label: 'Chữ thẻ "Lĩnh vực"', type: 'text', hint: 'Chữ thẻ "Kinh nghiệm" lấy theo tiêu đề ở mục "Kinh nghiệm".' },
       { key: 'locationLabel', label: 'Nhãn địa điểm', type: 'text' },
       { key: 'emailLabel', label: 'Nhãn email', type: 'text' },
       { key: 'phoneLabel', label: 'Nhãn điện thoại', type: 'text' },
@@ -219,7 +251,8 @@ export const SECTIONS: SectionDef[] = [
     fields: [
       { key: 'title', label: 'Tiêu đề tab trình duyệt', type: 'text' },
       { key: 'favicon', label: 'Favicon (icon trên tab)', type: 'image', hint: 'Nên dùng ảnh vuông.' },
-      { key: 'logoText', label: 'Chữ logo (góc trái menu)', type: 'text' },
+      { key: 'logo', label: 'Logo (góc trái menu)', type: 'image', hint: 'Nên dùng logo MÀU TRẮNG trên NỀN TRONG SUỐT (PNG), ảnh ngang. Để trống sẽ hiện chữ logo bên dưới.' },
+      { key: 'logoText', label: 'Chữ logo', type: 'text', hint: 'Hiện khi không có ảnh logo; khi có logo thì dùng làm chữ thay thế (alt) cho trình đọc màn hình.' },
       { key: 'updateMessage', label: 'Thông báo khi có bản cập nhật mới', type: 'text', hint: 'Hiện ở góc dưới phải khi web vừa được deploy bản mới.' },
       { key: 'updateButton', label: 'Chữ nút tải lại trang', type: 'text' },
       { key: 'introEnabled', label: 'Bật intro chữ ký khi vào web', type: 'checkbox', hint: 'Intro chạy 1 lần mỗi phiên. Thêm ?intro vào cuối địa chỉ web để xem lại.' },

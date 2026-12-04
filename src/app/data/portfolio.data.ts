@@ -9,12 +9,19 @@ export interface Highlight {
 
 export interface Project {
   title: string;
+  /** Thể loại: trùng tên 1 nút trong projects.categories (vd: Tốt nghiệp). */
   category: string;
+  /** Tên cuộn phim bên trong thể loại (vd: Lễ tốt nghiệp, Pre-graduation). */
+  group: string;
   date: string;
   location: string;
   description: string;
   cover: string;
   images: string[];
+}
+
+export interface ProjectCategory {
+  name: string;
 }
 
 export interface PricingPlan {
@@ -41,6 +48,10 @@ export interface PortfolioData {
     role: string;
     avatar: string;
     bio: string[];
+    /** Thiết bị (mỗi dòng 1 món). */
+    equipment: string[];
+    /** Lĩnh vực chụp (mỗi dòng 1 lĩnh vực). */
+    fields: string[];
     location: string;
     email: string;
     phone: string;
@@ -57,6 +68,11 @@ export interface PortfolioData {
     intro: string;
     viewLabel: string;
     photosLabel: string;
+    chooseHint: string;
+    emptyCategory: string;
+    emptyAlbum: string;
+    closeLabel: string;
+    categories: ProjectCategory[];
     items: Project[];
   };
   pricing: {
@@ -71,9 +87,18 @@ export interface PortfolioData {
     tagline: string;
     primaryButton: string;
     secondaryButton: string;
+    contactButton: string;
     backgroundImage: string;
   };
-  about: { title: string; locationLabel: string; emailLabel: string; phoneLabel: string };
+  about: {
+    title: string;
+    bioTab: string;
+    equipmentTab: string;
+    fieldsTab: string;
+    locationLabel: string;
+    emailLabel: string;
+    phoneLabel: string;
+  };
   contact: {
     title: string;
     intro: string;
@@ -88,6 +113,7 @@ export interface PortfolioData {
   site: {
     title: string;
     favicon: string;
+    logo: string;
     logoText: string;
     updateMessage: string;
     updateButton: string;
@@ -145,12 +171,15 @@ export const newHighlight = (): Highlight => ({ value: '0', label: 'Thành tích
 export const newProject = (): Project => ({
   title: 'Dự án mới',
   category: '',
+  group: '',
   date: '',
   location: '',
   description: '',
   cover: '',
   images: [],
 });
+
+export const newCategory = (): ProjectCategory => ({ name: 'Thể loại mới' });
 
 export const newPlan = (): PricingPlan => ({
   name: 'Gói mới',
@@ -174,6 +203,8 @@ export const DEFAULT_DATA: PortfolioData = {
       'Xin chào! Mình là nhiếp ảnh gia chuyên chụp ảnh cưới, chân dung và sự kiện, với niềm đam mê lưu giữ những khoảnh khắc tự nhiên và chân thật nhất.',
       'Với mỗi buổi chụp, mình luôn lắng nghe câu chuyện của bạn để tạo ra những bức ảnh mang đậm dấu ấn riêng.',
     ],
+    equipment: ['Máy ảnh: (điền tên máy ảnh)', 'Ống kính: (điền các ống kính)', 'Đèn: (điền đèn, phụ kiện)'],
+    fields: ['Ảnh tốt nghiệp, kỷ yếu', 'Ảnh concept, chân dung', 'Ảnh sự kiện'],
     location: 'TP. Hồ Chí Minh, Việt Nam',
     email: 'you@example.com',
     phone: '0900 000 000',
@@ -190,38 +221,21 @@ export const DEFAULT_DATA: PortfolioData = {
     ],
   },
   projects: {
-    title: 'Dự án đã thực hiện',
-    intro: 'Một vài album tiêu biểu. Bấm vào từng album để xem ảnh.',
+    title: 'Dự án',
+    intro: '',
     viewLabel: 'Xem album',
     photosLabel: 'ảnh',
+    chooseHint: 'Chọn thể loại bạn muốn xem',
+    emptyCategory: 'Chưa có dự án nào trong thể loại này.',
+    emptyAlbum: 'Album này chưa có ảnh.',
+    closeLabel: 'Đóng',
+    categories: [{ name: 'Tốt nghiệp' }, { name: 'Concept' }, { name: 'Sự kiện' }],
     items: [
-      {
-        title: 'Ảnh cưới Minh & Lan',
-        category: 'Ảnh cưới',
-        date: '2025',
-        location: 'Đà Lạt',
-        description: 'Bộ ảnh cưới ngoại cảnh giữa đồi thông và hoàng hôn.',
-        cover: '',
-        images: [],
-      },
-      {
-        title: 'Kỷ yếu lớp 12A1',
-        category: 'Kỷ yếu',
-        date: '2025',
-        location: 'TP. Hồ Chí Minh',
-        description: 'Một ngày vui trọn vẹn cùng tập thể lớp trước khi ra trường.',
-        cover: '',
-        images: [],
-      },
-      {
-        title: 'Chân dung studio',
-        category: 'Chân dung',
-        date: '2024',
-        location: 'Studio',
-        description: 'Ảnh chân dung cá nhân phong cách tối giản, ánh sáng mềm.',
-        cover: '',
-        images: [],
-      },
+      { title: 'UMP', category: 'Tốt nghiệp', group: 'Lễ tốt nghiệp', date: '11-05-2025', location: '', description: '', cover: '', images: [] },
+      { title: 'UEH', category: 'Tốt nghiệp', group: 'Lễ tốt nghiệp', date: '20-06-2025', location: '', description: '', cover: '', images: [] },
+      { title: 'HCMUS', category: 'Tốt nghiệp', group: 'Pre-graduation', date: '02-04-2025', location: '', description: '', cover: '', images: [] },
+      { title: 'Hoàng hôn', category: 'Concept', group: 'Chân dung', date: '2025', location: '', description: '', cover: '', images: [] },
+      { title: 'Year End Party', category: 'Sự kiện', group: 'Doanh nghiệp', date: '2025', location: '', description: '', cover: '', images: [] },
     ],
   },
   pricing: {
@@ -264,11 +278,20 @@ export const DEFAULT_DATA: PortfolioData = {
   hero: {
     greeting: 'Mình là',
     tagline: 'Lưu giữ những khoảnh khắc đẹp nhất của bạn qua ống kính.',
-    primaryButton: 'Xem dự án',
-    secondaryButton: 'Đặt lịch chụp',
+    primaryButton: 'Dự án',
+    secondaryButton: 'Bảng giá',
+    contactButton: 'Liên hệ',
     backgroundImage: '',
   },
-  about: { title: 'Giới thiệu', locationLabel: 'Địa điểm:', emailLabel: 'Email:', phoneLabel: 'Điện thoại:' },
+  about: {
+    title: 'Giới thiệu',
+    bioTab: 'Tiểu sử',
+    equipmentTab: 'Thiết bị',
+    fieldsTab: 'Lĩnh vực',
+    locationLabel: 'Địa điểm:',
+    emailLabel: 'Email:',
+    phoneLabel: 'Điện thoại:',
+  },
   contact: {
     title: 'Liên hệ đặt lịch',
     intro: 'Hãy để lại lời nhắn về buổi chụp bạn mong muốn, mình sẽ phản hồi sớm nhất!',
@@ -282,6 +305,7 @@ export const DEFAULT_DATA: PortfolioData = {
   site: {
     title: 'Draco Nguyen | Photographer',
     favicon: '',
+    logo: '/logo.png',
     logoText: 'Draco Nguyen',
     updateMessage: 'Đã có bản cập nhật mới',
     updateButton: 'Tải lại trang',
@@ -358,9 +382,12 @@ export function mergeWithDefaults(saved: unknown): PortfolioData {
   const merged = deepMerge(structuredClone(DEFAULT_DATA), migrateLegacy(saved)) as PortfolioData;
   merged.experience.highlights = merged.experience.highlights.map((h) => ({ ...newHighlight(), ...h }));
   merged.projects.items = merged.projects.items.map((p) => ({ ...newProject(), ...p, images: stringArray(p.images) }));
+  merged.projects.categories = merged.projects.categories.map((c) => ({ ...newCategory(), ...c }));
   merged.pricing.items = merged.pricing.items.map((p) => ({ ...newPlan(), ...p, features: stringArray(p.features) }));
   merged.footer.socials = merged.footer.socials.map((s) => ({ ...newSocial(), ...s }));
   merged.profile.bio = stringArray(merged.profile.bio);
+  merged.profile.equipment = stringArray(merged.profile.equipment);
+  merged.profile.fields = stringArray(merged.profile.fields);
   merged.chatbot.suggestions = stringArray(merged.chatbot.suggestions);
   return merged;
 }

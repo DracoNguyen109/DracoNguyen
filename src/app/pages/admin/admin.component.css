@@ -294,6 +294,7 @@ button:disabled {
 }
 
 input:not([type='file']),
+select,
 textarea {
   font: inherit;
   width: 100%;
@@ -307,6 +308,7 @@ textarea {
 }
 
 input:focus,
+select:focus,
 textarea:focus {
   outline: none;
   border-color: var(--border-strong);
@@ -984,4 +986,43 @@ figcaption {
 
 .group-badge + .chevron {
   margin-left: 8px;
+}
+
+/* Ô số / ô chữ có con số: nút − / + hai bên */
+.stepper {
+  display: flex;
+  gap: 8px;
+  align-items: stretch;
+  max-width: 320px;
+}
+.stepper input {
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.stepper button {
+  flex: none;
+  width: 46px;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  font-size: 1.25rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: border-color 0.2s, box-shadow 0.2s;
+}
+.stepper button:hover:not(:disabled) {
+  border-color: var(--border-strong);
+  box-shadow: var(--hover-glow);
+}
+.stepper button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+select {
+  cursor: pointer;
+}
+select option {
+  background: var(--surface);
+  color: var(--text);
 }

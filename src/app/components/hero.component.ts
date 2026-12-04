@@ -25,13 +25,16 @@ import { loadGsap, prefersReducedMotion, useMotion } from '../animations/motion'
         @if (d().hero.tagline) {
           <p class="tagline"><span [innerHTML]="d().hero.tagline | rich"></span></p>
         }
-        @if (d().hero.primaryButton || d().hero.secondaryButton) {
+        @if (d().hero.primaryButton || d().hero.secondaryButton || d().hero.contactButton) {
           <div class="actions">
             @if (d().hero.primaryButton) {
               <a routerLink="/" fragment="projects" class="btn btn-primary"><span [innerHTML]="d().hero.primaryButton | rich"></span></a>
             }
             @if (d().hero.secondaryButton) {
               <a routerLink="/bang-gia" class="btn btn-light"><span [innerHTML]="d().hero.secondaryButton | rich"></span></a>
+            }
+            @if (d().hero.contactButton) {
+              <a routerLink="/" fragment="contact" class="btn btn-outline"><span [innerHTML]="d().hero.contactButton | rich"></span></a>
             }
           </div>
         }

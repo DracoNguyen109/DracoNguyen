@@ -91,6 +91,6 @@ export function buildBreakdown(refs: Map<string, ImageRef[]>, images: LibraryIma
     unused,
     unusedBytes: unused.reduce((t, i) => t + (i.size || 0), 0),
     libraryBytes: images.reduce((t, i) => t + (i.size || 0), 0),
-    missing: [...refs.keys()].filter((u) => !sizeOf.has(u)),
+    missing: [...refs.keys()].filter((u) => !sizeOf.has(u) && !u.startsWith('/')), // '/...' = ảnh mặc định có sẵn trong web
   };
 }

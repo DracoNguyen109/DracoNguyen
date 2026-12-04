@@ -1,16 +1,23 @@
 import { AfterViewInit, Component, ElementRef, computed, inject, signal, viewChild } from '@angular/core';
 import { NavigationEnd, Router, RouterLink, RouterLinkActive } from '@angular/router';
 import { PortfolioService } from '../services/portfolio.service';
-import { RichPipe } from '../shared/rich-text';
+import { PlainPipe, RichPipe } from '../shared/rich-text';
 import { loadGsap, prefersReducedMotion, useMotion } from '../animations/motion';
 
 @Component({
   selector: 'app-navbar',
-  imports: [RichPipe, RouterLink, RouterLinkActive],
+  imports: [RichPipe, PlainPipe, RouterLink, RouterLinkActive],
   template: `
     <header class="navbar">
       <div class="container inner">
-        <a routerLink="/" class="logo"><span [innerHTML]="d().site.logoText | rich"></span></a>
+        <a routerLink="/" class="logo" [attr.aria-label]="d().site.logoText | plain">
+          @if (d().site.logo) {
+            <!-- Logo ngang (tỉ lệ ~4.6:1): giữ chỗ bằng width/height để không nhảy bố cục -->
+            <img [src]="d().site.logo" [alt]="d().site.logoText | plain" width="147" height="32" fetchpriority="high" decoding="async" />
+          } @else {
+            <span [innerHTML]="d().site.logoText | rich"></span>
+          }
+        </a>
 
         <button class="toggle" (click)="open.set(!open())" aria-label="Menu" [attr.aria-expanded]="open()">
           @if (d().nav.menuIcon) {
@@ -72,7 +79,18 @@ import { loadGsap, prefersReducedMotion, useMotion } from '../animations/motion'
       box-shadow: var(--glow);
       pointer-events: none;
     }
+    .logo img {
+      display: block;
+      height: 32px;
+      width: auto;
+      max-width: 50vw;
+      object-fit: contain;
+      transition: filter 0.2s;
+    }
+    .logo:hover img { filter: drop-shadow(var(--logo-glow)); }
     .logo {
+      display: flex;
+      align-items: center;
       font-weight: 800;
       font-size: 1.2rem;
       letter-spacing: -0.01em;

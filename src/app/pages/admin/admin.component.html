@@ -184,7 +184,21 @@
         <input type="text" [value]="joinTags(obj[f.key])" (change)="update(obj, f.key, splitTags(valueOf($event)))" />
       }
       @case ('number') {
-        <input type="number" [attr.min]="f.min" [attr.max]="f.max" [ngModel]="obj[f.key]" (ngModelChange)="updateNumber(obj, f, $event)" />
+        <div class="stepper">
+          <button type="button" (click)="stepNumber(obj, f, -1, $event)" [disabled]="f.min !== undefined && obj[f.key] <= f.min" aria-label="Giảm">−</button>
+          <input type="number" [attr.min]="f.min" [attr.max]="f.max" [ngModel]="obj[f.key]" (ngModelChange)="updateNumber(obj, f, $event)" />
+          <button type="button" (click)="stepNumber(obj, f, 1, $event)" [disabled]="f.max !== undefined && obj[f.key] >= f.max" aria-label="Tăng">+</button>
+        </div>
+      }
+      @case ('select') {
+        <select [ngModel]="obj[f.key]" (ngModelChange)="update(obj, f.key, $event)">
+          @if (!obj[f.key]) {
+            <option value="">(chưa chọn)</option>
+          }
+          @for (opt of optionsFor(f, obj[f.key]); track opt.value) {
+            <option [value]="opt.value">{{ opt.label }}</option>
+          }
+        </select>
       }
       @case ('lines') {
         <textarea rows="5" [value]="joinLines(obj[f.key])" (change)="update(obj, f.key, splitLines(valueOf($event)))"></textarea>
@@ -243,7 +257,15 @@
         </div>
       }
       @default {
-        <input [type]="f.type === 'email' ? 'email' : f.type === 'url' ? 'url' : 'text'" [ngModel]="obj[f.key]" (ngModelChange)="update(obj, f.key, $event)" />
+        @if (f.stepper) {
+          <div class="stepper">
+            <button type="button" (click)="stepText(obj, f, -1, $event)" aria-label="Giảm">−</button>
+            <input type="text" [ngModel]="obj[f.key]" (ngModelChange)="update(obj, f.key, $event)" />
+            <button type="button" (click)="stepText(obj, f, 1, $event)" aria-label="Tăng">+</button>
+          </div>
+        } @else {
+          <input [type]="f.type === 'email' ? 'email' : f.type === 'url' ? 'url' : 'text'" [ngModel]="obj[f.key]" (ngModelChange)="update(obj, f.key, $event)" />
+        }
       }
     }
     @if (f.hint) {
