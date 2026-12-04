@@ -14,7 +14,7 @@ import { EditedImgComponent } from '../shared/edited-img.component';
         <a routerLink="/" class="logo" [attr.aria-label]="d().site.logoText | plain">
           @if (d().site.logo) {
             <!-- Logo ngang (tỉ lệ ~4.6:1): giữ chỗ bằng width/height để không nhảy bố cục -->
-            <app-img class="logo-img" [src]="d().site.logo" [alt]="d().site.logoText | plain" fit="natural" [width]="147" [height]="32" [priority]="true" />
+            <app-img class="logo-img" [src]="d().site.logo" [alt]="d().site.logoText | plain" fit="natural" [width]="120" [height]="26" [priority]="true" />
           } @else {
             <span [innerHTML]="d().site.logoText | rich"></span>
           }
@@ -81,10 +81,10 @@ import { EditedImgComponent } from '../shared/edited-img.component';
       pointer-events: none;
     }
     .logo-img {
-      height: 32px;
+      height: 26px;
       max-width: 50vw;
       --img-w: auto;
-      --img-h: 32px;
+      --img-h: 26px;
       transition: filter 0.2s;
     }
     .logo:hover .logo-img { filter: drop-shadow(var(--logo-glow)); }

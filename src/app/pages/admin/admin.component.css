@@ -511,6 +511,32 @@ figure {
 
 figure.pickable {
   cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+/* Chọn nhiều ảnh (Ctrl / Shift + bấm) */
+.album-item.selected {
+  border-color: var(--primary);
+  box-shadow: 0 0 0 2px var(--primary), var(--glow);
+}
+.album-item.selected::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: var(--primary-soft);
+  pointer-events: none;
+}
+.sel-bar {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.library-sel {
+  display: flex;
+  min-height: 40px;
+  margin: 4px 0 12px;
 }
 
 figure.pickable:hover {
@@ -867,9 +893,14 @@ figcaption {
   overflow: auto;
   padding: 28px;
   border-radius: var(--radius);
-  background: var(--bg-alt);
-  border: 1px solid var(--border);
-  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.5);
+  /* Nền đặc: hộp xác nhận nằm trên thư viện ảnh / hộp chọn ảnh, không được nhìn xuyên. */
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.5), var(--glow);
+}
+
+.dialog-backdrop {
+  background: var(--overlay);
 }
 
 .dialog h2 {

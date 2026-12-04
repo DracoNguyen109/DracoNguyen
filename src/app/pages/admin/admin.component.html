@@ -270,8 +270,10 @@
               class="album-item"
               [class.dragging]="isDragging(obj[f.key], i)"
               [class.draggable]="obj[f.key].length > 1"
-              title="Kéo thả để đổi thứ tự (điện thoại: giữ rồi kéo)"
+              [class.selected]="albumSelected(obj[f.key], i)"
+              title="Kéo thả để đổi thứ tự (điện thoại: giữ rồi kéo). Ctrl / Shift + bấm để chọn nhiều ảnh."
               (pointerdown)="albumPointerDown($event, obj, f.key, i)"
+              (click)="albumClick($event, obj[f.key], i)"
               (dragstart)="$event.preventDefault()"
             >
               <app-img [src]="url" fit="cover" loading="lazy" />
@@ -286,6 +288,14 @@
         </div>
         <div class="image-actions">
           <button type="button" class="btn btn-outline small" (click)="openPicker(obj, f.key, 'append')">+ Thêm ảnh</button>
+          @if (albumSelCount(obj[f.key]); as n) {
+            <span class="sel-bar">
+              <b>Đã chọn {{ n }} ảnh</b>
+              <span class="muted">· kéo 1 ảnh đã chọn để dời cả nhóm</span>
+              <button type="button" class="btn small danger" (click)="removeSelectedFromAlbum(obj[f.key])">Bỏ khỏi album</button>
+              <button type="button" class="btn btn-outline small" (click)="albumSel.set(null)">Bỏ chọn</button>
+            </span>
+          }
           <span class="muted">{{ obj[f.key].length }} ảnh</span>
         </div>
       }
@@ -614,6 +624,24 @@
     </span>
   </div>
 
+  @if (!pick) {
+    <div class="sel-bar library-sel">
+      @if (libSel().size; as n) {
+        <b>Đã chọn {{ n }} ảnh</b>
+        <button type="button" class="btn btn-outline small" (click)="copySelectedUrls()">Copy link</button>
+        <button type="button" class="btn small danger" (click)="deleteSelectedImages()">Xoá {{ n }} ảnh</button>
+        <button type="button" class="btn btn-outline small" (click)="clearSelections()">Bỏ chọn</button>
+      } @else {
+        <span class="muted">Bấm để chọn ảnh · Ctrl + bấm chọn thêm / bỏ từng ảnh · Shift + bấm chọn cả dải · Delete để xoá.</span>
+      }
+      @if (images().length && libSel().size < images().length) {
+        <button type="button" class="btn btn-outline small" (click)="selectAllImages()">Chọn tất cả</button>
+      }
+    </div>
+  } @else if (picker()?.mode === 'append') {
+    <p class="muted note">Shift + bấm để thêm cả dải ảnh liền nhau.</p>
+  }
+
   @if (libraryLoading()) {
     <p class="muted">Đang tải thư viện...</p>
   } @else if (!images().length) {
@@ -621,8 +649,12 @@
   }
 
   <div class="library-grid">
-    @for (img of images(); track img.path) {
-      <figure [class.pickable]="pick" [class.picked]="pick && isPicked(img.url)" (click)="pick && choose(img.url)">
+    @for (img of images(); track img.path; let i = $index) {
+      <figure
+        class="pickable"
+        [class.picked]="pick ? isPicked(img.url) : libSelected(img.path)"
+        (click)="pick ? pickClick($event, img.url, i) : libraryClick($event, i)"
+      >
         <div class="img-box"><img [src]="img.url" [alt]="img.name" loading="lazy" /></div>
         <figcaption>
           <span class="name" [title]="img.name">{{ img.name }}</span>

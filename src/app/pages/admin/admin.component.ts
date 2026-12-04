@@ -188,6 +188,16 @@ export class AdminComponent {
   @HostListener('document:keydown.escape')
   onEscape(): void {
     if (this.dialog()) this.closeDialog('cancel');
+    else if (!this.picker() && !this.editing()) this.clearSelections();
+  }
+
+  /** Phím Delete: bỏ các ảnh đang chọn khỏi album / xoá ảnh đang chọn trong thư viện (luôn hỏi lại). */
+  @HostListener('document:keydown.delete', ['$event'])
+  onDeleteKey(event: KeyboardEvent): void {
+    if (this.dialog() || this.picker() || this.editing() || isTextField(event.target)) return;
+    const album = this.albumSel();
+    if (album?.idx.size) this.removeSelectedFromAlbum(album.list);
+    else if (this.libSel().size && this.tab() === LIBRARY_TAB) this.deleteSelectedImages();
   }
 
   /**
@@ -364,8 +374,142 @@ export class AdminComponent {
 
   // ---------- Album ảnh ----------
   removeImageAt(obj: any, key: string, index: number): void {
-    (obj[key] as string[]).splice(index, 1);
+    const list = obj[key] as string[];
+    list.splice(index, 1);
+    if (this.albumSel()?.list === list) this.albumSel.set(null);
     this.markDirty();
+  }
+
+  // ---------- Chọn nhiều ảnh: Ctrl + bấm (thêm / bỏ từng ảnh), Shift + bấm (chọn cả dải) ----------
+  /** Ảnh đang chọn trong 1 album (theo vị trí trong album). */
+  readonly albumSel = signal<{ list: string[]; idx: Set<number> } | null>(null);
+  private albumAnchor = -1;
+  /** Ảnh đang chọn trong Thư viện ảnh (theo path). */
+  readonly libSel = signal<Set<string>>(new Set());
+  private libAnchor = -1;
+  private pickAnchor = -1;
+  /** Vừa kéo thả xong → bỏ qua cú click ngay sau đó. */
+  private suppressClick = false;
+
+  clearSelections(): void {
+    this.albumSel.set(null);
+    this.libSel.set(new Set());
+  }
+
+  albumSelected(list: string[], index: number): boolean {
+    const s = this.albumSel();
+    return !!s && s.list === list && s.idx.has(index);
+  }
+
+  albumSelCount(list: string[]): number {
+    const s = this.albumSel();
+    return s && s.list === list ? s.idx.size : 0;
+  }
+
+  albumClick(event: MouseEvent, list: string[], index: number): void {
+    if (this.suppressClick || (event.target as HTMLElement).closest('button')) return;
+    const cur = this.albumSel();
+    const current = cur?.list === list ? cur.idx : new Set<number>();
+    if (!event.ctrlKey && !event.metaKey && !event.shiftKey) {
+      // Bấm thường: chỉ bỏ chọn (bấm thường vào ảnh album không chọn gì).
+      if (current.size) this.albumSel.set(null);
+      this.albumAnchor = index;
+      return;
+    }
+    if (cur?.list !== list) this.albumAnchor = -1;
+    const keys = list.map((_, i) => i);
+    const r = clickSelect(event, keys, index, current, this.albumAnchor);
+    this.albumAnchor = r.anchor;
+    this.albumSel.set(r.set.size ? { list, idx: r.set } : null);
+    this.libSel.set(new Set());
+  }
+
+  async removeSelectedFromAlbum(list: string[]): Promise<void> {
+    const s = this.albumSel();
+    if (!s || s.list !== list || !s.idx.size) return;
+    const ok = await this.ask({
+      title: `Bỏ ${s.idx.size} ảnh khỏi album?`,
+      message: 'Ảnh vẫn còn trong thư viện. Thay đổi chỉ áp dụng sau khi bấm "Lưu thay đổi".',
+      confirmLabel: 'Bỏ khỏi album',
+    });
+    if (!ok) return;
+    const keep = list.filter((_, i) => !s.idx.has(i));
+    list.splice(0, list.length, ...keep);
+    this.albumSel.set(null);
+    this.markDirty();
+  }
+
+  libSelected(path: string): boolean {
+    return this.libSel().has(path);
+  }
+
+  /** Thư viện ảnh: bấm thường chọn 1 ảnh, Ctrl thêm / bỏ, Shift chọn cả dải. */
+  libraryClick(event: MouseEvent, index: number): void {
+    if ((event.target as HTMLElement).closest('button')) return;
+    const keys = this.images().map((i) => i.path);
+    const r = clickSelect(event, keys, index, this.libSel(), this.libAnchor, true);
+    this.libAnchor = r.anchor;
+    this.libSel.set(r.set);
+    this.albumSel.set(null);
+  }
+
+  selectAllImages(): void {
+    this.libSel.set(new Set(this.images().map((i) => i.path)));
+  }
+
+  async copySelectedUrls(): Promise<void> {
+    const urls = this.images()
+      .filter((i) => this.libSel().has(i.path))
+      .map((i) => i.url);
+    await navigator.clipboard.writeText(urls.join('\n'));
+    this.showToast(`Đã copy ${urls.length} link ảnh.`);
+  }
+
+  async deleteSelectedImages(): Promise<void> {
+    const chosen = this.images().filter((i) => this.libSel().has(i.path));
+    if (!chosen.length) return;
+    const used = chosen.filter((i) => this.isUsed(i.url));
+    const total = chosen.reduce((n, i) => n + (i.size ?? 0), 0);
+    const ok = await this.ask({
+      title: `Xoá ${chosen.length} ảnh khỏi thư viện?`,
+      message: used.length
+        ? `Có ${used.length} ảnh ĐANG ĐƯỢC DÙNG trên trang, xoá sẽ làm những chỗ đó mất ảnh. Xoá vĩnh viễn, không thể khôi phục.`
+        : `Xoá vĩnh viễn ${chosen.length} ảnh (${this.formatSize(total)}). Không thể khôi phục.`,
+      details: chosen.map((i) => (this.isUsed(i.url) ? `${i.name} (đang dùng: ${this.usedWhere(i.url).replace(/\n/g, '; ')})` : i.name)),
+      confirmLabel: `Xoá ${chosen.length} ảnh`,
+    });
+    if (!ok) return;
+    let done = 0;
+    for (const image of chosen) {
+      try {
+        await this.api.deleteImage(image.path);
+        done++;
+        this.images.update((list) => list.filter((i) => i.path !== image.path));
+      } catch (e) {
+        this.showToast(errorText(e), true);
+        break;
+      }
+    }
+    this.libSel.set(new Set());
+    if (done) this.showToast(`Đã xoá ${done} ảnh.`);
+  }
+
+  /** Bấm ảnh trong hộp chọn: album thì Shift + bấm thêm cả dải ảnh. */
+  pickClick(event: MouseEvent, url: string, index: number): void {
+    const p = this.picker();
+    if (p?.mode === 'append' && event.shiftKey && this.pickAnchor >= 0) {
+      const list = p.obj[p.key] as string[];
+      const imgs = this.images();
+      const [a, b] = this.pickAnchor < index ? [this.pickAnchor, index] : [index, this.pickAnchor];
+      for (let j = a; j <= b && j < imgs.length; j++) {
+        if (!list.some((v) => baseImageUrl(v) === imgs[j].url)) list.push(imgs[j].url);
+      }
+      this.pickAnchor = index;
+      this.markDirty();
+      return;
+    }
+    this.pickAnchor = index;
+    this.choose(url);
   }
 
   // Kéo thả để đổi thứ tự ảnh trong album (chuột: kéo luôn; cảm ứng: giữ ~0.25s rồi kéo).
@@ -388,7 +532,7 @@ export class AdminComponent {
   }
 
   albumPointerDown(ev: PointerEvent, obj: any, key: string, index: number): void {
-    if (ev.button !== 0 || this.albumDrag || (ev.target as HTMLElement).closest('button')) return;
+    if (ev.button !== 0 || this.albumDrag || ev.ctrlKey || ev.metaKey || ev.shiftKey || (ev.target as HTMLElement).closest('button')) return;
     const list = obj[key] as string[];
     if (!Array.isArray(list) || list.length < 2) return;
     const item = ev.currentTarget as HTMLElement;
@@ -405,6 +549,8 @@ export class AdminComponent {
     const s = this.albumDrag;
     if (!s) return;
     s.active = true;
+    // Kéo 1 ảnh đang được chọn (cùng nhiều ảnh khác) → kéo cả nhóm; kéo ảnh khác → bỏ chọn.
+    if (!(this.albumSelected(s.list, s.index) && this.albumSelCount(s.list) > 1) && this.albumSel()?.list === s.list) this.albumSel.set(null);
     this.dragging.set({ list: s.list, index: s.index });
   }
 
@@ -424,10 +570,24 @@ export class AdminComponent {
     if (!over || over.parentElement !== s.container) return;
     const target = Array.from(s.container.querySelectorAll(':scope > .album-item')).indexOf(over);
     if (target < 0 || target === s.index) return;
-    const [moved] = s.list.splice(s.index, 1);
-    s.list.splice(target, 0, moved);
-    s.index = target;
-    this.dragging.set({ list: s.list, index: target });
+    const sel = this.albumSel();
+    if (sel?.list === s.list && sel.idx.size > 1 && sel.idx.has(s.index)) {
+      // Kéo cả nhóm ảnh đã chọn: giữ thứ tự trong nhóm, đặt nhóm sao cho ảnh đang kéo nằm ở ô đích.
+      if (sel.idx.has(target)) return;
+      const order = [...sel.idx].sort((a, b) => a - b);
+      const block = order.map((i) => s.list[i]);
+      const rest = s.list.filter((_, i) => !sel.idx.has(i));
+      const offset = order.indexOf(s.index);
+      const start = Math.min(Math.max(target - offset, 0), rest.length);
+      s.list.splice(0, s.list.length, ...rest.slice(0, start), ...block, ...rest.slice(start));
+      s.index = start + offset;
+      this.albumSel.set({ list: s.list, idx: new Set(block.map((_, k) => start + k)) });
+    } else {
+      const [moved] = s.list.splice(s.index, 1);
+      s.list.splice(target, 0, moved);
+      s.index = target;
+    }
+    this.dragging.set({ list: s.list, index: s.index });
     this.markDirty();
   };
 
@@ -441,6 +601,10 @@ export class AdminComponent {
 
   private readonly endAlbumDrag = (): void => {
     if (this.albumDrag?.timer) clearTimeout(this.albumDrag.timer);
+    if (this.albumDrag?.active) {
+      this.suppressClick = true;
+      setTimeout(() => (this.suppressClick = false));
+    }
     this.albumDrag = null;
     this.dragging.set(null);
     window.removeEventListener('pointermove', this.onAlbumMove);
@@ -710,6 +874,7 @@ export class AdminComponent {
    */
   openPicker(obj: any, key: string, mode: 'set' | 'append' = 'set', aspect?: string): void {
     this.picker.set({ obj, key, mode, aspect });
+    this.pickAnchor = -1;
     this.loadLibrary();
   }
 
@@ -874,6 +1039,28 @@ interface EditorJob {
   aspect: string;
   initial: ImageEdit | null;
   resolve: (result: EditorResult) => void;
+}
+
+/**
+ * Chọn nhiều kiểu máy tính: Shift + bấm chọn cả dải từ ảnh bấm trước (giữ thêm Ctrl để cộng vào chọn cũ),
+ * Ctrl/⌘ + bấm thêm / bỏ 1 ảnh, bấm thường (khi plainSelects) chỉ chọn ảnh đó (bấm lại thì bỏ chọn).
+ */
+function clickSelect<K>(event: MouseEvent, keys: K[], index: number, current: Set<K>, anchor: number, plainSelects = false): { set: Set<K>; anchor: number } {
+  const key = keys[index];
+  const ctrl = event.ctrlKey || event.metaKey;
+  if (event.shiftKey && anchor >= 0 && anchor < keys.length) {
+    const [a, b] = anchor < index ? [anchor, index] : [index, anchor];
+    const set = ctrl ? new Set(current) : new Set<K>();
+    for (let j = a; j <= b; j++) set.add(keys[j]);
+    return { set, anchor };
+  }
+  if (ctrl || event.shiftKey || !plainSelects) {
+    const set = new Set(current);
+    if (set.has(key)) set.delete(key);
+    else set.add(key);
+    return { set, anchor: index };
+  }
+  return { set: current.size === 1 && current.has(key) ? new Set() : new Set([key]), anchor: index };
 }
 
 function errorText(e: unknown): string {
