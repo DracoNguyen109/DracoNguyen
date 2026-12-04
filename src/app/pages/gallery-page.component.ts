@@ -4,6 +4,7 @@ import { Router, RouterLink } from '@angular/router';
 import { PortfolioService } from '../services/portfolio.service';
 import { PlainPipe, RichPipe } from '../shared/rich-text';
 import { RevealDirective } from '../animations/reveal.directive';
+import { EditTargetDirective } from '../shared/edit-target.directive';
 
 /**
  * Trang "Ảnh của bạn":
@@ -12,9 +13,9 @@ import { RevealDirective } from '../animations/reveal.directive';
  */
 @Component({
   selector: 'app-gallery-page',
-  imports: [FormsModule, RouterLink, RichPipe, PlainPipe, RevealDirective],
+  imports: [EditTargetDirective, FormsModule, RouterLink, RichPipe, PlainPipe, RevealDirective],
   template: `
-    <section class="section page">
+    <section class="section page" appEdit="gallery" appEditLabel="trang Ảnh của bạn">
       <div class="container narrow">
         @if (code()) {
           <h1 class="section-title" appReveal><span [innerHTML]="resultTitle() | rich"></span></h1>

@@ -1,4 +1,5 @@
-import { Component, DestroyRef, HostListener, computed, effect, inject, signal } from '@angular/core';
+import { Component, DestroyRef, ElementRef, HostListener, computed, effect, inject, signal, viewChild } from '@angular/core';
+import { DomSanitizer } from '@angular/platform-browser';
 import { NgTemplateOutlet } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
@@ -7,6 +8,8 @@ import { PortfolioService } from '../../services/portfolio.service';
 import { UpdateService } from '../../services/update.service';
 import { AdminApiService, LibraryImage, UsageReport, VercelDeployment } from '../../services/admin-api.service';
 import { CHATS_TAB, FieldDef, LIBRARY_TAB, ListDef, SECTIONS, STORAGE_TAB, buildMenu } from './admin-schema';
+import { DrawerBlock, resolveList, resolveTarget, withIndex } from './visual-edit';
+import type { FromPreview } from '../../shared/edit-mode';
 import { ChatInboxComponent } from './chat-inbox.component';
 import { EditorResult, ImageEditorComponent } from './image-editor.component';
 import { buildBreakdown, collectImageRefs } from './storage-usage';
@@ -71,6 +74,38 @@ export class AdminComponent {
   });
   /** Accordion: mỗi lần chỉ mở 1 nhóm lớn. */
   readonly openGroup = signal<string | null>(this.menu[0].label);
+  /** Mục đang chọn ở tab "Cài đặt khác" (nếu là mục nội dung): các ô cần hiện. */
+  readonly settingsView = computed(() => {
+    let item = null;
+    for (const g of this.menu) item ??= g.items.find((i) => i.id === this.tab());
+    const section = item?.section ? SECTIONS.find((s) => s.id === item!.section) : undefined;
+    if (!item || !section) return null;
+    const only = item.fields;
+    return { section, fields: only ? section.fields.filter((f) => only.includes(f.key)) : section.fields, lists: only ? [] : (section.lists ?? []) };
+  });
+
+  // ---------- Tab "Trên trang web": trang thật trong khung xem trước + khung sửa ----------
+  /** 'visual' = sửa trực tiếp trên khung web; 'settings' = những thứ không nằm trên trang. */
+  readonly mode = signal<'visual' | 'settings'>('visual');
+  readonly device = signal<'desktop' | 'mobile'>('desktop');
+  readonly pages = [
+    { url: '/', label: 'Home' },
+    { url: '/bang-gia', label: 'Bảng giá' },
+    { url: '/anh-cua-ban', label: 'Ảnh của bạn' },
+  ];
+  /** Trang đang xem trong khung (trang tự báo lên khi chuyển trang). */
+  readonly previewPath = signal('/');
+  /** Địa chỉ cố định của khung xem trước (cùng web, có ?edit). */
+  readonly previewSrc = inject(DomSanitizer).bypassSecurityTrustResourceUrl('/?edit');
+  private readonly frame = viewChild<ElementRef<HTMLIFrameElement>>('previewFrame');
+  /** Đích đang mở trong khung sửa bên phải (null = đóng). */
+  readonly drawer = signal<string | null>(null);
+  readonly drawerBlocks = computed<DrawerBlock[]>(() => {
+    this.draftTick();
+    const target = this.drawer();
+    return target ? resolveTarget(this.draft, target) : [];
+  });
+  private previewRaf = 0;
 
   readonly usage = signal<UsageReport | null>(null);
   readonly usageLoading = signal(false);
@@ -150,7 +185,13 @@ export class AdminComponent {
       check();
       this.unreadTimer = setInterval(check, 60_000);
     });
+    // Bản nháp đổi → gửi sang khung xem trước (gom vào 1 khung hình).
+    effect(() => {
+      this.draftTick();
+      this.schedulePreview();
+    });
     inject(DestroyRef).onDestroy(() => {
+      cancelAnimationFrame(this.previewRaf);
       clearInterval(this.unreadTimer);
       this.endAlbumDrag();
     });
@@ -167,6 +208,72 @@ export class AdminComponent {
   private markDirty(): void {
     this.dirty = true;
     this.draftTick.update((n) => n + 1);
+  }
+
+  // ---------- Khung xem trước (iframe) ----------
+  private schedulePreview(): void {
+    if (this.previewRaf) return;
+    this.previewRaf = requestAnimationFrame(() => {
+      this.previewRaf = 0;
+      this.sendToPreview({ type: 'preview-data', data: this.draft });
+    });
+  }
+
+  private sendToPreview(msg: unknown): void {
+    this.frame()?.nativeElement.contentWindow?.postMessage(msg, location.origin);
+  }
+
+  /** Tin nhắn từ trang trong khung xem trước: sẵn sàng / bấm "Sửa" / bấm "+ Thêm" / đã chuyển trang. */
+  @HostListener('window:message', ['$event'])
+  onPreviewMessage(event: MessageEvent): void {
+    const win = this.frame()?.nativeElement.contentWindow;
+    if (!win || event.source !== win || event.origin !== location.origin) return;
+    const msg = event.data as FromPreview;
+    if (msg?.type === 'ready') this.sendToPreview({ type: 'preview-data', data: this.draft });
+    else if (msg?.type === 'edit') this.openDrawer(msg.target);
+    else if (msg?.type === 'add') this.addAt(msg.target);
+    else if (msg?.type === 'route') this.previewPath.set(msg.url || '/');
+  }
+
+  showPage(url: string): void {
+    this.previewPath.set(url);
+    this.sendToPreview({ type: 'navigate', url });
+  }
+
+  openDrawer(target: string): void {
+    this.drawer.set(target);
+  }
+
+  /** "+ Thêm ..." trên trang: thêm mục mới vào đúng danh sách rồi mở khung sửa mục đó. */
+  addAt(target: string): void {
+    const ref = resolveList(this.draft, target);
+    if (!ref || ref.index !== undefined) return;
+    this.addItem(ref.items, ref.def);
+    this.openDrawer(`${target}/${ref.items.length - 1}`);
+    this.showToast(`Đã thêm ${ref.def.itemName} mới. Điền nội dung ở khung bên phải rồi bấm "Lưu thay đổi".`);
+  }
+
+  /** Dời mục đang mở trong khung sửa lên / xuống (giữ khung sửa theo đúng mục). */
+  moveDrawerItem(block: Extract<DrawerBlock, { kind: 'item' }>, delta: number): void {
+    const to = block.index + delta;
+    if (to < 0 || to >= block.items.length) return;
+    this.moveItem(block.items, block.index, delta);
+    this.drawer.set(this.drawer()!.replace(block.target, withIndex(block.target, to)));
+  }
+
+  async removeDrawerItem(block: Extract<DrawerBlock, { kind: 'item' }>): Promise<void> {
+    if (await this.removeItem(block.items, block.def, block.index)) this.drawer.set(null);
+  }
+
+  moveDrawerItemTo(block: Extract<DrawerBlock, { kind: 'item' }>, event: Event): void {
+    const before = block.items.length;
+    this.moveTo(block.items, block.index, block.def, event);
+    if (block.items.length < before) this.drawer.set(null);
+  }
+
+  setMode(mode: 'visual' | 'settings'): void {
+    this.mode.set(mode);
+    if (mode === 'settings') this.selectTab(this.tab());
   }
 
   // ---------- Hộp xác nhận ----------
@@ -188,7 +295,10 @@ export class AdminComponent {
   @HostListener('document:keydown.escape')
   onEscape(): void {
     if (this.dialog()) this.closeDialog('cancel');
-    else if (!this.picker() && !this.editing()) this.clearSelections();
+    else if (!this.picker() && !this.editing()) {
+      if (this.albumSel() || this.libSel().size) this.clearSelections();
+      else if (this.drawer()) this.drawer.set(null);
+    }
   }
 
   /** Phím Delete: bỏ các ảnh đang chọn khỏi album / xoá ảnh đang chọn trong thư viện (luôn hỏi lại). */
@@ -652,7 +762,7 @@ export class AdminComponent {
     this.markDirty();
   }
 
-  async removeItem(items: any[], def: ListDef, index: number): Promise<void> {
+  async removeItem(items: any[], def: ListDef, index: number): Promise<boolean> {
     const item = items[index];
     const name = item?.[def.titleKey] || def.itemName;
     const counts = new Map<string, number>();
@@ -666,9 +776,10 @@ export class AdminComponent {
         confirmLabel: 'Xoá',
       }))
     )
-      return;
+      return false;
     items.splice(index, 1);
     this.markDirty();
+    return true;
   }
 
   moveItem(items: any[], index: number, delta: number): void {

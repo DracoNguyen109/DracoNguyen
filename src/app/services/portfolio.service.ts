@@ -1,5 +1,6 @@
 import { Injectable, signal } from '@angular/core';
 import { DEFAULT_DATA, PortfolioData, mergeWithDefaults } from '../data/portfolio.data';
+import { EDIT_PREVIEW, onAdminMessage } from '../shared/edit-mode';
 
 /** Nguồn dữ liệu duy nhất cho mọi nội dung hiển thị trên trang. */
 @Injectable({ providedIn: 'root' })
@@ -9,6 +10,15 @@ export class PortfolioService {
   readonly loaded = signal(false);
 
   constructor() {
+    if (EDIT_PREVIEW) {
+      // Khung xem trước trong /admin: hiển thị đúng bản nháp admin đang sửa (không tải từ API).
+      onAdminMessage((msg) => {
+        if (msg.type !== 'preview-data') return;
+        this._data.set(mergeWithDefaults(msg.data));
+        this.loaded.set(true);
+      });
+      return;
+    }
     this.load();
   }
 

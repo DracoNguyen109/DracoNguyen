@@ -13,98 +13,192 @@
     </form>
   </div>
 } @else {
-  <div class="admin">
-    <aside class="sidebar">
-      <h2>Quản trị</h2>
-      <nav>
-        @for (g of menu; track g.label) {
-          <div class="menu-group" [class.open]="openGroup() === g.label">
-            <button type="button" class="menu-group-head" (click)="toggleGroup(g.label)" [attr.aria-expanded]="openGroup() === g.label">
-              <span>{{ g.label }}</span>
-              @if (openGroup() !== g.label && api.chatUnread() && g.items[0].id === chatsTab) {
-                <span class="menu-badge group-badge">{{ api.chatUnread() }}</span>
+  <div class="admin" [class.visual-mode]="mode() === 'visual'">
+    <!-- Thanh trên cùng: 2 tab + lưu -->
+    <header class="admin-top">
+      <h2 class="brand">Quản trị</h2>
+      <div class="mode-tabs" role="tablist">
+        <button type="button" role="tab" [class.active]="mode() === 'visual'" [attr.aria-selected]="mode() === 'visual'" (click)="setMode('visual')">Trên trang web</button>
+        <button type="button" role="tab" [class.active]="mode() === 'settings'" [attr.aria-selected]="mode() === 'settings'" (click)="setMode('settings')">
+          Cài đặt khác
+          @if (api.chatUnread()) {
+            <span class="menu-badge">{{ api.chatUnread() }}</span>
+          }
+        </button>
+      </div>
+      <div class="actions">
+        <button
+          type="button"
+          class="btn btn-outline chat-toggle small"
+          [class.on]="chatbotOn()"
+          (click)="toggleChatbot()"
+          [disabled]="busy()"
+          [attr.aria-pressed]="chatbotOn()"
+          title="Hiện/ẩn chatbot ở góc dưới phải trang chủ (lưu ngay)"
+        >
+          <span class="dot"></span>Chatbot: {{ chatbotOn() ? 'Đang hiện' : 'Đang ẩn' }}
+        </button>
+        @if (dirty) {
+          <span class="dirty">● Chưa lưu</span>
+        }
+        <button type="button" class="btn btn-outline small" (click)="undo()" [disabled]="!dirty || busy()">Hoàn tác</button>
+        <button type="button" class="btn btn-primary small" (click)="save()" [disabled]="!dirty || busy()" title="Ctrl+S">
+          {{ busy() ? 'Đang lưu...' : 'Lưu thay đổi' }}
+        </button>
+        <a class="top-link" href="/" target="_blank" rel="noopener">Xem trang ↗</a>
+        <button type="button" class="top-link" (click)="logout()">Đăng xuất</button>
+      </div>
+    </header>
+
+    @if (mode() === 'visual') {
+      <!-- Tab 1: trang thật + nút Sửa / Thêm ngay trên trang -->
+      <div class="visual" [class.with-drawer]="drawer()">
+        <div class="preview">
+          <div class="preview-bar">
+            <div class="seg">
+              @for (pg of pages; track pg.url) {
+                <button type="button" [class.active]="previewPath() === pg.url || (pg.url !== '/' && previewPath().startsWith(pg.url))" (click)="showPage(pg.url)">{{ pg.label }}</button>
               }
-              <span class="chevron">▸</span>
-            </button>
-            @if (openGroup() === g.label) {
-              <div class="menu-items">
-                @for (item of g.items; track item.id) {
-                  <button type="button" class="menu-item" [class.active]="tab() === item.id" (click)="selectTab(item.id)">
-                    {{ item.label }}
-                    @if (item.id === chatsTab && api.chatUnread()) {
-                      <span class="menu-badge">{{ api.chatUnread() }}</span>
+            </div>
+            <span class="muted preview-hint">Rê chuột vào phần muốn đổi trên trang → bấm <b>Sửa</b> hoặc <b>+ Thêm</b>. Trang cập nhật ngay khi bạn gõ.</span>
+            <div class="seg">
+              <button type="button" [class.active]="device() === 'desktop'" (click)="device.set('desktop')">Máy tính</button>
+              <button type="button" [class.active]="device() === 'mobile'" (click)="device.set('mobile')">Điện thoại</button>
+            </div>
+          </div>
+          <div class="preview-stage">
+            <iframe #previewFrame class="preview-frame" [class.mobile]="device() === 'mobile'" [src]="previewSrc" title="Xem trước trang web (bấm Sửa / Thêm trên trang)"></iframe>
+          </div>
+        </div>
+
+        @if (drawer()) {
+          <aside class="drawer" aria-label="Khung sửa nội dung">
+            <header class="drawer-head">
+              <div>
+                <span class="breadcrumb">Đang sửa</span>
+                <p class="shortcut-hint"><kbd>Ctrl</kbd>+<kbd>B</kbd> đậm · <kbd>Ctrl</kbd>+<kbd>I</kbd> nghiêng · <kbd>Ctrl</kbd>+<kbd>S</kbd> lưu</p>
+              </div>
+              <button type="button" class="close" (click)="drawer.set(null)" aria-label="Đóng khung sửa">✕</button>
+            </header>
+            <div class="drawer-body">
+              @for (b of drawerBlocks(); track $index) {
+                @switch (b.kind) {
+                  @case ('section') {
+                    <section class="drawer-block">
+                      <h3 class="drawer-title">{{ b.title }}</h3>
+                      @if (b.fields.length) {
+                        <div class="panel">
+                          @for (f of b.fields; track f.key) {
+                            <ng-container *ngTemplateOutlet="field; context: { $implicit: f, obj: b.obj }" />
+                          }
+                        </div>
+                      }
+                      @for (l of b.lists; track l.key) {
+                        <h4 class="list-title">{{ l.label }}</h4>
+                        <ng-container *ngTemplateOutlet="listBlock; context: { $implicit: l, items: list(b.section.id, l.key), depth: 0 }" />
+                      }
+                    </section>
+                  }
+                  @case ('item') {
+                    <section class="drawer-block">
+                      <p class="crumbs">{{ b.crumbs.join(' › ') }}</p>
+                      <h3 class="drawer-title">{{ b.title }}</h3>
+                      <div class="item-actions drawer-actions">
+                        @if (b.def.moveTargets) {
+                          <select class="move-select" title="Chuyển sang chỗ khác" (change)="moveDrawerItemTo(b, $event)">
+                            <option value="">Chuyển sang…</option>
+                            @for (t of b.def.moveTargets(draft); track $index) {
+                              <option [value]="$index" [disabled]="t.list === b.items">{{ t.label }}</option>
+                            }
+                          </select>
+                        }
+                        <button type="button" (click)="moveDrawerItem(b, -1)" [disabled]="b.index === 0" title="Lên / sang trái">↑</button>
+                        <button type="button" (click)="moveDrawerItem(b, 1)" [disabled]="b.index === b.items.length - 1" title="Xuống / sang phải">↓</button>
+                        <button type="button" class="danger" (click)="removeDrawerItem(b)">Xoá {{ b.def.itemName }}</button>
+                      </div>
+                      <div class="panel">
+                        @for (f of b.def.fields; track f.key) {
+                          <ng-container *ngTemplateOutlet="field; context: { $implicit: f, obj: b.item }" />
+                        }
+                      </div>
+                      @for (sub of b.def.lists ?? []; track sub.key) {
+                        <h4 class="list-title">{{ sub.label }} <span class="muted">({{ b.item[sub.key].length }})</span></h4>
+                        <ng-container *ngTemplateOutlet="listBlock; context: { $implicit: sub, items: b.item[sub.key], depth: 0 }" />
+                      }
+                    </section>
+                  }
+                  @default {
+                    <p class="muted">Mục này không còn (có thể đã bị xoá). Đóng khung này rồi chọn lại trên trang.</p>
+                  }
+                }
+              }
+            </div>
+          </aside>
+        }
+      </div>
+    } @else {
+      <!-- Tab 2: những thứ không nằm trên trang web -->
+      <div class="settings">
+        <aside class="sidebar">
+          <nav>
+            @for (g of menu; track g.label) {
+              <div class="menu-group" [class.open]="openGroup() === g.label">
+                <button type="button" class="menu-group-head" (click)="toggleGroup(g.label)" [attr.aria-expanded]="openGroup() === g.label">
+                  <span>{{ g.label }}</span>
+                  @if (openGroup() !== g.label && api.chatUnread() && g.items[0].id === chatsTab) {
+                    <span class="menu-badge group-badge">{{ api.chatUnread() }}</span>
+                  }
+                  <span class="chevron">▸</span>
+                </button>
+                @if (openGroup() === g.label) {
+                  <div class="menu-items">
+                    @for (item of g.items; track item.id) {
+                      <button type="button" class="menu-item" [class.active]="tab() === item.id" (click)="selectTab(item.id)">
+                        {{ item.label }}
+                        @if (item.id === chatsTab && api.chatUnread()) {
+                          <span class="menu-badge">{{ api.chatUnread() }}</span>
+                        }
+                      </button>
                     }
-                  </button>
+                  </div>
                 }
               </div>
             }
-          </div>
-        }
-      </nav>
-      <div class="sidebar-foot">
-        <a href="/" target="_blank" rel="noopener">Xem trang ↗</a>
-        <button type="button" (click)="logout()">Đăng xuất</button>
-      </div>
-    </aside>
+          </nav>
+        </aside>
 
-    <main class="content">
-      <header class="topbar">
-        <div>
-          <span class="breadcrumb">{{ tabLabel().group }}</span>
-          <h1>{{ tabLabel().label }}</h1>
-          <p class="shortcut-hint">Bôi đen chữ rồi bấm <kbd>Ctrl</kbd>+<kbd>B</kbd> đậm · <kbd>Ctrl</kbd>+<kbd>I</kbd> nghiêng · <kbd>Ctrl</kbd>+<kbd>U</kbd> gạch chân · <kbd>Ctrl</kbd>+<kbd>S</kbd> lưu</p>
-        </div>
-        <div class="actions">
-          <button
-            type="button"
-            class="btn btn-outline chat-toggle"
-            [class.on]="chatbotOn()"
-            (click)="toggleChatbot()"
-            [disabled]="busy()"
-            [attr.aria-pressed]="chatbotOn()"
-            title="Hiện/ẩn chatbot ở góc dưới phải trang chủ (lưu ngay)"
-          >
-            <span class="dot"></span>Chatbot: {{ chatbotOn() ? 'Đang hiện' : 'Đang ẩn' }}
-          </button>
-          @if (dirty) {
-            <span class="dirty">● Chưa lưu</span>
-          }
-          <button type="button" class="btn btn-outline" (click)="undo()" [disabled]="!dirty || busy()">Hoàn tác</button>
-          <button type="button" class="btn btn-primary" (click)="save()" [disabled]="!dirty || busy()" title="Ctrl+S">
-            {{ busy() ? 'Đang lưu...' : 'Lưu thay đổi' }}
-          </button>
-        </div>
-      </header>
+        <main class="content">
+          <header class="topbar">
+            <div>
+              <span class="breadcrumb">{{ tabLabel().group }}</span>
+              <h1>{{ tabLabel().label }}</h1>
+              <p class="shortcut-hint">Bôi đen chữ rồi bấm <kbd>Ctrl</kbd>+<kbd>B</kbd> đậm · <kbd>Ctrl</kbd>+<kbd>I</kbd> nghiêng · <kbd>Ctrl</kbd>+<kbd>U</kbd> gạch chân · <kbd>Ctrl</kbd>+<kbd>S</kbd> lưu</p>
+            </div>
+          </header>
 
-      @if (tab() === libraryTab) {
-        <ng-container *ngTemplateOutlet="library; context: { pick: false }" />
-      } @else if (tab() === storageTab) {
-        <ng-container *ngTemplateOutlet="storage" />
-      } @else if (tab() === chatsTab) {
-        <app-chat-inbox [ask]="askFn" [notify]="notifyFn" />
-      } @else {
-        @for (s of sections; track s.id) {
-          @if (s.id === tab()) {
+          @if (tab() === libraryTab) {
+            <ng-container *ngTemplateOutlet="library; context: { pick: false }" />
+          } @else if (tab() === storageTab) {
+            <ng-container *ngTemplateOutlet="storage" />
+          } @else if (tab() === chatsTab) {
+            <app-chat-inbox [ask]="askFn" [notify]="notifyFn" />
+          } @else {
+            @let v = settingsView();
+            @if (v) {
             <div class="panel">
-              @for (f of s.fields; track f.key) {
-                <ng-container *ngTemplateOutlet="field; context: { $implicit: f, obj: group(s.id) }" />
+              @for (f of v.fields; track f.key) {
+                <ng-container *ngTemplateOutlet="field; context: { $implicit: f, obj: group(v.section.id) }" />
               }
             </div>
-
-            @for (l of s.lists ?? []; track l.key) {
+            @for (l of v.lists; track l.key) {
               <h2 class="list-title">{{ l.label }}</h2>
-              @if (hasNested(l)) {
-                <div class="tree-tools">
-                  <button type="button" class="btn btn-outline small" (click)="expandAll(list(s.id, l.key), l, true)">Mở hết</button>
-                  <button type="button" class="btn btn-outline small" (click)="expandAll(list(s.id, l.key), l, false)">Thu gọn hết</button>
-                </div>
-              }
-              <ng-container *ngTemplateOutlet="listBlock; context: { $implicit: l, items: list(s.id, l.key), depth: 0 }" />
+              <ng-container *ngTemplateOutlet="listBlock; context: { $implicit: l, items: list(v.section.id, l.key), depth: 0 }" />
+            }
             }
           }
-        }
-      }
-    </main>
+        </main>
+      </div>
+    }
   </div>
 
   @if (picker(); as p) {

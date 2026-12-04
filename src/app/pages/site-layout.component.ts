@@ -1,5 +1,6 @@
-import { Component, inject } from '@angular/core';
-import { RouterOutlet } from '@angular/router';
+import { Component, DestroyRef, inject } from '@angular/core';
+import { NavigationEnd, Router, RouterOutlet } from '@angular/router';
+import { EDIT_PREVIEW, onAdminMessage, postToAdmin } from '../shared/edit-mode';
 import { PortfolioService } from '../services/portfolio.service';
 import { NavbarComponent } from '../components/navbar.component';
 import { FooterComponent } from '../components/footer.component';
@@ -34,4 +35,22 @@ import { ChatbotComponent } from '../components/chatbot.component';
 })
 export class SiteLayoutComponent {
   readonly portfolio = inject(PortfolioService);
+
+  constructor() {
+    if (!EDIT_PREVIEW) return;
+    // Khung xem trước trong /admin: nhận lệnh chuyển trang, báo trang đang xem, bật lớp nút "Sửa".
+    const router = inject(Router);
+    const stop = onAdminMessage((msg) => {
+      if (msg.type === 'navigate') router.navigateByUrl(msg.url);
+    });
+    const sub = router.events.subscribe((e) => {
+      if (e instanceof NavigationEnd) postToAdmin({ type: 'route', url: e.urlAfterRedirects.split('?')[0] });
+    });
+    inject(DestroyRef).onDestroy(() => {
+      stop();
+      sub.unsubscribe();
+    });
+    import('../shared/edit-overlay').then((m) => m.startEditOverlay());
+    postToAdmin({ type: 'ready' });
+  }
 }

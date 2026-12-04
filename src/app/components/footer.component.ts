@@ -1,12 +1,13 @@
 import { Component, computed, inject } from '@angular/core';
 import { PortfolioService } from '../services/portfolio.service';
 import { RichPipe, PlainPipe } from '../shared/rich-text';
+import { EditTargetDirective } from '../shared/edit-target.directive';
 
 @Component({
   selector: 'app-footer',
-  imports: [RichPipe, PlainPipe],
+  imports: [EditTargetDirective, RichPipe, PlainPipe],
   template: `
-    <footer>
+    <footer appEdit="footer" appEditLabel="chân trang" appEditAdd="footer/socials" appEditAddLabel="Thêm mạng xã hội">
       <div class="container inner">
         <span><span [innerHTML]="text() | rich"></span></span>
         <nav>

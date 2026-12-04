@@ -3,12 +3,13 @@ import { PortfolioService } from '../services/portfolio.service';
 import { RouterLink } from '@angular/router';
 import { RichPipe } from '../shared/rich-text';
 import { RevealDirective } from '../animations/reveal.directive';
+import { EditTargetDirective } from '../shared/edit-target.directive';
 
 @Component({
   selector: 'app-pricing',
-  imports: [RichPipe, RevealDirective, RouterLink],
+  imports: [EditTargetDirective, RichPipe, RevealDirective, RouterLink],
   template: `
-    <section id="pricing" class="section">
+    <section id="pricing" class="section" appEdit="pricing:title,intro,note" appEditLabel="mục Bảng giá" appEditAdd="pricing/items" appEditAddLabel="Thêm gói chụp">
       <div class="container">
         <h2 class="section-title" appReveal><span [innerHTML]="pr().title | rich"></span></h2>
         @if (pr().intro) {
@@ -16,7 +17,7 @@ import { RevealDirective } from '../animations/reveal.directive';
         }
         <div class="grid" appReveal="stagger">
           @for (plan of pr().items; track $index) {
-            <article class="plan glass" [class.highlighted]="plan.highlighted">
+            <article class="plan glass" [class.highlighted]="plan.highlighted" [appEdit]="'pricing/items/' + $index" appEditLabel="gói chụp">
               @if (plan.badge) {
                 <span class="badge"><span [innerHTML]="plan.badge | rich"></span></span>
               }

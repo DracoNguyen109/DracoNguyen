@@ -89,7 +89,6 @@ export interface PortfolioData {
   // ----- Các phần trên trang -----
   hero: {
     greeting: string;
-    tagline: string;
     primaryButton: string;
     secondaryButton: string;
     contactButton: string;
@@ -291,7 +290,6 @@ export const DEFAULT_DATA: PortfolioData = {
   },
   hero: {
     greeting: 'Mình là',
-    tagline: 'Lưu giữ những khoảnh khắc đẹp nhất của bạn qua ống kính.',
     primaryButton: 'Dự án',
     secondaryButton: 'Bảng giá',
     contactButton: 'Liên hệ',

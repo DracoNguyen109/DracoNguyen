@@ -28,12 +28,13 @@ const POLL_CLOSED_MS = 60_000; // đang thu gọn: mỗi 60 giây (để hiện 
  * Mọi chữ/ảnh trên khung chat sửa ở /admin → Chatbot AI → Giao diện chatbot.
  */
 import { EditedImgComponent } from '../shared/edited-img.component';
+import { EditTargetDirective } from '../shared/edit-target.directive';
 @Component({
   selector: 'app-chatbot',
-  imports: [FormsModule, RichPipe, PlainPipe, EditedImgComponent],
+  imports: [EditTargetDirective, FormsModule, RichPipe, PlainPipe, EditedImgComponent],
   template: `
     @if (open()) {
-      <section #panel class="panel glass" role="dialog" [attr.aria-label]="c().title | plain" [class.raised]="updates.available()">
+      <section #panel class="panel glass" appEdit="chatbot" appEditLabel="chatbot" role="dialog" [attr.aria-label]="c().title | plain" [class.raised]="updates.available()">
         <header>
           <span class="avatar">
             @if (avatar()) {
@@ -103,7 +104,7 @@ import { EditedImgComponent } from '../shared/edited-img.component';
         </form>
       </section>
     } @else {
-      <button type="button" class="launcher btn btn-primary" [class.raised]="updates.available()" (click)="toggle()">
+      <button type="button" class="launcher btn btn-primary" appEdit="chatbot" appEditLabel="chatbot" [class.raised]="updates.available()" (click)="toggle()">
         @if (c().launcherIcon) {
           <img [src]="c().launcherIcon" alt="" width="22" height="22" decoding="async" />
         }

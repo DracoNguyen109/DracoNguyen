@@ -1,4 +1,5 @@
 import { Component, ElementRef, HostListener, effect, inject, signal, viewChild } from '@angular/core';
+import { EDIT_PREVIEW } from '../shared/edit-mode';
 import { PortfolioService } from '../services/portfolio.service';
 import { loadGsap, prefersReducedMotion } from '../animations/motion';
 import { SignatureTrace, traceSignature } from '../animations/signature-trace';
@@ -216,7 +217,7 @@ export class IntroComponent {
 }
 
 function shouldPlay(): boolean {
-  if (typeof window === 'undefined' || prefersReducedMotion()) return false;
+  if (typeof window === 'undefined' || prefersReducedMotion() || EDIT_PREVIEW) return false; // không chạy trong khung xem trước của /admin
   if (new URLSearchParams(location.search).has('intro')) return true;
   return !sessionStorage.getItem(SESSION_KEY);
 }

@@ -1,4 +1,4 @@
-import { Component, ElementRef, HostListener, OnDestroy, computed, inject, signal } from '@angular/core';
+import { Component, ElementRef, HostListener, OnDestroy, computed, inject, signal, viewChild } from '@angular/core';
 import { Project } from '../data/portfolio.data';
 import { PortfolioService } from '../services/portfolio.service';
 import { RichPipe, PlainPipe } from '../shared/rich-text';
@@ -7,7 +7,17 @@ import { loadGsap, prefersReducedMotion, useMotion } from '../animations/motion'
 
 interface Roll {
   name: string;
+  /** Vị trí trong dữ liệu (để mở đúng album và sửa ở /admin). */
+  ci: number;
+  gi: number;
   items: Project[];
+}
+
+/** Album đang mở: lưu theo vị trí → dữ liệu đổi (vd đang sửa ở /admin) thì cửa sổ cập nhật theo. */
+interface AlbumRef {
+  ci: number;
+  gi: number;
+  ai: number;
 }
 
 /**
@@ -18,12 +28,13 @@ interface Roll {
  */
 import { EditedImgComponent } from '../shared/edited-img.component';
 import { baseImageUrl } from '../shared/image-edit';
+import { EditTargetDirective } from '../shared/edit-target.directive';
 @Component({
   selector: 'app-projects',
-  imports: [RichPipe, PlainPipe, RevealDirective, EditedImgComponent],
+  imports: [RichPipe, PlainPipe, RevealDirective, EditedImgComponent, EditTargetDirective],
   template: `
     <section id="projects" class="section section-alt">
-      <div class="container">
+      <div class="container" appEdit="projects:title,intro,viewLabel,photosLabel,chooseHint,emptyCategory,emptyAlbum,closeLabel" appEditLabel="mục Dự án" appEditAdd="projects/categories" appEditAddLabel="Thêm thể loại">
         <div class="head">
           <h2 class="section-title" appReveal><span [innerHTML]="d().projects.title | rich"></span></h2>
           @if (categories().length) {
@@ -33,6 +44,8 @@ import { baseImageUrl } from '../shared/image-edit';
                   <button
                     type="button"
                     role="tab"
+                    [appEdit]="'projects/categories/' + categoryIndex(c)"
+                    appEditLabel="thể loại"
                     class="pill"
                     [class.active]="selected() === c"
                     [attr.aria-selected]="selected() === c"
@@ -57,7 +70,13 @@ import { baseImageUrl } from '../shared/image-edit';
       @if (selected()) {
         <div class="rolls" id="project-rolls" role="tabpanel">
           @for (roll of rolls(); track $index) {
-            <div class="roll-wrap">
+            <div
+              class="roll-wrap"
+              [appEdit]="'projects/categories/' + roll.ci + '/groups/' + roll.gi"
+              appEditLabel="thể loại con"
+              [appEditAdd]="'projects/categories/' + roll.ci + '/groups/' + roll.gi + '/albums'"
+              appEditAddLabel="Thêm album"
+            >
               @if (roll.name) {
                 <div class="container">
                   <h3 class="roll-title"><span [innerHTML]="roll.name | rich"></span></h3>
@@ -67,7 +86,13 @@ import { baseImageUrl } from '../shared/image-edit';
                 <button type="button" class="arrow prev" (click)="scrollRoll($event, -1)" aria-label="Cuộn sang trái">‹</button>
                 <div class="strip">
                   @for (project of roll.items; track $index) {
-                    <button type="button" class="card" (click)="openAlbum(project)">
+                    <button
+                      type="button"
+                      class="card"
+                      (click)="openAlbum({ ci: roll.ci, gi: roll.gi, ai: $index })"
+                      [appEdit]="'projects/categories/' + roll.ci + '/groups/' + roll.gi + '/albums/' + $index"
+                      appEditLabel="album"
+                    >
                       @if (project.cover || project.images[0]) {
                         <app-img class="card-img" [src]="project.cover || project.images[0]" [alt]="project.title | plain" fit="cover" [width]="300" [height]="200" loading="lazy" />
                       }
@@ -88,7 +113,7 @@ import { baseImageUrl } from '../shared/image-edit';
               </div>
             </div>
           } @empty {
-            <div class="container">
+            <div class="container" [appEditAdd]="'projects/categories/' + categoryIndex(selected()!) + '/groups'" appEditAddLabel="Thêm thể loại con">
               <p class="empty"><span [innerHTML]="d().projects.emptyCategory | rich"></span></p>
             </div>
           }
@@ -98,8 +123,12 @@ import { baseImageUrl } from '../shared/image-edit';
 
     <!-- Cửa sổ album: tên (trái) · ngày (phải) · lưới ảnh -->
     @if (album(); as a) {
-      <div class="album-backdrop" (click)="closeAlbum()">
-        <div class="album glass" role="dialog" aria-modal="true" [attr.aria-label]="a.title | plain" (click)="$event.stopPropagation()">
+      <div class="album-backdrop" (click)="closeAlbum()" (wheel)="wheelAlbum($event)">
+        <div
+          class="album glass"
+          [appEdit]="'projects/categories/' + albumRef()!.ci + '/groups/' + albumRef()!.gi + '/albums/' + albumRef()!.ai"
+          appEditLabel="album"
+          role="dialog" aria-modal="true" [attr.aria-label]="a.title | plain" (click)="$event.stopPropagation()">
           <header class="album-head">
             <div class="album-name">
               <h3><span [innerHTML]="a.title | rich"></span></h3>
@@ -114,7 +143,7 @@ import { baseImageUrl } from '../shared/image-edit';
               <button type="button" class="round close" (click)="closeAlbum()" [attr.aria-label]="d().projects.closeLabel | plain">✕</button>
             </div>
           </header>
-          <div class="album-body">
+          <div class="album-body" #albumBody>
             @if (a.description) {
               <p class="album-desc"><span [innerHTML]="a.description | rich"></span></p>
             }
@@ -418,7 +447,12 @@ export class ProjectsComponent implements OnDestroy {
 
   /** Thể loại đang chọn (null = chưa bấm nút nào → chưa hiện dự án). */
   readonly selected = signal<string | null>(null);
-  readonly album = signal<Project | null>(null);
+  readonly albumRef = signal<AlbumRef | null>(null);
+  readonly album = computed<Project | null>(() => {
+    const r = this.albumRef();
+    return r ? (this.d().projects.categories[r.ci]?.groups[r.gi]?.albums[r.ai] ?? null) : null;
+  });
+  private readonly albumBody = viewChild<ElementRef<HTMLElement>>('albumBody');
   /** Vị trí ảnh đang phóng to (null = đóng). */
   readonly viewer = signal<number | null>(null);
 
@@ -429,11 +463,14 @@ export class ProjectsComponent implements OnDestroy {
     const cat = this.selected();
     if (!cat) return [];
     return this.d()
-      .projects.categories.filter((c) => c.name.trim() === cat)
-      .flatMap((c) => c.groups)
-      .filter((g) => g.albums.length)
-      .map((g) => ({ name: g.name.trim(), items: g.albums }));
+      .projects.categories.flatMap((c, ci) => (c.name.trim() === cat ? c.groups.map((g, gi) => ({ name: g.name.trim(), ci, gi, items: g.albums })) : []))
+      .filter((r) => r.items.length);
   });
+
+  /** Vị trí (trong dữ liệu) của thể loại đầu tiên có tên này. */
+  categoryIndex(name: string): number {
+    return this.d().projects.categories.findIndex((c) => c.name.trim() === name);
+  }
 
   readonly photos = computed(() => {
     const a = this.album();
@@ -475,18 +512,27 @@ export class ProjectsComponent implements OnDestroy {
     });
   }
 
-  openAlbum(p: Project): void {
-    this.album.set(p);
+  openAlbum(ref: AlbumRef): void {
+    this.albumRef.set(ref);
     document.body.style.overflow = 'hidden';
     this.animate('album-open');
   }
 
   async closeAlbum(): Promise<void> {
-    if (!this.album()) return;
+    if (!this.albumRef()) return;
     await this.animate('album-close');
-    this.album.set(null);
+    this.albumRef.set(null);
     this.viewer.set(null);
     document.body.style.overflow = '';
+  }
+
+  /** Đang mở album: lăn chuột ở bất kỳ đâu trên màn hình cũng cuộn lưới ảnh (không chỉ khi chuột nằm trong album). */
+  wheelAlbum(event: WheelEvent): void {
+    const body = this.albumBody()?.nativeElement;
+    if (!body || body.contains(event.target as Node) || event.ctrlKey) return;
+    event.preventDefault();
+    const unit = event.deltaMode === 1 ? 32 : event.deltaMode === 2 ? body.clientHeight : 1;
+    body.scrollTop += event.deltaY * unit;
   }
 
   openViewer(index: number): void {
@@ -566,12 +612,12 @@ export class ProjectsComponent implements OnDestroy {
       if (e.key === 'Escape') this.closeViewer();
       if (e.key === 'ArrowLeft') this.step(-1);
       if (e.key === 'ArrowRight') this.step(1);
-    } else if (this.album() && e.key === 'Escape') {
+    } else if (this.albumRef() && e.key === 'Escape') {
       this.closeAlbum();
     }
   }
 
   ngOnDestroy(): void {
-    if (this.album()) document.body.style.overflow = '';
+    if (this.albumRef()) document.body.style.overflow = '';
   }
 }

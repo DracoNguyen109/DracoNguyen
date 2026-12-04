@@ -61,6 +61,8 @@ export interface SectionDef {
   label: string;
   fields: FieldDef[];
   lists?: ListDef[];
+  /** Ô KHÔNG hiện trên trang web (tiêu đề tab, favicon, email nhận thư...): chỉ sửa ở tab "Cài đặt khác". */
+  offsite?: string[];
 }
 
 /** Các trang đặc biệt (không phải form nội dung). */
@@ -68,20 +70,33 @@ export const LIBRARY_TAB = 'library';
 export const STORAGE_TAB = 'storage';
 export const CHATS_TAB = 'chats';
 
-export interface MenuGroup {
+export interface MenuItem {
+  id: string;
   label: string;
-  items: { id: string; label: string }[];
+  /** Mục nội dung: sửa các ô của mục này (fields: chỉ vài ô; không ghi = mọi ô + danh sách). */
+  section?: keyof PortfolioData;
+  fields?: string[];
 }
 
-/** Menu admin: nhóm lớn → các mục nhỏ. Thêm mục nội dung mới thì nhớ thêm vào đây. */
+export interface MenuGroup {
+  label: string;
+  items: MenuItem[];
+}
+
+/**
+ * Admin chia 2 tab:
+ *  - "Trên trang web": trang thật hiện trong khung xem trước, rê chuột vào phần nào → "Sửa" / "+ Thêm"
+ *    (đích sửa khai báo bằng [appEdit] / [appEditAdd] trong từng component của trang).
+ *  - "Cài đặt khác": những thứ KHÔNG hiện trên trang (menu bên dưới). Thêm mục mới không hiện trên trang thì đặt vào đây,
+ *    ô không hiện trên trang của 1 mục có hiện thì khai báo ở SectionDef.offsite.
+ */
 export function buildMenu(): MenuGroup[] {
-  const label = (id: string) => SECTIONS.find((s) => s.id === id)!.label;
-  const items = (...ids: string[]) => ids.map((id) => ({ id, label: label(id) }));
+  const sec = (id: keyof PortfolioData) => SECTIONS.find((s) => s.id === id)!;
+  const whole = (id: keyof PortfolioData, label = sec(id).label): MenuItem => ({ id, label, section: id });
+  const offsite = (id: keyof PortfolioData, label: string): MenuItem => ({ id: `${id}-offsite`, label, section: id, fields: sec(id).offsite ?? [] });
   return [
-    { label: 'Nội dung toàn trang', items: items('profile', 'projects', 'experience', 'pricing') },
-    { label: 'Các phần trên trang', items: items('hero', 'about', 'contact', 'gallery') },
-    { label: 'Giao diện chung', items: items('site', 'nav', 'footer') },
-    { label: 'Chatbot AI', items: [{ id: CHATS_TAB, label: 'Lịch sử trò chuyện' }, ...items('chatbot', 'chatbotRules', 'chatbotKnowledge')] },
+    { label: 'Cài đặt trang', items: [offsite('site', 'Tab trình duyệt, intro, thông báo'), offsite('contact', 'Nhận lời nhắn liên hệ')] },
+    { label: 'Chatbot AI', items: [{ id: CHATS_TAB, label: 'Lịch sử trò chuyện' }, whole('chatbot'), whole('chatbotRules'), whole('chatbotKnowledge')] },
     { label: 'Hình ảnh', items: [{ id: LIBRARY_TAB, label: 'Thư viện ảnh' }] },
     { label: 'Hệ thống', items: [{ id: STORAGE_TAB, label: 'Lưu trữ & dung lượng' }] },
   ];
@@ -231,7 +246,6 @@ export const SECTIONS: SectionDef[] = [
     label: 'Phần mở đầu',
     fields: [
       { key: 'greeting', label: 'Chữ đứng trước tên (vd: Mình là)', type: 'text', hint: 'Tên và chức danh (màu tím) sửa ở "Thông tin cá nhân".' },
-      { key: 'tagline', label: 'Câu giới thiệu ngắn', type: 'textarea', hint: 'Để trống sẽ ẩn.' },
       { key: 'primaryButton', label: 'Chữ nút "Dự án"', type: 'text', hint: 'Cuộn tới mục Dự án. Để trống sẽ ẩn nút.' },
       { key: 'secondaryButton', label: 'Chữ nút "Bảng giá"', type: 'text', hint: 'Mở trang Bảng giá. Để trống sẽ ẩn nút.' },
       { key: 'contactButton', label: 'Chữ nút "Liên hệ"', type: 'text', hint: 'Cuộn tới mục Liên hệ. Để trống sẽ ẩn nút.' },
@@ -264,6 +278,7 @@ export const SECTIONS: SectionDef[] = [
       { key: 'recipientEmail', label: 'Email nhận lời nhắn', type: 'email' },
       { key: 'subjectPrefix', label: 'Tiêu đề email (đứng trước tên người gửi)', type: 'text' },
     ],
+    offsite: ['recipientEmail', 'subjectPrefix'],
   },
   {
     id: 'gallery',
@@ -295,6 +310,7 @@ export const SECTIONS: SectionDef[] = [
       { key: 'introEnabled', label: 'Bật intro chữ ký khi vào web', type: 'checkbox', hint: 'Intro chạy 1 lần mỗi phiên. Thêm ?intro vào cuối địa chỉ web để xem lại.' },
       { key: 'introSignature', label: 'Ảnh chữ ký cho intro', type: 'image', noEdit: true, hint: 'Dùng ảnh chữ ký MÀU TRẮNG trên NỀN TRONG SUỐT (PNG). Phần trắng sẽ là "ô cửa" nhìn xuyên vào trang web.' },
     ],
+    offsite: ['title', 'favicon', 'updateMessage', 'updateButton', 'introEnabled', 'introSignature'],
   },
   {
     id: 'nav',

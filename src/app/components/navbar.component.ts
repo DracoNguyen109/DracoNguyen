@@ -5,11 +5,12 @@ import { PlainPipe, RichPipe } from '../shared/rich-text';
 import { loadGsap, prefersReducedMotion, useMotion } from '../animations/motion';
 
 import { EditedImgComponent } from '../shared/edited-img.component';
+import { EditTargetDirective } from '../shared/edit-target.directive';
 @Component({
   selector: 'app-navbar',
-  imports: [RichPipe, PlainPipe, RouterLink, RouterLinkActive, EditedImgComponent],
+  imports: [EditTargetDirective, RichPipe, PlainPipe, RouterLink, RouterLinkActive, EditedImgComponent],
   template: `
-    <header class="navbar">
+    <header class="navbar" appEdit="site:logo,logoText|nav" appEditLabel="menu & logo">
       <div class="container inner">
         <a routerLink="/" class="logo" [attr.aria-label]="d().site.logoText | plain">
           @if (d().site.logo) {

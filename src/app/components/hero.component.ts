@@ -5,11 +5,12 @@ import { RichPipe } from '../shared/rich-text';
 import { loadGsap, prefersReducedMotion, useMotion } from '../animations/motion';
 
 import { EditedImgComponent } from '../shared/edited-img.component';
+import { EditTargetDirective } from '../shared/edit-target.directive';
 @Component({
   selector: 'app-hero',
-  imports: [RichPipe, RouterLink, EditedImgComponent],
+  imports: [EditTargetDirective, RichPipe, RouterLink, EditedImgComponent],
   template: `
-    <section id="home" class="hero" #hero>
+    <section id="home" class="hero" #hero appEdit="hero|profile:name,role" appEditLabel="phần mở đầu">
       @if (d().hero.backgroundImage) {
         <!-- Ảnh hero là phần tử LCP: <img> bên trong app-img có fetchpriority="high", không lazy -->
         <app-img class="bg" [src]="d().hero.backgroundImage" fit="cover" [priority]="true" />
@@ -23,9 +24,6 @@ import { EditedImgComponent } from '../shared/edited-img.component';
           <span class="name"><span [innerHTML]="d().profile.name | rich"></span></span>
         </h1>
         <p class="role"><span [innerHTML]="d().profile.role | rich"></span></p>
-        @if (d().hero.tagline) {
-          <p class="tagline"><span [innerHTML]="d().hero.tagline | rich"></span></p>
-        }
         @if (d().hero.primaryButton || d().hero.secondaryButton || d().hero.contactButton) {
           <div class="actions">
             @if (d().hero.primaryButton) {
@@ -82,11 +80,16 @@ import { EditedImgComponent } from '../shared/edited-img.component';
       font-weight: 800;
       letter-spacing: -0.035em;
       line-height: 1.04;
+      /* khối chữ rộng đúng bằng tên → lời chào canh trái thẳng mép chữ "D" của tên */
+      text-align: left;
     }
-    /* "Xin chào, mình là" 1 dòng riêng, tên nằm trọn ở dòng dưới (không bị ngắt giữa tên). */
+    /* "Xin chào, mình là": nhỏ, 1 dòng riêng phía trên tên, canh trái theo tên. */
     .greet {
       display: block;
+      margin: 0 0 0.12em 0.04em;
+      font-size: 0.36em;
       font-weight: 400;
+      letter-spacing: -0.01em;
       color: var(--text);
     }
     .name {
@@ -105,12 +108,6 @@ import { EditedImgComponent } from '../shared/edited-img.component';
       background-clip: text;
       color: transparent;
     }
-    .tagline {
-      max-width: 560px;
-      margin: 22px 0 0;
-      font-size: 1.08rem;
-      color: var(--muted);
-    }
     .actions {
       display: flex;
       gap: 14px;
@@ -119,7 +116,7 @@ import { EditedImgComponent } from '../shared/edited-img.component';
       justify-content: center;
     }
     @media (max-width: 560px) {
-      .greet { display: block; margin: 0 0 4px; font-size: 0.5em; }
+      .greet { font-size: 0.46em; }
     }
   `,
 })

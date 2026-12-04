@@ -3,12 +3,13 @@ import { FormsModule, NgForm } from '@angular/forms';
 import { PortfolioService } from '../services/portfolio.service';
 import { RichPipe } from '../shared/rich-text';
 import { RevealDirective } from '../animations/reveal.directive';
+import { EditTargetDirective } from '../shared/edit-target.directive';
 
 @Component({
   selector: 'app-contact',
-  imports: [RichPipe, FormsModule, RevealDirective],
+  imports: [EditTargetDirective, RichPipe, FormsModule, RevealDirective],
   template: `
-    <section id="contact" class="section">
+    <section id="contact" class="section" appEdit="contact" appEditLabel="mục Liên hệ">
       <div class="container narrow">
         <h2 class="section-title" appReveal><span [innerHTML]="d().contact.title | rich"></span></h2>
         <p class="intro" appReveal [revealDelay]="0.1"><span [innerHTML]="d().contact.intro | rich"></span></p>
