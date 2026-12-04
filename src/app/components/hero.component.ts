@@ -4,14 +4,15 @@ import { RouterLink } from '@angular/router';
 import { RichPipe } from '../shared/rich-text';
 import { loadGsap, prefersReducedMotion, useMotion } from '../animations/motion';
 
+import { EditedImgComponent } from '../shared/edited-img.component';
 @Component({
   selector: 'app-hero',
-  imports: [RichPipe, RouterLink],
+  imports: [RichPipe, RouterLink, EditedImgComponent],
   template: `
     <section id="home" class="hero" #hero>
       @if (d().hero.backgroundImage) {
-        <!-- Ảnh hero là phần tử LCP: dùng <img> + fetchpriority="high", không lazy -->
-        <img class="bg" [src]="d().hero.backgroundImage" alt="" fetchpriority="high" decoding="async" />
+        <!-- Ảnh hero là phần tử LCP: <img> bên trong app-img có fetchpriority="high", không lazy -->
+        <app-img class="bg" [src]="d().hero.backgroundImage" fit="cover" [priority]="true" />
         <div class="overlay"></div>
       }
       <div class="container content" #content>

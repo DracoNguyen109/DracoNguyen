@@ -10,6 +10,8 @@ import { CHATS_TAB, FieldDef, LIBRARY_TAB, ListDef, SECTIONS, STORAGE_TAB, build
 import { ChatInboxComponent } from './chat-inbox.component';
 import { EditorResult, ImageEditorComponent } from './image-editor.component';
 import { buildBreakdown, collectImageRefs } from './storage-usage';
+import { ImageEdit, baseImageUrl, parseImage, withEdit } from '../../shared/image-edit';
+import { EditedImgComponent } from '../../shared/edited-img.component';
 
 export interface ConfirmDialog {
   title: string;
@@ -41,7 +43,7 @@ const TABLE_LABELS: Record<string, string> = {
 
 @Component({
   selector: 'app-admin',
-  imports: [FormsModule, RouterLink, NgTemplateOutlet, ChatInboxComponent, ImageEditorComponent],
+  imports: [FormsModule, RouterLink, NgTemplateOutlet, ChatInboxComponent, ImageEditorComponent, EditedImgComponent],
   templateUrl: './admin.component.html',
   styleUrl: './admin.component.css',
 })
@@ -82,7 +84,8 @@ export class AdminComponent {
   /** Ảnh đang mở trong hộp "Cắt & chỉnh ảnh" (trước khi tải lên). */
   readonly editing = signal<EditorJob | null>(null);
   /** Hộp chọn ảnh: "set" = gán 1 ảnh rồi đóng; "append" = thêm/bỏ nhiều ảnh vào album. */
-  readonly picker = signal<{ obj: any; key: string; mode: 'set' | 'append' } | null>(null);
+  readonly picker = signal<{ obj: any; key: string; mode: 'set' | 'append'; noEdit?: boolean } | null>(null);
+  readonly pickerNoEdit = computed(() => !!this.picker()?.noEdit);
 
   /** Hộp xác nhận (thay cho confirm() của trình duyệt). */
   readonly dialog = signal<ConfirmDialog | null>(null);
@@ -148,7 +151,10 @@ export class AdminComponent {
       check();
       this.unreadTimer = setInterval(check, 60_000);
     });
-    inject(DestroyRef).onDestroy(() => clearInterval(this.unreadTimer));
+    inject(DestroyRef).onDestroy(() => {
+      clearInterval(this.unreadTimer);
+      this.endAlbumDrag();
+    });
   }
 
   private resetDraft(data: PortfolioData = this.portfolio.data()): void {
@@ -363,13 +369,87 @@ export class AdminComponent {
     this.markDirty();
   }
 
-  moveImage(obj: any, key: string, index: number, delta: number): void {
-    const list = obj[key] as string[];
-    const target = index + delta;
-    if (target < 0 || target >= list.length) return;
-    [list[index], list[target]] = [list[target], list[index]];
-    this.markDirty();
+  // Kéo thả để đổi thứ tự ảnh trong album (chuột: kéo luôn; cảm ứng: giữ ~0.25s rồi kéo).
+  private albumDrag: {
+    list: string[];
+    index: number;
+    pointerId: number;
+    x: number;
+    y: number;
+    active: boolean;
+    container: HTMLElement;
+    timer?: ReturnType<typeof setTimeout>;
+  } | null = null;
+  /** Ảnh đang được kéo (để tô sáng). */
+  readonly dragging = signal<{ list: string[]; index: number } | null>(null);
+
+  isDragging(list: string[], index: number): boolean {
+    const d = this.dragging();
+    return !!d && d.list === list && d.index === index;
   }
+
+  albumPointerDown(ev: PointerEvent, obj: any, key: string, index: number): void {
+    if (ev.button !== 0 || this.albumDrag || (ev.target as HTMLElement).closest('button')) return;
+    const list = obj[key] as string[];
+    if (!Array.isArray(list) || list.length < 2) return;
+    const item = ev.currentTarget as HTMLElement;
+    this.albumDrag = { list, index, pointerId: ev.pointerId, x: ev.clientX, y: ev.clientY, active: false, container: item.parentElement! };
+    if (ev.pointerType === 'touch') this.albumDrag.timer = setTimeout(() => this.startAlbumDrag(), 250);
+    window.addEventListener('pointermove', this.onAlbumMove, { passive: true });
+    window.addEventListener('pointerup', this.endAlbumDrag);
+    window.addEventListener('pointercancel', this.endAlbumDrag);
+    window.addEventListener('touchmove', this.blockTouchScroll, { passive: false });
+    window.addEventListener('contextmenu', this.blockContextMenu);
+  }
+
+  private startAlbumDrag(): void {
+    const s = this.albumDrag;
+    if (!s) return;
+    s.active = true;
+    this.dragging.set({ list: s.list, index: s.index });
+  }
+
+  private readonly onAlbumMove = (ev: PointerEvent): void => {
+    const s = this.albumDrag;
+    if (!s || ev.pointerId !== s.pointerId) return;
+    if (!s.active) {
+      const dist = Math.hypot(ev.clientX - s.x, ev.clientY - s.y);
+      if (ev.pointerType === 'touch') {
+        if (dist > 8) this.endAlbumDrag(); // vuốt trước khi giữ đủ lâu → cuộn trang bình thường
+        return;
+      }
+      if (dist < 5) return;
+      this.startAlbumDrag();
+    }
+    const over = document.elementFromPoint(ev.clientX, ev.clientY)?.closest('.album-item');
+    if (!over || over.parentElement !== s.container) return;
+    const target = Array.from(s.container.querySelectorAll(':scope > .album-item')).indexOf(over);
+    if (target < 0 || target === s.index) return;
+    const [moved] = s.list.splice(s.index, 1);
+    s.list.splice(target, 0, moved);
+    s.index = target;
+    this.dragging.set({ list: s.list, index: target });
+    this.markDirty();
+  };
+
+  private readonly blockTouchScroll = (ev: TouchEvent): void => {
+    if (this.albumDrag?.active) ev.preventDefault();
+  };
+
+  private readonly blockContextMenu = (ev: Event): void => {
+    if (this.albumDrag) ev.preventDefault();
+  };
+
+  private readonly endAlbumDrag = (): void => {
+    if (this.albumDrag?.timer) clearTimeout(this.albumDrag.timer);
+    this.albumDrag = null;
+    this.dragging.set(null);
+    window.removeEventListener('pointermove', this.onAlbumMove);
+    window.removeEventListener('pointerup', this.endAlbumDrag);
+    window.removeEventListener('pointercancel', this.endAlbumDrag);
+    window.removeEventListener('touchmove', this.blockTouchScroll);
+    window.removeEventListener('contextmenu', this.blockContextMenu);
+  };
 
   // ---------- Menu accordion ----------
   toggleGroup(label: string): void {
@@ -625,8 +705,8 @@ export class AdminComponent {
 
   // ---------- Thư viện ảnh ----------
 
-  openPicker(obj: any, key: string, mode: 'set' | 'append' = 'set'): void {
-    this.picker.set({ obj, key, mode });
+  openPicker(obj: any, key: string, mode: 'set' | 'append' = 'set', noEdit = false): void {
+    this.picker.set({ obj, key, mode, noEdit });
     this.loadLibrary();
   }
 
@@ -635,7 +715,7 @@ export class AdminComponent {
     if (!p) return;
     if (p.mode === 'append') {
       const list = p.obj[p.key] as string[];
-      const i = list.indexOf(url);
+      const i = list.findIndex((v) => baseImageUrl(v) === url);
       if (i >= 0) list.splice(i, 1);
       else list.push(url);
       this.markDirty();
@@ -645,10 +725,21 @@ export class AdminComponent {
     this.picker.set(null);
   }
 
+  /** Chọn ảnh cho ô rồi mở luôn hộp cắt & chỉnh (thông số lưu vào ô, không tạo file mới). */
+  async chooseAndEdit(url: string): Promise<void> {
+    const p = this.picker();
+    if (!p || p.mode !== 'set') return;
+    this.picker.set(null);
+    this.update(p.obj, p.key, url);
+    await this.editInto(p.obj, p.key);
+  }
+
   isPicked(url: string): boolean {
     const p = this.picker();
     if (!p) return false;
-    return p.mode === 'append' ? (p.obj[p.key] as string[]).includes(url) : p.obj[p.key] === url;
+    return p.mode === 'append'
+      ? (p.obj[p.key] as string[]).some((v) => baseImageUrl(v) === url)
+      : baseImageUrl(p.obj[p.key]) === url;
   }
 
   async loadLibrary(force = false): Promise<void> {
@@ -665,26 +756,12 @@ export class AdminComponent {
   }
 
   /**
-   * Tải ảnh lên thư viện. Mỗi ảnh được mở trong hộp "Cắt & chỉnh ảnh" trước khi tải
-   * (cắt, xoay, lật, căn thẳng, chỉnh màu — hoặc dùng ảnh gốc). Ảnh trước được tải lên
-   * trong lúc bạn chỉnh ảnh sau. Trả về các ảnh đã tải thành công, đúng thứ tự đã chọn.
+   * Tải ảnh lên thư viện: luôn lưu ẢNH GỐC (chuyển WebP). Cắt / chỉnh làm riêng ở từng ô ảnh
+   * và chỉ lưu thông số trong ô đó, nên thư viện không có bản chỉnh thừa. Trả về các ảnh đã tải, đúng thứ tự đã chọn.
    */
   async uploadFiles(files: FileList | null): Promise<LibraryImage[]> {
     const list = Array.from(files ?? []);
-    const jobs: Promise<LibraryImage | null>[] = [];
-    let editAll = true;
-    for (let i = 0; i < list.length; i++) {
-      let file = list[i];
-      if (editAll && isEditable(file)) {
-        const result = await this.editImage(file, list.length > 1 ? `Ảnh ${i + 1}/${list.length}` : '', list.length > 1);
-        if (result === 'cancel') break;
-        if (result === 'skip') continue;
-        if (result === 'originalAll') editAll = false;
-        else if (result !== 'original') file = result.file;
-      }
-      jobs.push(this.uploadOne(file));
-    }
-    const done = (await Promise.all(jobs)).filter((x): x is LibraryImage => x !== null);
+    const done = (await Promise.all(list.map((f) => this.uploadOne(f)))).filter((x): x is LibraryImage => x !== null);
     if (done.length) this.showToast(`Đã thêm ${done.length} ảnh vào thư viện.`);
     return done;
   }
@@ -703,8 +780,8 @@ export class AdminComponent {
     }
   }
 
-  private editImage(source: File | string, position = '', multiple = false): Promise<EditorResult> {
-    return new Promise((resolve) => this.editing.set({ source, position, multiple, resolve }));
+  private editImage(source: string, initial: ImageEdit | null): Promise<EditorResult> {
+    return new Promise((resolve) => this.editing.set({ source, initial, resolve }));
   }
 
   onEditorDone(result: EditorResult): void {
@@ -713,34 +790,38 @@ export class AdminComponent {
     job?.resolve(result);
   }
 
-  /**
-   * Cắt / chỉnh lại ảnh đã có: bản đã chỉnh được lưu thành ẢNH MỚI trong thư viện
-   * (ảnh gốc giữ nguyên). Trả về ảnh mới, hoặc null nếu huỷ.
-   */
-  async editExisting(url: string): Promise<LibraryImage | null> {
-    const result = await this.editImage(url);
-    if (typeof result !== 'object') return null;
-    const image = await this.uploadOne(result.file);
-    if (image) this.showToast('Đã lưu bản đã chỉnh thành ảnh mới trong thư viện (ảnh gốc vẫn giữ nguyên).');
-    return image;
+  /** Mở hộp cắt & chỉnh cho 1 giá trị ảnh → trả về giá trị mới ("link-gốc#e=..."), null nếu huỷ. */
+  private async editValue(value: string): Promise<string | null> {
+    const { url, edit } = parseImage(value);
+    if (!url) return null;
+    const result = await this.editImage(url, edit);
+    if (result === 'cancel') return null;
+    return withEdit(url, result.edit);
   }
 
-  /** Cắt / chỉnh ảnh đang gắn ở 1 ô ảnh → gắn luôn bản mới vào ô đó. */
+  /** Cắt / chỉnh ảnh của 1 ô ảnh: chỉ lưu thông số vào ô, ảnh gốc giữ nguyên, không tạo file mới. */
   async editInto(obj: any, key: string): Promise<void> {
-    const url = obj[key];
-    if (!url) return;
-    const image = await this.editExisting(url);
-    if (image) this.update(obj, key, image.url);
+    const next = await this.editValue(obj[key]);
+    if (next !== null && next !== obj[key]) this.update(obj, key, next);
   }
 
-  /** Cắt / chỉnh 1 ảnh trong album → thay đúng vị trí đó bằng bản mới. */
+  /** Cắt / chỉnh 1 ảnh trong album (chỉ áp dụng ở vị trí đó). */
   async editAlbumImage(obj: any, key: string, index: number): Promise<void> {
     const list = obj[key] as string[];
-    const image = await this.editExisting(list[index]);
-    if (image) {
-      list[index] = image.url;
+    const next = await this.editValue(list[index]);
+    if (next !== null && next !== list[index]) {
+      list[index] = next;
       this.markDirty();
     }
+  }
+
+  /** Bỏ mọi chỉnh sửa của ô ảnh → về ảnh gốc. */
+  clearEdit(obj: any, key: string): void {
+    this.update(obj, key, baseImageUrl(obj[key]));
+  }
+
+  isEditedValue(value: string): boolean {
+    return !!parseImage(value).edit;
   }
 
   async uploadToLibrary(event: Event): Promise<void> {
@@ -750,11 +831,13 @@ export class AdminComponent {
   }
 
   /** Ảnh mới luôn vào thư viện trước, rồi mới gán vào ô ảnh. */
-  async uploadInto(obj: any, key: string, event: Event): Promise<void> {
+  async uploadInto(obj: any, key: string, event: Event, canEdit = true): Promise<void> {
     const input = event.target as HTMLInputElement;
     const [image] = await this.uploadFiles(input.files);
     input.value = '';
-    if (image) this.update(obj, key, image.url);
+    if (!image) return;
+    this.update(obj, key, image.url);
+    if (canEdit) await this.editInto(obj, key); // có tuỳ chọn cắt & chỉnh ngay (bấm "Dùng ảnh gốc" để bỏ qua)
   }
 
   /** Tải nhiều ảnh mới vào thư viện rồi thêm hết vào album. */
@@ -816,15 +899,9 @@ export class AdminComponent {
 }
 
 interface EditorJob {
-  source: File | string;
-  position: string;
-  multiple: boolean;
+  source: string;
+  initial: ImageEdit | null;
   resolve: (result: EditorResult) => void;
-}
-
-/** SVG (icon) và GIF (ảnh động) tải thẳng, không qua hộp cắt ảnh. */
-function isEditable(file: File): boolean {
-  return file.type.startsWith('image/') && file.type !== 'image/svg+xml' && file.type !== 'image/gif';
 }
 
 function errorText(e: unknown): string {

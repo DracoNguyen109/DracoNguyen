@@ -4,16 +4,17 @@ import { PortfolioService } from '../services/portfolio.service';
 import { PlainPipe, RichPipe } from '../shared/rich-text';
 import { loadGsap, prefersReducedMotion, useMotion } from '../animations/motion';
 
+import { EditedImgComponent } from '../shared/edited-img.component';
 @Component({
   selector: 'app-navbar',
-  imports: [RichPipe, PlainPipe, RouterLink, RouterLinkActive],
+  imports: [RichPipe, PlainPipe, RouterLink, RouterLinkActive, EditedImgComponent],
   template: `
     <header class="navbar">
       <div class="container inner">
         <a routerLink="/" class="logo" [attr.aria-label]="d().site.logoText | plain">
           @if (d().site.logo) {
             <!-- Logo ngang (tỉ lệ ~4.6:1): giữ chỗ bằng width/height để không nhảy bố cục -->
-            <img [src]="d().site.logo" [alt]="d().site.logoText | plain" width="147" height="32" fetchpriority="high" decoding="async" />
+            <app-img class="logo-img" [src]="d().site.logo" [alt]="d().site.logoText | plain" fit="natural" [width]="147" [height]="32" [priority]="true" />
           } @else {
             <span [innerHTML]="d().site.logoText | rich"></span>
           }
@@ -79,15 +80,14 @@ import { loadGsap, prefersReducedMotion, useMotion } from '../animations/motion'
       box-shadow: var(--glow);
       pointer-events: none;
     }
-    .logo img {
-      display: block;
+    .logo-img {
       height: 32px;
-      width: auto;
       max-width: 50vw;
-      object-fit: contain;
+      --img-w: auto;
+      --img-h: 32px;
       transition: filter 0.2s;
     }
-    .logo:hover img { filter: drop-shadow(var(--logo-glow)); }
+    .logo:hover .logo-img { filter: drop-shadow(var(--logo-glow)); }
     .logo {
       display: flex;
       align-items: center;

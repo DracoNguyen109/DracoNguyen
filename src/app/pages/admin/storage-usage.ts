@@ -1,6 +1,7 @@
 // Tính chi tiết dung lượng ảnh theo từng mục nội dung (dựa vào admin-schema).
 import { PortfolioData } from '../../data/portfolio.data';
 import { LibraryImage } from '../../services/admin-api.service';
+import { baseImageUrl } from '../../shared/image-edit';
 import { FieldDef, ListDef, SECTIONS } from './admin-schema';
 
 export interface ImageRef {
@@ -31,9 +32,10 @@ export function collectImageRefs(data: PortfolioData): Map<string, ImageRef[]> {
   const refs = new Map<string, ImageRef[]>();
   const add = (url: unknown, ref: ImageRef) => {
     if (typeof url !== 'string' || !url) return;
-    const list = refs.get(url);
+    const key = baseImageUrl(url); // "link-gốc#e=..." (ảnh đã chỉnh) vẫn là ảnh gốc trong thư viện
+    const list = refs.get(key);
     if (list) list.push(ref);
-    else refs.set(url, [ref]);
+    else refs.set(key, [ref]);
   };
   const scan = (obj: any, fields: FieldDef[], section: string, item?: string) => {
     for (const f of fields) {

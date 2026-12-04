@@ -12,9 +12,10 @@ type AboutTab = 'bio' | 'equipment' | 'fields' | 'experience';
  * Ảnh đại diện hợp nhất là ảnh đã TÁCH NỀN (PNG/WebP trong suốt) — có quầng sáng tím phía sau,
  * phần đáy ảnh mờ dần. Ảnh có nền thường vẫn hiển thị đẹp (bo góc).
  */
+import { EditedImgComponent } from '../shared/edited-img.component';
 @Component({
   selector: 'app-about',
-  imports: [RichPipe, PlainPipe, RevealDirective, CountUpDirective],
+  imports: [RichPipe, PlainPipe, RevealDirective, CountUpDirective, EditedImgComponent],
   template: `
     <section id="about" class="section">
       <div class="container">
@@ -22,7 +23,7 @@ type AboutTab = 'bio' | 'equipment' | 'fields' | 'experience';
           <div class="portrait">
             <span class="halo"></span>
             @if (p().avatar) {
-              <img class="avatar" [src]="p().avatar" [alt]="p().name | plain" width="420" height="525" loading="lazy" decoding="async" />
+              <app-img class="avatar" [src]="p().avatar" [alt]="p().name | plain" fit="cover" [width]="420" [height]="525" loading="lazy" />
             } @else {
               <div class="avatar initials">{{ initials() }}</div>
             }

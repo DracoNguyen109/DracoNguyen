@@ -27,16 +27,17 @@ const POLL_CLOSED_MS = 60_000; // đang thu gọn: mỗi 60 giây (để hiện 
  * Chủ trang trả lời từ /admin → hiện ở đây là tin nhắn trực tiếp từ chủ trang.
  * Mọi chữ/ảnh trên khung chat sửa ở /admin → Chatbot AI → Giao diện chatbot.
  */
+import { EditedImgComponent } from '../shared/edited-img.component';
 @Component({
   selector: 'app-chatbot',
-  imports: [FormsModule, RichPipe, PlainPipe],
+  imports: [FormsModule, RichPipe, PlainPipe, EditedImgComponent],
   template: `
     @if (open()) {
       <section #panel class="panel glass" role="dialog" [attr.aria-label]="c().title | plain" [class.raised]="updates.available()">
         <header>
           <span class="avatar">
             @if (avatar()) {
-              <img [src]="avatar()" alt="" width="40" height="40" decoding="async" />
+              <app-img [src]="avatar()" fit="cover" [width]="40" [height]="40" />
             } @else {
               {{ initial() }}
             }
@@ -166,7 +167,7 @@ const POLL_CLOSED_MS = 60_000; // đang thu gọn: mỗi 60 giây (để hiện 
       background: var(--primary-soft);
       border: 1px solid var(--border-strong);
     }
-    .avatar img {
+    .avatar app-img {
       width: 100%;
       height: 100%;
       object-fit: cover;

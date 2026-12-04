@@ -28,6 +28,8 @@ export interface FieldDef {
   step?: number;
   /** Ô chữ có con số (vd: "300+"): hiện nút − / + để tăng giảm con số, giữ nguyên chữ đi kèm. */
   stepper?: boolean;
+  /** Ô ảnh KHÔNG cho cắt / chỉnh (favicon, icon, chữ ký intro: trình duyệt / hiệu ứng dùng thẳng file gốc). */
+  noEdit?: boolean;
   /** Các lựa chọn của ô 'select', lấy từ bản nháp đang sửa. */
   options?: (d: PortfolioData) => string[];
 }
@@ -283,13 +285,13 @@ export const SECTIONS: SectionDef[] = [
     label: 'Chung',
     fields: [
       { key: 'title', label: 'Tiêu đề tab trình duyệt', type: 'text' },
-      { key: 'favicon', label: 'Favicon (icon trên tab)', type: 'image', hint: 'Nên dùng ảnh vuông.' },
+      { key: 'favicon', label: 'Favicon (icon trên tab)', type: 'image', noEdit: true, hint: 'Nên dùng ảnh vuông.' },
       { key: 'logo', label: 'Logo (góc trái menu)', type: 'image', hint: 'Nên dùng logo MÀU TRẮNG trên NỀN TRONG SUỐT (PNG), ảnh ngang. Để trống sẽ hiện chữ logo bên dưới.' },
       { key: 'logoText', label: 'Chữ logo', type: 'text', hint: 'Hiện khi không có ảnh logo; khi có logo thì dùng làm chữ thay thế (alt) cho trình đọc màn hình.' },
       { key: 'updateMessage', label: 'Thông báo khi có bản cập nhật mới', type: 'text', hint: 'Hiện ở góc dưới phải khi web vừa được deploy bản mới.' },
       { key: 'updateButton', label: 'Chữ nút tải lại trang', type: 'text' },
       { key: 'introEnabled', label: 'Bật intro chữ ký khi vào web', type: 'checkbox', hint: 'Intro chạy 1 lần mỗi phiên. Thêm ?intro vào cuối địa chỉ web để xem lại.' },
-      { key: 'introSignature', label: 'Ảnh chữ ký cho intro', type: 'image', hint: 'Dùng ảnh chữ ký MÀU TRẮNG trên NỀN TRONG SUỐT (PNG). Phần trắng sẽ là "ô cửa" nhìn xuyên vào trang web.' },
+      { key: 'introSignature', label: 'Ảnh chữ ký cho intro', type: 'image', noEdit: true, hint: 'Dùng ảnh chữ ký MÀU TRẮNG trên NỀN TRONG SUỐT (PNG). Phần trắng sẽ là "ô cửa" nhìn xuyên vào trang web.' },
     ],
   },
   {
@@ -299,7 +301,7 @@ export const SECTIONS: SectionDef[] = [
       { key: 'home', label: 'Nút trang "Home"', type: 'text', hint: 'Trang chủ (/). Nút của trang đang xem sẽ có màu tím. Để trống sẽ ẩn nút.' },
       { key: 'pricing', label: 'Nút trang "Bảng giá"', type: 'text', hint: 'Trang /bang-gia. Để trống sẽ ẩn nút.' },
       { key: 'gallery', label: 'Nút trang "Ảnh của bạn"', type: 'text', hint: 'Trang /anh-cua-ban. Để trống sẽ ẩn nút.' },
-      { key: 'menuIcon', label: 'Icon nút menu (trên điện thoại)', type: 'image', hint: 'Để trống sẽ dùng ký hiệu ☰.' },
+      { key: 'menuIcon', label: 'Icon nút menu (trên điện thoại)', type: 'image', noEdit: true, hint: 'Để trống sẽ dùng ký hiệu ☰.' },
     ],
   },
   {
@@ -315,7 +317,7 @@ export const SECTIONS: SectionDef[] = [
         fields: [
           { key: 'label', label: 'Tên', type: 'text' },
           { key: 'url', label: 'Link', type: 'url' },
-          { key: 'icon', label: 'Icon', type: 'image', hint: 'Lấy icon từ flaticon.com. Để trống sẽ hiện tên.' },
+          { key: 'icon', label: 'Icon', type: 'image', noEdit: true, hint: 'Lấy icon từ flaticon.com. Để trống sẽ hiện tên.' },
         ],
         create: newSocial,
       },
@@ -329,7 +331,7 @@ export const SECTIONS: SectionDef[] = [
     fields: [
       { key: 'enabled', label: 'Bật chatbot ở góc dưới phải trang chủ', type: 'checkbox', hint: 'Cần thêm GEMINI_API_KEY trên Vercel thì chatbot mới trả lời được.' },
       { key: 'launcherLabel', label: 'Chữ trên nút mở chat', type: 'text' },
-      { key: 'launcherIcon', label: 'Icon nút mở chat', type: 'image', hint: 'Lấy icon từ flaticon.com. Để trống sẽ chỉ hiện chữ.' },
+      { key: 'launcherIcon', label: 'Icon nút mở chat', type: 'image', noEdit: true, hint: 'Lấy icon từ flaticon.com. Để trống sẽ chỉ hiện chữ.' },
       { key: 'title', label: 'Tiêu đề khung chat', type: 'text' },
       { key: 'subtitle', label: 'Dòng phụ dưới tiêu đề', type: 'text', hint: 'Để trống sẽ ẩn.' },
       { key: 'avatar', label: 'Ảnh đại diện của trợ lý', type: 'image', hint: 'Để trống sẽ dùng chữ cái đầu của tên.' },

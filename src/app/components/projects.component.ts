@@ -16,9 +16,11 @@ interface Roll {
  * (mỗi cuộn = 1 nhóm, vd: Lễ tốt nghiệp, Pre-graduation). Bấm 1 album → cửa sổ xem ảnh
  * (lưới ảnh), bấm 1 ảnh → xem phóng to toàn màn hình.
  */
+import { EditedImgComponent } from '../shared/edited-img.component';
+import { baseImageUrl } from '../shared/image-edit';
 @Component({
   selector: 'app-projects',
-  imports: [RichPipe, PlainPipe, RevealDirective],
+  imports: [RichPipe, PlainPipe, RevealDirective, EditedImgComponent],
   template: `
     <section id="projects" class="section section-alt">
       <div class="container">
@@ -67,7 +69,7 @@ interface Roll {
                   @for (project of roll.items; track $index) {
                     <button type="button" class="card" (click)="openAlbum(project)">
                       @if (project.cover || project.images[0]) {
-                        <img [src]="project.cover || project.images[0]" [alt]="project.title | plain" width="300" height="200" loading="lazy" decoding="async" />
+                        <app-img class="card-img" [src]="project.cover || project.images[0]" [alt]="project.title | plain" fit="cover" [width]="300" [height]="200" loading="lazy" />
                       }
                       <span class="shade"></span>
                       @if (project.date) {
@@ -120,7 +122,7 @@ interface Roll {
               <div class="masonry">
                 @for (url of photos(); track url; let i = $index) {
                   <button type="button" class="tile" (click)="openViewer(i)">
-                    <img [src]="url" [alt]="(a.title | plain) + ' ' + (i + 1)" loading="lazy" decoding="async" />
+                    <app-img [src]="url" [alt]="(a.title | plain) + ' ' + (i + 1)" fit="natural" loading="lazy" />
                   </button>
                 }
               </div>
@@ -141,7 +143,7 @@ interface Roll {
           <button type="button" class="round lb-nav prev" (click)="step(-1, $event)" aria-label="Ảnh trước">‹</button>
           <button type="button" class="round lb-nav next" (click)="step(1, $event)" aria-label="Ảnh sau">›</button>
         }
-        <img class="lb-img" [src]="photos()[viewer() ?? 0]" [alt]="album()?.title ?? '' | plain" (click)="$event.stopPropagation()" />
+        <app-img class="lb-img" [src]="photos()[viewer() ?? 0]" [alt]="album()?.title ?? '' | plain" fit="natural" (click)="$event.stopPropagation()" />
       </div>
     }
   `,
@@ -245,15 +247,14 @@ interface Roll {
       transition: border-color 0.25s, box-shadow 0.25s;
     }
     .card:hover { border-color: var(--border-strong); box-shadow: var(--glow); }
-    .card img {
+    .card-img {
       position: absolute;
       inset: 0;
       width: 100%;
       height: 100%;
-      object-fit: cover;
       transition: transform 0.5s;
     }
-    .card:hover img { transform: scale(1.05); }
+    .card:hover .card-img { transform: scale(1.05); }
     .shade { position: absolute; inset: 0; background: var(--card-shade); }
     .date {
       position: absolute;
@@ -361,7 +362,7 @@ interface Roll {
       transition: border-color 0.2s, box-shadow 0.2s;
     }
     .tile:hover { border-color: var(--border-strong); box-shadow: var(--hover-glow); }
-    .tile img { display: block; width: 100%; height: auto; min-height: 80px; }
+    .tile app-img { min-height: 80px; }
 
     .round {
       border: 1px solid var(--border);
@@ -388,12 +389,14 @@ interface Roll {
     }
     .lb-img {
       max-width: 100%;
-      max-height: calc(100vh - 128px);
-      max-height: calc(100dvh - 128px);
-      object-fit: contain;
       border-radius: 12px;
       box-shadow: 0 0 60px var(--halo);
+      /* ảnh chưa chỉnh: theo kích thước ảnh, không cao quá màn hình */
+      --img-w: auto;
+      --img-max-h: calc(100dvh - 128px);
     }
+    /* ảnh đã chỉnh: tự tính rộng theo tỉ lệ khung cắt (--r do app-img đặt) */
+    .lb-img.edited { width: min(100%, calc((100dvh - 128px) * var(--r))); }
     .lb-title { position: absolute; top: 20px; left: 24px; color: var(--muted); font-weight: 600; }
     .lb-close { position: absolute; top: 14px; right: 16px; width: 42px; height: 42px; font-size: 1rem; }
     .lb-nav { position: absolute; top: 50%; transform: translateY(-50%); width: 50px; height: 50px; font-size: 1.8rem; line-height: 1; }
@@ -439,8 +442,12 @@ export class ProjectsComponent implements OnDestroy {
 
   /** Ảnh của album: ảnh bìa + các ảnh trong album (không trùng). */
   photosOf(p: Project): string[] {
-    return [...new Set([p.cover, ...p.images].filter(Boolean))];
+    const images = [...new Set(p.images.filter(Boolean))];
+    // Ảnh bìa chỉ thêm (đứng đầu) nếu ảnh gốc của nó chưa có trong album — bìa cắt riêng cho thẻ không bị hiện trùng.
+    const coverBase = baseImageUrl(p.cover);
+    return coverBase && !images.some((v) => baseImageUrl(v) === coverBase) ? [p.cover, ...images] : images;
   }
+
 
   choose(category: string): void {
     if (this.selected() === category) return;

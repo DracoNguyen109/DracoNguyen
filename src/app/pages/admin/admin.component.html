@@ -129,7 +129,7 @@
   }
 
   @if (editing(); as job) {
-    <app-image-editor [source]="job.source" [position]="job.position" [multiple]="job.multiple" (done)="onEditorDone($event)" />
+    <app-image-editor [source]="job.source" [initial]="job.initial" (done)="onEditorDone($event)" />
   }
 
   @if (dialog(); as dlg) {
@@ -261,13 +261,22 @@
       }
       @case ('images') {
         <div class="album">
-          @for (url of obj[f.key]; track $index; let i = $index, first = $first, last = $last) {
-            <div class="album-item">
-              <img [src]="url" alt="" loading="lazy" />
+          @for (url of obj[f.key]; track $index; let i = $index) {
+            <div
+              class="album-item"
+              [class.dragging]="isDragging(obj[f.key], i)"
+              [class.draggable]="obj[f.key].length > 1"
+              title="Kéo thả để đổi thứ tự (điện thoại: giữ rồi kéo)"
+              (pointerdown)="albumPointerDown($event, obj, f.key, i)"
+              (dragstart)="$event.preventDefault()"
+            >
+              <app-img [src]="url" fit="cover" loading="lazy" />
+              @if (isEditedValue(url)) {
+                <span class="edited-badge" title="Ảnh này đã được cắt / chỉnh riêng ở album này">Đã chỉnh</span>
+              }
+              <span class="album-index">{{ i + 1 }}</span>
               <div class="album-actions">
-                <button type="button" (click)="moveImage(obj, f.key, i, -1)" [disabled]="first" title="Sang trái">←</button>
-                <button type="button" (click)="moveImage(obj, f.key, i, 1)" [disabled]="last" title="Sang phải">→</button>
-                <button type="button" (click)="editAlbumImage(obj, f.key, i)" title="Cắt / chỉnh ảnh (lưu thành ảnh mới)">Cắt</button>
+                <button type="button" (click)="editAlbumImage(obj, f.key, i)" title="Cắt / chỉnh ảnh (chỉ áp dụng ở album này, không tạo file mới)">Cắt</button>
                 <button type="button" class="danger" (click)="removeImageAt(obj, f.key, i)" title="Bỏ khỏi album">✕</button>
               </div>
             </div>
@@ -288,20 +297,28 @@
         <div class="image-field">
           <div class="thumb">
             @if (obj[f.key]) {
-              <img [src]="obj[f.key]" alt="" />
+              <app-img [src]="obj[f.key]" [fit]="f.noEdit ? 'contain' : 'cover'" />
             } @else {
               <span>Chưa có ảnh</span>
             }
           </div>
           <div class="image-actions">
-            <button type="button" class="btn btn-outline small" (click)="openPicker(obj, f.key)">Chọn từ thư viện</button>
+            <button type="button" class="btn btn-outline small" (click)="openPicker(obj, f.key, 'set', !!f.noEdit)">Chọn từ thư viện</button>
             <label class="btn btn-outline small">
               Tải ảnh mới
-              <input type="file" accept="image/*" hidden (change)="uploadInto(obj, f.key, $event)" />
+              <input type="file" accept="image/*" hidden (change)="uploadInto(obj, f.key, $event, !f.noEdit)" />
             </label>
             @if (obj[f.key]) {
-              <button type="button" class="btn btn-outline small" (click)="editInto(obj, f.key)">Cắt / chỉnh</button>
+              @if (!f.noEdit) {
+                <button type="button" class="btn btn-outline small" (click)="editInto(obj, f.key)">Cắt / chỉnh</button>
+                @if (isEditedValue(obj[f.key])) {
+                  <button type="button" class="btn btn-outline small" (click)="clearEdit(obj, f.key)" title="Về lại ảnh gốc, không cắt / chỉnh">Bỏ chỉnh</button>
+                }
+              }
               <button type="button" class="btn small danger" (click)="update(obj, f.key, '')">Bỏ ảnh</button>
+            }
+            @if (obj[f.key] && isEditedValue(obj[f.key])) {
+              <span class="edited-note">Đã cắt / chỉnh riêng cho ô này (ảnh gốc trong thư viện giữ nguyên).</span>
             }
           </div>
         </div>
@@ -602,6 +619,9 @@
       <figure [class.pickable]="pick" [class.picked]="pick && isPicked(img.url)" (click)="pick && choose(img.url)">
         <div class="img-box"><img [src]="img.url" [alt]="img.name" loading="lazy" /></div>
         <figcaption>
+          @if (pick && picker()?.mode === 'set' && !pickerNoEdit()) {
+            <button type="button" class="pick-edit" (click)="$event.stopPropagation(); chooseAndEdit(img.url)">Chọn &amp; cắt / chỉnh</button>
+          }
           <span class="name" [title]="img.name">{{ img.name }}</span>
           <span class="meta">
             {{ formatSize(img.size) }}
@@ -611,7 +631,6 @@
           </span>
           @if (!pick) {
             <span class="fig-actions">
-              <button type="button" (click)="editExisting(img.url)">Cắt / chỉnh</button>
               <button type="button" (click)="copyUrl(img.url)">Copy link</button>
               <button type="button" class="danger" (click)="deleteImage(img)">Xoá</button>
             </span>

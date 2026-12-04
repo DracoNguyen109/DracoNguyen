@@ -12,16 +12,14 @@ import {
   viewChild,
 } from '@angular/core';
 import { loadAnime, prefersReducedMotion, useMotion } from '../../animations/motion';
+import { ImageEdit } from '../../shared/image-edit';
 
 /**
- * Kết quả của hộp cắt & chỉnh ảnh:
- * - { file }: ảnh đã chỉnh (PNG, sẽ được chuyển sang WebP khi tải lên)
- * - 'original': tải ảnh gốc, không chỉnh
- * - 'originalAll': tải ảnh gốc cho ảnh này và mọi ảnh còn lại
- * - 'skip': bỏ qua ảnh này
- * - 'cancel': huỷ, không tải ảnh này và các ảnh còn lại
+ * Kết quả của hộp cắt & chỉnh ảnh (KHÔNG tạo file mới):
+ * - { edit }: thông số chỉnh để lưu vào ô ảnh ("link-gốc#e=..."); edit = null → dùng ảnh gốc
+ * - 'cancel': huỷ, giữ nguyên ô ảnh
  */
-export type EditorResult = { file: File } | 'original' | 'originalAll' | 'skip' | 'cancel';
+export type EditorResult = { edit: ImageEdit | null } | 'cancel';
 
 interface Crop {
   x: number;
@@ -62,9 +60,10 @@ const FULL: Crop = { x: 0, y: 0, w: 1, h: 1 };
 const FILTER_OK = typeof CanvasRenderingContext2D !== 'undefined' && 'filter' in CanvasRenderingContext2D.prototype;
 
 /**
- * Hộp cắt & chỉnh ảnh trước khi tải lên thư viện (chỉ dùng ở /admin).
+ * Hộp cắt & chỉnh ảnh cho 1 ô ảnh (chỉ dùng ở /admin).
  * Cắt theo tỉ lệ, xoay 90°, lật, căn thẳng (tự phóng để không lộ góc trống),
- * chỉnh độ sáng / tương phản / bão hoà. Không cần thư viện ngoài: vẽ bằng canvas.
+ * chỉnh độ sáng / tương phản / bão hoà. Xem trước bằng canvas; kết quả chỉ là THÔNG SỐ
+ * (ảnh gốc trong thư viện giữ nguyên, không lưu thêm bản đã chỉnh). Trang web vẽ lại bằng CSS.
  */
 @Component({
   selector: 'app-image-editor',
@@ -76,13 +75,11 @@ const FILTER_OK = typeof CanvasRenderingContext2D !== 'undefined' && 'filter' in
           <div>
             <h2>Cắt &amp; chỉnh ảnh</h2>
             <small class="muted">
-              @if (position()) {
-                {{ position() }} ·
-              }
               {{ fileName() }}
               @if (ready()) {
                 · {{ outputSize() }}
               }
+              · Chỉ áp dụng cho ô này, ảnh gốc trong thư viện giữ nguyên, không tạo file mới.
             </small>
           </div>
         </header>
@@ -162,21 +159,9 @@ const FILTER_OK = typeof CanvasRenderingContext2D !== 'undefined' && 'filter' in
         </div>
 
         <footer class="ie-actions">
-          @if (multiple()) {
-            <button type="button" class="btn btn-outline" (click)="finish('cancel')">Huỷ tất cả</button>
-            <button type="button" class="btn btn-outline" (click)="finish('skip')">Bỏ qua ảnh này</button>
-          } @else {
-            <button type="button" class="btn btn-outline" (click)="finish('cancel')">Huỷ</button>
-          }
-          @if (isFile()) {
-            @if (multiple()) {
-              <button type="button" class="btn btn-outline" (click)="finish('originalAll')">Tải hết, không chỉnh</button>
-            }
-            <button type="button" class="btn btn-outline" (click)="finish('original')">Dùng ảnh gốc</button>
-          }
-          <button type="button" class="btn btn-primary" (click)="apply()" [disabled]="!ready() || busy() || (!isFile() && !touched())">
-            {{ busy() ? 'Đang xử lý...' : isFile() ? 'Cắt & tải lên' : 'Lưu thành ảnh mới' }}
-          </button>
+          <button type="button" class="btn btn-outline" (click)="finish('cancel')">Huỷ</button>
+          <button type="button" class="btn btn-outline" (click)="finish({ edit: null })">Dùng ảnh gốc</button>
+          <button type="button" class="btn btn-primary" (click)="apply()" [disabled]="!ready()">Áp dụng</button>
         </footer>
       </div>
     </div>
@@ -375,12 +360,10 @@ const FILTER_OK = typeof CanvasRenderingContext2D !== 'undefined' && 'filter' in
   `,
 })
 export class ImageEditorComponent implements AfterViewInit, OnDestroy {
-  /** Ảnh cần chỉnh: File vừa chọn, hoặc link ảnh đã có trong thư viện. */
-  readonly source = input.required<File | string>();
-  /** Vd "Ảnh 2/5" khi tải nhiều ảnh cùng lúc. */
-  readonly position = input('');
-  /** Đang tải nhiều ảnh: hiện thêm nút "Bỏ qua ảnh này", "Tải hết, không chỉnh". */
-  readonly multiple = input(false);
+  /** Link ảnh gốc trong thư viện. */
+  readonly source = input.required<string>();
+  /** Thông số đang áp dụng ở ô ảnh (mở lại để sửa tiếp). */
+  readonly initial = input<ImageEdit | null>(null);
   readonly done = output<EditorResult>();
 
   readonly aspects = ASPECTS;
@@ -389,7 +372,6 @@ export class ImageEditorComponent implements AfterViewInit, OnDestroy {
 
   readonly ready = signal(false);
   readonly error = signal('');
-  readonly busy = signal(false);
 
   /** Số lần xoay 90° theo chiều kim đồng hồ (0..3). */
   readonly quarter = signal(0);
@@ -407,11 +389,7 @@ export class ImageEditorComponent implements AfterViewInit, OnDestroy {
   private readonly base = signal({ w: 1, h: 1 });
   private readonly stageSize = signal({ w: 0, h: 0 });
 
-  readonly isFile = computed(() => this.source() instanceof File);
-  readonly fileName = computed(() => {
-    const s = this.source();
-    return s instanceof File ? s.name : nameFromUrl(s);
-  });
+  readonly fileName = computed(() => nameFromUrl(this.source()));
 
   /** Kích thước khung làm việc (sau khi xoay 90°). */
   readonly work = computed(() => {
@@ -461,10 +439,8 @@ export class ImageEditorComponent implements AfterViewInit, OnDestroy {
   private readonly canvas = viewChild.required<ElementRef<HTMLCanvasElement>>('canvas');
   private readonly motion = useMotion();
 
-  private img?: HTMLImageElement;
   /** Bản thu nhỏ của ảnh để vẽ xem trước nhanh. */
   private preview?: HTMLCanvasElement;
-  private objectUrl = '';
   private resizeObserver?: ResizeObserver;
   private raf = 0;
   private drag?: { handle: Handle; startX: number; startY: number; start: Crop };
@@ -504,45 +480,36 @@ export class ImageEditorComponent implements AfterViewInit, OnDestroy {
   ngOnDestroy(): void {
     this.resizeObserver?.disconnect();
     cancelAnimationFrame(this.raf);
-    if (this.objectUrl) URL.revokeObjectURL(this.objectUrl);
   }
 
   @HostListener('document:keydown', ['$event'])
   onKey(event: KeyboardEvent): void {
     if (event.key === 'Escape') {
       event.stopPropagation();
-      this.finish(this.multiple() ? 'skip' : 'cancel');
+      this.finish('cancel');
     } else if (event.key === 'Enter' && !(event.target instanceof HTMLButtonElement)) {
       event.preventDefault();
-      if (this.ready() && !this.busy() && (this.isFile() || this.touched())) this.apply();
+      if (this.ready()) this.apply();
     }
   }
 
   // ---------- Mở ảnh ----------
-  private open(src: File | string): void {
+  private open(src: string): void {
     this.ready.set(false);
     this.error.set('');
     this.resetState();
-    if (this.objectUrl) URL.revokeObjectURL(this.objectUrl);
-    this.objectUrl = '';
 
     const el = new Image();
-    if (typeof src === 'string') {
-      el.crossOrigin = 'anonymous'; // cần để xuất được ảnh đã chỉnh từ ảnh trên Supabase Storage
-      el.src = src;
-    } else {
-      this.objectUrl = URL.createObjectURL(src);
-      el.src = this.objectUrl;
-    }
+    el.src = src;
     el.decode().then(
       () => {
         if (this.source() !== src) return;
         const w = el.naturalWidth || 1;
         const h = el.naturalHeight || 1;
         const scale = Math.min(1, MAX_DIMENSION / Math.max(w, h));
-        this.img = el;
         this.base.set({ w: Math.max(1, Math.round(w * scale)), h: Math.max(1, Math.round(h * scale)) });
         this.preview = downscale(el, PREVIEW_DIMENSION);
+        this.applyInitial();
         this.ready.set(true);
       },
       () => {
@@ -565,6 +532,22 @@ export class ImageEditorComponent implements AfterViewInit, OnDestroy {
 
   reset(): void {
     this.resetState();
+  }
+
+  /** Mở lại ô ảnh đã chỉnh: khôi phục đúng các thông số đang áp dụng. */
+  private applyInitial(): void {
+    const e = this.initial();
+    if (!e) return;
+    this.quarter.set(e.q);
+    this.flipX.set(e.fx);
+    this.flipY.set(e.fy);
+    this.angle.set(e.angle);
+    this.brightness.set(e.b);
+    this.contrast.set(e.c);
+    this.saturation.set(e.s);
+    const w = clamp(e.w, MIN_CROP, 1);
+    const h = clamp(e.h, MIN_CROP, 1);
+    this.crop.set({ x: clamp(e.x, 0, 1 - w), y: clamp(e.y, 0, 1 - h), w, h });
   }
 
   // ---------- Công cụ ----------
@@ -680,40 +663,31 @@ export class ImageEditorComponent implements AfterViewInit, OnDestroy {
     ctx.restore();
   }
 
-  // ---------- Xuất ảnh ----------
-  async apply(): Promise<void> {
-    const src = this.source();
-    if (!this.img || this.busy()) return;
-    if (!this.touched() && src instanceof File) {
-      this.finish('original'); // không chỉnh gì → tải ảnh gốc, khỏi nén thêm 1 lần
+  // ---------- Kết quả: chỉ là thông số (không xuất file) ----------
+  apply(): void {
+    if (!this.ready()) return;
+    if (!this.touched()) {
+      this.finish({ edit: null });
       return;
     }
-    this.busy.set(true);
-    try {
-      const { w, h } = this.work();
-      const c = this.crop();
-      const sx = Math.round(c.x * w);
-      const sy = Math.round(c.y * h);
-      const sw = Math.max(1, Math.min(w - sx, Math.round(c.w * w)));
-      const sh = Math.max(1, Math.min(h - sy, Math.round(c.h * h)));
-      const out = document.createElement('canvas');
-      out.width = sw;
-      out.height = sh;
-      const ctx = out.getContext('2d')!;
-      ctx.translate(-sx, -sy);
-      this.render(ctx, this.img, w, h);
-      // PNG để không mất chất lượng (giữ cả nền trong suốt); khi tải lên sẽ chuyển sang WebP đúng 1 lần.
-      const blob = await new Promise<Blob | null>((resolve) => out.toBlob(resolve, 'image/png'));
-      if (!blob) throw new Error('empty');
-      const base = (src instanceof File ? src.name.replace(/\.[^.]+$/, '') : nameFromUrl(src).replace(/\.[^.]+$/, '')) || 'anh';
-      const name = src instanceof File ? `${base}.png` : `${base}-da-chinh.png`;
-      this.finish({ file: new File([blob], name, { type: 'image/png' }) });
-    } catch {
-      this.error.set('Không xuất được ảnh đã chỉnh (máy chủ ảnh chặn hoặc ảnh quá lớn).');
-      this.ready.set(false);
-    } finally {
-      this.busy.set(false);
-    }
+    const { w, h } = this.work();
+    const c = this.crop();
+    this.finish({
+      edit: {
+        x: c.x,
+        y: c.y,
+        w: c.w,
+        h: c.h,
+        q: this.quarter(),
+        fx: this.flipX(),
+        fy: this.flipY(),
+        angle: this.angle(),
+        b: this.brightness(),
+        c: this.contrast(),
+        s: this.saturation(),
+        a: w / h,
+      },
+    });
   }
 
   finish(result: EditorResult): void {
