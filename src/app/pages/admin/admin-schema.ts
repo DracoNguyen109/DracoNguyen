@@ -28,8 +28,10 @@ export interface FieldDef {
   step?: number;
   /** Ô chữ có con số (vd: "300+"): hiện nút − / + để tăng giảm con số, giữ nguyên chữ đi kèm. */
   stepper?: boolean;
-  /** Ô ảnh KHÔNG cho cắt / chỉnh (favicon, icon, chữ ký intro: trình duyệt / hiệu ứng dùng thẳng file gốc). */
+  /** Ô ảnh dạng icon/logo (favicon, icon, chữ ký intro): xem trước kiểu "contain", không bao giờ căn khung. */
   noEdit?: boolean;
+  /** Ô ảnh có tỉ lệ khung bắt buộc (vd "4:5"): chọn ảnh xong sẽ mở hộp kéo / thu phóng để căn ảnh vào khung. */
+  aspect?: string;
   /** Các lựa chọn của ô 'select', lấy từ bản nháp đang sửa. */
   options?: (d: PortfolioData) => string[];
 }
@@ -93,7 +95,7 @@ export const SECTIONS: SectionDef[] = [
     fields: [
       { key: 'name', label: 'Họ tên', type: 'text', hint: 'Hiện ở phần mở đầu và các chỗ khác trên trang.' },
       { key: 'role', label: 'Nghề nghiệp / chức danh', type: 'text', hint: 'Hiện màu tím dưới tên ở phần mở đầu.' },
-      { key: 'avatar', label: 'Ảnh đại diện', type: 'image', hint: 'Đẹp nhất là ảnh dọc ĐÃ TÁCH NỀN (PNG nền trong suốt), độ trong suốt được giữ khi chuyển sang WebP. Để trống sẽ hiện chữ cái đầu của tên.' },
+      { key: 'avatar', label: 'Ảnh đại diện', type: 'image', aspect: '4:5', hint: 'Đẹp nhất là ảnh dọc ĐÃ TÁCH NỀN (PNG nền trong suốt), độ trong suốt được giữ khi chuyển sang WebP. Để trống sẽ hiện chữ cái đầu của tên.' },
       { key: 'bio', label: 'Tiểu sử', type: 'paragraphs', hint: 'Hiện ở thẻ "Tiểu sử" trong phần Giới thiệu. Cách nhau 1 dòng trống để tách đoạn.' },
       { key: 'equipment', label: 'Thiết bị', type: 'lines', hint: 'Hiện ở thẻ "Thiết bị". Mỗi dòng 1 món (vd: Máy ảnh: Sony A7 IV). Để trống sẽ ẩn thẻ.' },
       { key: 'fields', label: 'Lĩnh vực chụp', type: 'lines', hint: 'Hiện ở thẻ "Lĩnh vực". Mỗi dòng 1 lĩnh vực. Để trống sẽ ẩn thẻ.' },
@@ -160,7 +162,7 @@ export const SECTIONS: SectionDef[] = [
                   { key: 'date', label: 'Ngày chụp', type: 'text', hint: 'Hiện ở góc trên thẻ album và góc phải cửa sổ xem ảnh.' },
                   { key: 'location', label: 'Địa điểm chụp', type: 'text', hint: 'Để trống sẽ ẩn.' },
                   { key: 'description', label: 'Mô tả', type: 'textarea', hint: 'Hiện trong cửa sổ xem ảnh. Để trống sẽ ẩn.' },
-                  { key: 'cover', label: 'Ảnh bìa', type: 'image', hint: 'Để trống sẽ dùng ảnh đầu tiên trong album.' },
+                  { key: 'cover', label: 'Ảnh bìa', type: 'image', aspect: '3:2', hint: 'Để trống sẽ dùng ảnh đầu tiên trong album.' },
                   { key: 'images', label: 'Ảnh trong album', type: 'images', hint: 'Khách bấm vào album sẽ thấy các ảnh này, bấm 1 ảnh để xem phóng to.' },
                 ],
                 create: newProject,
@@ -334,7 +336,7 @@ export const SECTIONS: SectionDef[] = [
       { key: 'launcherIcon', label: 'Icon nút mở chat', type: 'image', noEdit: true, hint: 'Lấy icon từ flaticon.com. Để trống sẽ chỉ hiện chữ.' },
       { key: 'title', label: 'Tiêu đề khung chat', type: 'text' },
       { key: 'subtitle', label: 'Dòng phụ dưới tiêu đề', type: 'text', hint: 'Để trống sẽ ẩn.' },
-      { key: 'avatar', label: 'Ảnh đại diện của trợ lý', type: 'image', hint: 'Để trống sẽ dùng chữ cái đầu của tên.' },
+      { key: 'avatar', label: 'Ảnh đại diện của trợ lý', type: 'image', aspect: '1:1', hint: 'Để trống sẽ dùng chữ cái đầu của tên.' },
       { key: 'greeting', label: 'Lời chào đầu tiên', type: 'textarea' },
       { key: 'suggestions', label: 'Câu hỏi gợi ý', type: 'lines', hint: 'Mỗi dòng 1 câu. Khách bấm vào là gửi luôn.' },
       { key: 'placeholder', label: 'Chữ mờ trong ô nhập', type: 'text' },

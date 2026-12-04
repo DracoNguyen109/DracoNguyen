@@ -1,167 +1,67 @@
-import {
-  AfterViewInit,
-  Component,
-  ElementRef,
-  HostListener,
-  OnDestroy,
-  computed,
-  effect,
-  input,
-  output,
-  signal,
-  viewChild,
-} from '@angular/core';
+import { AfterViewInit, Component, ElementRef, HostListener, OnDestroy, computed, effect, input, output, signal, viewChild } from '@angular/core';
 import { loadAnime, prefersReducedMotion, useMotion } from '../../animations/motion';
 import { ImageEdit } from '../../shared/image-edit';
 
 /**
- * Kết quả của hộp cắt & chỉnh ảnh (KHÔNG tạo file mới):
- * - { edit }: thông số chỉnh để lưu vào ô ảnh ("link-gốc#e=..."); edit = null → dùng ảnh gốc
+ * Kết quả của hộp căn ảnh vào khung (KHÔNG tạo file mới):
+ * - { edit }: thông số khung cắt để lưu vào ô ảnh ("link-gốc#e=..."); edit = null → dùng nguyên ảnh
  * - 'cancel': huỷ, giữ nguyên ô ảnh
  */
 export type EditorResult = { edit: ImageEdit | null } | 'cancel';
 
-interface Crop {
-  x: number;
-  y: number;
-  w: number;
-  h: number;
-}
-
-type Handle = 'move' | 'n' | 's' | 'e' | 'w' | 'ne' | 'nw' | 'se' | 'sw';
-
-interface Aspect {
-  id: string;
-  label: string;
-  /** Tỉ lệ rộng / cao. 0 = tự do, -1 = theo ảnh gốc. */
-  ratio: number;
-}
-
-const ASPECTS: Aspect[] = [
-  { id: 'free', label: 'Tự do', ratio: 0 },
-  { id: 'orig', label: 'Gốc', ratio: -1 },
-  { id: '1:1', label: '1:1', ratio: 1 },
-  { id: '4:5', label: '4:5', ratio: 4 / 5 },
-  { id: '3:4', label: '3:4', ratio: 3 / 4 },
-  { id: '2:3', label: '2:3', ratio: 2 / 3 },
-  { id: '3:2', label: '3:2', ratio: 3 / 2 },
-  { id: '16:9', label: '16:9', ratio: 16 / 9 },
-  { id: '9:16', label: '9:16', ratio: 9 / 16 },
-];
-
-const HANDLES: Handle[] = ['nw', 'n', 'ne', 'e', 'se', 's', 'sw', 'w'];
-/** Ảnh xuất ra tối đa 1920px cạnh dài (giống giới hạn khi tải lên). */
-const MAX_DIMENSION = 1920;
-/** Ảnh dùng để xem trước được thu nhỏ trước cho mượt khi kéo thanh trượt. */
-const PREVIEW_DIMENSION = 1400;
-/** Khung cắt nhỏ nhất (tỉ lệ so với ảnh). */
-const MIN_CROP = 0.04;
-const FULL: Crop = { x: 0, y: 0, w: 1, h: 1 };
-const FILTER_OK = typeof CanvasRenderingContext2D !== 'undefined' && 'filter' in CanvasRenderingContext2D.prototype;
+/** Phóng to tối đa (so với lúc ảnh vừa phủ kín khung). */
+const MAX_ZOOM = 6;
 
 /**
- * Hộp cắt & chỉnh ảnh cho 1 ô ảnh (chỉ dùng ở /admin).
- * Cắt theo tỉ lệ, xoay 90°, lật, căn thẳng (tự phóng để không lộ góc trống),
- * chỉnh độ sáng / tương phản / bão hoà. Xem trước bằng canvas; kết quả chỉ là THÔNG SỐ
- * (ảnh gốc trong thư viện giữ nguyên, không lưu thêm bản đã chỉnh). Trang web vẽ lại bằng CSS.
+ * Hộp căn ảnh vào khung có tỉ lệ bắt buộc (bìa album, ảnh đại diện...), chỉ dùng ở /admin.
+ * Chỉ có KÉO để di chuyển và THU PHÓNG (thanh trượt, con lăn chuột, chụm 2 ngón).
+ * Kết quả chỉ là thông số khung cắt (ảnh gốc trong thư viện giữ nguyên). Trang web vẽ lại bằng CSS.
  */
 @Component({
   selector: 'app-image-editor',
   standalone: true,
   template: `
     <div class="ie-backdrop">
-      <div #panel class="ie glass" role="dialog" aria-modal="true" aria-label="Cắt và chỉnh ảnh">
+      <div #panel class="ie glass" role="dialog" aria-modal="true" aria-label="Căn ảnh vào khung">
         <header class="ie-head">
-          <div>
-            <h2>Cắt &amp; chỉnh ảnh</h2>
-            <small class="muted">
-              {{ fileName() }}
-              @if (ready()) {
-                · {{ outputSize() }}
-              }
-              · Chỉ áp dụng cho ô này, ảnh gốc trong thư viện giữ nguyên, không tạo file mới.
-            </small>
-          </div>
+          <h2>Căn ảnh vào khung {{ label() }}</h2>
+          <small class="muted">Kéo ảnh để di chuyển, cuộn chuột / chụm 2 ngón hoặc kéo thanh trượt để thu phóng.</small>
         </header>
 
-        <div class="ie-body">
-          <div #stage class="ie-stage">
-            @if (error()) {
-              <p class="ie-msg error">{{ error() }}</p>
-            } @else if (!ready()) {
-              <p class="ie-msg muted">Đang mở ảnh...</p>
-            }
-            <div class="ie-frame" [class.hidden]="!ready()" [style.width.px]="frame().w" [style.height.px]="frame().h">
-              <canvas #canvas></canvas>
-              <div
-                class="ie-crop"
-                [style.left.%]="crop().x * 100"
-                [style.top.%]="crop().y * 100"
-                [style.width.%]="crop().w * 100"
-                [style.height.%]="crop().h * 100"
-                (pointerdown)="startDrag($event, 'move')"
-              >
-                <span class="ie-grid"></span>
-                @for (h of handles; track h) {
-                  <span class="ie-handle" [class]="'ie-handle h-' + h" (pointerdown)="startDrag($event, h)"></span>
-                }
-              </div>
-            </div>
+        <div #stage class="ie-stage" (wheel)="onWheel($event)">
+          @if (error()) {
+            <p class="ie-msg error">{{ error() }}</p>
+          } @else if (!ready()) {
+            <p class="ie-msg muted">Đang mở ảnh...</p>
+          }
+          <div
+            class="ie-frame"
+            [class.hidden]="!ready()"
+            [style.width.px]="frame().w"
+            [style.height.px]="frame().h"
+            (pointerdown)="onPointerDown($event)"
+          >
+            <img
+              [src]="source()"
+              alt=""
+              draggable="false"
+              [style.width.px]="view().dw"
+              [style.height.px]="view().dh"
+              [style.transform]="'translate(' + view().left + 'px,' + view().top + 'px)'"
+            />
+            <span class="ie-grid"></span>
           </div>
-
-          <aside class="ie-tools">
-            <div class="ie-group">
-              <span class="eyebrow">Tỉ lệ khung cắt</span>
-              <div class="ie-chips">
-                @for (a of aspects; track a.id) {
-                  <button type="button" class="ie-chip" [class.active]="aspect() === a.id" (click)="setAspect(a.id)">{{ a.label }}</button>
-                }
-              </div>
-            </div>
-
-            <div class="ie-group">
-              <span class="eyebrow">Xoay &amp; lật</span>
-              <div class="ie-row">
-                <button type="button" class="btn btn-outline small" (click)="rotate(-1)">Xoay trái 90°</button>
-                <button type="button" class="btn btn-outline small" (click)="rotate(1)">Xoay phải 90°</button>
-                <button type="button" class="btn btn-outline small" [class.on]="flipScreenX()" (click)="flip('x')">Lật ngang</button>
-                <button type="button" class="btn btn-outline small" [class.on]="flipScreenY()" (click)="flip('y')">Lật dọc</button>
-              </div>
-              <label class="ie-slider">
-                <span>Căn thẳng <b>{{ angle() }}°</b></span>
-                <input type="range" min="-45" max="45" step="0.5" [value]="angle()" (input)="angle.set(num($event))" (dblclick)="angle.set(0)" />
-              </label>
-            </div>
-
-            @if (filterOk) {
-              <div class="ie-group">
-                <span class="eyebrow">Màu sắc</span>
-                <label class="ie-slider">
-                  <span>Độ sáng <b>{{ signed(brightness()) }}</b></span>
-                  <input type="range" min="50" max="150" step="1" [value]="brightness()" (input)="brightness.set(num($event))" (dblclick)="brightness.set(100)" />
-                </label>
-                <label class="ie-slider">
-                  <span>Tương phản <b>{{ signed(contrast()) }}</b></span>
-                  <input type="range" min="50" max="150" step="1" [value]="contrast()" (input)="contrast.set(num($event))" (dblclick)="contrast.set(100)" />
-                </label>
-                <label class="ie-slider">
-                  <span>Độ bão hoà <b>{{ signed(saturation()) }}</b></span>
-                  <input type="range" min="0" max="200" step="1" [value]="saturation()" (input)="saturation.set(num($event))" (dblclick)="saturation.set(100)" />
-                </label>
-              </div>
-            }
-
-            <div class="ie-row">
-              <button type="button" class="btn btn-outline small" (click)="reset()" [disabled]="!touched()">Đặt lại</button>
-            </div>
-            <small class="muted ie-tip">Kéo khung để di chuyển, kéo các chấm để đổi cỡ. Bấm đúp thanh trượt để về mặc định.</small>
-          </aside>
         </div>
+
+        <label class="ie-zoom">
+          <span>Thu phóng</span>
+          <input type="range" min="1" [max]="maxZoom" step="0.01" [value]="zoom()" (input)="zoomAt(num($event), 0, 0)" [disabled]="!ready()" />
+          <b>{{ zoom().toFixed(1) }}×</b>
+        </label>
 
         <footer class="ie-actions">
           <button type="button" class="btn btn-outline" (click)="finish('cancel')">Huỷ</button>
-          <button type="button" class="btn btn-outline" (click)="finish({ edit: null })">Dùng ảnh gốc</button>
-          <button type="button" class="btn btn-primary" (click)="apply()" [disabled]="!ready()">Áp dụng</button>
+          <button type="button" class="btn btn-primary" (click)="apply()" [disabled]="!ready() && !error()">Đồng ý</button>
         </footer>
       </div>
     </div>
@@ -177,11 +77,11 @@ const FILTER_OK = typeof CanvasRenderingContext2D !== 'undefined' && 'filter' in
       background: var(--overlay);
     }
     .ie {
-      width: min(1100px, 100%);
-      max-height: calc(100vh - 40px);
+      width: min(760px, 100%);
+      max-height: calc(100dvh - 40px);
       display: flex;
       flex-direction: column;
-      gap: 16px;
+      gap: 14px;
       padding: 22px;
       border-radius: var(--radius);
       background: var(--nav-bg-solid);
@@ -193,22 +93,17 @@ const FILTER_OK = typeof CanvasRenderingContext2D !== 'undefined' && 'filter' in
       font-size: 1.25rem;
       font-weight: 800;
     }
-    .ie-body {
-      display: grid;
-      grid-template-columns: minmax(0, 1fr) 300px;
-      gap: 18px;
-      min-height: 0;
-    }
     .ie-stage {
       position: relative;
       display: grid;
       place-items: center;
-      height: min(64vh, 640px);
+      height: min(60dvh, 560px);
       min-height: 260px;
       border-radius: 12px;
       background: var(--surface);
       border: 1px solid var(--border);
       overflow: hidden;
+      touch-action: none;
     }
     .ie-msg {
       position: absolute;
@@ -221,137 +116,61 @@ const FILTER_OK = typeof CanvasRenderingContext2D !== 'undefined' && 'filter' in
     }
     .ie-frame {
       position: relative;
-      overflow: hidden;
+      cursor: grab;
       touch-action: none;
+    }
+    .ie-frame:active {
+      cursor: grabbing;
     }
     .ie-frame.hidden {
       visibility: hidden;
     }
-    .ie-frame canvas {
-      display: block;
-      width: 100%;
-      height: 100%;
-    }
-    .ie-crop {
+    .ie-frame img {
       position: absolute;
-      cursor: move;
-      touch-action: none;
-      outline: 1px solid var(--primary-light);
-      box-shadow: 0 0 0 9999px var(--overlay);
+      left: 0;
+      top: 0;
+      max-width: none;
+      user-select: none;
+      pointer-events: none;
     }
     .ie-grid {
       position: absolute;
       inset: 0;
       pointer-events: none;
+      outline: 1px solid var(--primary-light);
+      /* Phần ảnh nằm ngoài khung vẫn thấy mờ mờ để dễ căn. */
+      box-shadow: 0 0 0 9999px var(--overlay);
       background:
         linear-gradient(to right, transparent calc(33.33% - 0.5px), var(--crop-grid) calc(33.33% - 0.5px), var(--crop-grid) calc(33.33% + 0.5px), transparent calc(33.33% + 0.5px), transparent calc(66.66% - 0.5px), var(--crop-grid) calc(66.66% - 0.5px), var(--crop-grid) calc(66.66% + 0.5px), transparent calc(66.66% + 0.5px)),
         linear-gradient(to bottom, transparent calc(33.33% - 0.5px), var(--crop-grid) calc(33.33% - 0.5px), var(--crop-grid) calc(33.33% + 0.5px), transparent calc(33.33% + 0.5px), transparent calc(66.66% - 0.5px), var(--crop-grid) calc(66.66% - 0.5px), var(--crop-grid) calc(66.66% + 0.5px), transparent calc(66.66% + 0.5px));
     }
-    .ie-handle {
-      position: absolute;
-      width: 16px;
-      height: 16px;
-      margin: -8px 0 0 -8px;
-      border-radius: 50%;
-      background: var(--text);
-      border: 2px solid var(--primary);
-      box-shadow: var(--glow);
-      touch-action: none;
-    }
-    .ie-handle::after {
-      content: '';
-      position: absolute;
-      inset: -10px; /* vùng chạm rộng hơn cho điện thoại */
-    }
-    .h-nw { left: 0; top: 0; cursor: nwse-resize; }
-    .h-n { left: 50%; top: 0; cursor: ns-resize; }
-    .h-ne { left: 100%; top: 0; cursor: nesw-resize; }
-    .h-e { left: 100%; top: 50%; cursor: ew-resize; }
-    .h-se { left: 100%; top: 100%; cursor: nwse-resize; }
-    .h-s { left: 50%; top: 100%; cursor: ns-resize; }
-    .h-sw { left: 0; top: 100%; cursor: nesw-resize; }
-    .h-w { left: 0; top: 50%; cursor: ew-resize; }
-    .ie-tools {
-      display: flex;
-      flex-direction: column;
-      gap: 18px;
-      min-width: 0;
-    }
-    .ie-group {
+    .ie-zoom {
       display: grid;
-      gap: 10px;
-    }
-    .ie-chips,
-    .ie-row {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 8px;
-    }
-    .ie-chip {
-      padding: 6px 12px;
-      border-radius: 999px;
-      border: 1px solid var(--border);
-      background: var(--bg-alt);
-      color: var(--text);
-      font: inherit;
-      font-size: 0.82rem;
-      font-weight: 600;
-      cursor: pointer;
-      transition: border-color 0.2s, box-shadow 0.2s, color 0.2s;
-    }
-    .ie-chip:hover {
-      border-color: var(--border-strong);
-    }
-    .ie-chip.active {
-      border-color: var(--border-strong);
-      background: var(--primary-soft);
-      color: var(--primary-light);
-      box-shadow: var(--hover-glow);
-    }
-    .btn.small {
-      padding: 7px 14px;
-      font-size: 0.85rem;
-    }
-    .btn.on {
-      border-color: var(--border-strong);
-      color: var(--primary-light);
-    }
-    .ie-slider {
-      display: grid;
-      gap: 6px;
-      font-size: 0.88rem;
-    }
-    .ie-slider span {
-      display: flex;
-      justify-content: space-between;
+      grid-template-columns: auto 1fr 3.5em;
+      align-items: center;
+      gap: 12px;
+      font-size: 0.9rem;
       color: var(--muted);
     }
-    .ie-slider b {
-      color: var(--text);
-      font-weight: 700;
-    }
-    .ie-slider input {
+    .ie-zoom input {
       width: 100%;
       accent-color: var(--primary);
     }
-    .ie-tip {
-      font-size: 0.8rem;
+    .ie-zoom b {
+      color: var(--text);
+      text-align: right;
     }
     .ie-actions {
       display: flex;
-      flex-wrap: wrap;
       justify-content: flex-end;
       gap: 10px;
     }
-    @media (max-width: 860px) {
+    @media (max-width: 700px) {
       .ie {
         padding: 16px;
       }
-      .ie-body {
-        grid-template-columns: 1fr;
-      }
       .ie-stage {
-        height: 46vh;
+        height: 52dvh;
       }
       .ie-actions .btn {
         flex: 1 1 auto;
@@ -362,124 +181,85 @@ const FILTER_OK = typeof CanvasRenderingContext2D !== 'undefined' && 'filter' in
 export class ImageEditorComponent implements AfterViewInit, OnDestroy {
   /** Link ảnh gốc trong thư viện. */
   readonly source = input.required<string>();
-  /** Thông số đang áp dụng ở ô ảnh (mở lại để sửa tiếp). */
+  /** Tỉ lệ khung bắt buộc, vd "4:5". */
+  readonly aspect = input.required<string>();
+  /** Khung đang áp dụng ở ô ảnh (mở lại để căn tiếp). */
   readonly initial = input<ImageEdit | null>(null);
   readonly done = output<EditorResult>();
 
-  readonly aspects = ASPECTS;
-  readonly handles = HANDLES;
-  readonly filterOk = FILTER_OK;
-
+  readonly maxZoom = MAX_ZOOM;
   readonly ready = signal(false);
   readonly error = signal('');
 
-  /** Số lần xoay 90° theo chiều kim đồng hồ (0..3). */
-  readonly quarter = signal(0);
-  /** Lật theo trục của ảnh gốc (trước khi xoay). */
-  readonly flipX = signal(false);
-  readonly flipY = signal(false);
-  readonly angle = signal(0);
-  readonly brightness = signal(100);
-  readonly contrast = signal(100);
-  readonly saturation = signal(100);
-  readonly aspect = signal('free');
-  readonly crop = signal<Crop>({ ...FULL });
+  /** Phóng to (1 = ảnh vừa phủ kín khung). */
+  readonly zoom = signal(1);
+  /** Tâm khung trên ảnh (0..1 theo chiều rộng / cao ảnh). */
+  readonly center = signal({ x: 0.5, y: 0.5 });
 
-  /** Kích thước ảnh gốc (đã giới hạn 1920px cạnh dài). */
-  private readonly base = signal({ w: 1, h: 1 });
+  /** Tỉ lệ rộng / cao của ảnh gốc. */
+  private readonly imageRatio = signal(1);
   private readonly stageSize = signal({ w: 0, h: 0 });
 
-  readonly fileName = computed(() => nameFromUrl(this.source()));
+  readonly ratio = computed(() => parseAspect(this.aspect()));
+  readonly label = computed(() => this.aspect().replace(/\s/g, ''));
 
-  /** Kích thước khung làm việc (sau khi xoay 90°). */
-  readonly work = computed(() => {
-    const b = this.base();
-    return this.quarter() % 2 ? { w: b.h, h: b.w } : b;
-  });
-
-  /** Kích thước khung xem trước trên màn hình, vừa với vùng hiển thị. */
+  /** Kích thước khung trên màn hình. */
   readonly frame = computed(() => {
-    const { w, h } = this.work();
-    const stage = this.stageSize();
-    const pad = 24;
-    const scale = Math.min((stage.w - pad) / w, (stage.h - pad) / h);
-    if (!(scale > 0)) return { w: 0, h: 0 };
-    return { w: Math.round(w * scale), h: Math.round(h * scale) };
+    const r = this.ratio();
+    const s = this.stageSize();
+    const pad = 48;
+    const w = Math.max(0, Math.min(s.w - pad, (s.h - pad) * r));
+    return { w: Math.round(w), h: Math.round(w / r) };
   });
 
-  readonly outputSize = computed(() => {
-    const { w, h } = this.work();
-    const c = this.crop();
-    return `${Math.max(1, Math.round(c.w * w))} × ${Math.max(1, Math.round(c.h * h))} px`;
+  /** Kích thước khung cắt theo ảnh (0..1) khi zoom = 1. */
+  private readonly full = computed(() => {
+    const R = this.ratio();
+    const A = this.imageRatio();
+    return { w: Math.min(1, R / A), h: Math.min(1, A / R) };
   });
 
-  /** Nút "Lật ngang / Lật dọc" hiển thị theo màn hình, nên đổi trục khi ảnh đang xoay 90°/270°. */
-  readonly flipScreenX = computed(() => (this.quarter() % 2 ? this.flipY() : this.flipX()));
-  readonly flipScreenY = computed(() => (this.quarter() % 2 ? this.flipX() : this.flipY()));
+  /** Khung cắt hiện tại theo ảnh (0..1). */
+  readonly crop = computed(() => {
+    const f = this.full();
+    const z = this.zoom();
+    const w = f.w / z;
+    const h = f.h / z;
+    const c = this.center();
+    return { x: c.x - w / 2, y: c.y - h / 2, w, h };
+  });
 
-  readonly touched = computed(() => {
+  /** Vị trí / cỡ ảnh trên màn hình so với khung. */
+  readonly view = computed(() => {
+    const fr = this.frame();
     const c = this.crop();
-    return (
-      this.quarter() !== 0 ||
-      this.flipX() ||
-      this.flipY() ||
-      this.angle() !== 0 ||
-      this.brightness() !== 100 ||
-      this.contrast() !== 100 ||
-      this.saturation() !== 100 ||
-      c.x > 0.0005 ||
-      c.y > 0.0005 ||
-      c.w < 0.999 ||
-      c.h < 0.999
-    );
+    const dw = fr.w / c.w;
+    const dh = fr.h / c.h;
+    return { dw, dh, left: -c.x * dw, top: -c.y * dh };
   });
 
   private readonly panel = viewChild.required<ElementRef<HTMLElement>>('panel');
   private readonly stage = viewChild.required<ElementRef<HTMLElement>>('stage');
-  private readonly canvas = viewChild.required<ElementRef<HTMLCanvasElement>>('canvas');
   private readonly motion = useMotion();
-
-  /** Bản thu nhỏ của ảnh để vẽ xem trước nhanh. */
-  private preview?: HTMLCanvasElement;
   private resizeObserver?: ResizeObserver;
-  private raf = 0;
-  private drag?: { handle: Handle; startX: number; startY: number; start: Crop };
+  /** Các ngón tay / chuột đang giữ trên khung. */
+  private readonly pointers = new Map<number, { x: number; y: number }>();
 
   constructor() {
-    // Đổi ảnh (tải nhiều ảnh, ảnh tiếp theo) → mở ảnh mới và đặt lại mọi chỉnh sửa.
-    effect(() => {
-      const src = this.source();
-      this.open(src);
-    });
-    // Vẽ lại xem trước khi có thay đổi (gom vào 1 khung hình để kéo thanh trượt vẫn mượt).
-    effect(() => {
-      this.frame();
-      this.quarter();
-      this.flipX();
-      this.flipY();
-      this.angle();
-      this.brightness();
-      this.contrast();
-      this.saturation();
-      if (!this.ready()) return;
-      cancelAnimationFrame(this.raf);
-      this.raf = requestAnimationFrame(() => this.drawPreview());
-    });
+    effect(() => this.open(this.source()));
   }
 
   ngAfterViewInit(): void {
-    const stage = this.stage().nativeElement;
     this.resizeObserver = new ResizeObserver(([entry]) => {
       const r = entry.contentRect;
       this.stageSize.set({ w: r.width, h: r.height });
     });
-    this.resizeObserver.observe(stage);
+    this.resizeObserver.observe(this.stage().nativeElement);
     this.animateIn();
   }
 
   ngOnDestroy(): void {
     this.resizeObserver?.disconnect();
-    cancelAnimationFrame(this.raf);
   }
 
   @HostListener('document:keydown', ['$event'])
@@ -497,201 +277,119 @@ export class ImageEditorComponent implements AfterViewInit, OnDestroy {
   private open(src: string): void {
     this.ready.set(false);
     this.error.set('');
-    this.resetState();
-
+    this.zoom.set(1);
+    this.center.set({ x: 0.5, y: 0.5 });
     const el = new Image();
     el.src = src;
     el.decode().then(
       () => {
         if (this.source() !== src) return;
-        const w = el.naturalWidth || 1;
-        const h = el.naturalHeight || 1;
-        const scale = Math.min(1, MAX_DIMENSION / Math.max(w, h));
-        this.base.set({ w: Math.max(1, Math.round(w * scale)), h: Math.max(1, Math.round(h * scale)) });
-        this.preview = downscale(el, PREVIEW_DIMENSION);
+        this.imageRatio.set((el.naturalWidth || 1) / (el.naturalHeight || 1));
         this.applyInitial();
         this.ready.set(true);
       },
       () => {
-        if (this.source() === src) this.error.set('Trình duyệt không mở được ảnh này. Bạn vẫn có thể bấm "Dùng ảnh gốc".');
+        if (this.source() === src) this.error.set('Trình duyệt không mở được ảnh này. Bấm "Đồng ý" để dùng nguyên ảnh.');
       },
     );
   }
 
-  private resetState(): void {
-    this.quarter.set(0);
-    this.flipX.set(false);
-    this.flipY.set(false);
-    this.angle.set(0);
-    this.brightness.set(100);
-    this.contrast.set(100);
-    this.saturation.set(100);
-    this.aspect.set('free');
-    this.crop.set({ ...FULL });
-  }
-
-  reset(): void {
-    this.resetState();
-  }
-
-  /** Mở lại ô ảnh đã chỉnh: khôi phục đúng các thông số đang áp dụng. */
+  /** Mở lại ô đã căn: đặt zoom + vị trí sao cho khung cắt cũ nằm gọn trong khung. */
   private applyInitial(): void {
     const e = this.initial();
-    if (!e) return;
-    this.quarter.set(e.q);
-    this.flipX.set(e.fx);
-    this.flipY.set(e.fy);
-    this.angle.set(e.angle);
-    this.brightness.set(e.b);
-    this.contrast.set(e.c);
-    this.saturation.set(e.s);
-    const w = clamp(e.w, MIN_CROP, 1);
-    const h = clamp(e.h, MIN_CROP, 1);
-    this.crop.set({ x: clamp(e.x, 0, 1 - w), y: clamp(e.y, 0, 1 - h), w, h });
+    if (!e || e.q !== 0 || e.angle !== 0) return;
+    const f = this.full();
+    this.setView(Math.min(f.w / e.w, f.h / e.h), { x: e.x + e.w / 2, y: e.y + e.h / 2 });
   }
 
-  // ---------- Công cụ ----------
+  /** Đặt zoom + tâm, giữ khung luôn nằm trong ảnh (không lộ khoảng trống). */
+  private setView(zoom: number, center: { x: number; y: number }): void {
+    const z = clamp(zoom, 1, MAX_ZOOM);
+    const f = this.full();
+    const w = f.w / z;
+    const h = f.h / z;
+    this.zoom.set(z);
+    this.center.set({ x: clamp(center.x, w / 2, 1 - w / 2), y: clamp(center.y, h / 2, 1 - h / 2) });
+  }
+
   num(event: Event): number {
     return Number((event.target as HTMLInputElement).value);
   }
 
-  signed(value: number): string {
-    const d = value - 100;
-    return d > 0 ? `+${d}` : String(d);
+  /** Thu phóng giữ nguyên điểm (ux, uy) (px, so với tâm khung) dưới con trỏ. */
+  zoomAt(zoom: number, ux: number, uy: number): void {
+    const v = this.view();
+    const c = this.center();
+    const px = c.x + ux / v.dw;
+    const py = c.y + uy / v.dh;
+    const k = clamp(zoom, 1, MAX_ZOOM) / this.zoom();
+    this.setView(zoom, { x: px - ux / (v.dw * k), y: py - uy / (v.dh * k) });
   }
 
-  setAspect(id: string): void {
-    this.aspect.set(id);
-    const k = this.aspectK();
-    if (k === null) return; // tự do: giữ khung hiện tại
-    // Khung lớn nhất theo tỉ lệ, đặt giữa khung cắt hiện tại (nếu vừa), không thì giữa ảnh.
-    let w = 1;
-    let h = k;
-    if (h > 1) {
-      h = 1;
-      w = 1 / k;
-    }
-    const c = this.crop();
-    const cx = clamp(c.x + c.w / 2, w / 2, 1 - w / 2);
-    const cy = clamp(c.y + c.h / 2, h / 2, 1 - h / 2);
-    this.crop.set({ x: cx - w / 2, y: cy - h / 2, w, h });
-  }
-
-  rotate(dir: 1 | -1): void {
-    this.quarter.update((q) => (q + dir + 4) % 4);
-    // Khung làm việc đổi chiều → đặt lại khung cắt theo tỉ lệ đang chọn.
-    this.crop.set({ ...FULL });
-    if (this.aspectK() !== null) this.setAspect(this.aspect());
-  }
-
-  flip(axis: 'x' | 'y'): void {
-    const imageAxis = this.quarter() % 2 ? (axis === 'x' ? 'y' : 'x') : axis;
-    if (imageAxis === 'x') this.flipX.update((v) => !v);
-    else this.flipY.update((v) => !v);
-  }
-
-  /** Hệ số h = w * k (theo toạ độ 0..1 của khung), null nếu cắt tự do. */
-  private aspectK(): number | null {
-    const a = ASPECTS.find((x) => x.id === this.aspect());
-    if (!a || a.ratio === 0) return null;
-    const { w, h } = this.work();
-    const ratio = a.ratio === -1 ? w / h : a.ratio;
-    return w / (ratio * h);
-  }
-
-  // ---------- Kéo khung cắt ----------
-  startDrag(event: PointerEvent, handle: Handle): void {
-    if (event.button !== 0) return;
+  onWheel(event: WheelEvent): void {
+    if (!this.ready()) return;
     event.preventDefault();
-    event.stopPropagation();
-    (event.target as HTMLElement).setPointerCapture(event.pointerId);
-    this.drag = { handle, startX: event.clientX, startY: event.clientY, start: { ...this.crop() } };
+    const { ux, uy } = this.fromFrameCenter(event.clientX, event.clientY);
+    this.zoomAt(this.zoom() * Math.exp(-event.deltaY * 0.0015), ux, uy);
+  }
+
+  // ---------- Kéo / chụm ----------
+  onPointerDown(event: PointerEvent): void {
+    if (!this.ready() || (event.pointerType === 'mouse' && event.button !== 0)) return;
+    event.preventDefault();
+    (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
+    this.pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
   }
 
   @HostListener('document:pointermove', ['$event'])
   onPointerMove(event: PointerEvent): void {
-    const d = this.drag;
-    if (!d) return;
-    const f = this.frame();
-    if (!f.w || !f.h) return;
-    const dx = (event.clientX - d.startX) / f.w;
-    const dy = (event.clientY - d.startY) / f.h;
-    this.crop.set(d.handle === 'move' ? moveCrop(d.start, dx, dy) : resizeCrop(d.start, d.handle, dx, dy, this.aspectK()));
+    const prev = this.pointers.get(event.pointerId);
+    if (!prev) return;
+    if (this.pointers.size >= 2) {
+      // Chụm 2 ngón: thu phóng quanh điểm giữa + di chuyển theo điểm giữa.
+      const other = [...this.pointers.entries()].find(([id]) => id !== event.pointerId)![1];
+      const before = Math.hypot(prev.x - other.x, prev.y - other.y);
+      const after = Math.hypot(event.clientX - other.x, event.clientY - other.y);
+      const mid = this.fromFrameCenter((event.clientX + other.x) / 2, (event.clientY + other.y) / 2);
+      if (before > 0) this.zoomAt(this.zoom() * (after / before), mid.ux, mid.uy);
+      this.pan((event.clientX - prev.x) / 2, (event.clientY - prev.y) / 2);
+    } else {
+      this.pan(event.clientX - prev.x, event.clientY - prev.y);
+    }
+    this.pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
   }
 
-  @HostListener('document:pointerup')
-  @HostListener('document:pointercancel')
-  onPointerUp(): void {
-    this.drag = undefined;
+  @HostListener('document:pointerup', ['$event'])
+  @HostListener('document:pointercancel', ['$event'])
+  onPointerUp(event: PointerEvent): void {
+    this.pointers.delete(event.pointerId);
   }
 
-  // ---------- Vẽ ----------
-  private drawPreview(): void {
-    const canvas = this.canvas().nativeElement;
-    const f = this.frame();
-    if (!this.preview || !f.w) return;
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    const cw = Math.round(f.w * dpr);
-    const ch = Math.round(f.h * dpr);
-    if (canvas.width !== cw) canvas.width = cw;
-    if (canvas.height !== ch) canvas.height = ch;
-    const ctx = canvas.getContext('2d')!;
-    ctx.clearRect(0, 0, cw, ch);
-    this.render(ctx, this.preview, cw, ch);
+  private pan(dx: number, dy: number): void {
+    const v = this.view();
+    const c = this.center();
+    this.setView(this.zoom(), { x: c.x - dx / v.dw, y: c.y - dy / v.dh });
   }
 
-  /** Vẽ ảnh đã xoay / lật / căn thẳng / chỉnh màu vào khung làm việc kích thước cw × ch. */
-  private render(ctx: CanvasRenderingContext2D, src: CanvasImageSource, cw: number, ch: number): void {
-    const theta = (this.angle() * Math.PI) / 180;
-    const cos = Math.abs(Math.cos(theta));
-    const sin = Math.abs(Math.sin(theta));
-    // Căn thẳng thì phóng ảnh vừa đủ để không lộ góc trống.
-    const cover = Math.max((cw * cos + ch * sin) / cw, (cw * sin + ch * cos) / ch);
-    // Kích thước ảnh (trước khi xoay 90°) trong khung.
-    const odd = this.quarter() % 2 === 1;
-    const iw = (odd ? ch : cw) * cover;
-    const ih = (odd ? cw : ch) * cover;
-
-    ctx.save();
-    if (FILTER_OK) ctx.filter = `brightness(${this.brightness()}%) contrast(${this.contrast()}%) saturate(${this.saturation()}%)`;
-    ctx.imageSmoothingEnabled = true;
-    ctx.imageSmoothingQuality = 'high';
-    ctx.translate(cw / 2, ch / 2);
-    ctx.rotate((this.quarter() * Math.PI) / 2 + theta);
-    ctx.scale(this.flipX() ? -1 : 1, this.flipY() ? -1 : 1);
-    ctx.drawImage(src, -iw / 2, -ih / 2, iw, ih);
-    ctx.restore();
+  private fromFrameCenter(clientX: number, clientY: number): { ux: number; uy: number } {
+    const r = this.stage().nativeElement.getBoundingClientRect();
+    return { ux: clientX - (r.left + r.width / 2), uy: clientY - (r.top + r.height / 2) };
   }
 
-  // ---------- Kết quả: chỉ là thông số (không xuất file) ----------
+  // ---------- Kết quả: chỉ là thông số khung cắt (không xuất file) ----------
   apply(): void {
-    if (!this.ready()) return;
-    if (!this.touched()) {
+    if (!this.ready()) {
       this.finish({ edit: null });
       return;
     }
-    const { w, h } = this.work();
     const c = this.crop();
     this.finish({
-      edit: {
-        x: c.x,
-        y: c.y,
-        w: c.w,
-        h: c.h,
-        q: this.quarter(),
-        fx: this.flipX(),
-        fy: this.flipY(),
-        angle: this.angle(),
-        b: this.brightness(),
-        c: this.contrast(),
-        s: this.saturation(),
-        a: w / h,
-      },
+      edit: { x: c.x, y: c.y, w: c.w, h: c.h, q: 0, fx: false, fy: false, angle: 0, b: 100, c: 100, s: 100, a: this.imageRatio() },
     });
   }
 
   finish(result: EditorResult): void {
-    this.drag = undefined;
+    this.pointers.clear();
     this.done.emit(result);
   }
 
@@ -707,48 +405,8 @@ function clamp(v: number, min: number, max: number): number {
   return Math.min(Math.max(v, min), max);
 }
 
-function moveCrop(s: Crop, dx: number, dy: number): Crop {
-  return { ...s, x: clamp(s.x + dx, 0, 1 - s.w), y: clamp(s.y + dy, 0, 1 - s.h) };
-}
-
-/**
- * Đổi cỡ khung cắt bằng 1 chấm: cạnh / góc đối diện đứng yên (kéo cạnh thì giữ tâm cạnh còn lại),
- * giữ tỉ lệ nếu có (h = w * k), không cho khung vượt ra ngoài ảnh.
- */
-function resizeCrop(s: Crop, handle: Handle, dx: number, dy: number, k: number | null): Crop {
-  const fx = handle.includes('w') ? 1 : handle.includes('e') ? 0 : 0.5;
-  const fy = handle.includes('n') ? 1 : handle.includes('s') ? 0 : 0.5;
-  const ax = s.x + s.w * fx;
-  const ay = s.y + s.h * fy;
-  let w = fx === 0.5 ? s.w : fx === 1 ? s.w - dx : s.w + dx;
-  let h = fy === 0.5 ? s.h : fy === 1 ? s.h - dy : s.h + dy;
-  const maxW = fx === 1 ? ax : fx === 0 ? 1 - ax : 2 * Math.min(ax, 1 - ax);
-  const maxH = fy === 1 ? ay : fy === 0 ? 1 - ay : 2 * Math.min(ay, 1 - ay);
-  if (k !== null) {
-    if (fx === 0.5) w = h / k;
-    else if (fy !== 0.5) w = (w + h / k) / 2;
-    w = clamp(w, Math.max(MIN_CROP, MIN_CROP / k), Math.min(maxW, maxH / k));
-    h = w * k;
-  } else {
-    w = clamp(w, MIN_CROP, maxW);
-    h = clamp(h, MIN_CROP, maxH);
-  }
-  return { x: ax - w * fx, y: ay - h * fy, w, h };
-}
-
-function downscale(img: HTMLImageElement, max: number): HTMLCanvasElement {
-  const scale = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight));
-  const c = document.createElement('canvas');
-  c.width = Math.max(1, Math.round(img.naturalWidth * scale));
-  c.height = Math.max(1, Math.round(img.naturalHeight * scale));
-  const ctx = c.getContext('2d')!;
-  ctx.imageSmoothingQuality = 'high';
-  ctx.drawImage(img, 0, 0, c.width, c.height);
-  return c;
-}
-
-/** "library/1712345678901-anh-cuoi.webp" → "anh-cuoi.webp" */
-function nameFromUrl(url: string): string {
-  const last = decodeURIComponent(url.split('?')[0].split('/').pop() || 'anh');
-  return last.replace(/^\d{10,}-/, '');
+/** "4:5" → 0.8; sai định dạng → 1. */
+export function parseAspect(value: string | undefined): number {
+  const [w, h] = (value ?? '').split(':').map(Number);
+  return w > 0 && h > 0 ? w / h : 1;
 }

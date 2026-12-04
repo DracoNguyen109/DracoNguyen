@@ -1181,36 +1181,34 @@ select option {
   border-color: var(--border-strong);
 }
 
-/* Ảnh đã cắt / chỉnh riêng ở 1 ô (chỉ lưu thông số, không tạo file mới) */
-.edited-badge {
-  position: absolute;
-  top: 6px;
-  left: 6px;
-  padding: 2px 8px;
-  border-radius: 999px;
-  font-size: 0.7rem;
-  font-weight: 600;
-  color: var(--text);
-  background: var(--primary-deep);
-  box-shadow: var(--glow);
-}
-.edited-note {
-  flex-basis: 100%;
-  font-size: 0.8rem;
-  color: var(--primary-light);
-}
-.pick-edit {
-  justify-self: start;
-  margin-bottom: 4px;
-  padding: 4px 10px;
-  border-radius: 999px;
-  border: 1px solid var(--border-strong);
-  background: var(--primary-soft);
-  color: var(--text);
+/* Ô ảnh: bấm vào để mở hộp chọn ảnh */
+.pick-slot {
+  position: relative;
+  padding: 0;
   font: inherit;
-  font-size: 0.78rem;
+  font-size: 0.85rem;
   cursor: pointer;
+  transition: border-color 0.2s, box-shadow 0.2s;
 }
-.pick-edit:hover {
+.pick-slot.fixed {
+  height: auto;
+}
+.pick-slot:hover,
+.pick-slot:focus-visible {
+  border-color: var(--border-strong);
   box-shadow: var(--hover-glow);
+}
+.pick-hint {
+  position: absolute;
+  inset: auto 0 0 0;
+  padding: 3px 0;
+  font-size: 0.72rem;
+  color: var(--text);
+  background: rgba(0, 0, 0, 0.6);
+  opacity: 0;
+  transition: opacity 0.2s;
+}
+.pick-slot:hover .pick-hint,
+.pick-slot:focus-visible .pick-hint {
+  opacity: 1;
 }

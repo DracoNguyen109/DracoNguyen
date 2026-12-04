@@ -84,8 +84,7 @@ export class AdminComponent {
   /** Ảnh đang mở trong hộp "Cắt & chỉnh ảnh" (trước khi tải lên). */
   readonly editing = signal<EditorJob | null>(null);
   /** Hộp chọn ảnh: "set" = gán 1 ảnh rồi đóng; "append" = thêm/bỏ nhiều ảnh vào album. */
-  readonly picker = signal<{ obj: any; key: string; mode: 'set' | 'append'; noEdit?: boolean } | null>(null);
-  readonly pickerNoEdit = computed(() => !!this.picker()?.noEdit);
+  readonly picker = signal<{ obj: any; key: string; mode: 'set' | 'append'; aspect?: string } | null>(null);
 
   /** Hộp xác nhận (thay cho confirm() của trình duyệt). */
   readonly dialog = signal<ConfirmDialog | null>(null);
@@ -705,12 +704,16 @@ export class AdminComponent {
 
   // ---------- Thư viện ảnh ----------
 
-  openPicker(obj: any, key: string, mode: 'set' | 'append' = 'set', noEdit = false): void {
-    this.picker.set({ obj, key, mode, noEdit });
+  /**
+   * Bấm vào ô ảnh → mở hộp chọn: ảnh có sẵn trong thư viện + nút tải ảnh mới.
+   * aspect: tỉ lệ khung bắt buộc của ô (vd "4:5") → chọn xong mở hộp kéo / thu phóng để căn ảnh.
+   */
+  openPicker(obj: any, key: string, mode: 'set' | 'append' = 'set', aspect?: string): void {
+    this.picker.set({ obj, key, mode, aspect });
     this.loadLibrary();
   }
 
-  choose(url: string): void {
+  async choose(url: string): Promise<void> {
     const p = this.picker();
     if (!p) return;
     if (p.mode === 'append') {
@@ -721,17 +724,44 @@ export class AdminComponent {
       this.markDirty();
       return;
     }
-    this.update(p.obj, p.key, url);
     this.picker.set(null);
+    if (!p.aspect) {
+      this.update(p.obj, p.key, url);
+      return;
+    }
+    // Chọn lại đúng ảnh đang dùng → mở với khung đang áp dụng.
+    const current = parseImage(p.obj[p.key]);
+    const next = await this.frameImage(url, p.aspect, current.url === url ? current.edit : null);
+    if (next !== null) this.update(p.obj, p.key, next);
   }
 
-  /** Chọn ảnh cho ô rồi mở luôn hộp cắt & chỉnh (thông số lưu vào ô, không tạo file mới). */
-  async chooseAndEdit(url: string): Promise<void> {
+  /** Căn lại ảnh đang dùng của ô vào khung (kéo / thu phóng). */
+  async reframe(obj: any, key: string, aspect: string): Promise<void> {
+    const { url, edit } = parseImage(obj[key]);
+    if (!url) return;
+    const next = await this.frameImage(url, aspect, edit);
+    if (next !== null && next !== obj[key]) this.update(obj, key, next);
+  }
+
+  /** Mở hộp căn khung → trả về "link-gốc#e=..." (null nếu huỷ). Không tạo file mới. */
+  private async frameImage(url: string, aspect: string, initial: ImageEdit | null): Promise<string | null> {
+    const result = await new Promise<EditorResult>((resolve) => this.editing.set({ source: url, aspect, initial, resolve }));
+    return result === 'cancel' ? null : withEdit(url, result.edit);
+  }
+
+  /** Tải ảnh mới ngay trong hộp chọn: vào thư viện trước, rồi gán vào ô / thêm vào album. */
+  async uploadInPicker(event: Event): Promise<void> {
+    const input = event.target as HTMLInputElement;
     const p = this.picker();
-    if (!p || p.mode !== 'set') return;
-    this.picker.set(null);
-    this.update(p.obj, p.key, url);
-    await this.editInto(p.obj, p.key);
+    const images = await this.uploadFiles(input.files);
+    input.value = '';
+    if (!p || this.picker() !== p || !images.length) return;
+    if (p.mode === 'append') {
+      (p.obj[p.key] as string[]).push(...images.map((i) => i.url));
+      this.markDirty();
+    } else {
+      await this.choose(images[0].url);
+    }
   }
 
   isPicked(url: string): boolean {
@@ -780,75 +810,16 @@ export class AdminComponent {
     }
   }
 
-  private editImage(source: string, initial: ImageEdit | null): Promise<EditorResult> {
-    return new Promise((resolve) => this.editing.set({ source, initial, resolve }));
-  }
-
   onEditorDone(result: EditorResult): void {
     const job = this.editing();
     this.editing.set(null);
     job?.resolve(result);
   }
 
-  /** Mở hộp cắt & chỉnh cho 1 giá trị ảnh → trả về giá trị mới ("link-gốc#e=..."), null nếu huỷ. */
-  private async editValue(value: string): Promise<string | null> {
-    const { url, edit } = parseImage(value);
-    if (!url) return null;
-    const result = await this.editImage(url, edit);
-    if (result === 'cancel') return null;
-    return withEdit(url, result.edit);
-  }
-
-  /** Cắt / chỉnh ảnh của 1 ô ảnh: chỉ lưu thông số vào ô, ảnh gốc giữ nguyên, không tạo file mới. */
-  async editInto(obj: any, key: string): Promise<void> {
-    const next = await this.editValue(obj[key]);
-    if (next !== null && next !== obj[key]) this.update(obj, key, next);
-  }
-
-  /** Cắt / chỉnh 1 ảnh trong album (chỉ áp dụng ở vị trí đó). */
-  async editAlbumImage(obj: any, key: string, index: number): Promise<void> {
-    const list = obj[key] as string[];
-    const next = await this.editValue(list[index]);
-    if (next !== null && next !== list[index]) {
-      list[index] = next;
-      this.markDirty();
-    }
-  }
-
-  /** Bỏ mọi chỉnh sửa của ô ảnh → về ảnh gốc. */
-  clearEdit(obj: any, key: string): void {
-    this.update(obj, key, baseImageUrl(obj[key]));
-  }
-
-  isEditedValue(value: string): boolean {
-    return !!parseImage(value).edit;
-  }
-
   async uploadToLibrary(event: Event): Promise<void> {
     const input = event.target as HTMLInputElement;
     await this.uploadFiles(input.files);
     input.value = '';
-  }
-
-  /** Ảnh mới luôn vào thư viện trước, rồi mới gán vào ô ảnh. */
-  async uploadInto(obj: any, key: string, event: Event, canEdit = true): Promise<void> {
-    const input = event.target as HTMLInputElement;
-    const [image] = await this.uploadFiles(input.files);
-    input.value = '';
-    if (!image) return;
-    this.update(obj, key, image.url);
-    if (canEdit) await this.editInto(obj, key); // có tuỳ chọn cắt & chỉnh ngay (bấm "Dùng ảnh gốc" để bỏ qua)
-  }
-
-  /** Tải nhiều ảnh mới vào thư viện rồi thêm hết vào album. */
-  async uploadIntoAlbum(obj: any, key: string, event: Event): Promise<void> {
-    const input = event.target as HTMLInputElement;
-    const images = await this.uploadFiles(input.files);
-    input.value = '';
-    if (images.length) {
-      (obj[key] as string[]).push(...images.map((i) => i.url));
-      this.markDirty();
-    }
   }
 
   isUsed(url: string): boolean {
@@ -900,6 +871,7 @@ export class AdminComponent {
 
 interface EditorJob {
   source: string;
+  aspect: string;
   initial: ImageEdit | null;
   resolve: (result: EditorResult) => void;
 }

@@ -112,9 +112,13 @@
       <div class="modal" (click)="$event.stopPropagation()">
         <header>
           <div>
-            <h2>{{ p.mode === 'append' ? 'Thêm ảnh vào album' : 'Chọn ảnh từ thư viện' }}</h2>
+            <h2>{{ p.mode === 'append' ? 'Thêm ảnh vào album' : 'Chọn ảnh' }}</h2>
             @if (p.mode === 'append') {
               <small class="muted">Bấm vào ảnh để thêm / bỏ khỏi album. Đã chọn {{ p.obj[p.key].length }} ảnh.</small>
+            } @else if (p.aspect) {
+              <small class="muted">Chọn ảnh có sẵn hoặc tải ảnh mới, sau đó căn ảnh vào khung {{ p.aspect }}.</small>
+            } @else {
+              <small class="muted">Chọn ảnh có sẵn hoặc tải ảnh mới.</small>
             }
           </div>
           @if (p.mode === 'append') {
@@ -129,7 +133,7 @@
   }
 
   @if (editing(); as job) {
-    <app-image-editor [source]="job.source" [initial]="job.initial" (done)="onEditorDone($event)" />
+    <app-image-editor [source]="job.source" [aspect]="job.aspect" [initial]="job.initial" (done)="onEditorDone($event)" />
   }
 
   @if (dialog(); as dlg) {
@@ -271,12 +275,8 @@
               (dragstart)="$event.preventDefault()"
             >
               <app-img [src]="url" fit="cover" loading="lazy" />
-              @if (isEditedValue(url)) {
-                <span class="edited-badge" title="Ảnh này đã được cắt / chỉnh riêng ở album này">Đã chỉnh</span>
-              }
               <span class="album-index">{{ i + 1 }}</span>
               <div class="album-actions">
-                <button type="button" (click)="editAlbumImage(obj, f.key, i)" title="Cắt / chỉnh ảnh (chỉ áp dụng ở album này, không tạo file mới)">Cắt</button>
                 <button type="button" class="danger" (click)="removeImageAt(obj, f.key, i)" title="Bỏ khỏi album">✕</button>
               </div>
             </div>
@@ -285,40 +285,37 @@
           }
         </div>
         <div class="image-actions">
-          <button type="button" class="btn btn-outline small" (click)="openPicker(obj, f.key, 'append')">Thêm từ thư viện</button>
-          <label class="btn btn-outline small">
-            Tải ảnh mới (chọn nhiều)
-            <input type="file" accept="image/*" multiple hidden (change)="uploadIntoAlbum(obj, f.key, $event)" />
-          </label>
+          <button type="button" class="btn btn-outline small" (click)="openPicker(obj, f.key, 'append')">+ Thêm ảnh</button>
           <span class="muted">{{ obj[f.key].length }} ảnh</span>
         </div>
       }
       @case ('image') {
+        @let aspect = f.noEdit ? undefined : f.aspect;
         <div class="image-field">
-          <div class="thumb">
+          <button
+            type="button"
+            class="thumb pick-slot"
+            [class.fixed]="!!aspect"
+            [style.aspect-ratio]="aspect ? aspect.replace(':', '/') : null"
+            (click)="openPicker(obj, f.key, 'set', aspect)"
+            [title]="obj[f.key] ? 'Bấm để đổi ảnh' : 'Bấm để chọn ảnh'"
+          >
             @if (obj[f.key]) {
               <app-img [src]="obj[f.key]" [fit]="f.noEdit ? 'contain' : 'cover'" />
+              <span class="pick-hint">Đổi ảnh</span>
             } @else {
-              <span>Chưa có ảnh</span>
+              <span>+ Chọn ảnh</span>
             }
-          </div>
+          </button>
           <div class="image-actions">
-            <button type="button" class="btn btn-outline small" (click)="openPicker(obj, f.key, 'set', !!f.noEdit)">Chọn từ thư viện</button>
-            <label class="btn btn-outline small">
-              Tải ảnh mới
-              <input type="file" accept="image/*" hidden (change)="uploadInto(obj, f.key, $event, !f.noEdit)" />
-            </label>
+            @if (aspect) {
+              <span class="muted">Khung {{ aspect }}</span>
+            }
             @if (obj[f.key]) {
-              @if (!f.noEdit) {
-                <button type="button" class="btn btn-outline small" (click)="editInto(obj, f.key)">Cắt / chỉnh</button>
-                @if (isEditedValue(obj[f.key])) {
-                  <button type="button" class="btn btn-outline small" (click)="clearEdit(obj, f.key)" title="Về lại ảnh gốc, không cắt / chỉnh">Bỏ chỉnh</button>
-                }
+              @if (aspect) {
+                <button type="button" class="btn btn-outline small" (click)="reframe(obj, f.key, aspect)">Căn lại khung</button>
               }
               <button type="button" class="btn small danger" (click)="update(obj, f.key, '')">Bỏ ảnh</button>
-            }
-            @if (obj[f.key] && isEditedValue(obj[f.key])) {
-              <span class="edited-note">Đã cắt / chỉnh riêng cho ô này (ảnh gốc trong thư viện giữ nguyên).</span>
             }
           </div>
         </div>
@@ -593,12 +590,21 @@
 
 <!-- Thư viện ảnh (tab riêng + hộp chọn ảnh) -->
 <ng-template #library let-pick="pick">
-  <p class="muted note">Trước khi tải lên, bạn có thể cắt, xoay, lật, căn thẳng và chỉnh màu ảnh. Mọi ảnh đều được tự chuyển sang WebP và lưu vào thư viện.</p>
+  @if (!pick) {
+    <p class="muted note">Thư viện chỉ lưu ảnh gốc (tự chuyển sang WebP). Ô ảnh có khung tỉ lệ cố định sẽ cho kéo / thu phóng để căn ảnh khi chọn, không tạo bản sao.</p>
+  }
   <div class="library-toolbar">
-    <label class="btn btn-primary">
-      + Tải ảnh lên thư viện
-      <input type="file" accept="image/*" multiple hidden (change)="uploadToLibrary($event)" />
-    </label>
+    @if (pick) {
+      <label class="btn btn-primary">
+        + Tải ảnh mới
+        <input type="file" accept="image/*" [multiple]="picker()?.mode === 'append'" hidden (change)="uploadInPicker($event)" />
+      </label>
+    } @else {
+      <label class="btn btn-primary">
+        + Tải ảnh lên thư viện
+        <input type="file" accept="image/*" multiple hidden (change)="uploadToLibrary($event)" />
+      </label>
+    }
     <button type="button" class="btn btn-outline" (click)="loadLibrary(true)" [disabled]="libraryLoading()">Làm mới</button>
     <span class="muted">
       {{ images().length }} ảnh
@@ -619,9 +625,6 @@
       <figure [class.pickable]="pick" [class.picked]="pick && isPicked(img.url)" (click)="pick && choose(img.url)">
         <div class="img-box"><img [src]="img.url" [alt]="img.name" loading="lazy" /></div>
         <figcaption>
-          @if (pick && picker()?.mode === 'set' && !pickerNoEdit()) {
-            <button type="button" class="pick-edit" (click)="$event.stopPropagation(); chooseAndEdit(img.url)">Chọn &amp; cắt / chỉnh</button>
-          }
           <span class="name" [title]="img.name">{{ img.name }}</span>
           <span class="meta">
             {{ formatSize(img.size) }}
