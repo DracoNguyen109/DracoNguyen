@@ -66,7 +66,10 @@ interface Flag {
           @if (st.status === 'ok') {
             @let gal = st.gallery;
             <div class="title-row">
-              <h1 class="section-title" appReveal><span [innerHTML]="gal.name | rich"></span></h1>
+              <div class="title-text">
+                <span class="eyebrow"><span [innerHTML]="g().title | rich"></span></span>
+                <h1 class="section-title" appReveal><span [innerHTML]="gal.name | rich"></span></h1>
+              </div>
               <span class="title-actions">
                 @if (g().backLabel) {
                   <a routerLink="/anh-cua-ban" class="btn btn-outline" (click)="memory.forget()"><span [innerHTML]="g().backLabel | rich"></span></a>
@@ -107,7 +110,10 @@ interface Flag {
                 </div>
               }
               @if (!flagList().length) {
-                <p class="message"><span [innerHTML]="g().flaggedEmpty | rich"></span></p>
+                <div class="state glass">
+                  <p class="message"><span [innerHTML]="g().flaggedEmpty | rich"></span></p>
+                  <button type="button" class="tool" (click)="closeFlagged()"><span [innerHTML]="g().photosTabLabel | rich"></span> ›</button>
+                </div>
               } @else {
                 <div class="jgrid" #jgrid>
                   @for (row of flagRows(); track $index) {
@@ -211,17 +217,33 @@ interface Flag {
                 @for (f of children(); track f.id) {
                   <button type="button" class="folder glass" (click)="openChild(f.id)">
                     <span class="folder-name">{{ f.name }}</span>
+                    <span class="folder-go" aria-hidden="true">›</span>
                   </button>
                 }
               </div>
             }
 
             @if (listState() === 'loading') {
-              <p class="message"><span [innerHTML]="g().loading | rich"></span></p>
+              <!-- khung ảnh mờ trong lúc tải danh sách ảnh -->
+              <div class="skeleton" aria-busy="true">
+                <span class="sr-only"><span [innerHTML]="g().loading | rich"></span></span>
+                @for (w of skeletonRows; track $index) {
+                  <div class="sk-row">
+                    @for (x of w; track $index) {
+                      <span class="sk" [style.flex-grow]="x"></span>
+                    }
+                  </div>
+                }
+              </div>
             } @else if (listState() === 'error') {
-              <p class="message"><span [innerHTML]="g().driveError | rich"></span></p>
+              <div class="state glass">
+                <p class="message"><span [innerHTML]="g().driveError | rich"></span></p>
+                <button type="button" class="tool" (click)="retry()"><span [innerHTML]="g().retryLabel | rich"></span></button>
+              </div>
             } @else if (!items().length && !children().length) {
-              <p class="message"><span [innerHTML]="g().emptyFolder | rich"></span></p>
+              <div class="state glass">
+                <p class="message"><span [innerHTML]="g().emptyFolder | rich"></span></p>
+              </div>
             } @else if (items().length) {
               <!-- Ảnh đủ tỉ lệ, xếp theo tên từ trái sang phải, mỗi hàng phủ kín chiều ngang (như ứng dụng xem ảnh) -->
               <div class="jgrid" #jgrid role="listbox" aria-multiselectable="true">
@@ -255,7 +277,7 @@ interface Flag {
                           <span class="cap">{{ item.name }}</span>
                         </button>
                         @if (flags().has(item.id)) {
-                          <!-- đã gắn cờ: bấm để gỡ; rê chuột lên cờ hiện thêm dấu X -->
+                          <!-- đã gắn cờ: bấm để gỡ; rê chuột lên cờ thì cờ sáng lên -->
                           <button type="button" class="flag-mark on" [attr.title]="g().removeFlagLabel | plain" [attr.aria-label]="g().removeFlagLabel | plain" [attr.data-flag]="item.id" (click)="$event.stopPropagation(); removeFlags([item.id])">
                             <span class="f">
                               @if (g().flagIcon) {
@@ -264,7 +286,6 @@ interface Flag {
                                 ⚑
                               }
                             </span>
-                            <span class="x" aria-hidden="true">✕</span>
                           </button>
                         } @else {
                           <!-- chưa gắn cờ: rê chuột lên ảnh hiện cờ mờ, bấm để gắn cờ ngay ảnh này -->
@@ -293,9 +314,9 @@ interface Flag {
               <div class="toast glass" role="status">{{ notice() }}</div>
             }
           } @else {
-            <div class="narrow">
-              <h1 class="section-title" appReveal><span [innerHTML]="g().title | rich"></span></h1>
-              <div class="glass box">
+            <div class="entry">
+              <div class="entry-card glass">
+                <h1 class="entry-title"><span [innerHTML]="g().title | rich"></span></h1>
                 @if (st.status === 'notfound') {
                   <p class="message"><span [innerHTML]="g().notFound | rich"></span></p>
                 } @else if (st.status === 'error') {
@@ -311,15 +332,16 @@ interface Flag {
           }
         </div>
       } @else {
-        <div class="container narrow">
-          <h1 class="section-title" appReveal><span [innerHTML]="g().title | rich"></span></h1>
-          @if (g().intro) {
-            <p class="intro" appReveal [revealDelay]="0.1"><span [innerHTML]="g().intro | rich"></span></p>
-          }
-          <form class="glass box" appReveal="scale" (ngSubmit)="submit()">
-            <label>
-              <span [innerHTML]="g().codeLabel | rich"></span>
+        <div class="container entry">
+          <form class="entry-card glass" appReveal="scale" (ngSubmit)="submit()">
+            <h1 class="entry-title"><span [innerHTML]="g().title | rich"></span></h1>
+            @if (g().intro) {
+              <p class="intro"><span [innerHTML]="g().intro | rich"></span></p>
+            }
+            <label class="entry-label" for="gallery-code"><span [innerHTML]="g().codeLabel | rich"></span></label>
+            <div class="entry-row">
               <input
+                id="gallery-code"
                 name="code"
                 [(ngModel)]="value"
                 (ngModelChange)="error.set(false)"
@@ -329,11 +351,11 @@ interface Flag {
                 spellcheck="false"
                 maxlength="64"
               />
-            </label>
+              <button class="btn btn-primary" type="submit"><span [innerHTML]="g().submitLabel | rich"></span></button>
+            </div>
             @if (error() && g().emptyError) {
               <p class="error" role="alert"><span [innerHTML]="g().emptyError | rich"></span></p>
             }
-            <button class="btn btn-primary" type="submit"><span [innerHTML]="g().submitLabel | rich"></span></button>
           </form>
         </div>
       }
@@ -341,9 +363,24 @@ interface Flag {
 
     @if (viewer() !== null) {
       @let img = images()[viewer() ?? 0];
-      <div class="lightbox" (click)="closeViewer()">
-        <button type="button" class="round lb-close" (click)="closeViewer()" [attr.aria-label]="g().closeLabel | plain">✕</button>
-        <div class="lb-title">{{ (viewer() ?? 0) + 1 }}/{{ images().length }}@if (img) { · {{ img.name }} }</div>
+      <div class="lightbox" (click)="closeViewer()" (touchstart)="swipeStart($event)" (touchend)="swipeEnd($event)">
+        <div class="lb-top" (click)="$event.stopPropagation()">
+          <span class="lb-title">
+            <strong>{{ (viewer() ?? 0) + 1 }}/{{ images().length }}</strong>
+            @if (img) {
+              <span class="lb-name">{{ img.name }}</span>
+            }
+          </span>
+          @if (img) {
+            <span class="lb-actions">
+              <button type="button" class="tool lb-flag" [class.on]="flags().has(img.id)" (click)="toggleFlag(img)">
+                ⚑ <span [innerHTML]="(flags().has(img.id) ? g().removeFlagLabel : g().flagLabel) | rich"></span>
+              </button>
+              <button type="button" class="tool" (click)="downloadOne(img)"><span [innerHTML]="g().downloadLabel | rich"></span></button>
+              <button type="button" class="round lb-close" (click)="closeViewer()" [attr.aria-label]="g().closeLabel | plain">✕</button>
+            </span>
+          }
+        </div>
         @if (images().length > 1) {
           <button type="button" class="round lb-nav prev" (click)="step(-1, $event)" aria-label="‹">‹</button>
           <button type="button" class="round lb-nav next" (click)="step(1, $event)" aria-label="›">›</button>
@@ -390,11 +427,32 @@ interface Flag {
     /* chừa chỗ cho header cố định (72px) và đủ cao để chân trang không nhảy lên giữa màn hình */
     .page { padding-top: calc(72px + 40px); min-height: 80vh; min-height: 80svh; }
     .narrow { max-width: 620px; }
+    .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+    /* Trang nhập mã / sai mã: thẻ kính giữa màn hình */
+    .entry { display: grid; place-items: center; min-height: calc(80svh - 112px); }
+    .entry-card { width: min(520px, 100%); display: grid; gap: 14px; padding: 36px 34px; }
+    .entry-card .btn { justify-self: start; }
+    .entry-title { margin: 0 0 4px; font-size: clamp(1.7rem, 4vw, 2.3rem); font-weight: 800; letter-spacing: -0.02em; }
+    .entry-card .intro { margin: -6px 0 6px; }
+    .entry-label { font-size: 0.75rem; }
+    .entry-row { display: flex; gap: 10px 18px; align-items: center; flex-wrap: wrap; }
+    .entry-row input { flex: 1; min-width: 200px; }
+
+    /* Khung thông báo (lỗi / trống) */
+    .state { display: grid; justify-items: start; gap: 12px; padding: 24px 26px; margin: 8px 0 24px; }
+
+    /* Khung ảnh mờ khi đang tải */
+    .skeleton { display: grid; gap: 10px; }
+    .sk-row { display: flex; gap: 10px; height: 200px; }
+    .sk { flex-basis: 0; border-radius: 10px; background: var(--cell-ticked); }
     /* tên khách bên trái, nút "Nhập mã khác" bên phải cùng hàng */
     .title-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px 24px; flex-wrap: wrap; margin-bottom: 12px; }
     .title-row .section-title { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+    .title-row .section-title::after { margin-top: 12px; }
     .title-actions { flex: none; display: flex; align-items: center; gap: 8px 24px; flex-wrap: wrap; margin-top: 0.6em; }
     .intro { color: var(--muted); margin-top: -16px; }
+    .title-text { display: grid; gap: 4px; min-width: 0; }
     .box { display: grid; gap: 20px; margin-top: 32px; padding: 32px; }
     .message { margin: 0; color: var(--muted); font-size: 1.05rem; }
     .box .btn { justify-self: start; }
@@ -444,11 +502,14 @@ interface Flag {
     .folder-line { display: flex; align-items: center; gap: 6px 20px; flex-wrap: wrap; }
     /* tên thư mục đang vào: chữ lớn, IN HOA */
     .folder-now { color: var(--text); font-weight: 800; font-size: clamp(1.3rem, 2.6vw, 1.75rem); letter-spacing: 0.02em; text-transform: uppercase; overflow-wrap: anywhere; }
-    .folders { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 16px; margin: 8px 0 32px; }
+    .folders { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; margin: 4px 0 28px; }
     .folder {
-      display: grid;
-      gap: 6px;
-      padding: 22px 22px 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      min-height: 64px;
+      padding: 16px 20px;
       text-align: left;
       color: var(--text);
       font: inherit;
@@ -456,6 +517,8 @@ interface Flag {
       transition: border-color 0.2s, box-shadow 0.2s;
     }
     .folder:hover { border-color: var(--border-strong); box-shadow: var(--glass-shadow), var(--glow); }
+    .folder-go { color: var(--muted); font-size: 1.4rem; line-height: 1; transition: color 0.15s; }
+    .folder:hover .folder-go { color: var(--primary-light); }
     /* tên thư mục luôn IN HOA */
     .folder-name { font-weight: 700; font-size: 1.08rem; overflow-wrap: anywhere; text-transform: uppercase; letter-spacing: 0.04em; }
 
@@ -470,6 +533,7 @@ interface Flag {
        - đang chọn: nền sáng hơn nữa (không viền nếu chưa tick)
        - ảnh bấm cuối cùng: nền sáng nhất */
     .tile { position: relative; flex: none; height: 100%; border-radius: 10px; background: var(--cell); transition: background-color 0.12s; }
+    .tile:hover { background: var(--cell-ticked); }
     .tile.ticked { background: var(--cell-ticked); }
     .tile.selected { background: var(--cell-selected); }
     .tile.active { background: var(--cell-active); }
@@ -544,23 +608,10 @@ interface Flag {
       transition: border-color 0.15s;
     }
     .flag-mark img { width: 18px; height: 18px; display: block; }
-    /* đã gắn: rê chuột lên cờ → dấu X to đè lên giữa cờ (cờ mờ đi phía dưới) */
-    .flag-mark .f { transition: opacity 0.15s; }
-    .flag-mark .x {
-      position: absolute;
-      inset: 0;
-      display: none;
-      place-items: center;
-      color: var(--text);
-      font-size: 1.15rem;
-      font-weight: 800;
-      line-height: 1;
-      text-shadow: 0 0 6px var(--bg);
-    }
-    .flag-mark.on:hover .x,
-    .flag-mark.on:focus-visible .x { display: grid; }
-    .flag-mark.on:hover .f,
-    .flag-mark.on:focus-visible .f { opacity: 0.4; }
+    /* đã gắn: rê chuột lên cờ chỉ sáng lên (bấm để gỡ) */
+    .flag-mark.on { transition: border-color 0.15s, color 0.15s, text-shadow 0.15s, filter 0.15s; }
+    .flag-mark.on:hover,
+    .flag-mark.on:focus-visible { color: var(--text); filter: brightness(1.35); }
     .flag-mark:hover,
     .flag-mark:focus-visible { border-color: var(--border-strong); }
     /* chưa gắn: cờ mờ, chỉ hiện khi rê chuột lên ảnh; rê lên cờ thì rõ hơn */
@@ -626,12 +677,14 @@ interface Flag {
     .toast {
       position: fixed;
       left: 50%;
-      bottom: 16px;
+      bottom: 24px;
       z-index: 901;
       transform: translateX(-50%);
       max-width: calc(100vw - 32px);
-      padding: 10px 18px;
-      color: var(--primary-light);
+      padding: 10px 20px;
+      border-radius: 999px;
+      border-color: var(--border-strong);
+      color: var(--text);
       font-size: 0.9rem;
       background: var(--nav-bg-solid);
     }
@@ -667,7 +720,24 @@ interface Flag {
       backdrop-filter: blur(6px);
     }
     .lb-img { max-width: 100%; max-height: 100%; --img-w: auto; --img-max-h: calc(100vh - 112px); border-radius: 8px; }
-    .lb-title { position: absolute; top: 18px; left: 72px; right: 72px; text-align: center; color: var(--muted); font-size: 0.9rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .lb-top {
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px 24px;
+      padding: 10px 14px 10px 22px;
+      background: linear-gradient(to bottom, var(--overlay), transparent);
+    }
+    .lb-title { display: flex; align-items: baseline; gap: 12px; min-width: 0; color: var(--muted); font-size: 0.9rem; }
+    .lb-title strong { color: var(--text); font-variant-numeric: tabular-nums; }
+    .lb-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .lb-actions { display: flex; align-items: center; gap: 22px; flex: none; }
+    .lb-flag.on { color: var(--primary-light); text-shadow: var(--text-glow); }
+    .lb-actions .round { position: static; }
     .round {
       position: absolute;
       width: 44px;
@@ -681,7 +751,6 @@ interface Flag {
       transition: border-color 0.2s, box-shadow 0.2s;
     }
     .round:hover { border-color: var(--border-strong); box-shadow: var(--hover-glow); }
-    .lb-close { top: 12px; right: 12px; }
     .lb-nav { top: 50%; margin-top: -22px; }
     .lb-nav.prev { left: 14px; }
     .lb-nav.next { right: 14px; }
@@ -781,6 +850,29 @@ interface Flag {
 
     @media (max-width: 720px) {
       .box { padding: 24px 20px; }
+      .entry-card { padding: 26px 20px; }
+      .entry-row .btn { flex: 1 0 100%; text-align: center; }
+      .sk-row { height: 120px; gap: 6px; }
+      .skeleton { gap: 6px; }
+      /* Thanh công cụ: cố định ở ĐÁY màn hình, 1 hàng vuốt ngang được (dễ bấm bằng ngón cái) */
+      .page { padding-bottom: 96px; }
+      .bar-wrap {
+        position: fixed;
+        top: auto;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        margin: 0;
+        padding: 10px 10px calc(10px + env(safe-area-inset-bottom));
+        background: linear-gradient(to top, var(--bg) 55%, transparent);
+      }
+      .bar { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; min-height: 52px; padding: 8px 16px; gap: 16px; }
+      .bar::-webkit-scrollbar { display: none; }
+      .group, .status, .count { flex-wrap: nowrap; white-space: nowrap; }
+      .toast { bottom: 92px; }
+      .lb-top { padding: 8px 8px 8px 14px; }
+      .lb-name { display: none; }
+      .lb-actions { gap: 14px; }
       .box .btn { justify-self: stretch; text-align: center; }
       .jgrid { gap: 6px; }
       .jrow { gap: 6px; }
@@ -855,6 +947,8 @@ export class GalleryPageComponent {
   readonly imageCount = computed(() => this.images().length);
   readonly videoCount = computed(() => this.items().length - this.images().length);
   readonly viewer = signal<number | null>(null);
+  /** Khung ảnh mờ khi đang tải (độ rộng tương đối từng ô). */
+  readonly skeletonRows = [[3, 2, 4, 2], [2, 4, 3], [4, 2, 2, 3]];
   readonly playing = signal<DriveImage | null>(null);
   /** Trình phát của Google Drive cho video đang mở (dự phòng khi trình duyệt không đọc được file gốc, vd: .MOV âm thanh PCM). */
   readonly playingPreview = computed<SafeResourceUrl | null>(() => {
@@ -1004,6 +1098,7 @@ export class GalleryPageComponent {
     if (!g?.folder) return this.listState.set('idle');
     const key = path.join('.');
     this.listState.set('loading');
+    this.pulseSkeleton();
     try {
       const listing = await listDrive({ code: g.code, path });
       if (this.path().join('.') !== key) return;
@@ -1320,6 +1415,27 @@ export class GalleryPageComponent {
     if (add.length) this.popFlags(add.map((f) => f.id));
   }
 
+  /** Bật / tắt cờ 1 ảnh (nút cờ trong ảnh phóng to). */
+  toggleFlag(f: DriveImage): void {
+    if (this.flags().has(f.id)) this.removeFlags([f.id]);
+    else this.flagOne(f);
+  }
+
+  /** Tải lại danh sách ảnh của thư mục đang xem (nút Thử lại khi lỗi). */
+  retry(): void {
+    this.loadListing(this.gallery(), this.path());
+  }
+
+  // vuốt trái / phải trong ảnh phóng to để chuyển ảnh (điện thoại)
+  private touchX = 0;
+  swipeStart(e: TouchEvent): void {
+    this.touchX = e.changedTouches[0]?.clientX ?? 0;
+  }
+  swipeEnd(e: TouchEvent): void {
+    const dx = (e.changedTouches[0]?.clientX ?? 0) - this.touchX;
+    if (Math.abs(dx) > 50) this.step(dx < 0 ? 1 : -1);
+  }
+
   /** Gắn cờ đúng 1 ảnh (bấm cờ mờ trên ảnh) — không ảnh hưởng các ảnh đang chọn / đã tick. */
   async flagOne(f: DriveImage): Promise<void> {
     if (this.flags().has(f.id)) return;
@@ -1409,6 +1525,16 @@ export class GalleryPageComponent {
     if (this.motion.destroyed) return;
     const tiles = this.host.nativeElement.querySelectorAll('.tile');
     if (tiles.length) this.motion.add(gsap.fromTo(tiles, { opacity: 0, y: 16 }, { opacity: 1, y: 0, duration: 0.45, stagger: { each: 0.03, amount: 0.8 }, ease: 'power2.out', clearProps: 'transform,opacity' }));
+  }
+
+  /** Khung ảnh mờ "thở" nhẹ trong lúc tải (GSAP, chỉ opacity). */
+  private async pulseSkeleton(): Promise<void> {
+    if (prefersReducedMotion()) return;
+    const { gsap } = await loadGsap();
+    await new Promise(requestAnimationFrame);
+    if (this.motion.destroyed) return;
+    const els = this.host.nativeElement.querySelectorAll('.sk');
+    if (els.length) this.motion.add(gsap.fromTo(els, { opacity: 0.45 }, { opacity: 1, duration: 0.8, ease: 'sine.inOut', repeat: -1, yoyo: true, stagger: 0.08 }));
   }
 
   /** Cửa sổ ghi chú hiện ra (GSAP). */

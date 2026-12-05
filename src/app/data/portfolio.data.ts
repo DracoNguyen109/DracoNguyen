@@ -205,6 +205,7 @@ export interface PortfolioData {
     notFound: string;
     emptyFolder: string;
     driveError: string;
+    retryLabel: string;
     upLabel: string;
     photosLabel: string;
     videosLabel: string;
@@ -496,6 +497,7 @@ export const DEFAULT_DATA: PortfolioData = {
     notFound: 'Không tìm thấy mã khách hàng này. Bạn kiểm tra lại mã hoặc liên hệ Draco nhé.',
     emptyFolder: 'Thư mục này chưa có ảnh.',
     driveError: 'Chưa tải được ảnh, bạn thử tải lại trang sau ít phút nhé.',
+    retryLabel: 'Thử lại',
     upLabel: 'Quay lại',
     photosLabel: 'ảnh',
     videosLabel: 'video',

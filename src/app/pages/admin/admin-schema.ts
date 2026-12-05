@@ -349,6 +349,7 @@ export const SECTIONS: SectionDef[] = [
       { key: 'notFound', label: 'Báo sai mã khách hàng', type: 'textarea' },
       { key: 'emptyFolder', label: 'Thư mục chưa có ảnh', type: 'text' },
       { key: 'driveError', label: 'Báo lỗi khi không tải được ảnh', type: 'textarea' },
+      { key: 'retryLabel', label: 'Chữ nút thử lại (khi không tải được ảnh)', type: 'text' },
       { key: 'upLabel', label: 'Chữ nút quay lại thư mục trên', type: 'text' },
       { key: 'photosLabel', label: 'Đơn vị ảnh (vd: ảnh)', type: 'text' },
       { key: 'videosLabel', label: 'Đơn vị video (vd: video)', type: 'text' },

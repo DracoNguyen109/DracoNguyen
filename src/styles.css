@@ -274,3 +274,8 @@ app-site-layout .btn:not(.keep-pill):disabled {
   color: var(--faint);
   cursor: not-allowed;
 }
+
+/* Kho ảnh khách trên điện thoại: thanh công cụ nằm ở đáy màn hình → nhấc nút mở chatbot lên trên thanh. */
+@media (max-width: 720px) {
+  body:has(app-gallery-page .bar-wrap) app-chatbot .launcher { bottom: calc(var(--chat-gap) + 76px); }
+}
