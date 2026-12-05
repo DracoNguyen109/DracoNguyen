@@ -1,5 +1,6 @@
 import { holeCam, holeScreen } from './hole-camera';
 import { clamp01 } from './orbit';
+import { Cloud, drawDust, dustTick, sampleCloud } from './dust';
 
 /**
  * Hiệu ứng "mì ống" (spaghettification): rời phần thì bị hố đen hút vào (suck), vào phần thì bay vào từ bên phải (arrive);
@@ -34,7 +35,7 @@ export function holeNow(): Hole {
   return { x: s.x, y: s.y, r: (s.unit * 1.05 * 2.6) / Math.sqrt(d * d - 6.76) };
 }
 
-interface Seed {
+export interface Seed {
   r1: number;
   r2: number;
   r3: number;
@@ -67,17 +68,19 @@ const DEG = 180 / Math.PI;
  * Bị hút: exit 0 → 1 (tiến độ cuộn của pha biến mất). bx, by = tâm mảnh lúc nghỉ trên màn hình.
  * size = cạnh lớn của mảnh (px): mảnh lớn (nền thẻ, album) kéo dài ít hơn và co nhỏ nhanh hơn để không vắt ngang màn hình.
  */
-export function suck(bx: number, by: number, exit: number, sd: Seed, hole: Hole, W: number, H: number, size = 20): Warp {
-  // mảnh gần hố bị hút trước
+/** Tiến độ bị hút riêng của 1 mảnh (0..1) theo tiến độ chung exit: mảnh gần hố bắt đầu trước, mỗi mảnh 1 nhịp. */
+export function suckProgress(bx: number, by: number, exit: number, sd: Seed, hole: Hole, W: number, H: number): number {
   const near = clamp01(Math.hypot(bx - hole.x, by - hole.y) / Math.max(W, H));
   const delay = sd.late ? 0.5 + 0.1 * sd.r1 : 0.34 * near + 0.24 * sd.r1;
   const len = Math.max(0.12, Math.min(0.32 + 0.22 * sd.r2, 1 - delay));
-  const s = clamp01((exit - delay) / len);
-  if (s <= 0) return REST;
-  // điểm rơi ngẫu nhiên trong PHẦN VÙNG ĐEN ĐANG THẤY (tâm hố có thể nằm ngoài mép màn hình)
+  return clamp01((exit - delay) / len);
+}
+
+/** Điểm rơi ngẫu nhiên (theo seed) trong PHẦN VÙNG ĐEN ĐANG THẤY trên màn hình (tâm hố có thể nằm ngoài mép). */
+export function suckTarget(sd: Seed, hole: Hole, W: number, H: number, jx = 0, jy = 0): [number, number] {
   const ta = sd.r3 * Math.PI * 2;
-  let tx = Math.min(W - 30, Math.max(30, hole.x + Math.cos(ta) * hole.r * 0.5 * sd.r4));
-  let ty = Math.min(H - 30, Math.max(30, hole.y + Math.sin(ta) * hole.r * 0.5 * sd.r4));
+  let tx = Math.min(W - 30, Math.max(30, hole.x + Math.cos(ta) * hole.r * 0.5 * sd.r4 + jx));
+  let ty = Math.min(H - 30, Math.max(30, hole.y + Math.sin(ta) * hole.r * 0.5 * sd.r4 + jy));
   const ox = tx - hole.x;
   const oy = ty - hole.y;
   const ol = Math.hypot(ox, oy);
@@ -85,6 +88,13 @@ export function suck(bx: number, by: number, exit: number, sd: Seed, hole: Hole,
     tx = hole.x + (ox / ol) * hole.r * 0.82;
     ty = hole.y + (oy / ol) * hole.r * 0.82;
   }
+  return [tx, ty];
+}
+
+export function suck(bx: number, by: number, exit: number, sd: Seed, hole: Hole, W: number, H: number, size = 20): Warp {
+  const s = suckProgress(bx, by, exit, sd, hole, W, H);
+  if (s <= 0) return REST;
+  const [tx, ty] = suckTarget(sd, hole, W, H);
   // xoáy quanh điểm rơi; chiều xoáy chọn sao cho mảnh vòng sang TRÁI trước rồi mới rơi vào
   const vx = bx - tx;
   const vy = by - ty;
@@ -195,6 +205,12 @@ export function warpCss(w: Warp, baseX = 0, baseY = 0, baseRot = 0): string {
   return `translate3d(${x}px, ${y}px, 0) rotate(${p}deg) scale(${w.a.toFixed(3)}, ${w.b.toFixed(3)}) rotate(${(w.twist - w.phi + baseRot).toFixed(1)}deg)`;
 }
 
+/** Bị hút dạng BỤI: mảnh thật mờ đi tại chỗ trong lúc hình hạt bụi của nó hiện lên rồi tan vào hố. s = suckProgress. */
+export function dissolve(s: number): Warp {
+  if (s <= 0) return REST;
+  return { dx: 0, dy: 0, phi: 0, a: 1, b: 1, twist: 0, op: 1 - smooth(0, 0.12, s), blur: 0 };
+}
+
 export function isRest(w: Warp): boolean {
   return w === REST;
 }
@@ -210,6 +226,8 @@ interface Piece {
   oy: number;
   size: number;
   seed: Seed;
+  /** hình dạng mảnh dưới dạng hạt bụi (lấy mẫu lần đầu bị hút) */
+  cloud?: Cloud;
 }
 
 /**
@@ -236,6 +254,7 @@ export class Swallow {
   /** Kích thước trang đổi → đo lại độ lệch ở khung hình kế tiếp. */
   invalidate(): void {
     this.dirty = true;
+    for (const p of this.pieces) p.cloud = undefined;
   }
 
   private prepare(): void {
@@ -276,6 +295,7 @@ export class Swallow {
    * Rời phần: bị hút vào vùng đen (suck). Vào phần: mode 'fly' = bay vào từ bên phải (arrive), 'appear' = hiện ra tại chỗ, đồng loạt.
    */
   frame(rootX: number, rootY: number, enter: number, exit: number, hole: Hole, W: number, H: number, mode: 'fly' | 'appear' = 'fly'): void {
+    dustTick();
     if (enter >= 1 && exit <= 0) {
       if (this.moving) this.clear();
       return;
@@ -287,7 +307,16 @@ export class Swallow {
     for (const p of this.pieces) {
       const bx = rootX + p.ox;
       const by = rootY + p.oy;
-      let w = exit > 0 ? suck(bx, by, exit, p.seed, hole, W, H, p.size) : mode === 'appear' ? appear(enter) : arrive(bx, by, enter, p.seed, W, H);
+      let w: Warp;
+      if (exit > 0) {
+        // tan thành bụi: hạt bong ra theo đúng hình mảnh, xoáy vào vùng đen (shared/dust.ts)
+        const s = suckProgress(bx, by, exit, p.seed, hole, W, H);
+        if (s > 0 && s < 1) {
+          p.cloud ??= sampleCloud(p.el);
+          drawDust(p.cloud, bx, by, s, p.seed, hole);
+        }
+        w = s >= 1 ? { ...REST, op: 0 } : dissolve(s);
+      } else w = mode === 'appear' ? appear(enter) : arrive(bx, by, enter, p.seed, W, H);
       const st = p.el.style;
       if (w === REST) {
         if (st.transform) {

@@ -65,11 +65,10 @@ import { EditTargetDirective } from '../shared/edit-target.directive';
     :host(.deck) { position: fixed; inset: 0; z-index: 1; }
     :host(.deck) .hero { height: 100%; }
     :host(.deck) .stage { min-height: 0; height: 100%; padding: 0; }
-    /* Vị trí theo mẫu: tên nằm ngay trên mép TRÊN của bóng tối hố đen, đè lên vòng sáng phía trên (~41% chiều cao),
-       "Photographer" nằm TRONG vùng đen, ngay trên dải đĩa (~51%). Tâm hố đen ở 56% (HERO trong home.component.ts). */
+    /* Khối chữ (tên + "Photographer") canh giữa theo chiều dọc phần màn hình dưới thanh menu, trùng tâm hố đen (56%, HERO trong home.component.ts). */
     :host(.deck) .content { position: absolute; inset: 0; padding: 0; display: block; }
-    :host(.deck) h1 { position: absolute; left: 50%; top: calc(41vh - 8px); translate: -50% -50%; }
-    :host(.deck) .role { position: absolute; left: 50%; top: calc(51.5vh - 8px); translate: -50% -50%; margin: 0; white-space: nowrap; }
+    :host(.deck) h1 { position: absolute; left: 50%; top: calc(48vh + 26px); translate: -50% -50%; }
+    :host(.deck) .role { position: absolute; left: 50%; top: calc(57.5vh + 26px); translate: -50% -50%; margin: 0; white-space: nowrap; }
     /* chờ intro (hố đen đang hình thành): chữ mờ còn 4% — JS tự bỏ khi bắt đầu cho từng từ hiện ra */
     .intro-wait { opacity: 0.04; filter: blur(8px); }
     .bg-wrap { position: absolute; inset: 0; z-index: -5; overflow: hidden; border-radius: inherit; }

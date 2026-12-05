@@ -7,7 +7,8 @@ import { loadGsap, loadSplitText, prefersReducedMotion, useMotion } from '../ani
 import { tickHoleCam } from '../shared/hole-camera';
 import { unplace, useOrbitMode } from '../shared/orbit';
 import { deckTransition, slideState } from '../shared/deck';
-import { Swallow, applyWarp, arrive, holeNow, makeSeed, suck, warpCss } from '../shared/spaghetti';
+import { Swallow, applyWarp, arrive, dissolve, holeNow, makeSeed, suckProgress, warpCss } from '../shared/spaghetti';
+import { Cloud, drawDust, sampleCloud } from '../shared/dust';
 
 interface Roll {
   name: string;
@@ -523,6 +524,8 @@ export class ProjectsComponent implements AfterViewInit, OnDestroy {
   /** Bố cục quỹ đạo: góc pha + tốc độ quay của từng vòng; độ hiện của album khi đổi thể loại. */
   private readonly spin = { phase: [] as number[], speed: [] as number[], appear: 1, fresh: true };
   private readonly seeds = new WeakMap<HTMLElement, ReturnType<typeof makeSeed>>();
+  /** hình hạt bụi của từng album (lấy mẫu lần đầu bị hút; đổi cỡ thẻ thì lấy lại) */
+  private readonly clouds = new WeakMap<HTMLElement, { cloud: Cloud; cw: number }>();
   readonly albumRef = signal<AlbumRef | null>(null);
   readonly album = computed<Project | null>(() => {
     const r = this.albumRef();
@@ -696,7 +699,25 @@ export class ProjectsComponent implements AfterViewInit, OnDestroy {
           const rot = (Math.atan((ry * Math.cos(th)) / (-rx * Math.sin(th) || -1e-6)) * 180) / Math.PI;
           let seed = this.seeds.get(el);
           if (!seed) this.seeds.set(el, (seed = makeSeed()));
-          const w = exit > 0 ? suck(x, top + y, exit, seed, hole, W, H, cw) : arrive(x, top + y, Math.min(enter, this.spin.appear), seed, W, H);
+          if (exit > 0) {
+            // bị hút: album tan thành bụi tại chỗ trên quỹ đạo, hạt xoáy vào vùng đen
+            const s = suckProgress(x, top + y, exit, seed, hole, W, H);
+            if (s > 0 && s < 1 && !off) {
+              let c = this.clouds.get(el);
+              if (!c || Math.abs(c.cw - cw) > 1) {
+                // lấy mẫu lúc thẻ thẳng (chưa xoay), đúng chỗ; xoay khi vẽ hạt
+                el.style.transform = `translate3d(${(x - cw / 2).toFixed(1)}px, ${(y - ch / 2).toFixed(1)}px, 0)`;
+                el.style.visibility = '';
+                c = { cloud: sampleCloud(el), cw };
+                this.clouds.set(el, c);
+              }
+              drawDust(c.cloud, x, top + y, s, seed, hole, rot * 0.5);
+            }
+            const w = s >= 1 ? { ...dissolve(1), op: 0 } : dissolve(s);
+            applyWarp(el, w, warpCss(w, x - cw / 2, y - ch / 2, rot * 0.5), off);
+            return;
+          }
+          const w = arrive(x, top + y, Math.min(enter, this.spin.appear), seed, W, H);
           applyWarp(el, { ...w, blur: 0 }, warpCss(w, x - cw / 2, y - ch / 2, rot * 0.5), off);
         });
       });
