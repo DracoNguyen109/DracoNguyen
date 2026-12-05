@@ -3,10 +3,12 @@ import { suckTarget } from './spaghetti';
 
 /**
  * BỤI: mọi thành phần trên trang Home "được tạo từ nhiều đốm nhỏ" — khi bị hố đen hút, mỗi mảnh (từ, nút, ô số, album...)
- * tan ra thành hạt bụi đúng theo hình dạng của nó, các hạt bong ra từ phía gần hố trước, xoáy vòng rồi rơi vào vùng đen.
+ * tan ra thành hạt bụi đúng theo hình dạng VÀ MÀU của nó; cả phần tan LẦN LƯỢT TỪ TRÁI SANG PHẢI (theo vị trí trên màn hình),
+ * hạt xoáy vòng rồi rơi vào vùng đen.
  *
- * - Lấy mẫu hình dạng (1 lần / mảnh, lúc rảnh): chữ được vẽ lại lên canvas ẩn đúng font → lấy các điểm có mực;
- *   khung / vạch / nền kính / ảnh → các điểm trên viền + rải thưa bên trong.
+ * - Lấy mẫu hình dạng (1 lần / mảnh): chữ được vẽ lại lên canvas ẩn đúng font + đúng màu chữ → lấy các điểm có mực;
+ *   khung / vạch / nền kính → điểm trên viền + rải thưa bên trong, đúng màu viền / nền;
+ *   ảnh (album) → màu lấy từ chính điểm ảnh (ảnh thu nhỏ 48px; ảnh khác domain tải lại kiểu CORS, chưa kịp thì dùng màu trắng tím).
  * - Vẽ: 1 canvas cố định phủ màn hình (không bắt chuột), mỗi khung hình vẽ lại toàn bộ hạt đang bay.
  *   Vị trí hạt tính thẳng từ tiến độ bị hút (không mô phỏng theo thời gian) → cuộn ngược / đổi hướng vẫn khớp.
  * - Chỉ dùng khi có hiệu ứng (giảm chuyển động thì không chạy). Hạt không bắt sự kiện, không ảnh hưởng bố cục.
@@ -29,8 +31,11 @@ interface Layer {
 
 export interface Cloud {
   layers: Layer[];
-  /** bán kính mảnh (để tính hạt nào gần hố hơn bong trước) */
+  /** bán kính mảnh */
   radius: number;
+  /** mép trái / phải của các hạt so với tâm mảnh (px) */
+  minX: number;
+  maxX: number;
 }
 
 const MAX_PER_PIECE = 2600;
@@ -48,6 +53,72 @@ function alphaOf(color: string): number {
   return p.length > 3 ? parseFloat(p[3]) : 1;
 }
 
+/** Màu đặc (bỏ độ trong) của 1 màu CSS. */
+function rgbOf(color: string): string {
+  const m = color.match(/rgba?\(([^)]+)\)/);
+  if (!m) return color;
+  const p = m[1].split(/[,\s/]+/).filter(Boolean);
+  return `rgb(${p[0]},${p[1]},${p[2]})`;
+}
+
+interface Px {
+  w: number;
+  h: number;
+  data: Uint8ClampedArray;
+}
+/** Điểm ảnh thu nhỏ của từng ảnh (theo link); 'loading' = đang tải lại kiểu CORS; null = không đọc được. */
+const imgCache = new Map<string, Px | null | 'loading'>();
+
+function grab(im: HTMLImageElement): Px | null {
+  if (!im.complete || !im.naturalWidth) return null;
+  const w = 48;
+  const h = Math.max(1, Math.round((48 * im.naturalHeight) / im.naturalWidth));
+  // canvas riêng mỗi lần: ảnh khác domain làm "bẩn" canvas → không dùng chung với canvas lấy mẫu chữ
+  const c = document.createElement('canvas');
+  c.width = w;
+  c.height = h;
+  const x = c.getContext('2d', { willReadFrequently: true });
+  if (!x) return null;
+  try {
+    x.drawImage(im, 0, 0, w, h);
+    return { w, h, data: x.getImageData(0, 0, w, h).data };
+  } catch {
+    return null;
+  }
+}
+
+/** Điểm ảnh của 1 thẻ <img> (null nếu chưa có: lần đầu sẽ tải lại ảnh kiểu CORS chạy ngầm). */
+function pixelsOf(img: HTMLImageElement): Px | null {
+  const src = img.currentSrc || img.src;
+  if (!src) return null;
+  const c = imgCache.get(src);
+  if (c !== undefined) return c === 'loading' ? null : c;
+  const got = grab(img);
+  if (got) {
+    imgCache.set(src, got);
+    return got;
+  }
+  if (!img.complete) return null; // ảnh chưa tải xong → thử lại lần sau
+  imgCache.set(src, 'loading');
+  const im = new Image();
+  im.crossOrigin = 'anonymous';
+  im.decoding = 'async';
+  im.onload = () => imgCache.set(src, grab(im));
+  im.onerror = () => imgCache.set(src, null);
+  im.src = src;
+  return null;
+}
+
+/** Đọc sẵn màu các ảnh trong 1 khối (gọi lúc rảnh, trước khi khối bị hút). */
+export function warmImages(root: Element): void {
+  root.querySelectorAll('img').forEach((im) => pixelsOf(im));
+}
+
+/** Gom màu về 16 mức / kênh để ít lượt đổi màu khi vẽ. */
+function quant(v: number): number {
+  return Math.min(255, Math.round(v / 16) * 16);
+}
+
 class Builder {
   private map = new Map<string, { x: number[]; y: number[]; a: number[]; size: number }>();
   count = 0;
@@ -59,7 +130,11 @@ class Builder {
     g.y.push(y);
     g.a.push(a);
     this.count++;
+    if (x < this.minX) this.minX = x;
+    if (x > this.maxX) this.maxX = x;
   }
+  minX = 0;
+  maxX = 0;
   build(radius: number): Cloud {
     // quá nhiều điểm → bỏ bớt đều tay để giữ nhẹ
     const keep = this.count > MAX_PER_PIECE ? MAX_PER_PIECE / this.count : 1;
@@ -90,7 +165,7 @@ class Builder {
       });
       layers.push(L);
     }
-    return { layers, radius };
+    return { layers, radius, minX: this.minX, maxX: this.maxX };
   }
 }
 
@@ -124,7 +199,9 @@ function inkText(b: Builder, text: string, st: CSSStyleDeclaration, r: DOMRect, 
   const step = Math.max(1.5, Math.min(4, fs / 26));
   const sx = r.width / tw;
   // chữ tô gradient (màu chữ trong suốt) → hạt màu trắng tím
-  const color = alphaOf(st.color) < 0.1 ? 'rgba(236,230,255,1)' : st.color;
+  const ca = alphaOf(st.color);
+  const color = ca < 0.1 ? 'rgb(236,230,255)' : rgbOf(st.color);
+  const tint = ca < 0.1 ? 1 : Math.max(0.35, ca);
   const size = Math.max(1.1, step * 0.85);
   for (let py = 0; py < ch; py += step) {
     for (let px = 0; px < cw; px += step) {
@@ -132,29 +209,31 @@ function inkText(b: Builder, text: string, st: CSSStyleDeclaration, r: DOMRect, 
       if (al < 100) continue;
       const x = r.left + (px - 4) * sx;
       const y = r.top + r.height / 2 + (py - (4 + (ch - 8) / 2));
-      b.add(color, x - cx, y - cy, al / 255, size);
+      b.add(color, x - cx, y - cy, (al / 255) * tint, size);
     }
   }
 }
 
-/** Viền / nền / ảnh của 1 phần tử → điểm trên viền + rải bên trong. */
+/** Viền / nền / ảnh của 1 phần tử → điểm trên viền + rải bên trong, đúng màu của phần tử. */
 function inkBox(b: Builder, el: HTMLElement, r: DOMRect, cx: number, cy: number): void {
   const st = getComputedStyle(el);
   const bw = parseFloat(st.borderTopWidth) || 0;
   const bc = st.borderTopColor;
   const bg = st.backgroundColor;
   const glass = (st.backdropFilter && st.backdropFilter !== 'none') || el.classList.contains('glass');
-  const hasImg = !!el.querySelector('img');
+  const img = el.querySelector('img');
   const W = r.width;
   const H = r.height;
   // vạch mảnh (nền đặc, rất thấp / hẹp)
   if (alphaOf(bg) > 0.05 && (H <= 3 || W <= 3)) {
-    for (let x = 0; x < W; x += 2) for (let y = 0; y < Math.max(1, H); y += 2) b.add(bg, r.left + x - cx, r.top + y - cy, 1, 1.4);
+    for (let x = 0; x < W; x += 2) for (let y = 0; y < Math.max(1, H); y += 2) b.add(rgbOf(bg), r.left + x - cx, r.top + y - cy, Math.max(0.4, alphaOf(bg)), 1.4);
     return;
   }
-  if (bw > 0 && alphaOf(bc) > 0.02) {
-    const col = glass ? 'rgba(196,181,253,1)' : bc;
-    const a = glass ? 0.55 : Math.min(1, alphaOf(bc) * 3);
+  const hasBorder = bw > 0 && alphaOf(bc) > 0.02;
+  if (hasBorder) {
+    // viền mờ (vd trắng 12%) vẫn cùng màu, chỉ đậm hơn chút để nhìn thấy hạt
+    const col = rgbOf(bc);
+    const a = Math.min(1, Math.max(0.4, alphaOf(bc) * 4));
     const gap = 4;
     for (let x = 0; x < W; x += gap) {
       b.add(col, r.left + x - cx, r.top - cy, a, 1.4);
@@ -165,18 +244,40 @@ function inkBox(b: Builder, el: HTMLElement, r: DOMRect, cx: number, cy: number)
       b.add(col, r.right - cx, r.top + y - cy, a, 1.4);
     }
   }
-  if (hasImg) {
-    // ảnh (album): rải đốm trắng / tím thay cho điểm ảnh (ảnh khác domain không đọc được màu)
-    for (let x = 3; x < W; x += 7) {
-      for (let y = 3; y < H; y += 7) {
-        const v = Math.random();
-        b.add(v < 0.5 ? 'rgba(236,230,255,1)' : v < 0.8 ? 'rgba(167,139,250,1)' : 'rgba(124,58,237,1)', r.left + x + (Math.random() - 0.5) * 4 - cx, r.top + y + (Math.random() - 0.5) * 4 - cy, 0.35 + 0.45 * Math.random() * (y / H + 0.3), 1.8);
+  if (img) {
+    const px = pixelsOf(img);
+    const ir = img.getBoundingClientRect();
+    const nw = img.naturalWidth || 1;
+    const nh = img.naturalHeight || 1;
+    // ảnh hiện kiểu cover: tính chỗ của từng hạt trên ảnh gốc
+    const sc = Math.max(ir.width / nw, ir.height / nh);
+    const dw = nw * sc;
+    const dh = nh * sc;
+    const ox = ir.left + (ir.width - dw) / 2;
+    const oy = ir.top + (ir.height - dh) / 2;
+    const gap = 5;
+    for (let x = gap / 2; x < W; x += gap) {
+      for (let y = gap / 2; y < H; y += gap) {
+        const sx = r.left + x + (Math.random() - 0.5) * 2;
+        const sy = r.top + y + (Math.random() - 0.5) * 2;
+        let col: string;
+        if (px) {
+          const u = Math.min(px.w - 1, Math.max(0, Math.floor(((sx - ox) / dw) * px.w)));
+          const v = Math.min(px.h - 1, Math.max(0, Math.floor(((sy - oy) / dh) * px.h)));
+          const k = (v * px.w + u) * 4;
+          col = `rgb(${quant(px.data[k])},${quant(px.data[k + 1])},${quant(px.data[k + 2])})`;
+        } else {
+          const q = Math.random();
+          col = q < 0.5 ? 'rgb(236,230,255)' : q < 0.8 ? 'rgb(167,139,250)' : 'rgb(124,58,237)';
+        }
+        b.add(col, sx - cx, sy - cy, px ? 0.95 : 0.6, 2);
       }
     }
   } else if (glass || alphaOf(bg) > 0.04) {
-    const gap = glass ? 16 : 6;
-    const col = glass ? 'rgba(167,139,250,1)' : bg;
-    const a = glass ? 0.22 : Math.min(1, alphaOf(bg) * 2.5);
+    // nền kính: rải thưa bằng màu viền / nền của chính khung
+    const gap = glass ? 14 : 6;
+    const col = alphaOf(bg) > 0.04 ? rgbOf(bg) : hasBorder ? rgbOf(bc) : 'rgb(255,255,255)';
+    const a = glass ? 0.2 : Math.min(1, Math.max(0.3, alphaOf(bg) * 2.5));
     for (let x = gap / 2; x < W; x += gap) for (let y = gap / 2; y < H; y += gap) b.add(col, r.left + x + (Math.random() - 0.5) * gap * 0.6 - cx, r.top + y + (Math.random() - 0.5) * gap * 0.6 - cy, a, 1.4);
   }
 }
@@ -186,6 +287,17 @@ function inkBox(b: Builder, el: HTMLElement, r: DOMRect, cx: number, cy: number)
  * Toạ độ hạt tính so với tâm khung của mảnh trên màn hình.
  */
 export function sampleCloud(el: HTMLElement): Cloud {
+  // mảnh có thể đang bị ẩn tạm (đang bay / đã bị hút): bỏ ẩn trong lúc đo (cùng khung hình, không nháy)
+  const vis = el.style.visibility;
+  el.style.visibility = '';
+  try {
+    return sampleNow(el);
+  } finally {
+    el.style.visibility = vis;
+  }
+}
+
+function sampleNow(el: HTMLElement): Cloud {
   const r = el.getBoundingClientRect();
   const cx = r.left + r.width / 2;
   const cy = r.top + r.height / 2;
@@ -230,9 +342,29 @@ interface Job {
   cx: number;
   cy: number;
   rot: number;
-  s: number;
+  /** 'out' = tan ra, bị hút (p = tiến độ hút); 'in' = bay vào từ phải, ghép thành hình (p = tiến độ xuất hiện) */
+  mode: 'out' | 'in';
+  p: number;
   seed: Seed;
   hole: Hole;
+}
+
+/** Hạt ở toạ độ x (màn hình) bắt đầu bong ra khi tiến độ hút chung = sweepAt(x): trái trước, phải sau. */
+const SWEEP = 0.5;
+/** Mỗi hạt bay ~WINDOW tiến độ (+ trễ ngẫu nhiên tới JITTER). */
+const WINDOW = 0.36;
+const JITTER = 0.12;
+export function sweepAt(x: number, W: number): number {
+  return SWEEP * Math.min(1, Math.max(0, x / Math.max(1, W)));
+}
+
+/**
+ * Độ đậm còn lại của mảnh THẬT (DOM) lúc bị hút: tắt ngay trước khi hạt ở mép trái của nó bong ra
+ * (hình bụi đã hiện thế chỗ). left = mép trái mảnh trên màn hình.
+ */
+export function dustKeep(left: number, exit: number, W: number): number {
+  const st = sweepAt(left, W);
+  return 1 - smooth(st - 0.07, st, exit);
 }
 
 let canvas: HTMLCanvasElement | null = null;
@@ -253,10 +385,20 @@ function ensureCanvas(): CanvasRenderingContext2D | null {
   return ctx;
 }
 
-/** Xếp 1 mảnh đang tan vào lượt vẽ của khung hình này. s = tiến độ bị hút riêng của mảnh (0..1). rot: độ. */
-export function drawDust(cloud: Cloud, cx: number, cy: number, s: number, seed: Seed, hole: Hole, rot = 0): void {
-  if (s <= 0 || s >= 1 || !cloud.layers.length) return;
-  jobs.push({ cloud, cx, cy, rot: (rot * Math.PI) / 180, s, seed, hole });
+/** Mảnh này đang tan (cần vẽ / cần lấy mẫu)? */
+export function dustActive(left: number, right: number, exit: number, W: number): boolean {
+  return exit > sweepAt(left, W) - 0.07 && exit < sweepAt(right, W) + WINDOW + JITTER;
+}
+
+/**
+ * Xếp 1 mảnh đang tan vào lượt vẽ của khung hình này. exit = tiến độ hút CHUNG của cả phần (0..1);
+ * mỗi hạt tự tính lúc bong ra theo vị trí ngang trên màn hình (trái → phải). rot: độ.
+ */
+export function drawDust(cloud: Cloud, cx: number, cy: number, exit: number, seed: Seed, hole: Hole, rot = 0): void {
+  if (exit <= 0 || !cloud.layers.length) return;
+  const W = innerWidth;
+  if (!dustActive(cx + cloud.minX, cx + cloud.maxX, exit, W)) return;
+  jobs.push({ cloud, cx, cy, rot: (rot * Math.PI) / 180, mode: 'out', p: exit, seed, hole });
   if (!scheduled) {
     scheduled = true;
     // vẽ 1 lần sau khi mọi hiệu ứng của khung hình này đã chạy xong
@@ -277,6 +419,76 @@ const smooth = (a: number, b: number, v: number) => {
   return t * t * (3 - 2 * t);
 };
 
+/* ---- Xuất hiện: hạt bay vào từ ngoài mép phải, ghép thành hình (trái trước, phải sau), rồi mảnh thật hiện thế chỗ ---- */
+
+const IN_SWEEP = 0.42;
+const IN_WINDOW = 0.4;
+function inStart(x: number, W: number): number {
+  return IN_SWEEP * Math.min(1, Math.max(0, x / Math.max(1, W)));
+}
+/** Lúc hạt cuối cùng của mảnh (mép phải) đã về chỗ. */
+function inDone(right: number, W: number): number {
+  return Math.min(1, inStart(right, W) + JITTER + IN_WINDOW);
+}
+
+/** Độ đậm của mảnh THẬT lúc xuất hiện: chỉ hiện khi các hạt đã ghép đủ hình. left/right = mép mảnh trên màn hình. */
+export function assembleShow(right: number, enter: number, W: number): number {
+  const e = inDone(right, W);
+  return smooth(e - 0.1, e, enter);
+}
+
+/** Mảnh này đang ghép từ bụi (cần vẽ / cần lấy mẫu)? */
+export function assembleActive(left: number, right: number, enter: number, W: number): boolean {
+  return enter > inStart(left, W) && enter < inDone(right, W);
+}
+
+/** Xếp 1 mảnh đang ghép từ bụi vào lượt vẽ. enter = tiến độ xuất hiện CHUNG của cả phần (0..1). */
+export function drawAssemble(cloud: Cloud, cx: number, cy: number, enter: number, seed: Seed, rot = 0): void {
+  if (enter <= 0 || enter >= 1 || !cloud.layers.length) return;
+  const W = innerWidth;
+  if (!assembleActive(cx + cloud.minX, cx + cloud.maxX, enter, W)) return;
+  jobs.push({ cloud, cx, cy, rot: (rot * Math.PI) / 180, mode: 'in', p: enter, seed, hole: { x: 0, y: 0, r: 0 } });
+  if (!scheduled) {
+    scheduled = true;
+    queueMicrotask(flush);
+  }
+}
+
+function drawIn(c: CanvasRenderingContext2D, j: Job, W: number, H: number): void {
+  const { cloud, cx, cy, p: enter } = j;
+  const cos = Math.cos(j.rot);
+  const sin = Math.sin(j.rot);
+  // hạt mờ dần khi mảnh thật hiện lên thế chỗ
+  const fade = 1 - assembleShow(cx + cloud.maxX, enter, W);
+  for (const L of cloud.layers) {
+    c.fillStyle = L.color;
+    const sz = L.size;
+    for (let i = 0; i < L.n; i++) {
+      const ox = L.x[i] * cos - L.y[i] * sin;
+      const oy = L.x[i] * sin + L.y[i] * cos;
+      const bx = cx + ox;
+      const by = cy + oy;
+      const d = inStart(bx, W) + JITTER * L.r1[i];
+      const q = Math.min(1, Math.max(0, (enter - d) / IN_WINDOW));
+      if (q <= 0) continue;
+      // đường cong riêng: từ ngoài mép phải, lượn rồi đáp đúng chỗ (chậm dần)
+      const e = 1 - (1 - q) ** 3;
+      const sx = W + 30 + L.r2[i] * W * 0.35;
+      const sy = by + (L.r3[i] - 0.5) * H * 0.7;
+      const kx = (sx + bx) / 2;
+      const ky = (sy + by) / 2 - (L.r1[i] - 0.5) * 260;
+      const u = 1 - e;
+      const x = u * u * sx + 2 * u * e * kx + e * e * bx;
+      const y = u * u * sy + 2 * u * e * ky + e * e * by;
+      const a = L.a[i] * Math.min(1, q * 4) * fade;
+      if (a < 0.02 || x < -4 || y < -4 || x > W + 4 || y > H + 4) continue;
+      c.globalAlpha = a;
+      const z = sz * (0.6 + 0.4 * q);
+      c.fillRect(x - z / 2, y - z / 2, z, z);
+    }
+  }
+}
+
 function flush(): void {
   scheduled = false;
   const c = ensureCanvas();
@@ -292,24 +504,18 @@ function flush(): void {
   c.setTransform(dpr, 0, 0, dpr, 0, 0);
   c.clearRect(0, 0, W, H);
   dirty = jobs.length > 0;
-  for (const j of jobs) drawJob(c, j, W, H);
+  for (const j of jobs) (j.mode === 'in' ? drawIn : drawJob)(c, j, W, H);
   c.globalAlpha = 1;
   jobs = [];
 }
 
 function drawJob(c: CanvasRenderingContext2D, j: Job, W: number, H: number): void {
-  const { cloud, cx, cy, s, seed, hole } = j;
+  const { cloud, cx, cy, p: exit, seed, hole } = j;
   const cos = Math.cos(j.rot);
   const sin = Math.sin(j.rot);
-  // hướng từ mảnh tới hố: hạt nằm phía gần hố bong ra trước
-  const dxh = hole.x - cx;
-  const dyh = hole.y - cy;
-  const dl = Math.hypot(dxh, dyh) || 1;
-  const ux = dxh / dl;
-  const uy = dyh / dl;
-  const R = cloud.radius;
-  // lúc mới tan: hình bụi hiện lên đúng chỗ (chữ thật mờ đi cùng lúc)
-  const show = smooth(0, 0.1, s);
+  // hình bụi hiện lên đúng chỗ ngay lúc mảnh thật mờ đi (mép trái của mảnh sắp bong)
+  const st0 = sweepAt(cx + cloud.minX, W);
+  const show = smooth(st0 - 0.07, st0, exit);
   for (const L of cloud.layers) {
     c.fillStyle = L.color;
     const sz = L.size;
@@ -318,9 +524,9 @@ function drawJob(c: CanvasRenderingContext2D, j: Job, W: number, H: number): voi
       const oy = L.x[i] * sin + L.y[i] * cos;
       const bx = cx + ox;
       const by = cy + oy;
-      const toward = (ox * ux + oy * uy) / R; // -1 (xa hố) .. 1 (gần hố)
-      const d = 0.06 + 0.3 * (0.5 - 0.5 * toward) + 0.14 * L.r1[i];
-      const q = Math.min(1, Math.max(0, (s - d) / (0.94 - d)));
+      // trái → phải: hạt bên trái màn hình bong ra trước
+      const d = sweepAt(bx, W) + JITTER * L.r1[i];
+      const q = Math.min(1, Math.max(0, (exit - d) / WINDOW));
       let x = bx;
       let y = by;
       let a = L.a[i] * show;
@@ -343,9 +549,10 @@ function drawJob(c: CanvasRenderingContext2D, j: Job, W: number, H: number): voi
         const dh = Math.hypot(x - hole.x, y - hole.y);
         if (dh < hole.r) a *= 0.25 + 0.75 * (dh / hole.r);
       } else {
-        // đang chờ bong: lấp lánh nhẹ
-        x += (L.r2[i] - 0.5) * 1.2 * s * 10;
-        y += (L.r3[i] - 0.5) * 1.2 * s * 10;
+        // sắp bong: rung nhẹ
+        const near = Math.max(0, 1 - (d - exit) / 0.1);
+        x += (L.r2[i] - 0.5) * 3 * near;
+        y += (L.r3[i] - 0.5) * 3 * near;
       }
       if (a < 0.02 || x < -4 || y < -4 || x > W + 4 || y > H + 4) continue;
       c.globalAlpha = a;

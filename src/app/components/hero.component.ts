@@ -37,6 +37,8 @@ import { EditTargetDirective } from '../shared/edit-target.directive';
           <h1 [style.--chars]="nameChars()" [style.--word]="nameWord()">
             <span class="name" #name><span data-suck="chars" [innerHTML]="d().profile.name | rich"></span></span>
           </h1>
+          <!-- đường sáng mảnh giữa tên và vai trò: làm tên nổi lên mà không phát sáng chữ -->
+          <span class="line" data-suck="whole" aria-hidden="true"></span>
           <p class="role"><span data-suck="chars" [innerHTML]="d().profile.role | rich"></span></p>
         </div>
       </div>
@@ -61,6 +63,17 @@ import { EditTargetDirective } from '../shared/edit-target.directive';
       border: 1px solid var(--border-lit);
       background: transparent; /* nhìn xuyên xuống nền hố đen */
     }
+    /* Đường sáng mảnh dưới tên: sáng nhất ở giữa, tắt dần 2 đầu, ánh tím nhẹ */
+    .line {
+      display: block;
+      width: min(60vw, 320px);
+      height: 1px;
+      margin: clamp(12px, 1.6vw, 20px) auto 0;
+      background: linear-gradient(90deg, transparent, var(--primary-light) 28%, var(--halo-core) 50%, var(--primary-light) 72%, transparent);
+      box-shadow: 0 0 10px var(--primary), 0 0 2px var(--halo-core);
+      opacity: 0.9;
+    }
+    :host(.deck) .line { position: absolute; left: 50%; top: calc(53.6vh + 26px); width: min(44vw, 620px); margin: 0; translate: -50% -50%; }
     /* Trang dạng slide (máy tính): phần mở đầu là 1 lớp cố định chiếm trọn màn hình */
     :host(.deck) { position: fixed; inset: 0; z-index: 1; }
     :host(.deck) .hero { height: 100%; }
@@ -131,7 +144,7 @@ export class HeroComponent implements AfterViewInit {
   /**
    * Hiệu ứng hero (GSAP):
    * - Intro (1 lần mỗi lần mở web): đợi nền hố đen vẽ được khung đầu → luồng ánh sáng từ bên phải xoáy vào tạo thành vành (~4.6 giây)
-   *   → hố đen xong + máy quay dừng (~4.7 giây) mới hiện toàn bộ chữ ĐỒNG LOẠT tại chỗ (mờ nhoè → rõ).
+   *   → từ giây ~2.6 (hố đen vẫn đang hình thành, máy quay vẫn đang tiến lại) toàn bộ chữ hiện ra ĐỒNG LOẠT tại chỗ (mờ nhoè → rõ).
    *   Vào lại Home từ trang khác: chỉ hiện ra nhanh (~1.3 giây).
    * - Rời phần mở đầu (bấm mũi tên phải / cuộn xuống trên điện thoại): từng từ bị hố đen hút riêng ("mì ống").
    */
@@ -167,7 +180,7 @@ export class HeroComponent implements AfterViewInit {
         const tl = gsap.timeline();
         // luồng ánh sáng từ bên phải xoáy vào (~0–2.6s) → vành bồi đầy, vòng photon bừng lên (tới 4.6s)
         tl.to(form, { f: 1, duration: 4.6, ease: 'sine.inOut', onUpdate: () => setHoleForm(form.f) }, 0);
-        tl.to(show, { v: 1, duration: 1.2, ease: 'none' }, 4.7); // chỉ hiện khi hố đen đã thành hình + máy quay đã dừng
+        tl.to(show, { v: 1, duration: 1.8, ease: 'none' }, 2.6); // hiện cùng lúc với lúc hố đen đang hình thành
         this.motion.add(tl);
       };
       onHoleReady(start);

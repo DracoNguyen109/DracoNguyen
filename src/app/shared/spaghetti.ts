@@ -1,6 +1,6 @@
 import { holeCam, holeScreen } from './hole-camera';
 import { clamp01 } from './orbit';
-import { Cloud, drawDust, dustTick, sampleCloud } from './dust';
+import { Cloud, assembleActive, assembleShow, drawAssemble, drawDust, dustActive, dustKeep, dustTick, sampleCloud } from './dust';
 
 /**
  * Hiệu ứng "mì ống" (spaghettification): rời phần thì bị hố đen hút vào (suck), vào phần thì bay vào từ bên phải (arrive);
@@ -225,6 +225,8 @@ interface Piece {
   ox: number;
   oy: number;
   size: number;
+  /** nửa bề ngang mảnh (px) */
+  hw: number;
   seed: Seed;
   /** hình dạng mảnh dưới dạng hạt bụi (lấy mẫu lần đầu bị hút) */
   cloud?: Cloud;
@@ -268,9 +270,9 @@ export class Swallow {
       if (el.dataset['suck'] === 'chars') {
         const split = new this.SplitText(el, { type: 'words' });
         this.splits.push(split);
-        for (const c of split.words as HTMLElement[]) this.pieces.push({ el: c, ox: 0, oy: 0, size: 20, seed: makeSeed(late) });
+        for (const c of split.words as HTMLElement[]) this.pieces.push({ el: c, ox: 0, oy: 0, size: 20, hw: 10, seed: makeSeed(late) });
       } else {
-        this.pieces.push({ el, ox: 0, oy: 0, size: 20, seed: makeSeed(late) });
+        this.pieces.push({ el, ox: 0, oy: 0, size: 20, hw: 10, seed: makeSeed(late) });
       }
     }
     this.dirty = true;
@@ -285,6 +287,7 @@ export class Swallow {
       p.ox = r.left - rr.left + r.width / 2;
       p.oy = r.top - rr.top + r.height / 2;
       p.size = Math.max(r.width, r.height);
+      p.hw = r.width / 2;
     }
     this.dirty = false;
   }
@@ -308,15 +311,26 @@ export class Swallow {
       const bx = rootX + p.ox;
       const by = rootY + p.oy;
       let w: Warp;
+      const left = bx - p.hw;
+      const right = bx + p.hw;
       if (exit > 0) {
-        // tan thành bụi: hạt bong ra theo đúng hình mảnh, xoáy vào vùng đen (shared/dust.ts)
-        const s = suckProgress(bx, by, exit, p.seed, hole, W, H);
-        if (s > 0 && s < 1) {
+        // tan thành bụi, lần lượt từ trái sang phải; mảnh thật tắt khi hình bụi đã thế chỗ (shared/dust.ts)
+        if (dustActive(left, right, exit, W)) {
           p.cloud ??= sampleCloud(p.el);
-          drawDust(p.cloud, bx, by, s, p.seed, hole);
+          drawDust(p.cloud, bx, by, exit, p.seed, hole);
         }
-        w = s >= 1 ? { ...REST, op: 0 } : dissolve(s);
-      } else w = mode === 'appear' ? appear(enter) : arrive(bx, by, enter, p.seed, W, H);
+        w = { ...REST, op: dustKeep(left, exit, W) };
+      } else if (mode === 'appear') {
+        w = appear(enter);
+      } else {
+        // xuất hiện: hạt bụi bay vào từ phải ghép thành hình (trái trước), rồi mảnh thật hiện thế chỗ
+        if (assembleActive(left, right, enter, W)) {
+          p.cloud ??= sampleCloud(p.el);
+          drawAssemble(p.cloud, bx, by, enter, p.seed);
+        }
+        const op = assembleShow(right, enter, W);
+        w = op >= 1 ? REST : { ...REST, op };
+      }
       const st = p.el.style;
       if (w === REST) {
         if (st.transform) {

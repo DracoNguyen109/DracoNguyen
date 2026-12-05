@@ -7,8 +7,11 @@ import { loadGsap, loadSplitText, prefersReducedMotion, useMotion } from '../ani
 import { tickHoleCam } from '../shared/hole-camera';
 import { unplace, useOrbitMode } from '../shared/orbit';
 import { deckTransition, slideState } from '../shared/deck';
-import { Swallow, applyWarp, arrive, dissolve, holeNow, makeSeed, suckProgress, warpCss } from '../shared/spaghetti';
-import { Cloud, drawDust, sampleCloud } from '../shared/dust';
+import { Swallow, applyWarp, holeNow, makeSeed, warpCss } from '../shared/spaghetti';
+import { Cloud, assembleActive, assembleShow, drawAssemble, drawDust, dustActive, dustKeep, sampleCloud, warmImages } from '../shared/dust';
+
+/** Thẻ album không biến dạng (tan / ghép bụi chỉ đổi độ đậm của thẻ thật). */
+const REST_W = { dx: 0, dy: 0, phi: 0, a: 1, b: 1, twist: 0, op: 1, blur: 0 };
 
 interface Roll {
   name: string;
@@ -526,6 +529,8 @@ export class ProjectsComponent implements AfterViewInit, OnDestroy {
   private readonly seeds = new WeakMap<HTMLElement, ReturnType<typeof makeSeed>>();
   /** hình hạt bụi của từng album (lấy mẫu lần đầu bị hút; đổi cỡ thẻ thì lấy lại) */
   private readonly clouds = new WeakMap<HTMLElement, { cloud: Cloud; cw: number }>();
+  /** album đã đọc sẵn màu ảnh (để hạt bụi đúng màu ảnh) */
+  private readonly warmed = new WeakSet<HTMLElement>();
   readonly albumRef = signal<AlbumRef | null>(null);
   readonly album = computed<Project | null>(() => {
     const r = this.albumRef();
@@ -699,26 +704,40 @@ export class ProjectsComponent implements AfterViewInit, OnDestroy {
           const rot = (Math.atan((ry * Math.cos(th)) / (-rx * Math.sin(th) || -1e-6)) * 180) / Math.PI;
           let seed = this.seeds.get(el);
           if (!seed) this.seeds.set(el, (seed = makeSeed()));
-          if (exit > 0) {
-            // bị hút: album tan thành bụi tại chỗ trên quỹ đạo, hạt xoáy vào vùng đen
-            const s = suckProgress(x, top + y, exit, seed, hole, W, H);
-            if (s > 0 && s < 1 && !off) {
-              let c = this.clouds.get(el);
-              if (!c || Math.abs(c.cw - cw) > 1) {
-                // lấy mẫu lúc thẻ thẳng (chưa xoay), đúng chỗ; xoay khi vẽ hạt
-                el.style.transform = `translate3d(${(x - cw / 2).toFixed(1)}px, ${(y - ch / 2).toFixed(1)}px, 0)`;
-                el.style.visibility = '';
-                c = { cloud: sampleCloud(el), cw };
-                this.clouds.set(el, c);
-              }
-              drawDust(c.cloud, x, top + y, s, seed, hole, rot * 0.5);
+          const base = warpCss(REST_W, x - cw / 2, y - ch / 2, rot * 0.5);
+          if (exit <= 0 && enter >= 1) {
+            // đang nghỉ: đọc sẵn màu ảnh album cho lần tan / ghép bụi sau
+            if (!off && !this.warmed.has(el)) {
+              this.warmed.add(el);
+              warmImages(el);
             }
-            const w = s >= 1 ? { ...dissolve(1), op: 0 } : dissolve(s);
-            applyWarp(el, w, warpCss(w, x - cw / 2, y - ch / 2, rot * 0.5), off);
+            applyWarp(el, REST_W, base, off);
             return;
           }
-          const w = arrive(x, top + y, Math.min(enter, this.spin.appear), seed, W, H);
-          applyWarp(el, { ...w, blur: 0 }, warpCss(w, x - cw / 2, y - ch / 2, rot * 0.5), off);
+          const left = x - cw / 2;
+          const right = x + cw / 2;
+          const cloud = () => {
+            let c = this.clouds.get(el);
+            if (!c || Math.abs(c.cw - cw) > 1) {
+              // lấy mẫu lúc thẻ thẳng (chưa xoay), đúng chỗ; xoay khi vẽ hạt
+              el.style.transform = `translate3d(${(x - cw / 2).toFixed(1)}px, ${(y - ch / 2).toFixed(1)}px, 0)`;
+              c = { cloud: sampleCloud(el), cw };
+              this.clouds.set(el, c);
+            }
+            return c.cloud;
+          };
+          let op: number;
+          if (exit > 0) {
+            // bị hút: album tan thành bụi tại chỗ trên quỹ đạo (trái trước), hạt xoáy vào vùng đen
+            if (!off && dustActive(left, right, exit, W)) drawDust(cloud(), x, top + y, exit, seed, hole, rot * 0.5);
+            op = dustKeep(left, exit, W);
+          } else {
+            // xuất hiện: hạt bay vào từ phải ghép thành album, rồi album thật hiện thế chỗ
+            const e = Math.min(enter, this.spin.appear);
+            if (!off && assembleActive(left, right, e, W)) drawAssemble(cloud(), x, top + y, e, seed, rot * 0.5);
+            op = assembleShow(right, e, W);
+          }
+          applyWarp(el, { ...REST_W, op }, base, off);
         });
       });
       this.spin.fresh = false;

@@ -5,21 +5,19 @@ import { clamp01 } from './orbit';
  * Trang Home dạng SLIDE (máy tính, màn đủ lớn): trang KHÔNG cuộn; mỗi phần (Mở đầu, Giới thiệu, Dự án, Lịch chụp)
  * chiếm trọn 1 màn hình, chỉ chuyển phần bằng nút ˄ / ˅ (components/deck-nav.component.ts).
  *
- * 1 lần chuyển từ phần A sang phần B (t: 0 → 1):
- * 3 bước nối tiếp, KHÔNG chồng lên nhau:
- *  - 0 → EXIT_END: nội dung A bị hút hết vào hố đen (hố đen đứng yên ở góc của A);
- *  - CAM_START → CAM_END: rồi máy quay mới chuyển sang góc của B (nội dung trống);
- *  - ENTER_START → 1: hố đen đã dừng hẳn (chừa thời gian cho độ trễ làm mượt của máy quay) → nội dung B bay vào từ
- *    bên phải (Mở đầu: hiện ra tại chỗ, đồng loạt).
+ * 1 lần chuyển từ phần A sang phần B (t: 0 → 1): MỌI THỨ DIỄN RA CÙNG LÚC (chồng lên nhau):
+ *  - 0 → EXIT_END: nội dung A tan thành bụi, lần lượt từ TRÁI sang PHẢI, bị hút vào hố đen;
+ *  - CAM_START → CAM_END: máy quay chuyển sang góc của B ngay từ đầu, trong lúc A đang bị hút;
+ *  - ENTER_START → 1: nội dung B bay vào từ bên phải (Mở đầu: hiện ra tại chỗ) khi hố đen vẫn đang di chuyển.
  * Lùi về phần trước cũng vậy.
  */
 export const SLIDE_COUNT = 4;
-export const EXIT_END = 0.32;
-export const CAM_START = 0.32;
-export const CAM_END = 0.62;
-export const ENTER_START = 0.71;
-/** Thời gian 1 lần chuyển phần (giây): hút ~1.6s → máy quay ~1.5s → bay vào ~1.45s. */
-export const DECK_DURATION = 5;
+export const EXIT_END = 0.55;
+export const CAM_START = 0;
+export const CAM_END = 0.8;
+export const ENTER_START = 0.25;
+/** Thời gian 1 lần chuyển phần (giây). */
+export const DECK_DURATION = 4;
 
 export interface SlideState {
   /** 0..1: đang bay vào / hiện ra */
