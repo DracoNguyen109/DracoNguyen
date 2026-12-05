@@ -56,6 +56,8 @@ export interface PricingPlan {
   description: string;
   features: string[];
   highlighted: boolean;
+  /** Dấu tick đầu mỗi quyền lợi sáng hơn (tím nhạt phát sáng). */
+  brightTicks: boolean;
   badge: string;
   buttonLabel: string;
 }
@@ -312,6 +314,7 @@ export const newPlan = (): PricingPlan => ({
   description: '',
   features: [],
   highlighted: false,
+  brightTicks: false,
   badge: '',
   buttonLabel: 'Chọn gói',
 });
@@ -385,6 +388,7 @@ export const DEFAULT_DATA: PortfolioData = {
             description: 'Phù hợp chụp chân dung, cá nhân.',
             features: ['2 giờ chụp', '1 địa điểm', '30 ảnh chỉnh sửa', 'Gửi ảnh online'],
             highlighted: false,
+            brightTicks: false,
             badge: '',
             buttonLabel: 'Chọn gói',
           },
@@ -400,6 +404,7 @@ export const DEFAULT_DATA: PortfolioData = {
             description: 'Phù hợp chụp couple, gia đình, kỷ yếu.',
             features: ['4 giờ chụp', '2 địa điểm', '80 ảnh chỉnh sửa', 'Gửi ảnh online', 'Hỗ trợ tạo dáng'],
             highlighted: true,
+            brightTicks: false,
             badge: 'Phổ biến',
             buttonLabel: 'Chọn gói',
           },
@@ -415,6 +420,7 @@ export const DEFAULT_DATA: PortfolioData = {
             description: 'Phù hợp chụp cưới, sự kiện cả ngày.',
             features: ['Cả ngày chụp', 'Không giới hạn địa điểm', '200 ảnh chỉnh sửa', 'Album in 30x30', 'Video highlight 1 phút'],
             highlighted: false,
+            brightTicks: false,
             badge: '',
             buttonLabel: 'Chọn gói',
           },

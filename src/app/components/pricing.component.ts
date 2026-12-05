@@ -1,4 +1,4 @@
-import { Component, ElementRef, computed, inject, signal } from '@angular/core';
+import { Component, DestroyRef, ElementRef, afterNextRender, computed, inject, signal } from '@angular/core';
 import { PortfolioService } from '../services/portfolio.service';
 import { RichPipe } from '../shared/rich-text';
 import { RevealDirective } from '../animations/reveal.directive';
@@ -6,6 +6,10 @@ import { EditTargetDirective } from '../shared/edit-target.directive';
 import { PricingCategory, PricingPlan } from '../data/portfolio.data';
 import { loadGsap, prefersReducedMotion, useMotion } from '../animations/motion';
 import { BookingState, serviceName } from './booking-form.component';
+
+/** Thẻ gói hẹp nhất còn dễ đọc + khoảng cách giữa các thẻ (khớp CSS .row gap). */
+const CARD_MIN = 250;
+const GAP = 28;
 
 @Component({
   selector: 'app-pricing',
@@ -32,10 +36,10 @@ import { BookingState, serviceName } from './booking-form.component';
         }
         <div class="plans" appReveal>
           @for (row of rows(); track $index) {
-            <div class="row">
+            <div class="row" [class.dense]="row.length > 3">
               @for (i of row; track i) {
                 @let plan = current()!.plans[i];
-                <article class="plan glass" [class.highlighted]="plan.highlighted" [class.chosen]="isChosen(plan)" [appEdit]="'pricing/categories/' + active() + '/plans/' + i" appEditLabel="gói chụp">
+                <article class="plan glass" [class.highlighted]="plan.highlighted" [class.bright-ticks]="plan.brightTicks" [class.chosen]="isChosen(plan)" [appEdit]="'pricing/categories/' + active() + '/plans/' + i" appEditLabel="gói chụp">
                   @if (plan.badge) {
                     <span class="badge"><span [innerHTML]="plan.badge | rich"></span></span>
                   }
@@ -94,6 +98,8 @@ import { BookingState, serviceName } from './booking-form.component';
       text-transform: uppercase;
     }
     /* Bố cục theo số gói: 1 · 2 · 3 · 2-2 · 3-2 · 3-3 (mỗi hàng tối đa 3, hàng sau xuống dòng, canh giữa) */
+    /* khung rộng hơn nội dung thường để 4–5 gói vừa 1 hàng khi màn đủ rộng */
+    .container { max-width: 1560px; }
     .plans { display: grid; gap: 28px; }
     .row { display: flex; justify-content: center; gap: 28px; align-items: stretch; }
     .plan {
@@ -123,6 +129,10 @@ import { BookingState, serviceName } from './booking-form.component';
       background: var(--text);
       color: #000;
     }
+    /* hàng 4–5 gói: thẻ gọn hơn */
+    .row.dense .plan { padding: 36px 22px 26px; }
+    .row.dense .name { font-size: clamp(1.1rem, 1.4vw, 1.4rem); }
+    .row.dense .amount { font-size: clamp(1.3rem, 1.8vw, 1.7rem); }
     .plan.highlighted .badge { background: var(--primary); color: var(--text); box-shadow: var(--glow); }
     /* Tên gói: to, nổi */
     .name {
@@ -158,6 +168,7 @@ import { BookingState, serviceName } from './booking-form.component';
       color: var(--label);
       font-weight: 600;
     }
+    .plan.bright-ticks li::before { color: var(--tick-bright); text-shadow: var(--tick-bright-glow); }
     .btn { text-align: center; }
     .note { color: var(--muted); font-size: 0.9rem; margin-top: 32px; text-align: center; }
     @media (max-width: 760px) {
@@ -177,10 +188,18 @@ export class PricingComponent {
   private readonly picked = signal(0);
   readonly active = computed(() => Math.min(this.picked(), Math.max(0, this.cats().length - 1)));
   readonly current = computed<PricingCategory | undefined>(() => this.cats()[this.active()]);
-  /** Chia hàng theo số gói: 1 · 2 · 3 · 2-2 · 3-2 · 3-3 (nhiều hơn: mỗi hàng ≤ 3, chia đều, hàng trên nhiều hơn). */
+  /** Bề rộng khung chứa các gói (đo bằng ResizeObserver) → số thẻ tối đa vừa 1 hàng. */
+  private readonly width = signal(0);
+  /**
+   * Chia hàng theo số gói: còn đủ chỗ thì 4 / 5 gói nằm 1 hàng; không đủ thì 1 · 2 · 3 · 2-2 · 3-2 · 3-3
+   * (nhiều hơn: mỗi hàng ≤ 3, chia đều, hàng trên nhiều hơn).
+   */
   readonly rows = computed(() => {
     const n = this.current()?.plans.length ?? 0;
-    const count = Math.ceil(n / 3);
+    const fit = Math.max(1, Math.floor((this.width() + GAP) / (CARD_MIN + GAP)));
+    if (n <= 5 && n <= fit) return [Array.from({ length: n }, (_, k) => k)];
+    const per = Math.min(3, fit);
+    const count = Math.ceil(n / per);
     const out: number[][] = [];
     let i = 0;
     for (let r = 0; r < count; r++) {
@@ -190,6 +209,17 @@ export class PricingComponent {
     }
     return out;
   });
+
+  constructor() {
+    afterNextRender(() => {
+      const el = this.host.nativeElement.querySelector('.plans');
+      if (!el) return;
+      const ro = new ResizeObserver((e) => this.width.set(Math.round(e[0].contentRect.width)));
+      ro.observe(el);
+      this.destroyRef.onDestroy(() => ro.disconnect());
+    });
+  }
+  private readonly destroyRef = inject(DestroyRef);
 
   pick(i: number): void {
     if (i === this.active()) return;

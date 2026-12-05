@@ -256,6 +256,7 @@ export const SECTIONS: SectionDef[] = [
               { key: 'description', label: 'Mô tả ngắn', type: 'textarea' },
               { key: 'features', label: 'Quyền lợi', type: 'lines', hint: 'Mỗi dòng 1 quyền lợi.' },
               { key: 'highlighted', label: 'Làm nổi bật gói này', type: 'checkbox', hint: 'Gói nổi bật có viền tím phát sáng.' },
+              { key: 'brightTicks', label: 'Dấu tick quyền lợi sáng hơn', type: 'checkbox', hint: 'Dấu ✓ đầu mỗi quyền lợi có màu tím nhạt phát sáng thay vì xám.' },
               { key: 'badge', label: 'Nhãn (vd: Phổ biến)', type: 'text', hint: 'Để trống sẽ ẩn.' },
               { key: 'buttonLabel', label: 'Chữ nút chọn gói', type: 'text', hint: 'Bấm nút: gói được điền vào form đặt lịch bên dưới và trang cuộn xuống lịch.' },
             ],
