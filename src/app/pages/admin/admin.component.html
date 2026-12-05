@@ -347,7 +347,11 @@
 <!-- Một ô nhập liệu (dùng chung cho mọi mục) -->
 <ng-template #field let-f let-obj="obj">
   <div class="field">
-    <span class="label">{{ f.label }}</span>
+    <span class="label">{{ f.label }}
+      @if (f.labelToggle; as t) {
+        <input type="checkbox" class="label-toggle" [title]="t.title" [attr.aria-label]="t.title" [ngModel]="obj[t.key]" (ngModelChange)="update(obj, t.key, $event)" />
+      }
+    </span>
     @switch (f.type) {
       @case ('textarea') {
         <textarea [rows]="f.rows ?? 3" [ngModel]="obj[f.key]" (ngModelChange)="update(obj, f.key, $event)"></textarea>

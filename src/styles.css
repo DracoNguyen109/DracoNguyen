@@ -91,6 +91,7 @@
   --pill-active-glow: 0 0 18px rgba(139, 92, 246, 0.35);
   --tick-bright: #ddd6fe;
   --tick-bright-glow: 0 0 8px rgba(167, 139, 250, 0.9), 0 0 2px rgba(255, 255, 255, 0.8);
+  --line-bright-glow: 0 0 10px rgba(139, 92, 246, 0.75);
   --ring-label-glow: 0 0 12px rgba(139, 92, 246, 0.8);
   --busy: linear-gradient(180deg, rgba(167, 139, 250, 0.9), rgba(109, 40, 217, 0.9)); /* buổi đã có lịch */
   --glow: 0 0 40px rgba(139, 92, 246, 0.35);

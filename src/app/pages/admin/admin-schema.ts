@@ -37,6 +37,8 @@ export interface FieldDef {
   aspect?: string;
   /** Các lựa chọn của ô 'select', lấy từ bản nháp đang sửa. */
   options?: (d: PortfolioData) => string[];
+  /** Ô đúng/sai đi kèm: hiện thành 1 ô vuông tick NGAY CẠNH nhãn (không chữ), vd dấu ✓ sáng của dòng quyền lợi. */
+  labelToggle?: { key: string; title: string };
 }
 
 export interface ListDef {
@@ -267,8 +269,7 @@ export const SECTIONS: SectionDef[] = [
                 itemName: 'quyền lợi',
                 titleKey: 'text',
                 fields: [
-                  { key: 'text', label: 'Quyền lợi', type: 'text' },
-                  { key: 'bright', label: 'Dấu ✓ sáng hơn', type: 'checkbox' },
+                  { key: 'text', label: 'Quyền lợi', type: 'text', labelToggle: { key: 'bright', title: 'Dòng này sáng tím' } },
                 ],
                 create: newFeature,
               },

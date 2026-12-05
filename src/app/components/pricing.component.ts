@@ -171,6 +171,8 @@ const GAP = 28;
       color: var(--label);
       font-weight: 600;
     }
+    /* dòng được tick: cả câu + dấu ✓ sáng tím */
+    .plan li.bright { color: var(--primary-light); text-shadow: var(--line-bright-glow); }
     .plan li.bright::before { color: var(--tick-bright); text-shadow: var(--tick-bright-glow); }
     /* chú thích nhỏ dưới quyền lợi: chữ nhỏ, nét mỏng, canh giữa */
     .footnote { margin: -14px 0 22px; text-align: center; font-size: 0.78rem; font-weight: 300; line-height: 1.5; color: var(--muted); white-space: pre-line; }
