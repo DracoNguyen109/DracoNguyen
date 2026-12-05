@@ -24,54 +24,69 @@
   unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
 }
 
+/* Chữ thân bài: Inter (SIL OFL, lưu sẵn trong /fonts, có tiếng Việt) */
+@font-face { font-family: 'Inter'; font-style: normal; font-weight: 300 700; font-display: swap; src: url('/fonts/inter-vietnamese.woff2') format('woff2'); unicode-range: U+0102-0103, U+0110-0111, U+0128-0129, U+0168-0169, U+01A0-01A1, U+01AF-01B0, U+0300-0301, U+0303-0304, U+0308-0309, U+0323, U+0329, U+1EA0-1EF9, U+20AB; }
+@font-face { font-family: 'Inter'; font-style: normal; font-weight: 300 700; font-display: swap; src: url('/fonts/inter-latin-ext.woff2') format('woff2'); unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF; }
+@font-face { font-family: 'Inter'; font-style: normal; font-weight: 300 700; font-display: swap; src: url('/fonts/inter-latin.woff2') format('woff2'); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+/* Chữ thương hiệu cỡ lớn (KHÔNG có dấu tiếng Việt → chỉ dùng cho tên không dấu ở phần mở đầu): Michroma (SIL OFL) */
+@font-face { font-family: 'Michroma'; font-style: normal; font-weight: 400; font-display: swap; src: url('/fonts/michroma-latin.woff2') format('woff2'); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+
 /* =====================================================================
-   Phong cách: nền đen · ánh sáng tím · thẻ kính trong suốt · neon tím
+   Phong cách ZYNO: đen sâu · tối giản · 1 nguồn sáng xanh-tím ở hero · thẻ kính · viền mảnh
    Mọi màu dùng biến dưới đây — không viết cứng mã màu trong component.
+   Tím/xanh chỉ dùng cho quầng sáng, viền nút phụ, focus, buổi "đã có lịch"; chữ luôn trắng / xám.
    ===================================================================== */
 :root {
   /* Nền */
-  --bg: #07060c;
-  --surface: #110f19; /* nền đặc cho ô nhập, ô nhỏ */
-  --bg-alt: rgba(255, 255, 255, 0.035);
+  --bg: #05040a;
+  --hero-bg: #000;
+  --surface: #0c0b15; /* nền đặc cho ô nhập, ô nhỏ (admin, hộp thoại) */
+  --bg-alt: rgba(255, 255, 255, 0.04);
+  --card: rgba(255, 255, 255, 0.04); /* nền thẻ kính */
 
-  /* Kính: nền rất trong + làm mờ & tăng bão hoà → ánh tím phía sau xuyên qua thẻ */
-  --glass:
-    linear-gradient(180deg, rgba(255, 255, 255, 0.07), rgba(255, 255, 255, 0) 38%),
-    linear-gradient(160deg, rgba(255, 255, 255, 0.045), rgba(255, 255, 255, 0.01));
-  --glass-blur: blur(20px) saturate(170%);
-  --glass-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.09), inset 0 0 0 1px rgba(255, 255, 255, 0.015), 0 12px 40px rgba(0, 0, 0, 0.3);
+  /* Kính: nền trắng 4% + làm mờ 12px */
+  --glass: rgba(255, 255, 255, 0.04);
+  --glass-blur: blur(12px);
+  --glass-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
 
-  /* Đốm sáng nền (app-ambient) */
-  --blob-1: rgba(139, 92, 246, 0.34);
-  --blob-2: rgba(109, 40, 217, 0.36);
-  --blob-3: rgba(139, 92, 246, 0.26);
-  --blob-4: rgba(168, 85, 247, 0.16);
+  /* Đốm sáng nền (app-ambient — chỉ còn ở /admin; trang khách không có đốm) */
+  --blob-1: rgba(79, 70, 229, 0.22);
+  --blob-2: rgba(27, 11, 107, 0.42);
+  --blob-3: rgba(59, 43, 255, 0.14);
+  --blob-4: rgba(79, 70, 229, 0.1);
 
   /* Chữ */
-  --text: #f5f3fa;
-  --muted: #a6a0b8;
+  --text: #fff;
+  --muted: rgba(255, 255, 255, 0.7); /* chữ phụ */
+  --label: rgba(255, 255, 255, 0.5); /* nhãn nhỏ */
   /* ô ảnh trong kho ảnh khách (kiểu Lightroom): nền sáng dần theo trạng thái */
-  --cell: rgba(167, 139, 250, 0.03);
-  --cell-ticked: rgba(167, 139, 250, 0.13);
-  --cell-selected: rgba(167, 139, 250, 0.24);
-  --cell-active: rgba(167, 139, 250, 0.42);
-  --action: #d4cfe2; /* chữ nút trên trang khách (cùng 1 màu cho mọi nút) */
-  --faint: rgba(166, 160, 184, 0.32); /* ngày đã qua / ngày ngoài tháng trong lịch chụp */
+  --cell: rgba(255, 255, 255, 0.025);
+  --cell-ticked: rgba(255, 255, 255, 0.08);
+  --cell-selected: rgba(255, 255, 255, 0.15);
+  --cell-active: rgba(255, 255, 255, 0.26);
+  --action: rgba(255, 255, 255, 0.82); /* chữ nút trên trang khách (cùng 1 màu cho mọi nút) */
+  --faint: rgba(255, 255, 255, 0.28); /* ngày đã qua / nút chưa dùng được */
 
-  /* Tím neon */
-  --primary: #8b5cf6;
-  --primary-hover: #a78bfa;
-  --primary-light: #c4b5fd;
-  --primary-deep: #6d28d9;
-  --primary-soft: rgba(139, 92, 246, 0.14);
-  --busy: linear-gradient(180deg, rgba(167, 139, 250, 0.95), rgba(109, 40, 217, 0.95)); /* buổi đã có lịch */
-  --glow: 0 0 22px rgba(139, 92, 246, 0.45);
-  --glow-strong: 0 0 34px rgba(139, 92, 246, 0.7);
-  --text-glow: 0 0 18px rgba(167, 139, 250, 0.7), 0 0 46px rgba(139, 92, 246, 0.45);
+  /* Xanh điện · indigo · tím sâu · navy · lõi quầng sáng */
+  --electric: #3b2bff;
+  --indigo: #4f46e5;
+  --violet-deep: #1b0b6b;
+  --navy: #0e0b3a;
+  --halo-core: #cfd8ff;
+  --primary: #4f46e5;
+  --primary-hover: #6366f1;
+  --primary-light: #cfd8ff;
+  --primary-deep: #1b0b6b;
+  --primary-soft: rgba(79, 70, 229, 0.2);
+  --busy: linear-gradient(180deg, rgba(79, 70, 229, 0.42), rgba(59, 43, 255, 0.26)); /* buổi đã có lịch */
+  --glow: 0 0 40px rgba(79, 70, 229, 0.35);
+  --glow-strong: 0 0 48px rgba(79, 70, 229, 0.55);
+  --text-glow: none; /* phong cách mới: chữ không phát sáng */
 
   /* Viền */
-  --border: rgba(255, 255, 255, 0.09);
-  --border-strong: rgba(167, 139, 250, 0.55);
+  --border: rgba(255, 255, 255, 0.12);
+  --border-ghost: rgba(255, 255, 255, 0.22);
+  --border-strong: rgba(79, 70, 229, 0.6);
 
   /* Trạng thái */
   --success: #4ade80;
@@ -79,37 +94,42 @@
   --danger: #f87171;
 
   /* Lớp phủ, thanh menu, quầng sáng */
-  --overlay: rgba(7, 6, 12, 0.72);
+  --overlay: rgba(5, 4, 10, 0.8);
   --crop-grid: rgba(255, 255, 255, 0.35); /* đường chia 1/3 trong khung cắt ảnh (admin) */
-  --nav-bg: rgba(7, 6, 12, 0.6);
-  --nav-bg-solid: rgba(7, 6, 12, 0.92);
-  --halo: rgba(139, 92, 246, 0.28);
-  --halo-mid: rgba(139, 92, 246, 0.14);
-  --halo-low: rgba(139, 92, 246, 0.05);
-  --hover-glow: 0 0 16px rgba(139, 92, 246, 0.3);
-  --portrait-shadow: 0 20px 40px rgba(0, 0, 0, 0.45);
+  --nav-bg: rgba(12, 11, 20, 0.55);
+  --nav-bg-solid: rgba(8, 7, 14, 0.94);
+  --halo: rgba(79, 70, 229, 0.25);
+  --halo-mid: rgba(79, 70, 229, 0.12);
+  --halo-low: rgba(79, 70, 229, 0.04);
+  --hover-glow: 0 0 24px rgba(79, 70, 229, 0.3);
+  --portrait-shadow: 0 0 0 transparent;
   --intro-bg: #000;
-  --logo-glow: 0 0 10px rgba(167, 139, 250, 0.75);
-  --film: #16131f; /* dải cuộn phim ở mục Dự án */
-  --film-hole: rgba(255, 255, 255, 0.07); /* lỗ răng cưa của cuộn phim */
-  --card-shade: linear-gradient(180deg, rgba(7, 6, 12, 0.55) 0%, rgba(7, 6, 12, 0) 38%, rgba(7, 6, 12, 0) 55%, rgba(7, 6, 12, 0.82) 100%);
+  --logo-glow: 0 0 10px rgba(207, 216, 255, 0.6);
+  --film: transparent; /* (đã bỏ dải cuộn phim) */
+  --film-hole: transparent;
+  --card-shade: linear-gradient(180deg, rgba(0, 0, 0, 0.35) 0%, rgba(0, 0, 0, 0) 28%, rgba(0, 0, 0, 0) 48%, rgba(0, 0, 0, 0.88) 100%);
+  --vignette: linear-gradient(180deg, rgba(0, 0, 0, 0) 38%, rgba(0, 0, 0, 0.82) 72%, #000 96%);
 
-  --radius: 18px;
+  --radius: 18px; /* admin; trang khách dùng 28px (đặt ở app-site-layout) */
+  --radius-sm: 12px;
   --max-width: 1240px;
 
-  /* Trang trí kiểu landing page: lưới mờ, vòng cung sáng, hạt phim, vạch chia mục */
-  --grid-line: rgba(167, 139, 250, 0.07);
-  --arc-edge: rgba(196, 181, 253, 0.85);
-  --arc-glow: rgba(139, 92, 246, 0.55);
+  /* Trang trí: lưới mảnh, vạch chia mục */
+  --grid-line: rgba(255, 255, 255, 0.05);
+  --arc-edge: rgba(207, 216, 255, 0.85);
+  --arc-glow: rgba(79, 70, 229, 0.55);
   --grain: rgba(255, 255, 255, 0.9);
-  --divider: linear-gradient(90deg, transparent, rgba(139, 92, 246, 0.6) 30%, rgba(245, 243, 250, 0.9) 50%, rgba(139, 92, 246, 0.6) 70%, transparent);
-  /* Vòng sáng kiểu "nhật thực": lõi trắng → tím sáng → tím đậm */
-  --ring-hot: rgba(255, 255, 255, 0.95);
-  --ring-core: rgba(196, 181, 253, 0.95);
-  --ring-bloom: rgba(139, 92, 246, 0.75);
-  --ring-deep: rgba(109, 40, 217, 0.55);
-  --btn-glow: 0 0 0 1px rgba(196, 181, 253, 0.35), 0 0 28px rgba(139, 92, 246, 0.6), inset 0 1px 0 rgba(255, 255, 255, 0.18);
+  --divider: rgba(255, 255, 255, 0.12);
+  /* Quầng sáng hero: lõi #CFD8FF → xanh điện → tím sâu */
+  --ring-hot: #cfd8ff;
+  --ring-core: #3b2bff;
+  --ring-bloom: #1b0b6b;
+  --ring-deep: rgba(27, 11, 107, 0.6);
+  --btn-glow: 0 0 40px rgba(79, 70, 229, 0.35);
   --font-display: 'Unbounded', 'Segoe UI', system-ui, sans-serif;
+  --font-brand: 'Michroma', 'Unbounded', 'Segoe UI', system-ui, sans-serif;
+  --font-body: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --ease-ui: 160ms ease;
 }
 
 *,
@@ -128,7 +148,7 @@ html {
 
 body {
   margin: 0;
-  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  font-family: var(--font-body);
   background: var(--bg);
   color: var(--text);
   line-height: 1.6;
@@ -136,12 +156,18 @@ body {
 }
 
 a {
-  color: var(--primary-hover);
+  color: var(--primary-light);
   text-decoration: none;
 }
 
 ::selection {
-  background: rgba(139, 92, 246, 0.45);
+  background: rgba(79, 70, 229, 0.5);
+}
+
+/* Focus bàn phím: viền trắng 2px, cách 3px */
+:focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: 3px;
 }
 
 .container {
@@ -152,74 +178,44 @@ a {
 
 .section {
   position: relative;
-  padding: clamp(80px, 11vw, 140px) 0;
+  padding: clamp(96px, 10vw, 140px) 0;
 }
 
-/* Vạch sáng mờ chia giữa các mục (kiểu landing page) */
+/* ---------------------------------------------------------------------
+   Trang khách xem (app-site-layout): đen phẳng, ngăn mục bằng đường kẻ mảnh.
+   Không có đốm sáng nền — chỉ một nguồn sáng ở phần mở đầu.
+   --------------------------------------------------------------------- */
+app-site-layout {
+  display: block;
+  --radius: 28px;
+}
+body:has(app-site-layout) app-ambient { display: none; }
+
+/* Đường kẻ mảnh chia giữa các mục */
 app-site-layout .section + .section::before,
 app-site-layout :is(app-about, app-projects, app-schedule, app-contact, app-booking-form) .section::before {
   content: '';
   position: absolute;
   top: 0;
   left: 50%;
-  width: min(880px, 80%);
+  width: min(calc(var(--max-width) - 48px), calc(100% - 48px));
   height: 1px;
   transform: translateX(-50%);
   background: var(--divider);
   pointer-events: none;
 }
 
-/* quầng tím mềm ở đầu mỗi mục (ánh sáng hắt xuống từ vạch chia) */
-app-site-layout :is(app-about, app-projects, app-schedule, app-contact, app-booking-form) .section::after {
-  content: '';
-  position: absolute;
-  z-index: -1;
-  top: -120px;
-  left: 50%;
-  width: min(1100px, 100%);
-  height: 360px;
-  transform: translateX(-50%);
-  border-radius: 50%;
-  background: radial-gradient(closest-side, var(--halo-mid), transparent);
-  pointer-events: none;
-}
-app-site-layout :is(app-about, app-projects, app-schedule, app-contact, app-booking-form) .section { isolation: isolate; }
-
 /* Đầu mục canh giữa: tiêu đề lớn + lời giới thiệu */
 .section-head {
   position: relative;
-  isolation: isolate;
   max-width: 760px;
-  margin: 0 auto 56px;
-  padding-top: 40px;
+  margin: 0 auto 64px;
   text-align: center;
 }
-/* vòng sáng nhỏ (cùng kiểu vòng sáng phần mở đầu) phía sau tiêu đề mỗi mục */
-.section-head::before {
-  content: '';
-  position: absolute;
-  z-index: -1;
-  top: 0;
-  left: 50%;
-  width: min(560px, 100%);
-  aspect-ratio: 1;
-  transform: translateX(-50%);
-  border-radius: 50%;
-  background:
-    radial-gradient(closest-side, transparent 95.5%, var(--ring-hot) 98%, transparent 100%),
-    radial-gradient(closest-side, transparent 88%, var(--ring-bloom) 96%, transparent 100%);
-  filter: blur(3px);
-  opacity: 0.8;
-  -webkit-mask-image: linear-gradient(180deg, #000 0%, transparent 26%);
-  mask-image: linear-gradient(180deg, #000 0%, transparent 26%);
-  pointer-events: none;
-}
-.section-head .section-title { margin-bottom: 18px; }
-.section-head /* (đã bỏ vạch nhỏ dưới tiêu đề: phong cách mới dùng quầng sáng phía sau tiêu đề) */
-/* (đã bỏ vạch dưới tiêu đề) */
-.section-head .intro { margin: 0 auto; color: var(--muted); font-size: 1.08rem; }
+.section-head .section-title { margin-bottom: 16px; }
+.section-head .intro { margin: 0 auto; color: var(--muted); font-size: 1.05rem; }
 
-/* Vòng cung sáng nhỏ ở đầu các trang con (Bảng giá, Ảnh của bạn) */
+/* Đầu các trang con (Bảng giá, Ảnh của bạn): quầng sáng cùng kiểu phần mở đầu, nhỏ & mờ hơn */
 .arc-top {
   position: relative;
   isolation: isolate;
@@ -229,60 +225,51 @@ app-site-layout :is(app-about, app-projects, app-schedule, app-contact, app-book
   content: '';
   position: absolute;
   z-index: -1;
-  top: 30px;
+  top: 40px;
   left: 50%;
   width: max(1100px, 130vw);
   aspect-ratio: 1;
   transform: translateX(-50%);
   border-radius: 50%;
-  /* cùng kiểu vòng sáng phần mở đầu: lõi trắng → tím sáng → quầng tím */
-  background:
-    radial-gradient(closest-side, transparent 97%, var(--ring-hot) 98.8%, transparent 100%),
-    radial-gradient(closest-side, transparent 93%, var(--ring-core) 97.5%, transparent 100%),
-    radial-gradient(closest-side, transparent 82%, var(--ring-deep) 90%, var(--ring-bloom) 96%, transparent 100%);
-  filter: blur(6px);
-  opacity: 0.85;
-  -webkit-mask-image: linear-gradient(180deg, #000 0%, #000 6%, transparent 20%);
-  mask-image: linear-gradient(180deg, #000 0%, #000 6%, transparent 20%);
+  background: radial-gradient(closest-side, transparent 88%, var(--ring-hot) 91%, var(--ring-core) 93.5%, var(--ring-bloom) 96.5%, transparent 100%);
+  filter: blur(18px);
+  opacity: 0.55;
+  -webkit-mask-image: linear-gradient(180deg, #000 0%, #000 4%, transparent 16%);
+  mask-image: linear-gradient(180deg, #000 0%, #000 4%, transparent 16%);
   pointer-events: none;
 }
-/* đầu trang con đã có vòng sáng lớn → bỏ vòng nhỏ sau tiêu đề mục đầu tiên cho đỡ rối */
-.arc-top .section-head::before { content: none; }
 
 .section-alt {
   background: transparent;
 }
 
-/* Nhãn nhỏ in hoa, giãn chữ */
+/* Nhãn nhỏ: 11px, in hoa, giãn chữ .18em, trắng 50% */
 .eyebrow {
   display: block;
-  font-size: 0.78rem;
-  font-weight: 600;
-  letter-spacing: 0.14em;
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.18em;
   text-transform: uppercase;
-  color: var(--muted);
+  color: var(--label);
 }
 
+/* Tiêu đề mục: Unbounded nhẹ, in hoa, giãn chữ */
 .section-title {
   font-family: var(--font-display);
-  font-size: clamp(1.7rem, 4.2vw, 3rem);
-  font-weight: 700;
-  letter-spacing: 0.01em;
+  font-size: clamp(1.6rem, 3.8vw, 2.75rem);
+  font-weight: 400;
+  letter-spacing: 0.06em;
   text-transform: uppercase;
-  line-height: 1.15;
+  line-height: 1.2;
   margin: 0 0 40px;
 }
-
-/* (phong cách mới không có vạch nhỏ dưới tiêu đề: dùng quầng / vòng sáng phía sau) */
 .section-title::after { content: none; }
 
-/* Chữ phát sáng neon */
 .neon {
-  color: #fff;
-  text-shadow: var(--text-glow);
+  color: var(--text);
 }
 
-/* Thẻ kính trong suốt */
+/* Thẻ kính: nền trắng 4% + blur 12px, viền trắng 12%, không bóng đen */
 .glass {
   background: var(--glass);
   border: 1px solid var(--border);
@@ -292,19 +279,19 @@ app-site-layout :is(app-about, app-projects, app-schedule, app-contact, app-book
   -webkit-backdrop-filter: var(--glass-blur);
 }
 
-/* Chip / tag */
+/* Chip / tag: viên tròn, viền mảnh */
 .chip {
   display: inline-block;
-  padding: 3px 11px;
+  padding: 3px 12px;
   border-radius: 999px;
   font-size: 0.78rem;
-  font-weight: 600;
-  color: var(--primary-light);
-  background: var(--primary-soft);
-  border: 1px solid rgba(167, 139, 250, 0.35);
+  font-weight: 500;
+  color: var(--text);
+  background: var(--card);
+  border: 1px solid var(--border);
 }
 
-/* Nút dạng viên thuốc */
+/* Nút dạng viên thuốc (admin) */
 .btn {
   display: inline-flex;
   align-items: center;
@@ -316,12 +303,12 @@ app-site-layout :is(app-about, app-projects, app-schedule, app-contact, app-book
   font: inherit;
   font-weight: 600;
   cursor: pointer;
-  transition: background-color 0.2s, box-shadow 0.2s, border-color 0.2s, color 0.2s;
+  transition: background-color var(--ease-ui), box-shadow var(--ease-ui), border-color var(--ease-ui), color var(--ease-ui), filter var(--ease-ui);
 }
 
 .btn-primary {
   background: linear-gradient(180deg, var(--primary-hover) -30%, var(--primary) 45%, var(--primary-deep) 130%);
-  border-color: rgba(196, 181, 253, 0.35);
+  border-color: rgba(207, 216, 255, 0.3);
   color: #fff;
   box-shadow: var(--glow);
 }
@@ -338,7 +325,7 @@ app-site-layout :is(app-about, app-projects, app-schedule, app-contact, app-book
 
 .btn-outline:hover:not(:disabled) {
   border-color: var(--border-strong);
-  box-shadow: 0 0 18px rgba(139, 92, 246, 0.25);
+  box-shadow: var(--hover-glow);
 }
 
 .btn-light {
@@ -357,7 +344,7 @@ app-site-layout :is(app-about, app-projects, app-schedule, app-contact, app-book
 }
 
 ::-webkit-scrollbar-thumb {
-  background: rgba(167, 139, 250, 0.25);
+  background: rgba(255, 255, 255, 0.16);
   border-radius: 999px;
   border: 2px solid var(--bg);
 }
@@ -366,12 +353,11 @@ app-site-layout :is(app-about, app-projects, app-schedule, app-contact, app-book
   background: transparent;
 }
 
-@media (max-width: 720px) {
+@media (max-width: 767px) {
   .section {
-    padding: 72px 0;
+    padding: 96px 0;
   }
 
-  /* Giảm độ mờ kính trên điện thoại cho mượt hơn */
   .glass {
     backdrop-filter: blur(10px);
     -webkit-backdrop-filter: blur(10px);
@@ -379,40 +365,61 @@ app-site-layout :is(app-about, app-projects, app-schedule, app-contact, app-book
 }
 
 /* ---------------------------------------------------------------------
-   Trang web khách xem: nút dạng VIÊN (như mẫu landing page)
-   - Chính (primary): viên trắng đặc, chữ tối
-   - Phụ (light): viên tím phát sáng
-   - Viền (outline): viên kính trong, viền mảnh, rê chuột thì viền tím sáng
+   Trang web khách xem: nút dạng VIÊN cao 44px
+   - Chính (primary): nền trắng, chữ đen
+   - Phụ (light): nền navy, viền indigo 60%, glow
+   - Ghost (outline): viền trắng 22%
+   Rê chuột sáng lên trong 160ms.
    --------------------------------------------------------------------- */
 app-site-layout .btn:not(.keep-pill) {
-  padding: 13px 28px;
+  min-height: 44px;
+  padding: 0 24px;
   border-radius: 999px;
-  font-weight: 600;
+  font-size: 0.95rem;
+  font-weight: 500;
   letter-spacing: 0.01em;
+  line-height: 1.2;
 }
 app-site-layout .btn-primary:not(.keep-pill) {
   background: var(--text);
   border-color: transparent;
-  color: var(--bg);
-  box-shadow: 0 0 24px rgba(255, 255, 255, 0.18);
+  color: #000;
+  box-shadow: none;
 }
-app-site-layout .btn-primary:not(.keep-pill):hover:not(:disabled) { box-shadow: 0 0 34px rgba(255, 255, 255, 0.35); }
+app-site-layout .btn-primary:not(.keep-pill):hover:not(:disabled) { box-shadow: 0 0 28px rgba(255, 255, 255, 0.28); filter: brightness(1.04); }
 app-site-layout .btn-light:not(.keep-pill) {
-  background: linear-gradient(180deg, var(--primary) 0%, var(--primary-deep) 100%);
-  border-color: transparent;
+  background: var(--navy);
+  border-color: rgba(79, 70, 229, 0.6);
   color: var(--text);
   box-shadow: var(--btn-glow);
 }
-app-site-layout .btn-light:not(.keep-pill):hover:not(:disabled) { box-shadow: var(--btn-glow), 0 0 44px rgba(139, 92, 246, 0.7); }
+app-site-layout .btn-light:not(.keep-pill):hover:not(:disabled) { border-color: var(--primary-hover); box-shadow: var(--glow-strong); filter: brightness(1.25); }
 app-site-layout .btn-outline:not(.keep-pill) {
-  background: rgba(255, 255, 255, 0.04);
-  border-color: var(--border);
+  background: transparent;
+  border-color: var(--border-ghost);
   color: var(--text);
 }
-app-site-layout .btn-outline:not(.keep-pill):hover:not(:disabled) { border-color: var(--border-strong); box-shadow: var(--hover-glow); }
+app-site-layout .btn-outline:not(.keep-pill):hover:not(:disabled) { border-color: rgba(255, 255, 255, 0.5); background: rgba(255, 255, 255, 0.05); box-shadow: none; }
 app-site-layout .btn:not(.keep-pill):disabled { opacity: 0.4; cursor: not-allowed; box-shadow: none; }
+
+/* Ô nhập trên trang khách: kính, bo 12px, focus viền indigo + vòng mờ */
+app-site-layout :is(input, textarea, select):not([type='checkbox']):not([type='radio']) {
+  background: var(--card);
+  border-color: var(--border);
+  border-radius: var(--radius-sm);
+}
+app-site-layout :is(input, textarea, select):not([type='checkbox']):not([type='radio']):focus {
+  outline: none;
+  border-color: var(--primary);
+  box-shadow: 0 0 0 4px var(--primary-soft);
+}
+app-site-layout select option { background: var(--surface); }
 
 /* Kho ảnh khách trên điện thoại: thanh công cụ nằm ở đáy màn hình → nhấc nút mở chatbot lên trên thanh. */
 @media (max-width: 720px) {
   body:has(app-gallery-page .bar-wrap) app-chatbot .launcher { bottom: calc(var(--chat-gap) + 76px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
 }

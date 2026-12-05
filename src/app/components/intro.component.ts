@@ -7,6 +7,8 @@ import { DEFAULT_SIGNATURE_SRC, DEFAULT_SIGNATURE_STROKES } from '../animations/
 
 const SESSION_KEY = 'intro-played';
 const TRACE_WIDTH = 600;
+/** Tổng thời gian intro (giây): cả timeline được nén về đúng khoảng này. */
+const TOTAL_TIME = 1.8;
 
 /**
  * Intro trước khi vào web (GSAP):
@@ -109,6 +111,8 @@ export class IntroComponent {
 
   private timeline?: { timeScale(v: number): unknown; kill(): unknown };
   private started = false;
+  private skipped = false;
+  private speed = 1;
   private done = false;
 
   constructor() {
@@ -195,14 +199,20 @@ export class IntroComponent {
         '-=0.8',
       )
       .to(black, { opacity: 0, duration: 0.35, ease: 'sine.in' }, '-=0.3');
+    // Giữ nguyên thứ tự & tỉ lệ thời gian các bước, nhưng nén cả intro còn ~1.8 giây.
+    this.speed = Math.max(1, tl.duration() / TOTAL_TIME);
+    tl.timeScale(this.speed);
     this.timeline = tl;
   }
 
-  /** Bấm chuột / nhấn phím: tua nhanh tới hết. */
+  /** Bấm chuột / nhấn phím / cuộn: tua nhanh tới hết. */
   @HostListener('document:keydown')
+  @HostListener('window:wheel')
+  @HostListener('window:touchmove')
   skip(): void {
-    if (!this.visible()) return;
-    if (this.timeline) this.timeline.timeScale(5);
+    if (!this.visible() || this.skipped) return;
+    this.skipped = true;
+    if (this.timeline) this.timeline.timeScale(this.speed * 5);
     else this.finish();
   }
 
@@ -213,6 +223,7 @@ export class IntroComponent {
     sessionStorage.setItem(SESSION_KEY, '1');
     document.documentElement.style.overflow = '';
     this.visible.set(false);
+    window.dispatchEvent(new Event('intro-done'));
   }
 }
 

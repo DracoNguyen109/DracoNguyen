@@ -32,8 +32,8 @@ import { BookingCalendarComponent } from './booking-calendar.component';
   `,
   styles: `
     .narrow { max-width: 760px; }
-    .box { padding: 24px; margin-top: 28px; }
-    .cta { display: flex; justify-content: center; margin-top: 28px; }
+    .box { padding: clamp(20px, 3vw, 32px); }
+    .cta { display: flex; justify-content: center; margin-top: 32px; }
     @media (max-width: 720px) {
       .box { padding: 16px 12px; }
       .cta .btn { width: 100%; justify-content: center; text-align: center; }

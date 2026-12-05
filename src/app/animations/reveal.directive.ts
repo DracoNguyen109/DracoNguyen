@@ -35,11 +35,11 @@ export class RevealDirective implements AfterViewInit {
       gsap.context(() => {
         gsap.from(targets, {
           opacity: 0,
-          y: mode === 'scale' ? 0 : 32,
-          scale: mode === 'scale' ? 0.95 : 1,
+          y: mode === 'scale' ? 0 : 16,
+          scale: mode === 'scale' ? 0.98 : 1,
           duration: 0.9,
           ease: 'power3.out',
-          stagger: mode === 'stagger' ? 0.1 : 0,
+          stagger: mode === 'stagger' ? 0.08 : 0,
           delay: this.revealDelay(),
           clearProps: 'transform,opacity', // trả lại CSS gốc (hover...) sau khi xong
           scrollTrigger: { trigger: host, start: 'top 88%', once: true },

@@ -59,9 +59,9 @@ import { EditTargetDirective } from '../shared/edit-target.directive';
       border-radius: 999px;
       border: 1px solid var(--border);
       background: var(--nav-bg);
-      backdrop-filter: blur(18px) saturate(160%);
-      -webkit-backdrop-filter: blur(18px) saturate(160%);
-      box-shadow: 0 10px 40px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+      backdrop-filter: blur(12px) saturate(140%);
+      -webkit-backdrop-filter: blur(12px) saturate(140%);
+      box-shadow: var(--glass-shadow);
     }
     .inner {
       display: grid;
@@ -77,12 +77,11 @@ import { EditTargetDirective } from '../shared/edit-target.directive';
       left: 28px;
       right: 28px;
       bottom: -1px;
-      height: 2px;
-      border-radius: 2px;
+      height: 1px;
+      border-radius: 1px;
       transform: scaleX(0);
       transform-origin: left center;
-      background: linear-gradient(90deg, var(--primary-deep), var(--primary-light));
-      box-shadow: var(--glow);
+      background: linear-gradient(90deg, var(--violet-deep), var(--electric), var(--halo-core));
       pointer-events: none;
     }
     .logo-img {
@@ -98,9 +97,10 @@ import { EditTargetDirective } from '../shared/edit-target.directive';
       display: flex;
       align-items: center;
       font-family: var(--font-display);
-      font-weight: 700;
-      font-size: 1.05rem;
-      letter-spacing: 0.06em;
+      font-weight: 400;
+      font-size: 0.95rem;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
       color: var(--text);
     }
     nav {
@@ -110,7 +110,7 @@ import { EditTargetDirective } from '../shared/edit-target.directive';
       gap: 4px;
       padding: 4px;
       border-radius: 999px;
-      background: rgba(255, 255, 255, 0.04);
+      background: var(--card);
       border: 1px solid var(--border);
     }
     .tab {
@@ -119,14 +119,14 @@ import { EditTargetDirective } from '../shared/edit-target.directive';
       padding: 7px 18px;
       border-radius: 999px;
       color: var(--muted);
-      font-size: 0.92rem;
+      font-size: 0.875rem;
       font-weight: 500;
       white-space: nowrap;
-      transition: color 0.2s, background-color 0.2s;
+      transition: color var(--ease-ui), background-color var(--ease-ui);
     }
     .tab:hover { color: var(--text); }
     /* trang đang xem: viên trắng, chữ tối */
-    .tab.active { background: var(--text); color: var(--bg); font-weight: 700; }
+    .tab.active { background: var(--text); color: #000; font-weight: 600; }
     .toggle {
       display: none;
       justify-self: end;
@@ -135,13 +135,13 @@ import { EditTargetDirective } from '../shared/edit-target.directive';
       height: 42px;
       border-radius: 999px;
       border: 1px solid var(--border);
-      background: rgba(255, 255, 255, 0.04);
+      background: var(--card);
       color: var(--text);
       font-size: 1.15rem;
       cursor: pointer;
     }
     .toggle img { display: block; margin: auto; }
-    @media (max-width: 820px) {
+    @media (max-width: 767px) {
       .inner { grid-template-columns: 1fr auto; padding: 0 8px 0 18px; }
       .toggle { display: block; grid-column: 2; }
       nav {
@@ -155,9 +155,8 @@ import { EditTargetDirective } from '../shared/edit-target.directive';
         padding: 10px;
         border-radius: 24px;
         background: var(--nav-bg-solid);
-        backdrop-filter: blur(16px);
-        -webkit-backdrop-filter: blur(16px);
-        box-shadow: 0 16px 40px rgba(0, 0, 0, 0.45);
+        backdrop-filter: blur(12px);
+        -webkit-backdrop-filter: blur(12px);
       }
       nav.open { display: flex; }
       .tab { justify-content: center; padding: 12px 18px; }

@@ -70,11 +70,11 @@ import { BookingState, serviceName } from './booking-form.component';
       position: relative;
       display: flex;
       flex-direction: column;
-      padding: 34px 28px 28px;
+      padding: 40px 32px 32px;
     }
     .plan.highlighted {
-      border-color: var(--border-strong);
-      box-shadow: var(--glass-shadow), var(--glow-strong);
+      border-color: var(--border-ghost);
+      box-shadow: var(--glass-shadow), var(--glow);
     }
     .badge {
       position: absolute;
@@ -82,35 +82,35 @@ import { BookingState, serviceName } from './booking-form.component';
       left: 28px;
       padding: 4px 14px;
       border-radius: 999px;
-      font-size: 0.78rem;
-      font-weight: 700;
-      letter-spacing: 0.04em;
-      background: linear-gradient(180deg, var(--primary-hover), var(--primary-deep));
-      color: #fff;
-      box-shadow: var(--glow);
-    }
-    .cat {
-      margin: 48px 0 22px;
-      text-align: center;
-      font-size: 1.3rem;
-      font-weight: 800;
-      letter-spacing: -0.01em;
-      color: var(--text);
-      text-transform: none;
-    }
-    .cat:first-of-type { margin-top: 8px; }
-    .plan.chosen { border-color: var(--primary-light); box-shadow: var(--glass-shadow), var(--glow-strong); }
-    .plan h3 {
-      margin: 0 0 14px;
-      font-size: 0.82rem;
+      font-size: 11px;
       font-weight: 600;
       letter-spacing: 0.14em;
       text-transform: uppercase;
-      color: var(--muted);
+      background: var(--text);
+      color: #000;
+    }
+    .cat {
+      margin: 64px 0 24px;
+      text-align: center;
+      font-family: var(--font-display);
+      font-size: clamp(1rem, 1.8vw, 1.25rem);
+      font-weight: 400;
+      letter-spacing: 0.08em;
+      color: var(--text);
+      text-transform: uppercase;
+    }
+    .cat:first-of-type { margin-top: 8px; }
+    .plan.chosen { border-color: var(--primary); box-shadow: var(--glass-shadow), var(--glow); }
+    .plan h3 {
+      margin: 0 0 16px;
+      font-size: 11px;
+      font-weight: 500;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+      color: var(--label);
     }
     .price { display: flex; align-items: baseline; gap: 6px; flex-wrap: wrap; }
-    .amount { font-size: 2.1rem; font-weight: 800; letter-spacing: -0.02em; }
-    .highlighted .amount { color: var(--primary-light); text-shadow: var(--text-glow); }
+    .amount { font-family: var(--font-display); font-size: clamp(1.75rem, 3vw, 2.25rem); font-weight: 300; letter-spacing: 0.02em; }
     .unit { color: var(--muted); }
     .desc { color: var(--muted); margin: 12px 0 0; }
     ul {
@@ -128,12 +128,11 @@ import { BookingState, serviceName } from './booking-form.component';
       content: '✓';
       position: absolute;
       left: 0;
-      color: var(--primary-light);
-      font-weight: 700;
-      text-shadow: var(--text-glow);
+      color: var(--label);
+      font-weight: 600;
     }
     .btn { text-align: center; }
-    .note { color: var(--muted); font-size: 0.9rem; margin-top: 24px; }
+    .note { color: var(--muted); font-size: 0.9rem; margin-top: 32px; text-align: center; }
   `,
 })
 export class PricingComponent {

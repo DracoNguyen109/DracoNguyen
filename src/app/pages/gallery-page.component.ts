@@ -431,9 +431,9 @@ interface Flag {
 
     /* Trang nhập mã / sai mã: thẻ kính giữa màn hình */
     .entry { display: grid; place-items: center; min-height: calc(80svh - 112px); }
-    .entry-card { width: min(520px, 100%); display: grid; gap: 14px; padding: 36px 34px; }
+    .entry-card { width: min(520px, 100%); display: grid; gap: 16px; padding: 40px; }
     .entry-card .btn { justify-self: start; }
-    .entry-title { margin: 0 0 4px; font-family: var(--font-display); font-size: clamp(1.4rem, 3.4vw, 2rem); font-weight: 700; letter-spacing: 0.02em; text-transform: uppercase; }
+    .entry-title { margin: 0 0 4px; font-family: var(--font-display); font-size: clamp(1.3rem, 3vw, 1.75rem); font-weight: 400; letter-spacing: 0.06em; text-transform: uppercase; }
     .entry-card .intro { margin: -6px 0 6px; }
     .entry-label { font-size: 0.75rem; }
     .entry-row { display: flex; gap: 10px 18px; align-items: center; flex-wrap: wrap; }
@@ -445,7 +445,7 @@ interface Flag {
     /* Khung ảnh mờ khi đang tải */
     .skeleton { display: grid; gap: 10px; }
     .sk-row { display: flex; gap: 10px; height: 200px; }
-    .sk { flex-basis: 0; border-radius: 10px; background: var(--cell-ticked); }
+    .sk { flex-basis: 0; border-radius: 12px; background: var(--cell-ticked); }
     /* tên khách bên trái, nút "Nhập mã khác" bên phải cùng hàng */
     .title-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px 24px; flex-wrap: wrap; margin-bottom: 12px; }
     .title-row .section-title { margin: 0; min-width: 0; overflow-wrap: anywhere; }
@@ -458,11 +458,11 @@ interface Flag {
     label {
       display: grid;
       gap: 8px;
-      font-size: 0.78rem;
-      font-weight: 600;
-      letter-spacing: 0.12em;
+      font-size: 11px;
+      font-weight: 500;
+      letter-spacing: 0.18em;
       text-transform: uppercase;
-      color: var(--muted);
+      color: var(--label);
     }
     input:not([type='checkbox']),
     textarea {
@@ -477,11 +477,11 @@ interface Flag {
       transition: border-color 0.2s, box-shadow 0.2s;
     }
     input:focus,
-    textarea:focus { outline: none; border-color: var(--border-strong); box-shadow: 0 0 0 3px var(--primary-soft), var(--hover-glow); }
+    textarea:focus { outline: none; border-color: var(--primary); box-shadow: 0 0 0 4px var(--primary-soft); }
     .error { margin: -8px 0 0; color: var(--danger); font-size: 0.9rem; }
 
     /* tab Ảnh / Gắn cờ: nhóm viên giống thanh menu — tab đang xem là viên trắng, chữ tối */
-    .vtabs { display: inline-flex; gap: 4px; padding: 4px; margin: 4px 0 10px; border-radius: 999px; border: 1px solid var(--border); background: rgba(255, 255, 255, 0.04); }
+    .vtabs { display: inline-flex; gap: 4px; padding: 4px; margin: 4px 0 10px; border-radius: 999px; border: 1px solid var(--border); background: var(--card); }
     .vtab {
       padding: 9px 22px;
       border: 0;
@@ -489,18 +489,18 @@ interface Flag {
       background: none;
       color: var(--muted);
       font: inherit;
-      font-size: 1rem;
-      font-weight: 600;
+      font-size: 0.9rem;
+      font-weight: 500;
       cursor: pointer;
-      transition: color 0.15s, background-color 0.15s;
+      transition: color var(--ease-ui), background-color var(--ease-ui);
     }
     .vtab:hover { color: var(--text); }
-    .vtab.active { background: var(--text); color: var(--bg); font-weight: 700; }
+    .vtab.active { background: var(--text); color: #000; font-weight: 600; }
     .vtab.active .flag-count { color: var(--primary-deep); }
     .folder-block { display: grid; gap: 6px; margin: 2px 0 20px; }
     .folder-line { display: flex; align-items: center; gap: 6px 20px; flex-wrap: wrap; }
     /* tên thư mục đang vào: chữ lớn, IN HOA */
-    .folder-now { color: var(--text); font-weight: 800; font-size: clamp(1.3rem, 2.6vw, 1.75rem); letter-spacing: 0.02em; text-transform: uppercase; overflow-wrap: anywhere; }
+    .folder-now { color: var(--text); font-family: var(--font-display); font-weight: 400; font-size: clamp(1.1rem, 2.2vw, 1.5rem); letter-spacing: 0.08em; text-transform: uppercase; overflow-wrap: anywhere; }
     .folders { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; margin: 4px 0 28px; }
     .folder {
       display: flex;
@@ -513,13 +513,14 @@ interface Flag {
       color: var(--text);
       font: inherit;
       cursor: pointer;
-      transition: border-color 0.2s, box-shadow 0.2s;
+      border-radius: 20px;
+      transition: border-color var(--ease-ui), background-color var(--ease-ui);
     }
-    .folder:hover { border-color: var(--border-strong); box-shadow: var(--glass-shadow), var(--glow); }
+    .folder:hover { border-color: var(--border-ghost); background: rgba(255, 255, 255, 0.07); }
     .folder-go { color: var(--muted); font-size: 1.4rem; line-height: 1; transition: color 0.15s; }
-    .folder:hover .folder-go { color: var(--primary-light); }
+    .folder:hover .folder-go { color: var(--text); }
     /* tên thư mục luôn IN HOA */
-    .folder-name { font-weight: 700; font-size: 1.08rem; overflow-wrap: anywhere; text-transform: uppercase; letter-spacing: 0.04em; }
+    .folder-name { font-weight: 500; font-size: 0.95rem; overflow-wrap: anywhere; text-transform: uppercase; letter-spacing: 0.04em; }
 
 
 
@@ -655,7 +656,7 @@ interface Flag {
       flex-wrap: wrap;
       gap: 8px 18px;
       padding: 10px 26px;
-      border-color: var(--border-strong);
+      border-radius: var(--radius);
       background: var(--nav-bg-solid);
     }
     /* nút công cụ: chữ cùng 1 màu, không gạch chân; chưa dùng được thì xám; rê chuột thì sáng lên */
@@ -665,14 +666,14 @@ interface Flag {
       background: none;
       color: var(--action);
       font: inherit;
-      font-size: 1.05rem;
-      font-weight: 600;
+      font-size: 0.95rem;
+      font-weight: 500;
       cursor: pointer;
-      transition: color 0.15s, text-shadow 0.15s;
+      transition: color var(--ease-ui);
     }
-    .tool:hover:not(:disabled) { color: var(--text); text-shadow: var(--text-glow); }
+    .tool:hover:not(:disabled) { color: var(--text); }
     .tool:disabled { color: var(--faint); cursor: default; }
-    .vsep { width: 1px; height: 18px; background: var(--border-strong); }
+    .vsep { width: 1px; height: 18px; background: var(--border-ghost); }
     .count { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 16px; color: var(--muted); font-size: 0.98rem; }
     .toast {
       position: fixed;
@@ -683,7 +684,6 @@ interface Flag {
       max-width: calc(100vw - 32px);
       padding: 10px 20px;
       border-radius: 999px;
-      border-color: var(--border-strong);
       color: var(--text);
       font-size: 0.9rem;
       background: var(--nav-bg-solid);
@@ -743,7 +743,7 @@ interface Flag {
       cursor: pointer;
       transition: border-color 0.2s, box-shadow 0.2s;
     }
-    .round:hover { border-color: var(--border-strong); box-shadow: var(--hover-glow); }
+    .round:hover { border-color: var(--border-ghost); background: rgba(255, 255, 255, 0.1); }
     .lb-nav { top: 50%; margin-top: -26px; }
     .lb-nav.prev { left: 14px; }
     .lb-nav.next { right: 14px; }

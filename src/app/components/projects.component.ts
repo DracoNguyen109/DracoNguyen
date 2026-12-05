@@ -23,7 +23,7 @@ interface AlbumRef {
 
 /**
  * Dự án: tiêu đề + các nút thể loại (Tốt nghiệp · Concept · Sự kiện...).
- * Lúc đầu chưa hiện dự án nào; bấm 1 nút thì hiện các "cuộn phim" ngang của thể loại đó
+ * Lúc đầu chưa hiện dự án nào; bấm 1 nút thì hiện các hàng album cuộn ngang của thể loại đó
  * (mỗi cuộn = 1 nhóm, vd: Lễ tốt nghiệp, Pre-graduation). Bấm 1 album → cửa sổ xem ảnh
  * (lưới ảnh), bấm 1 ảnh → xem phóng to toàn màn hình.
  */
@@ -202,51 +202,32 @@ import { EditTargetDirective } from '../shared/edit-target.directive';
       padding: 9px 20px;
       border-radius: 999px;
       border: 1px solid var(--border);
-      background: rgba(255, 255, 255, 0.025);
-      color: var(--text);
+      background: var(--card);
+      color: var(--muted);
       font: inherit;
-      font-size: 0.95rem;
-      font-weight: 600;
+      font-size: 0.9rem;
+      font-weight: 500;
       cursor: pointer;
-      transition: border-color 0.2s, box-shadow 0.2s;
+      transition: border-color var(--ease-ui), color var(--ease-ui), background-color var(--ease-ui);
     }
-    .pill:hover { border-color: var(--border-strong); box-shadow: var(--hover-glow); }
-    .pill.active {
-      border-color: transparent;
-      background: linear-gradient(135deg, var(--primary-deep), var(--primary-light));
-      box-shadow: var(--glow);
-    }
-    .hint { font-size: 0.8rem; color: var(--muted); }
+    .pill:hover { color: var(--text); border-color: var(--border-ghost); }
+    .pill.active { border-color: transparent; background: var(--text); color: #000; }
+    .hint { font-size: 11px; letter-spacing: 0.18em; text-transform: uppercase; color: var(--label); }
     .intro { color: var(--muted); margin: 18px 0 0; }
     .empty { color: var(--muted); margin: 0; }
 
     /* ----- Các cuộn phim ----- */
     .rolls { display: grid; grid-template-columns: minmax(0, 1fr); gap: clamp(36px, 5vw, 56px); margin-top: clamp(36px, 5vw, 56px); }
     .roll-title {
-      margin: 0 0 14px;
-      font-size: clamp(1.3rem, 2.6vw, 1.75rem);
-      font-weight: 700;
-      letter-spacing: -0.015em;
+      margin: 0 0 16px;
+      font-family: var(--font-display);
+      font-size: clamp(1rem, 1.8vw, 1.25rem);
+      font-weight: 400;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
     }
-    /* Dải phim tràn hết chiều ngang, có 2 hàng lỗ răng cưa trên/dưới */
-    .film {
-      position: relative;
-      padding: 22px 0;
-      background: var(--film);
-      border-block: 1px solid var(--border);
-    }
-    .film::before,
-    .film::after {
-      content: '';
-      position: absolute;
-      left: 0;
-      right: 0;
-      height: 7px;
-      background: repeating-linear-gradient(90deg, transparent 0 9px, var(--film-hole) 9px 21px, transparent 21px 30px);
-      pointer-events: none;
-    }
-    .film::before { top: 8px; }
-    .film::after { bottom: 8px; }
+    /* Hàng album tràn hết chiều ngang, vuốt/cuộn ngang */
+    .film { position: relative; }
     .strip {
       --edge: max(20px, calc((100vw - var(--max-width)) / 2 + 24px));
       display: flex;
@@ -261,41 +242,44 @@ import { EditTargetDirective } from '../shared/edit-target.directive';
     }
     .strip::-webkit-scrollbar { display: none; }
 
-    /* Thẻ album: ngày góc trên, tên dưới cùng có vạch kẻ */
+    /* Thẻ album bo 20px: ngày góc trên, tên đè lên ảnh dưới lớp gradient đen */
     .card {
       position: relative;
       flex: none;
-      width: clamp(220px, 26vw, 300px);
+      width: clamp(240px, 28vw, 340px);
       aspect-ratio: 3 / 2;
       padding: 0;
       overflow: hidden;
-      border-radius: 16px;
+      border-radius: 20px;
       border: 1px solid var(--border);
-      background: radial-gradient(circle at 50% 40%, var(--primary-soft), transparent 70%), var(--bg);
+      background: var(--card);
       color: var(--text);
       font: inherit;
       text-align: left;
       cursor: pointer;
       scroll-snap-align: start;
-      transition: border-color 0.25s, box-shadow 0.25s;
+      transition: border-color var(--ease-ui);
     }
-    .card:hover { border-color: var(--border-strong); box-shadow: var(--glow); }
+    .card:hover { border-color: var(--border-ghost); }
     .card-img {
       position: absolute;
       inset: 0;
       width: 100%;
       height: 100%;
-      transition: transform 0.5s;
+      transition: transform 0.6s cubic-bezier(0.2, 0.7, 0.2, 1);
     }
-    .card:hover .card-img { transform: scale(1.05); }
+    .card:hover .card-img { transform: scale(1.04); }
     .shade { position: absolute; inset: 0; background: var(--card-shade); }
     .date {
       position: absolute;
-      top: 14px;
-      left: 16px;
-      font-size: 0.85rem;
-      font-weight: 600;
+      top: 16px;
+      left: 18px;
+      font-size: 11px;
+      font-weight: 500;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
       font-variant-numeric: tabular-nums;
+      color: var(--muted);
     }
     .foot {
       position: absolute;
@@ -306,11 +290,10 @@ import { EditTargetDirective } from '../shared/edit-target.directive';
       align-items: baseline;
       justify-content: space-between;
       gap: 10px;
-      padding: 10px 16px 12px;
-      border-top: 1px solid var(--text);
+      padding: 16px 18px;
     }
-    .name { font-weight: 700; font-size: 1.02rem; }
-    .count { font-size: 0.75rem; color: var(--muted); white-space: nowrap; }
+    .name { font-weight: 500; font-size: 1rem; }
+    .count { font-size: 11px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); white-space: nowrap; }
 
     .arrow {
       position: absolute;
@@ -321,17 +304,19 @@ import { EditTargetDirective } from '../shared/edit-target.directive';
       translate: 0 -50%;
       border-radius: 50%;
       border: 1px solid var(--border);
-      background: var(--nav-bg-solid);
+      background: var(--nav-bg);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
       color: var(--text);
       font-size: 1.6rem;
       line-height: 1;
       cursor: pointer;
       opacity: 0;
-      transition: opacity 0.2s, border-color 0.2s, box-shadow 0.2s;
+      transition: opacity var(--ease-ui), border-color var(--ease-ui);
     }
     .arrow.prev { left: 12px; }
     .arrow.next { right: 12px; }
-    .arrow:hover { border-color: var(--border-strong); box-shadow: var(--hover-glow); }
+    .arrow:hover { border-color: var(--border-ghost); }
     .film:hover .arrow,
     .arrow:focus-visible { opacity: 1; }
     @media (hover: none) {
@@ -357,21 +342,20 @@ import { EditTargetDirective } from '../shared/edit-target.directive';
       max-height: 100%;
       overflow: hidden;
       background: var(--nav-bg-solid);
-      border-color: var(--border-strong);
     }
     .album-head {
       display: flex;
       align-items: center;
       justify-content: space-between;
       gap: 16px;
-      padding: 18px clamp(18px, 3vw, 28px);
-      border-bottom: 1px solid var(--text);
+      padding: 20px clamp(18px, 3vw, 32px);
+      border-bottom: 1px solid var(--border);
     }
     .album-name { display: grid; gap: 2px; min-width: 0; }
-    .album-name h3 { margin: 0; font-size: clamp(1.4rem, 3.4vw, 2rem); font-weight: 800; letter-spacing: -0.02em; }
+    .album-name h3 { margin: 0; font-family: var(--font-display); font-size: clamp(1.2rem, 2.8vw, 1.75rem); font-weight: 400; letter-spacing: 0.06em; text-transform: uppercase; }
     .album-meta { color: var(--muted); font-size: 0.88rem; }
     .album-right { display: flex; align-items: center; gap: 14px; }
-    .album-date { font-size: clamp(1.1rem, 3vw, 1.7rem); font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+    .album-date { font-size: clamp(0.95rem, 2.2vw, 1.25rem); font-weight: 400; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
     .album-body {
       overflow-y: auto;
       overscroll-behavior: contain;
@@ -387,14 +371,14 @@ import { EditTargetDirective } from '../shared/edit-target.directive';
       margin: 0 0 10px;
       padding: 0;
       border: 1px solid var(--border);
-      border-radius: 10px;
+      border-radius: 12px;
       overflow: hidden;
-      background: var(--surface);
+      background: var(--card);
       break-inside: avoid;
       cursor: zoom-in;
-      transition: border-color 0.2s, box-shadow 0.2s;
+      transition: border-color var(--ease-ui);
     }
-    .tile:hover { border-color: var(--border-strong); box-shadow: var(--hover-glow); }
+    .tile:hover { border-color: var(--border-ghost); }
     .tile app-img { min-height: 80px; }
 
     .round {
@@ -403,9 +387,9 @@ import { EditTargetDirective } from '../shared/edit-target.directive';
       color: var(--text);
       cursor: pointer;
       border-radius: 50%;
-      transition: border-color 0.2s, box-shadow 0.2s;
+      transition: border-color var(--ease-ui), background-color var(--ease-ui);
     }
-    .round:hover { border-color: var(--border-strong); box-shadow: var(--hover-glow); }
+    .round:hover { border-color: var(--border-ghost); background: rgba(255, 255, 255, 0.1); }
     .close { flex: none; width: 40px; height: 40px; font-size: 0.95rem; }
 
     /* ----- Xem ảnh phóng to ----- */
@@ -423,7 +407,6 @@ import { EditTargetDirective } from '../shared/edit-target.directive';
     .lb-img {
       max-width: 100%;
       border-radius: 12px;
-      box-shadow: 0 0 60px var(--halo);
       /* ảnh chưa chỉnh: theo kích thước ảnh, không cao quá màn hình */
       --img-w: auto;
       --img-max-h: calc(100dvh - 128px);

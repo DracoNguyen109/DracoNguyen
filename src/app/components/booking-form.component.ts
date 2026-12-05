@@ -124,11 +124,11 @@ export function serviceName(plan: { category: string; name: string }): string {
     label, legend {
       display: grid;
       gap: 8px;
-      font-size: 0.78rem;
-      font-weight: 600;
-      letter-spacing: 0.12em;
+      font-size: 11px;
+      font-weight: 500;
+      letter-spacing: 0.18em;
       text-transform: uppercase;
-      color: var(--muted);
+      color: var(--label);
     }
     legend { padding: 0; margin-bottom: 8px; }
     fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
@@ -151,8 +151,8 @@ export function serviceName(plan: { category: string; name: string }): string {
     .sub { font-size: 0.75rem; color: var(--muted); }
     .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
     .pair input { padding: 12px 8px; text-align: center; }
-    .arrow { color: var(--primary-light); font-weight: 700; padding-bottom: 12px; }
-    .clash { margin: 0; color: var(--primary-light); font-weight: 700; text-shadow: var(--text-glow); }
+    .arrow { color: var(--label); font-weight: 600; padding-bottom: 12px; }
+    .clash { margin: 0; padding: 10px 14px; border-radius: 12px; border: 1px solid var(--border-strong); background: var(--primary-soft); color: var(--text); font-weight: 500; }
     .invalid { margin: 0; color: var(--muted); font-size: 0.9rem; }
     .form > button { justify-self: start; }
     .backdrop {
@@ -163,11 +163,13 @@ export function serviceName(plan: { category: string; name: string }): string {
       place-items: center;
       padding: 20px;
       background: var(--overlay);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
     }
-    .dialog { width: min(480px, 100%); padding: 28px; background-color: var(--surface); border-color: var(--border-strong); box-shadow: var(--glass-shadow), var(--glow); }
-    h3 { margin: 0 0 18px; font-size: 1.3rem; font-weight: 800; letter-spacing: -0.01em; }
+    .dialog { width: min(480px, 100%); padding: 32px; background-color: var(--surface); }
+    h3 { margin: 0 0 24px; font-family: var(--font-display); font-size: 1.15rem; font-weight: 400; letter-spacing: 0.06em; text-transform: uppercase; }
     dl { display: grid; grid-template-columns: auto 1fr; gap: 10px 18px; margin: 0 0 24px; }
-    dt { font-size: 0.75rem; font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); padding-top: 3px; }
+    dt { font-size: 11px; font-weight: 500; letter-spacing: 0.18em; text-transform: uppercase; color: var(--label); padding-top: 3px; }
     dd { margin: 0; overflow-wrap: anywhere; }
     .send { display: flex; flex-wrap: wrap; gap: 10px; }
     .copied { margin: 16px 0 0; font-size: 0.85rem; color: var(--muted); }

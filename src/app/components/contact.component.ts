@@ -10,13 +10,13 @@ import { EditTargetDirective } from '../shared/edit-target.directive';
   imports: [EditTargetDirective, RichPipe, FormsModule, RevealDirective],
   template: `
     <section id="contact" class="section" appEdit="contact" appEditLabel="mục Liên hệ">
-      <div class="container narrow">
-        <header class="section-head">
+      <div class="container split">
+        <header class="section-head side">
           <h2 class="section-title" appReveal><span [innerHTML]="d().contact.title | rich"></span></h2>
           <p class="intro" appReveal [revealDelay]="0.1"><span [innerHTML]="d().contact.intro | rich"></span></p>
         </header>
 
-        <form class="glass" appReveal="scale" #f="ngForm" (ngSubmit)="send(f)">
+        <form class="glass" appReveal [revealDelay]="0.1" #f="ngForm" (ngSubmit)="send(f)">
           <label>
             <span [innerHTML]="d().contact.nameLabel | rich"></span>
             <input name="name" [(ngModel)]="model.name" required />
@@ -35,16 +35,24 @@ import { EditTargetDirective } from '../shared/edit-target.directive';
     </section>
   `,
   styles: `
-    .narrow { max-width: 680px; }
-    form { display: grid; gap: 20px; margin-top: 32px; padding: 32px; }
+    /* 2 cột: tiêu đề + lời nhắn (trái) · form (phải) */
+    .split {
+      display: grid;
+      grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+      gap: clamp(40px, 6vw, 96px);
+      align-items: start;
+    }
+    .side { margin: 0; text-align: left; max-width: none; }
+    .side .intro { margin: 0; }
+    form { display: grid; gap: 24px; padding: clamp(24px, 3vw, 40px); }
     label {
       display: grid;
       gap: 8px;
-      font-size: 0.78rem;
-      font-weight: 600;
-      letter-spacing: 0.12em;
+      font-size: 11px;
+      font-weight: 500;
+      letter-spacing: 0.18em;
       text-transform: uppercase;
-      color: var(--muted);
+      color: var(--label);
     }
     input, textarea {
       font: inherit;
@@ -66,7 +74,10 @@ import { EditTargetDirective } from '../shared/edit-target.directive';
     }
     button { justify-self: start; }
     button:disabled { opacity: 0.45; cursor: not-allowed; box-shadow: none; }
-    @media (max-width: 720px) {
+    @media (max-width: 767px) {
+      .split { grid-template-columns: 1fr; }
+      .side { text-align: center; }
+      .side .intro { margin: 0 auto; }
       form { padding: 24px 20px; }
       button { justify-self: stretch; }
     }

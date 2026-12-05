@@ -63,7 +63,7 @@ import { loadGsap, useMotion } from '../animations/motion';
   styles: `
     :host { display: block; container-type: inline-size; }
     .head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
-    .month { font-weight: 700; font-size: 1.1rem; letter-spacing: -0.01em; }
+    .month { font-family: var(--font-display); font-weight: 400; font-size: 1rem; letter-spacing: 0.08em; text-transform: uppercase; }
     .nav {
       width: 38px;
       height: 38px;
@@ -74,33 +74,37 @@ import { loadGsap, useMotion } from '../animations/motion';
       font-size: 1.35rem;
       line-height: 1;
       cursor: pointer;
-      transition: border-color 0.2s, box-shadow 0.2s;
+      transition: border-color var(--ease-ui), background-color var(--ease-ui);
     }
-    .nav:hover:not(:disabled) { border-color: var(--border-strong); box-shadow: var(--hover-glow); }
+    .nav:hover:not(:disabled) { border-color: var(--border-ghost); background: rgba(255, 255, 255, 0.08); }
     .nav:disabled { opacity: 0.3; cursor: default; }
     .grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
-    .wd { text-align: center; font-size: 0.72rem; font-weight: 600; letter-spacing: 0.08em; color: var(--muted); padding-bottom: 4px; }
+    .wd { text-align: center; font-size: 11px; font-weight: 500; letter-spacing: 0.14em; text-transform: uppercase; color: var(--label); padding-bottom: 6px; }
     .day {
       display: flex;
       flex-direction: column;
       gap: 4px;
       min-height: 64px;
       padding: 6px 5px 5px;
-      border-radius: 10px;
+      border-radius: 12px;
       border: 1px solid var(--border);
-      background: var(--bg-alt);
+      background: transparent;
+      transition: background-color var(--ease-ui), border-color var(--ease-ui);
     }
     .day.out { border-color: transparent; background: none; }
     .num { font-size: 0.85rem; font-weight: 600; line-height: 1; padding-left: 2px; }
     .day.out .num, .day.past .num { color: var(--faint); }
     .day.past { background: none; }
-    .day.today { border-color: var(--border-strong); box-shadow: var(--hover-glow); }
-    .day.selected { border-color: var(--primary-light); box-shadow: var(--glow); }
+    .day.today { border-color: var(--border-ghost); }
+    /* ngày đang chọn: trắng, chữ đen */
+    .day.selected { border-color: transparent; background: var(--text); }
+    .day.selected .num { color: #000; }
+    .day.selected .half:not(.busy) { color: #000; border-color: rgba(0, 0, 0, 0.2); }
     .halves { display: grid; gap: 3px; flex: 1; }
     .half {
       min-height: 18px;
-      padding: 0 4px;
-      border-radius: 6px;
+      padding: 0 6px;
+      border-radius: 999px;
       border: 1px solid var(--border);
       background: transparent;
       color: var(--muted);
@@ -109,11 +113,13 @@ import { loadGsap, useMotion } from '../animations/motion';
       line-height: 1;
       text-align: left;
       cursor: pointer;
-      transition: border-color 0.2s, box-shadow 0.2s;
+      transition: border-color var(--ease-ui), color var(--ease-ui);
     }
     .half:disabled { cursor: default; }
-    .half:hover:not(:disabled) { border-color: var(--border-strong); box-shadow: var(--hover-glow); }
-    .half.busy { background: var(--busy); border-color: transparent; color: var(--text); box-shadow: var(--glow); }
+    .half:hover:not(:disabled) { border-color: var(--border-ghost); color: var(--text); }
+    /* buổi đã có lịch: tím nhạt, khoá */
+    .half.busy { background: var(--busy); border-color: rgba(79, 70, 229, 0.5); color: var(--text); }
+    .half.busy:disabled { cursor: not-allowed; }
     .day.past .half { opacity: 0.35; box-shadow: none; }
     .half-label { display: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     @container (min-width: 520px) {
@@ -121,10 +127,10 @@ import { loadGsap, useMotion } from '../animations/motion';
       .day { min-height: 78px; }
       .half { min-height: 22px; }
     }
-    .legend { display: flex; flex-wrap: wrap; gap: 8px 18px; margin-top: 14px; font-size: 0.82rem; color: var(--muted); }
+    .legend { display: flex; flex-wrap: wrap; gap: 8px 20px; margin-top: 16px; font-size: 0.8rem; color: var(--muted); }
     .legend > span { display: inline-flex; align-items: center; gap: 7px; }
-    .sw { width: 14px; height: 10px; border-radius: 4px; border: 1px solid var(--border-strong); }
-    .sw.busy { background: var(--busy); border-color: transparent; box-shadow: var(--glow); }
+    .sw { width: 16px; height: 10px; border-radius: 999px; border: 1px solid var(--border-ghost); }
+    .sw.busy { background: var(--busy); border-color: rgba(79, 70, 229, 0.5); }
     .muted { color: var(--muted); }
   `,
 })
