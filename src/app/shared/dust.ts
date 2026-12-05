@@ -352,10 +352,10 @@ interface Job {
 }
 
 /** Hạt ở toạ độ x (màn hình) bắt đầu bong ra khi tiến độ hút chung = sweepAt(x): trái trước, phải sau. */
-const SWEEP = 0.5;
+const SWEEP = 0.34;
 /** Mỗi hạt bay ~WINDOW tiến độ (+ trễ ngẫu nhiên tới JITTER). */
-const WINDOW = 0.36;
-const JITTER = 0.12;
+const WINDOW = 0.56;
+const JITTER = 0.1;
 export function sweepAt(x: number, W: number): number {
   return SWEEP * Math.min(1, Math.max(0, x / Math.max(1, W)));
 }
@@ -581,16 +581,19 @@ function flushBuckets(c: CanvasRenderingContext2D, L: Layer, lines: Path2D[], wi
  * (nửa sau đĩa hiện thành vòm sáng phía trên vùng đen, giống ảnh bị bẻ cong trong shader) → bán kính co dần rồi tắt.
  * k = độ dẹt của đĩa trên màn hình (sin góc nghiêng máy quay).
  */
-function orbitPath(out: Float32Array, q: number, bx: number, by: number, hole: Hole, k: number, R0: number, th0: number, sweep: number): void {
-  const th = th0 + sweep * q ** 1.25; // càng vào trong càng nhanh
-  const R = R0 + (hole.r * 1.08 - R0) * q ** 1.6;
+function orbitPath(out: Float32Array, q: number, bx: number, by: number, hole: Hole, k: number, R0: number, th0: number, sweep: number, join: boolean): void {
+  const th = th0 + sweep * q ** 1.3; // càng vào trong càng quay nhanh
+  // bán kính co DẦN qua cả 2–3 vòng (không lao thẳng vào)
+  const R = R0 + (hole.r * 1.08 - R0) * q ** 1.35;
+  // lúc đầu là vòng tròn quanh hố (đi qua đúng chỗ của hạt) → dẹt dần thành mặt phẳng đĩa
+  const kk = 1 + (k - 1) * smooth(0, 0.55, q);
   const sn = Math.sin(th);
   const ox = hole.x + R * Math.cos(th);
-  // nửa trước: đĩa dẹt; nửa sau: vòm phía trên vùng đen (không thấp hơn ~1.12 bán kính vùng đen)
-  const oy = hole.y + (sn >= 0 ? sn * R * k : sn * Math.max(R * k, hole.r * 1.12 * Math.min(1, R / (hole.r * 1.2))));
-  const j = smooth(0, 0.32, q); // nhập vào đĩa
-  out[0] = bx + (ox - bx) * j;
-  out[1] = by + (oy - by) * j;
+  // nửa trước: đĩa; nửa sau: vòm phía trên vùng đen (không thấp hơn ~1.12 bán kính vùng đen)
+  const oy = hole.y + (sn >= 0 ? sn * R * kk : sn * Math.max(R * kk, hole.r * 1.12 * Math.min(1, R / (hole.r * 1.2))));
+  const jn = join ? smooth(0, 0.16, q) : 1;
+  out[0] = bx + (ox - bx) * jn;
+  out[1] = by + (oy - by) * jn;
 }
 
 const P0 = new Float32Array(2);
@@ -621,17 +624,22 @@ function drawJob(c: CanvasRenderingContext2D, j: Job, W: number, H: number): voi
       if (q <= 0 || L.r3[i] > STREAK_SHARE) continue;
       let a = L.a[i] * show;
       // mỗi hạt 1 quỹ đạo riêng trên đĩa: bán kính nhập đĩa, góc nhập (đầu phải), số vòng (≥ nửa vòng phía trước + vòng ra sau)
-      // nhập đĩa NGAY TẠI vị trí ngang của hạt, ở nửa TRƯỚC của đĩa (không chạy sang phải trước):
-      // bán kính quỹ đạo đủ lớn để chứa vị trí ngang → góc nhập = acos(dx / R0) ∈ [0, π] (nửa trước)
-      const R0 = Math.max(hole.r * (1.55 + 1.3 * L.r2[i]) * (0.9 + 0.2 * seed.r4), Math.abs(bx - hole.x) * 1.03 + 4);
-      const th0 = Math.acos(Math.max(-1, Math.min(1, (bx - hole.x) / R0)));
-      // góc tăng = chạy sang TRÁI dọc phía trước, vòng lên mép trái rồi ra phía sau hố đen (đỉnh vòm ~1.5π)
-      const sweep = Math.max(Math.PI * 0.9, Math.PI * (1.45 + 0.3 * L.r1[i]) - th0);
+      // quỹ đạo bắt đầu ĐÚNG CHỖ của hạt: vòng tròn quanh hố đi qua hạt (bán kính = khoảng cách tới tâm hố).
+      // Hạt ở phía trên tâm hố → lấy điểm đối xứng xuống nửa TRƯỚC (rơi xuống đĩa trước) để không chạy sang phải trước.
+      const dx = bx - hole.x;
+      const dy = by - hole.y;
+      const dist = Math.hypot(dx, dy);
+      const R0 = Math.max(dist, hole.r * (1.4 + 0.5 * L.r2[i]));
+      const th0 = Math.atan2(Math.abs(dy), dx); // ∈ [0, π]: nửa trước, góc tăng = chạy sang TRÁI
+      const join = dy < 0 || R0 > dist + 1;
+      // số vòng: ở xa hố → 2–3 vòng rồi mới bị hút vào dần; ở gần → ~1.2–2 vòng
+      const far = Math.min(1, Math.max(0, (R0 / hole.r - 1.5) / 3));
+      const sweep = 2 * Math.PI * Math.min(3, 1.2 + 1.5 * far + 0.5 * L.r1[i]);
       // vệt "mì ống": đuôi kéo dài dần theo tiến độ
-      const tail = Math.max(0, q - (0.04 + 0.13 * q));
-      orbitPath(P2, q, bx, by, hole, k, R0, th0, sweep);
-      orbitPath(P1, (q + tail) / 2, bx, by, hole, k, R0, th0, sweep);
-      orbitPath(P0, tail, bx, by, hole, k, R0, th0, sweep);
+      const tail = Math.max(0, q - (0.03 + 0.05 * q));
+      orbitPath(P2, q, bx, by, hole, k, R0, th0, sweep, join);
+      orbitPath(P1, (q + tail) / 2, bx, by, hole, k, R0, th0, sweep, join);
+      orbitPath(P0, tail, bx, by, hole, k, R0, th0, sweep, join);
       a *= smooth(0, 0.08, q) * (1 - smooth(0.8, 1, q));
       if (a < 0.03) continue;
       const hx = P2[0];

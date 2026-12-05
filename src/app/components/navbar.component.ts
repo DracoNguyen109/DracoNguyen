@@ -106,8 +106,9 @@ import { EditTargetDirective } from '../shared/edit-target.directive';
       padding: 7px 18px;
       border-radius: 999px;
       color: var(--muted);
-      font-size: 0.875rem;
-      font-weight: 500;
+      font-family: var(--font-display); /* chữ công nghệ (Lexend Exa) */
+      font-size: 0.8rem;
+      font-weight: 400;
       white-space: nowrap;
       transition: color var(--ease-ui), background-color var(--ease-ui);
     }

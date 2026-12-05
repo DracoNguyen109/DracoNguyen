@@ -130,9 +130,9 @@ import { Swallow, holeNow } from '../shared/spaghetti';
     .title {
       margin: 0;
       font-family: var(--font-display);
-      font-size: clamp(2.6rem, 5.4vw, 5.6rem);
-      font-weight: 500;
-      letter-spacing: 0.04em;
+      font-size: clamp(2.2rem, 4.6vw, 4.8rem);
+      font-weight: 400;
+      letter-spacing: 0.01em;
       line-height: 0.95;
       text-transform: uppercase;
       color: var(--text);
