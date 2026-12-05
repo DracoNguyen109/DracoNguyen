@@ -433,7 +433,7 @@ interface Flag {
     .entry { display: grid; place-items: center; min-height: calc(80svh - 112px); }
     .entry-card { width: min(520px, 100%); display: grid; gap: 14px; padding: 36px 34px; }
     .entry-card .btn { justify-self: start; }
-    .entry-title { margin: 0 0 4px; font-size: clamp(1.7rem, 4vw, 2.3rem); font-weight: 800; letter-spacing: -0.02em; }
+    .entry-title { margin: 0 0 4px; font-family: var(--font-display); font-size: clamp(1.4rem, 3.4vw, 2rem); font-weight: 700; letter-spacing: 0.02em; text-transform: uppercase; }
     .entry-card .intro { margin: -6px 0 6px; }
     .entry-label { font-size: 0.75rem; }
     .entry-row { display: flex; gap: 10px 18px; align-items: center; flex-wrap: wrap; }
@@ -449,7 +449,6 @@ interface Flag {
     /* tên khách bên trái, nút "Nhập mã khác" bên phải cùng hàng */
     .title-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px 24px; flex-wrap: wrap; margin-bottom: 12px; }
     .title-row .section-title { margin: 0; min-width: 0; overflow-wrap: anywhere; }
-    .title-row .section-title::after { margin-top: 12px; }
     .title-actions { flex: none; display: flex; align-items: center; gap: 8px 24px; flex-wrap: wrap; margin-top: 0.6em; }
     .intro { color: var(--muted); margin-top: -16px; }
     .title-text { display: grid; gap: 4px; min-width: 0; }
@@ -481,23 +480,23 @@ interface Flag {
     textarea:focus { outline: none; border-color: var(--border-strong); box-shadow: 0 0 0 3px var(--primary-soft), var(--hover-glow); }
     .error { margin: -8px 0 0; color: var(--danger); font-size: 0.9rem; }
 
-    /* tab Ảnh / Gắn cờ: chữ xám, tab đang xem chữ trắng đậm + gạch chân trắng (giống tab menu) */
-    .vtabs { display: flex; gap: 28px; margin: 0 0 4px; border-bottom: 1px solid var(--border); }
+    /* tab Ảnh / Gắn cờ: nhóm viên giống thanh menu — tab đang xem là viên trắng, chữ tối */
+    .vtabs { display: inline-flex; gap: 4px; padding: 4px; margin: 4px 0 10px; border-radius: 999px; border: 1px solid var(--border); background: rgba(255, 255, 255, 0.04); }
     .vtab {
-      position: relative;
-      padding: 10px 0 12px;
+      padding: 9px 22px;
       border: 0;
+      border-radius: 999px;
       background: none;
       color: var(--muted);
       font: inherit;
-      font-size: 1.1rem;
+      font-size: 1rem;
       font-weight: 600;
       cursor: pointer;
-      transition: color 0.15s, text-shadow 0.15s;
+      transition: color 0.15s, background-color 0.15s;
     }
-    .vtab:hover { color: var(--text); text-shadow: var(--text-glow); }
-    .vtab.active { color: var(--text); font-weight: 700; }
-    .vtab.active::after { content: ''; position: absolute; left: 0; right: 0; bottom: -1px; height: 3px; border-radius: 3px 3px 0 0; background: var(--text); }
+    .vtab:hover { color: var(--text); }
+    .vtab.active { background: var(--text); color: var(--bg); font-weight: 700; }
+    .vtab.active .flag-count { color: var(--primary-deep); }
     .folder-block { display: grid; gap: 6px; margin: 2px 0 20px; }
     .folder-line { display: flex; align-items: center; gap: 6px 20px; flex-wrap: wrap; }
     /* tên thư mục đang vào: chữ lớn, IN HOA */
@@ -647,7 +646,8 @@ interface Flag {
 
     /* Thanh công cụ: dưới tên khách, luôn hiện, dính SÁT dưới thanh menu (72px) khi cuộn.
        Lớp bọc có nền để ảnh cuộn bên dưới không lộ ra giữa menu và thanh công cụ. */
-    .bar-wrap { position: sticky; top: 72px; z-index: 800; margin: 0 0 12px; padding: 8px 0; background: var(--bg); }
+    /* dính ngay dưới thanh menu nổi (12px + 56px + 12px) */
+    .bar-wrap { position: sticky; top: 80px; z-index: 800; margin: 0 0 20px; }
     .bar {
       min-height: 64px;
       display: flex;

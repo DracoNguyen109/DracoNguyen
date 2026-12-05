@@ -23,13 +23,15 @@ import { EditTargetDirective } from '../shared/edit-target.directive';
           }
         </nav>
         <span class="copy"><span [innerHTML]="text() | rich"></span></span>
+        <!-- tên cỡ lớn mờ dần (chữ rộng như tên ở phần mở đầu), lấy từ Thông tin cá nhân -->
+        <div class="wordmark" aria-hidden="true">{{ d().profile.name | plain }}</div>
       </div>
     </footer>
   `,
   styles: `
     footer {
       position: relative;
-      padding: 56px 0 40px;
+      padding: 64px 0 0;
       color: var(--muted);
       font-size: 0.92rem;
       overflow: hidden;
@@ -73,6 +75,23 @@ import { EditTargetDirective } from '../shared/edit-target.directive';
     .social:hover { color: var(--text); border-color: var(--border-strong); box-shadow: var(--hover-glow); }
     .social img { display: block; }
     .copy { font-size: 0.85rem; letter-spacing: 0.02em; }
+    .wordmark {
+      width: 100%;
+      margin-top: 18px;
+      overflow: hidden;
+      font-family: var(--font-display);
+      font-size: clamp(1.3rem, 6.4vw, 7.2rem);
+      font-weight: 800;
+      letter-spacing: 0.06em;
+      line-height: 1;
+      text-transform: uppercase;
+      white-space: nowrap;
+      background: linear-gradient(180deg, rgba(245, 243, 250, 0.22), rgba(245, 243, 250, 0) 90%);
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+      user-select: none;
+    }
   `,
 })
 export class FooterComponent {

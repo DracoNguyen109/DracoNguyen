@@ -48,34 +48,37 @@ import { EditTargetDirective } from '../shared/edit-target.directive';
     </header>
   `,
   styles: `
-    /* Header dính trên cùng, đi theo khi cuộn trang */
+    /* Thanh menu NỔI bo tròn (như mẫu landing page): cách mép trên 12px, dính theo khi cuộn.
+       Logo trái · các tab ở giữa (tab đang xem là viên trắng, chữ tối) · nút ☰ bên phải (điện thoại). */
     .navbar {
       position: fixed;
-      top: 0;
-      left: 0;
-      right: 0;
+      top: 12px;
+      left: clamp(10px, 2.5vw, 32px);
+      right: clamp(10px, 2.5vw, 32px);
       z-index: 20;
+      border-radius: 999px;
+      border: 1px solid var(--border);
       background: var(--nav-bg);
-      backdrop-filter: blur(16px) saturate(160%);
-      -webkit-backdrop-filter: blur(16px) saturate(160%);
-      border-bottom: 1px solid var(--border);
+      backdrop-filter: blur(18px) saturate(160%);
+      -webkit-backdrop-filter: blur(18px) saturate(160%);
+      box-shadow: 0 10px 40px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.06);
     }
-    /* Chia 2 bên: tên sát trái, các nút sát phải (tràn hết chiều ngang, không bó vào container) */
     .inner {
-      display: flex;
+      display: grid;
+      grid-template-columns: 1fr auto 1fr;
       align-items: center;
-      justify-content: space-between;
-      height: 72px;
+      height: 56px;
       max-width: none;
-      padding: 0 clamp(20px, 3vw, 40px);
+      padding: 0 10px 0 22px;
     }
-    /* Vạch tiến độ cuộn: GSAP chỉnh scaleX từ 0 → 1 (mặc định ẩn, chỉ là trang trí) */
+    /* Vạch tiến độ cuộn (chỉ trang Home): chạy dọc mép dưới thanh menu */
     .progress {
       position: absolute;
-      left: 0;
-      right: 0;
+      left: 28px;
+      right: 28px;
       bottom: -1px;
       height: 2px;
+      border-radius: 2px;
       transform: scaleX(0);
       transform-origin: left center;
       background: linear-gradient(90deg, var(--primary-deep), var(--primary-light));
@@ -83,87 +86,81 @@ import { EditTargetDirective } from '../shared/edit-target.directive';
       pointer-events: none;
     }
     .logo-img {
-      height: 26px;
-      max-width: 50vw;
+      height: 22px;
+      max-width: 40vw;
       --img-w: auto;
-      --img-h: 26px;
+      --img-h: 22px;
       transition: filter 0.2s;
     }
     .logo:hover .logo-img { filter: drop-shadow(var(--logo-glow)); }
     .logo {
+      justify-self: start;
       display: flex;
       align-items: center;
-      font-weight: 800;
-      font-size: 1.2rem;
-      letter-spacing: -0.01em;
+      font-family: var(--font-display);
+      font-weight: 700;
+      font-size: 1.05rem;
+      letter-spacing: 0.06em;
       color: var(--text);
     }
-    /* Menu dạng tab chữ: chữ xám, trang đang xem chữ trắng đậm + gạch chân ở mép dưới thanh menu */
     nav {
+      grid-column: 2;
       display: flex;
-      align-self: stretch;
-      gap: 6px;
+      align-items: center;
+      gap: 4px;
+      padding: 4px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid var(--border);
     }
     .tab {
-      position: relative;
       display: flex;
       align-items: center;
-      padding: 0 14px;
+      padding: 7px 18px;
+      border-radius: 999px;
       color: var(--muted);
-      font-size: 0.95rem;
+      font-size: 0.92rem;
       font-weight: 500;
       white-space: nowrap;
-      transition: color 0.2s;
+      transition: color 0.2s, background-color 0.2s;
     }
     .tab:hover { color: var(--text); }
-    .tab::after {
-      content: '';
-      position: absolute;
-      left: 14px;
-      right: 14px;
-      bottom: 0;
-      height: 3px;
-      border-radius: 3px 3px 0 0;
-      background: var(--text);
-      opacity: 0;
-      transition: opacity 0.2s;
-    }
-    .tab.active { color: var(--text); font-weight: 700; }
-    .tab.active::after { opacity: 1; }
+    /* trang đang xem: viên trắng, chữ tối */
+    .tab.active { background: var(--text); color: var(--bg); font-weight: 700; }
     .toggle {
       display: none;
-      width: 44px;
-      height: 44px;
+      justify-self: end;
+      grid-column: 3;
+      width: 42px;
+      height: 42px;
       border-radius: 999px;
       border: 1px solid var(--border);
-      background: rgba(255, 255, 255, 0.03);
+      background: rgba(255, 255, 255, 0.04);
       color: var(--text);
-      font-size: 1.2rem;
+      font-size: 1.15rem;
       cursor: pointer;
     }
-    .toggle img {
-      display: block;
-      margin: auto;
-    }
+    .toggle img { display: block; margin: auto; }
     @media (max-width: 820px) {
-      .toggle { display: block; }
+      .inner { grid-template-columns: 1fr auto; padding: 0 8px 0 18px; }
+      .toggle { display: block; grid-column: 2; }
       nav {
         display: none;
         position: absolute;
-        top: 72px;
+        top: calc(100% + 10px);
         left: 0;
         right: 0;
         flex-direction: column;
-        gap: 8px;
-        padding: 16px 24px 20px;
+        gap: 6px;
+        padding: 10px;
+        border-radius: 24px;
         background: var(--nav-bg-solid);
-        backdrop-filter: blur(14px);
-        -webkit-backdrop-filter: blur(14px);
-        border-bottom: 1px solid var(--border);
+        backdrop-filter: blur(16px);
+        -webkit-backdrop-filter: blur(16px);
+        box-shadow: 0 16px 40px rgba(0, 0, 0, 0.45);
       }
       nav.open { display: flex; }
       .tab { justify-content: center; padding: 12px 18px; }
-      .tab::after { left: 50%; right: auto; width: 28px; margin-left: -14px; bottom: 4px; border-radius: 3px; }
     }
   `,
 })
