@@ -74,30 +74,18 @@ interface Flag {
               </span>
             </div>
 
-            <!-- Hàng giữa tên khách và thanh công cụ: tên thư mục đang vào + nút Đã gắn cờ (trái), Quay lại (phải) -->
-            <div class="nav-row">
-              <span class="nav-left">
-                @if (flagView()) {
-                  <span class="folder-now"><span [innerHTML]="g().flaggedTitle | rich"></span></span>
-                } @else if (trail().length) {
-                  <span class="folder-now">{{ trail()[trail().length - 1].name }}</span>
+            <!-- 2 tab dưới tên khách: Ảnh / Gắn cờ (tab đang xem chữ trắng đậm + gạch chân, như menu) -->
+            <nav class="vtabs" role="tablist">
+              <button type="button" role="tab" class="vtab" [class.active]="!flagView()" [attr.aria-selected]="!flagView()" (click)="closeFlagged()">
+                <span [innerHTML]="g().photosTabLabel | rich"></span>
+              </button>
+              <button type="button" role="tab" class="vtab flagged-btn" [class.active]="flagView()" [attr.aria-selected]="flagView()" (click)="openFlagged()">
+                <span [innerHTML]="g().flaggedLabel | rich"></span>
+                @if (flags().size) {
+                  <span class="flag-count">{{ flags().size }}</span>
                 }
-                @if (!flagView()) {
-                  <!-- vào "thư mục" ảnh đã gắn cờ ngay trong trang (?co=1); số chỉ hiện khi có ít nhất 1 ảnh -->
-                  <button type="button" class="tool flagged-btn" (click)="openFlagged()">
-                    <span [innerHTML]="g().flaggedLabel | rich"></span>
-                    @if (flags().size) {
-                      <span class="flag-count">{{ flags().size }}</span>
-                    }
-                  </button>
-                }
-              </span>
-              @if (flagView()) {
-                <button type="button" class="tool" (click)="closeFlagged()">‹ <span [innerHTML]="g().upLabel | rich"></span></button>
-              } @else if (path().length) {
-                <button type="button" class="tool" (click)="go(path().slice(0, -1))">‹ <span [innerHTML]="g().upLabel | rich"></span></button>
-              }
-            </div>
+              </button>
+            </nav>
 
             @if (flagView()) {
               <!-- "Thư mục" ảnh đã gắn cờ: cùng trang, thanh công cụ chỉ có Gỡ toàn bộ cờ + Quay lại -->
@@ -189,9 +177,16 @@ interface Flag {
               </div>
             </div>
 
-            @if (g().selectHint) {
-              <p class="hint-line"><span class="hint"><span [innerHTML]="g().selectHint | rich"></span></span></p>
-            }
+            <!-- dưới thanh công cụ: tên thư mục đang vào + nút Quay lại kế bên (trái), hướng dẫn chọn ảnh (phải) -->
+            <div class="folder-line">
+              @if (trail().length) {
+                <span class="folder-now">{{ trail()[trail().length - 1].name }}</span>
+                <button type="button" class="tool" (click)="go(path().slice(0, -1))">‹ <span [innerHTML]="g().upLabel | rich"></span></button>
+              }
+              @if (g().selectHint) {
+                <span class="hint"><span [innerHTML]="g().selectHint | rich"></span></span>
+              }
+            </div>
 
             @if (children().length) {
               <div class="folders" appReveal="stagger">
@@ -384,9 +379,24 @@ interface Flag {
     textarea:focus { outline: none; border-color: var(--border-strong); box-shadow: 0 0 0 3px var(--primary-soft), var(--hover-glow); }
     .error { margin: -8px 0 0; color: var(--danger); font-size: 0.9rem; }
 
-    .nav-row { display: flex; align-items: center; justify-content: space-between; gap: 8px 24px; flex-wrap: wrap; min-height: 2.2em; margin: 0 0 4px; }
-    .nav-left { display: flex; align-items: center; gap: 8px 24px; flex-wrap: wrap; min-width: 0; }
-    .hint-line { display: flex; margin: -4px 0 22px; }
+    /* tab Ảnh / Gắn cờ: chữ xám, tab đang xem chữ trắng đậm + gạch chân trắng (giống tab menu) */
+    .vtabs { display: flex; gap: 28px; margin: 0 0 4px; border-bottom: 1px solid var(--border); }
+    .vtab {
+      position: relative;
+      padding: 10px 0 12px;
+      border: 0;
+      background: none;
+      color: var(--muted);
+      font: inherit;
+      font-size: 1rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: color 0.15s, text-shadow 0.15s;
+    }
+    .vtab:hover { color: var(--text); text-shadow: var(--text-glow); }
+    .vtab.active { color: var(--text); font-weight: 700; }
+    .vtab.active::after { content: ''; position: absolute; left: 0; right: 0; bottom: -1px; height: 3px; border-radius: 3px 3px 0 0; background: var(--text); }
+    .folder-line { display: flex; align-items: center; gap: 6px 20px; flex-wrap: wrap; min-height: 1.6em; margin: -2px 0 22px; }
     /* tên thư mục đang vào: chữ lớn, IN HOA */
     .folder-now { color: var(--text); font-weight: 800; font-size: clamp(1.3rem, 2.6vw, 1.75rem); letter-spacing: 0.02em; text-transform: uppercase; overflow-wrap: anywhere; }
     .hint { margin-left: auto; color: var(--muted); font-size: 0.85rem; text-align: right; }
@@ -635,7 +645,7 @@ interface Flag {
       .tick { left: 4px; bottom: 4px; width: 28px; height: 28px; }
       .play { width: 40px; height: 40px; margin: -20px 0 0 -20px; font-size: 0.95rem; }
       .bar { padding: 8px 14px; gap: 4px 14px; }
-      .hint-line { display: none; }
+      .hint { display: none; }
       .actions { gap: 4px 16px; }
       .tool { font-size: 0.9rem; }
       .vsep { display: none; }

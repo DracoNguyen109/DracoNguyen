@@ -225,6 +225,7 @@ export interface PortfolioData {
     downloadError: string;
     flagLabel: string;
     unflagLabel: string;
+    photosTabLabel: string;
     flaggedLabel: string;
     flaggedTitle: string;
     flaggedEmpty: string;
@@ -510,7 +511,8 @@ export const DEFAULT_DATA: PortfolioData = {
     downloadError: 'Chưa tải được, bạn thử lại sau nhé.',
     flagLabel: 'Gắn cờ',
     unflagLabel: 'Bỏ cờ',
-    flaggedLabel: 'Đã gắn cờ',
+    photosTabLabel: 'Ảnh',
+    flaggedLabel: 'Gắn cờ',
     flaggedTitle: 'Ảnh đã gắn cờ',
     flaggedEmpty: 'Bạn chưa gắn cờ ảnh nào. Chọn ảnh rồi bấm "Gắn cờ" để Draco biết ảnh bạn muốn hậu kỳ.',
     notePlaceholder: 'Ghi chú cho Draco (không bắt buộc)',
