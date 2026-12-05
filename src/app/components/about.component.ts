@@ -1,136 +1,116 @@
 import { AfterViewInit, Component, ElementRef, computed, inject, viewChild } from '@angular/core';
 import { PortfolioService } from '../services/portfolio.service';
-import { RichPipe, PlainPipe, stripRich } from '../shared/rich-text';
+import { RichPipe, PlainPipe } from '../shared/rich-text';
 import { CountUpDirective } from '../animations/count-up.directive';
-import { loadGsap, loadSplitText, prefersReducedMotion, useMotion } from '../animations/motion';
+import { loadGsap, prefersReducedMotion, useMotion } from '../animations/motion';
 import { EditTargetDirective } from '../shared/edit-target.directive';
+import { holeScreen, tickHoleCam } from '../shared/hole-camera';
+import { clamp, flight, phases, place, sceneProgress, unplace, useOrbitMode } from '../shared/orbit';
 
 /**
- * Giới thiệu — KHÔNG có ảnh đại diện: nhãn tên · vai trò, tiêu đề khổng lồ 1 dòng, tiểu sử chữ lớn (trái) + thẻ kính
- * ánh tím chứa thông tin liên hệ & thiết bị (phải), dải Lĩnh vực tràn mép nghiêng nhẹ, ô số Kinh nghiệm trải ngang.
- * Hiệu ứng (GSAP + ScrollTrigger, chỉ transform/opacity):
- *  - Tiêu đề hiện từng chữ; tiểu sử "sáng dần từng từ" theo nhịp cuộn (như rửa ảnh trong phòng tối).
- *  - Thiết bị: từng dòng trượt vào kèm vạch kẻ chạy ngang. Lĩnh vực: dải chữ chạy vô tận như cuộn phim.
- *  - Kinh nghiệm: các ô số liền nhau chung viền, hiện lần lượt + đếm số.
- * Mọi nội dung lấy từ dữ liệu (profile + about + experience), sửa ở /admin. Phần trống thì ẩn.
+ * Giới thiệu — "zoom vào nửa trên hố đen": các thẻ thông tin trôi trên quỹ đạo vòng quanh vòm sáng của hố đen.
+ * Máy tính (màn đủ lớn): cảnh ghim cao 320vh; thẻ từ ngoài bay vào → trôi chậm quanh quỹ đạo theo nhịp cuộn
+ * → bị hút xoáy vào hố đen (nằm dưới mép màn hình) khi cuộn sang Dự án.
+ * Điện thoại / màn nhỏ / giảm chuyển động: các thẻ xếp bình thường từ trên xuống.
+ * Thẻ: Tiểu sử · Thông tin liên hệ · Thiết bị · Lĩnh vực · Kinh nghiệm. Phần trống thì ẩn. Mọi chữ sửa ở /admin.
  */
 @Component({
   selector: 'app-about',
   imports: [RichPipe, PlainPipe, CountUpDirective, EditTargetDirective],
-  host: { '[class.static]': 'static' },
+  host: { '[class.orbit]': 'orbit()' },
   template: `
-    <section id="about" class="section" #root appEdit="about|profile:bio,equipment,fields,location,email,phone" appEditLabel="mục Giới thiệu">
-      <!-- Bố cục: nhãn tên · vai trò → tiêu đề khổng lồ 1 dòng → tiểu sử chữ lớn (trái) + thẻ kính thông tin & thiết bị (phải) -->
-      <div class="container stage">
-        @if (p().name) {
-          <p class="caption"><span [innerHTML]="p().name | rich"></span> · <span [innerHTML]="p().role | rich"></span></p>
+    <section id="about" class="scene" [class.section]="!orbit()" #scene appEdit="about|profile:bio,equipment,fields,location,email,phone" appEditLabel="mục Giới thiệu">
+      <div class="pin" #pin>
+        <header class="o-item head" data-a="head">
+          @if (p().name) {
+            <p class="caption"><span [innerHTML]="p().name | rich"></span> · <span [innerHTML]="p().role | rich"></span></p>
+          }
+          <h2 class="title"><span [innerHTML]="d().about.title | rich"></span></h2>
+        </header>
+
+        @if (p().bio.length) {
+          <section class="o-item card glass bio" data-a="0.5,0.47">
+            @if (d().about.bioTab) {
+              <h3 class="block-title"><span [innerHTML]="d().about.bioTab | rich"></span></h3>
+            }
+            @for (paragraph of p().bio; track $index) {
+              <p class="lead"><span [innerHTML]="paragraph | rich"></span></p>
+            }
+          </section>
         }
-        <h2 class="title"><span class="split" [innerHTML]="d().about.title | rich"></span></h2>
 
-        <div class="cols">
-          @if (show().bio) {
-            <section class="block story">
-              @if (d().about.bioTab) {
-                <h3 class="block-title"><span [innerHTML]="d().about.bioTab | rich"></span></h3>
+        @if (p().location || p().email || p().phone) {
+          <section class="o-item card glass" data-a="0.17,0.41">
+            <ul class="rows">
+              @if (p().location) {
+                <li><span class="eyebrow"><span [innerHTML]="d().about.locationLabel | rich"></span></span> <span [innerHTML]="p().location | rich"></span></li>
               }
-              <div class="bio">
-                @for (paragraph of p().bio; track $index) {
-                  <p class="lead"><span [innerHTML]="paragraph | rich"></span></p>
-                }
-              </div>
-            </section>
-          }
+              @if (p().email) {
+                <li>
+                  <span class="eyebrow"><span [innerHTML]="d().about.emailLabel | rich"></span></span>
+                  <a [href]="'mailto:' + p().email">{{ p().email | plain }}</a>
+                </li>
+              }
+              @if (p().phone) {
+                <li>
+                  <span class="eyebrow"><span [innerHTML]="d().about.phoneLabel | rich"></span></span>
+                  <a [href]="tel()">{{ p().phone | plain }}</a>
+                </li>
+              }
+            </ul>
+          </section>
+        }
 
-          @if (p().location || p().email || p().phone || show().equipment) {
-            <aside class="side glass">
-              @if (p().location || p().email || p().phone) {
-                <ul class="info">
-                  @if (p().location) {
-                    <li><span class="eyebrow"><span [innerHTML]="d().about.locationLabel | rich"></span></span> <span [innerHTML]="p().location | rich"></span></li>
-                  }
-                  @if (p().email) {
-                    <li>
-                      <span class="eyebrow"><span [innerHTML]="d().about.emailLabel | rich"></span></span>
-                      <a [href]="'mailto:' + p().email">{{ p().email | plain }}</a>
-                    </li>
-                  }
-                  @if (p().phone) {
-                    <li>
-                      <span class="eyebrow"><span [innerHTML]="d().about.phoneLabel | rich"></span></span>
-                      <a [href]="tel()">{{ p().phone | plain }}</a>
-                    </li>
-                  }
-                </ul>
-              }
-              @if (show().equipment) {
-                <section class="gear-block">
-                  @if (d().about.equipmentTab) {
-                    <h3 class="block-title"><span [innerHTML]="d().about.equipmentTab | rich"></span></h3>
-                  }
-                  <ul class="gear">
-                    @for (line of equipment(); track $index) {
-                      <li>
-                        <span class="gear-label eyebrow">
-                          @if (line.label) {
-                            <span [innerHTML]="line.label | rich"></span>
-                          }
-                        </span>
-                        <span class="gear-value" [innerHTML]="line.value | rich"></span>
-                        <span class="gear-line"></span>
-                      </li>
+        @if (equipment().length) {
+          <section class="o-item card glass" data-a="0.83,0.39">
+            @if (d().about.equipmentTab) {
+              <h3 class="block-title"><span [innerHTML]="d().about.equipmentTab | rich"></span></h3>
+            }
+            <ul class="rows">
+              @for (line of equipment(); track $index) {
+                <li>
+                  <span class="eyebrow">
+                    @if (line.label) {
+                      <span [innerHTML]="line.label | rich"></span>
                     }
-                  </ul>
-                </section>
+                  </span>
+                  <span class="value-text" [innerHTML]="line.value | rich"></span>
+                </li>
               }
-            </aside>
-          }
-        </div>
-      </div>
+            </ul>
+          </section>
+        }
 
-      @if (show().fields) {
-        <!-- Lĩnh vực: dải chữ khổng lồ tràn hết màn hình, nghiêng nhẹ; bản sao thứ 2 chỉ để nối vòng -->
-        <section class="fields">
-          @if (d().about.fieldsTab) {
-            <div class="container">
+        @if (p().fields.length) {
+          <!-- Lĩnh vực: các viên chữ (không còn dải chữ chạy) -->
+          <section class="o-item card glass" data-a="0.17,0.8">
+            @if (d().about.fieldsTab) {
               <h3 class="block-title"><span [innerHTML]="d().about.fieldsTab | rich"></span></h3>
+            }
+            <div class="fields">
+              @for (field of p().fields; track $index) {
+                <span class="field"><span [innerHTML]="field | rich"></span></span>
+              }
             </div>
-          }
-          <div class="band">
-            <div class="marquee">
-              <div class="track">
-                @for (copy of [0, 1]; track copy) {
-                  <div class="run" [attr.aria-hidden]="copy === 1 ? 'true' : null">
-                    @for (field of p().fields; track $index) {
-                      <span class="field"><span [innerHTML]="field | rich"></span></span>
-                      <span class="dot"></span>
-                    }
-                  </div>
-                }
-              </div>
-            </div>
-          </div>
-        </section>
-      }
+          </section>
+        }
 
-      <div class="container">
-        <section class="xp" id="experience" appEdit="experience" appEditLabel="Kinh nghiệm" appEditAdd="experience/highlights" appEditAddLabel="Thêm thành tích">
-          <div class="xp-head">
-            @if (e().title) {
-              <h3 class="block-title"><span [innerHTML]="e().title | rich"></span></h3>
-            }
-            @if (e().intro) {
-              <p class="muted-text"><span [innerHTML]="e().intro | rich"></span></p>
-            }
-          </div>
-          <div class="stats" [style.--n]="statCols()">
+        <section class="o-item card glass xp" data-a="0.83,0.77" id="experience" appEdit="experience" appEditLabel="Kinh nghiệm" appEditAdd="experience/highlights" appEditAddLabel="Thêm thành tích">
+          @if (e().title) {
+            <h3 class="block-title"><span [innerHTML]="e().title | rich"></span></h3>
+          }
+          @if (e().intro) {
+            <p class="xp-intro"><span [innerHTML]="e().intro | rich"></span></p>
+          }
+          <div class="stats">
             <div class="stat main">
-              <span class="eyebrow"><span [innerHTML]="e().yearsLabel | rich"></span></span>
               <span class="value" [appCountUp]="e().years"></span>
+              <span class="eyebrow"><span [innerHTML]="e().yearsLabel | rich"></span></span>
             </div>
             @for (h of e().highlights; track $index) {
               <div class="stat" [appEdit]="'experience/highlights/' + $index" appEditLabel="thành tích">
-                <span class="eyebrow"><span [innerHTML]="h.label | rich"></span></span>
                 <span class="value" [appCountUp]="h.value"></span>
+                <span class="eyebrow"><span [innerHTML]="h.label | rich"></span></span>
               </div>
             }
           </div>
@@ -139,12 +119,43 @@ import { EditTargetDirective } from '../shared/edit-target.directive';
     </section>
   `,
   styles: `
-    /* mục Giới thiệu cắt phần tràn ngang (dải chữ nghiêng tràn mép) */
-    #about { overflow-x: clip; }
+    /* ----- Bố cục xếp chồng (điện thoại, màn nhỏ, giảm chuyển động) ----- */
+    .pin {
+      width: min(100% - 48px, var(--max-width));
+      margin-inline: auto;
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 16px;
+      align-items: start;
+    }
+    .head { grid-column: 1 / -1; margin-bottom: clamp(16px, 4vw, 40px); }
+    .bio { grid-column: 1 / -1; }
 
-    /* ----- Đầu mục: nhãn tên · vai trò + tiêu đề khổng lồ 1 dòng ----- */
+    /* ----- Bố cục quỹ đạo (máy tính): cảnh ghim, các thẻ đặt bằng transform theo quỹ đạo quanh hố đen ----- */
+    :host(.orbit) .scene { height: 320vh; position: relative; }
+    :host(.orbit) .pin {
+      position: sticky;
+      top: 0;
+      width: 100%;
+      height: 100vh;
+      margin: 0;
+      display: block;
+      overflow: hidden;
+    }
+    :host(.orbit) .o-item {
+      position: absolute;
+      left: 0;
+      top: 0;
+      will-change: transform, opacity;
+    }
+    :host(.orbit) .head { text-align: center; margin: 0; width: min(92vw, 1200px); }
+    :host(.orbit) .card { width: clamp(250px, 19vw, 320px); }
+    :host(.orbit) .bio { width: clamp(340px, 27vw, 460px); }
+    :host(.orbit) .xp { width: clamp(270px, 21vw, 340px); }
+
+    /* ----- Đầu mục ----- */
     .caption {
-      margin: 0 0 18px;
+      margin: 0 0 14px;
       font-size: 11px;
       letter-spacing: 0.18em;
       text-transform: uppercase;
@@ -153,173 +164,90 @@ import { EditTargetDirective } from '../shared/edit-target.directive';
     .title {
       margin: 0;
       font-family: var(--font-display);
-      /* luôn 1 dòng: cỡ chữ co theo bề rộng khung (tiêu đề ~6.4em) */
-      font-size: min(11rem, calc((min(100vw, var(--max-width)) - 48px) / 6.4));
+      font-size: clamp(2.6rem, 7vw, 7rem);
       font-weight: 500;
-      letter-spacing: 0.02em;
+      letter-spacing: 0.04em;
       line-height: 0.95;
-      white-space: nowrap;
       text-transform: uppercase;
       color: var(--text);
-      text-shadow: 0 0 60px rgba(139, 92, 246, 0.35);
+      text-shadow: 0 0 60px rgba(0, 0, 0, 0.6), 0 0 40px rgba(139, 92, 246, 0.35);
     }
 
-    /* ----- 2 cột: tiểu sử (trái) · thẻ kính thông tin + thiết bị (phải) ----- */
-    .cols {
-      display: grid;
-      grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
-      gap: clamp(32px, 5vw, 80px);
-      align-items: start;
-      margin-top: clamp(48px, 6vw, 88px);
+    /* ----- Thẻ kính ----- */
+    .card {
+      padding: clamp(18px, 1.8vw, 26px);
+      background: var(--orbit-card);
+      border-color: var(--border-lit);
+      backdrop-filter: blur(10px) saturate(150%);
+      -webkit-backdrop-filter: blur(10px) saturate(150%);
     }
-    .story { min-width: 0; }
-    .side { padding: clamp(24px, 2.6vw, 36px); min-width: 0; }
-    .gear-block { margin-top: 32px; }
     .block-title {
       display: flex;
       align-items: center;
-      gap: 12px;
-      margin: 0 0 24px;
+      gap: 10px;
+      margin: 0 0 14px;
       font-size: 11px;
       font-weight: 500;
       letter-spacing: 0.18em;
       text-transform: uppercase;
       color: var(--label);
     }
-    /* vạch ngắn tím trước nhãn */
-    .block-title::before { content: ''; width: 32px; height: 1px; background: var(--primary); box-shadow: var(--glow); flex: none; }
-    .lead {
-      margin: 0 0 18px;
-      font-size: clamp(1.05rem, 1.4vw, 1.2rem);
-      line-height: 1.7;
-      color: var(--muted);
-    }
-    /* đoạn đầu cỡ lớn, như lời dẫn của tạp chí */
-    .lead:first-child {
-      margin-bottom: 28px;
-      font-size: clamp(1.5rem, 2.7vw, 2.4rem);
-      line-height: 1.3;
-      font-weight: 400;
-      letter-spacing: -0.015em;
-      color: var(--text);
-    }
-    .muted-text { color: var(--muted); margin: 0; max-width: 34ch; }
+    .block-title::before { content: ''; width: 24px; height: 1px; background: var(--primary); box-shadow: var(--glow); flex: none; }
+    .lead { margin: 0 0 10px; font-size: 0.92rem; line-height: 1.6; color: var(--muted); }
+    .lead:first-of-type { font-size: clamp(1.05rem, 1.25vw, 1.25rem); line-height: 1.4; color: var(--text); }
+    .lead:last-child { margin-bottom: 0; }
 
-    /* Danh sách thông tin dạng hàng: nhãn / giá trị, kẻ dưới mảnh */
-    .info,
-    .gear { list-style: none; margin: 0; padding: 0; display: grid; }
-    .info { border-top: 1px solid var(--border); }
-    .info li,
-    .gear li {
-      position: relative;
+    .rows { list-style: none; margin: 0; padding: 0; display: grid; }
+    .rows li {
       display: grid;
-      grid-template-columns: 112px minmax(0, 1fr);
-      gap: 4px 24px;
-      align-items: baseline;
-      padding: 16px 0;
+      gap: 2px;
+      padding: 10px 0;
+      border-bottom: 1px solid var(--border);
+      font-size: 0.95rem;
     }
-    .info li { border-bottom: 1px solid var(--border); }
-    .info a { color: var(--text); overflow-wrap: anywhere; transition: color var(--ease-ui); }
-    .info a:hover { color: var(--primary-light); }
-    .gear-value { font-size: 1rem; font-weight: 500; }
-    .gear-line {
-      position: absolute;
-      left: 0;
-      right: 0;
-      bottom: 0;
-      height: 1px;
-      background: var(--border);
-      transform-origin: left;
-    }
+    .rows li:first-child { padding-top: 0; }
+    .rows li:last-child { border-bottom: 0; padding-bottom: 0; }
+    .rows a { color: var(--text); overflow-wrap: anywhere; transition: color var(--ease-ui); }
+    .rows a:hover { color: var(--primary-light); }
+    .value-text { font-weight: 500; }
 
-    /* ----- Lĩnh vực: dải chữ khổng lồ tràn mép, nghiêng nhẹ ----- */
-    .fields { margin-top: clamp(24px, 4vw, 56px); }
-    .band {
-      margin-inline: -4vw;
-      padding: clamp(18px, 2.4vw, 32px) 0;
-      border-block: 1px solid var(--border);
-      background: var(--card);
-      transform: rotate(-2deg);
-    }
-    .marquee { overflow: hidden; }
-    .track { display: flex; width: max-content; }
-    .run { display: flex; align-items: center; flex: none; }
+    .fields { display: flex; flex-wrap: wrap; gap: 8px; }
     .field {
-      padding: 0 clamp(18px, 2.6vw, 40px);
-      font-family: var(--font-display);
-      font-size: clamp(2rem, 6.4vw, 5.6rem);
-      font-weight: 300;
+      padding: 7px 14px;
+      border-radius: 999px;
+      border: 1px solid var(--border-lit);
+      background: var(--primary-soft);
+      font-size: 0.85rem;
+      font-weight: 500;
       letter-spacing: 0.04em;
-      line-height: 1.15;
       text-transform: uppercase;
-      white-space: nowrap;
-      color: var(--text);
     }
-    /* chữ xen kẽ: đặc trắng / viền rỗng */
-    .run .field:nth-of-type(even) {
-      color: transparent;
-      -webkit-text-stroke: 1px var(--muted);
-    }
-    .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--primary); box-shadow: var(--glow); flex: none; }
-    /* Giảm chuyển động: không chạy, xuống dòng bình thường, bỏ bản sao */
-    :host(.static) .track { width: auto; }
-    :host(.static) .run { flex-wrap: wrap; row-gap: 10px; }
-    :host(.static) .run[aria-hidden] { display: none; }
 
-    /* ----- Kinh nghiệm: tiêu đề trái + các ô số liền nhau trải hết bề ngang ----- */
-    .xp { padding-top: clamp(64px, 8vw, 112px); }
-    .xp-head {
-      display: flex;
-      align-items: flex-end;
-      justify-content: space-between;
-      gap: 12px 40px;
-      flex-wrap: wrap;
-      margin-bottom: 32px;
-    }
-    .xp-head .block-title { margin: 0; }
+    .xp-intro { margin: 0 0 14px; color: var(--muted); font-size: 0.88rem; line-height: 1.5; }
     .stats {
       display: grid;
-      grid-template-columns: repeat(var(--n, 4), minmax(0, 1fr));
+      grid-template-columns: repeat(2, minmax(0, 1fr));
       gap: 1px;
       overflow: hidden;
-      border: 1px solid var(--border-lit);
-      border-radius: 28px;
-      background: var(--border-lit);
-      box-shadow: 0 30px 80px -40px rgba(124, 58, 237, 0.6);
+      border-radius: 16px;
+      border: 1px solid var(--border);
+      background: var(--border);
     }
-    .stat {
-      display: flex;
-      flex-direction: column-reverse;
-      justify-content: flex-end;
-      gap: 16px;
-      padding: clamp(24px, 3vw, 40px);
-      background: radial-gradient(120% 90% at 50% 120%, rgba(124, 58, 237, 0.28), rgba(124, 58, 237, 0) 60%), var(--bg);
-      transition: background-color var(--ease-ui), filter var(--ease-ui);
-    }
-    .stat:hover { filter: brightness(1.25); }
+    .stat { display: grid; gap: 6px; padding: 14px; background: var(--orbit-cell); }
+    .stat:last-child:nth-child(odd) { grid-column: 1 / -1; }
     .value {
       font-family: var(--font-display);
-      font-size: clamp(2.2rem, 5vw, 4.25rem);
+      font-size: clamp(1.6rem, 2.2vw, 2.2rem);
       font-weight: 300;
       line-height: 1;
-      letter-spacing: 0.01em;
       font-variant-numeric: tabular-nums;
       color: var(--text);
     }
     .main .value { color: var(--primary-light); }
 
-    @media (max-width: 1023px) {
-      .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-      .stat:last-child:nth-child(odd) { grid-column: 1 / -1; }
-    }
-    @media (max-width: 900px) {
-      .cols { grid-template-columns: 1fr; }
-    }
     @media (max-width: 767px) {
-      .title { font-size: clamp(2.6rem, 15vw, 4.5rem); white-space: normal; }
-      .info li,
-      .gear li { grid-template-columns: 1fr; }
-      .band { transform: rotate(-3deg); }
+      .pin { grid-template-columns: 1fr; width: min(100% - 32px, var(--max-width)); }
+      .title { font-size: clamp(2.6rem, 14vw, 4.5rem); }
     }
   `,
 })
@@ -327,19 +255,8 @@ export class AboutComponent implements AfterViewInit {
   readonly d = inject(PortfolioService).data;
   readonly p = computed(() => this.d().profile);
   readonly e = computed(() => this.d().experience);
-  /** Số cột của dải ô Kinh nghiệm (tối đa 4 ô một hàng). */
-  readonly statCols = computed(() => Math.min(4, 1 + this.e().highlights.length));
   readonly tel = computed(() => 'tel:' + this.p().phone.replace(/[^\d+]/g, ''));
-
-  /** Phần nào có nội dung thì hiện (Kinh nghiệm luôn hiện). */
-  readonly show = computed(() => {
-    const p = this.p();
-    return {
-      bio: p.bio.length > 0 || !!(p.location || p.email || p.phone),
-      equipment: p.equipment.length > 0,
-      fields: p.fields.length > 0,
-    };
-  });
+  readonly orbit = useOrbitMode();
 
   /** "Máy ảnh: Sony A7 IV" → nhãn nhỏ "Máy ảnh" + "Sony A7 IV". Không có dấu ":" thì chỉ hiện chữ. */
   readonly equipment = computed(() =>
@@ -349,78 +266,79 @@ export class AboutComponent implements AfterViewInit {
     }),
   );
 
-  /** Người dùng bật "giảm chuyển động": không có hiệu ứng, dải chữ hiện tĩnh. */
-  readonly static = prefersReducedMotion();
-  private readonly root = viewChild.required<ElementRef<HTMLElement>>('root');
+  private readonly scene = viewChild.required<ElementRef<HTMLElement>>('scene');
+  private readonly pin = viewChild.required<ElementRef<HTMLElement>>('pin');
   private readonly motion = useMotion();
 
   async ngAfterViewInit(): Promise<void> {
-    if (this.static) return;
-    const [{ gsap }, SplitText] = await Promise.all([loadGsap(), loadSplitText()]);
-    const root = this.root().nativeElement;
+    if (prefersReducedMotion()) return;
+    const { gsap } = await loadGsap();
     if (this.motion.destroyed) return;
+    const scene = this.scene().nativeElement;
+    const pin = this.pin().nativeElement;
 
-    this.motion.add(
-      gsap.context(() => {
-        const q = (sel: string) => Array.from(root.querySelectorAll<HTMLElement>(sel));
-        const once = (el: Element | null, start = 'top 85%') => ({ trigger: el, start, once: true });
+    // Bố cục xếp chồng: các thẻ hiện dần lần lượt khi cuộn tới.
+    const mm = gsap.matchMedia();
+    mm.add('(max-width: 1099px), (max-height: 659px), (hover: none), (pointer: coarse)', () => {
+      pin.querySelectorAll('.o-item').forEach((el, i) =>
+        gsap.from(el, { opacity: 0, y: 40, scale: 1.06, duration: 0.8, delay: (i % 2) * 0.08, ease: 'power3.out', scrollTrigger: { trigger: el, start: 'top 90%', once: true } }),
+      );
+    });
+    this.motion.add(mm);
 
-        // 1) Nhãn tên · vai trò + thẻ thông tin hiện dần.
-        gsap.from(q('.caption'), { opacity: 0, y: 12, duration: 0.7, ease: 'power2.out', scrollTrigger: once(root.querySelector('.caption')) });
-        const side = root.querySelector('.side');
-        if (side) gsap.from(side, { opacity: 0, y: 24, duration: 0.9, ease: 'power3.out', scrollTrigger: once(side) });
-
-        // 2) Tiêu đề hiện từng chữ.
-        const title = root.querySelector('.title .split');
-        if (title) {
-          const split = new SplitText(title, { type: 'chars,words' });
-          gsap.from(split.chars, { opacity: 0, yPercent: 90, rotate: 6, duration: 0.8, ease: 'power4.out', stagger: 0.025, scrollTrigger: once(title) });
+    // Bố cục quỹ đạo: mỗi khung hình đặt lại vị trí thẻ theo tiến độ cuộn + thời gian (GSAP ticker).
+    let smooth = 0;
+    let wasOrbit = false;
+    const start = performance.now();
+    const tick = () => {
+      const items = Array.from(pin.querySelectorAll<HTMLElement>('.o-item'));
+      if (!this.orbit()) {
+        if (wasOrbit) unplace(items);
+        wasOrbit = false;
+        return;
+      }
+      const raw = sceneProgress(scene);
+      if (raw === null) {
+        // cảnh ở ngoài màn hình: ẩn hết (lúc quay lại sẽ bay vào / bị hút từ đúng chỗ)
+        items.forEach((el) => (el.style.visibility = 'hidden'));
+        wasOrbit = true;
+        return;
+      }
+      wasOrbit = true;
+      smooth += (raw - smooth) * (Math.abs(raw - smooth) > 0.6 ? 1 : 0.2);
+      const { enter, hold, exit } = phases(smooth);
+      tickHoleCam();
+      const hole = holeScreen();
+      const W = innerWidth;
+      const H = innerHeight;
+      const rx = 0.42 * W;
+      const ry = 0.62 * H;
+      const t = (performance.now() - start) / 1000;
+      const sizes = items.map((el) => [el.offsetWidth, el.offsetHeight]);
+      items.forEach((el, i) => {
+        const [w, h] = sizes[i];
+        let x: number;
+        let y: number;
+        if (el.dataset['a'] === 'head') {
+          x = W / 2;
+          y = Math.max(96 + h / 2, H * 0.17);
+        } else {
+          // chỗ đứng (phần màn hình) quanh vòm sáng, rồi trôi chậm dọc quỹ đạo elip quanh tâm hố đen
+          // theo nhịp cuộn + nhấp nhô nhẹ theo thời gian
+          const [sx, sy] = (el.dataset['a'] ?? '0.5,0.5').split(',').map(Number);
+          const ex = (sx * W - hole.x) / rx;
+          const ey = (sy * H - hole.y) / ry;
+          const th = Math.atan2(ey, ex) - (hold - 0.5) * 0.14 + 0.015 * Math.sin(t * 0.5 + i * 1.9);
+          const rr = Math.hypot(ex, ey);
+          x = hole.x + rx * rr * Math.cos(th);
+          y = hole.y + ry * rr * Math.sin(th);
         }
-
-        // 3) Tiểu sử sáng dần từng từ theo nhịp cuộn (như ảnh hiện dần trong phòng tối).
-        const bio = root.querySelector('.bio');
-        if (bio) {
-          const words = new SplitText(bio.querySelectorAll('.lead'), { type: 'words' }).words;
-          gsap.fromTo(words, { opacity: 0.18 }, { opacity: 1, ease: 'none', stagger: 0.05, scrollTrigger: { trigger: bio, start: 'top 78%', end: 'bottom 45%', scrub: 0.6 } });
-        }
-        const info = q('.info li');
-        if (info.length) gsap.from(info, { opacity: 0, x: -16, duration: 0.6, stagger: 0.08, ease: 'power2.out', scrollTrigger: once(root.querySelector('.info'), 'top 90%') });
-
-        // 4) Thiết bị: vạch kẻ chạy ngang, từng dòng trượt vào.
-        const gear = root.querySelector('.gear');
-        if (gear) {
-          gsap
-            .timeline({ scrollTrigger: once(gear) })
-            .from(q('.gear-line'), { scaleX: 0, duration: 0.9, ease: 'power3.inOut', stagger: 0.12 })
-            .from(q('.gear li > :not(.gear-line)'), { opacity: 0, y: 14, duration: 0.6, ease: 'power3.out', stagger: 0.06 }, 0.1);
-        }
-
-        // 5) Lĩnh vực: dải chữ chạy vô tận; cuộn trang nhanh thì dải chạy nhanh hơn một chút.
-        const track = root.querySelector<HTMLElement>('.track');
-        if (track) {
-          const loop = gsap.to(track, { xPercent: -50, duration: Math.max(14, this.p().fields.length * 5), ease: 'none', repeat: -1 });
-          gsap.from(root.querySelector('.marquee'), { opacity: 0, x: 60, duration: 1, ease: 'power3.out', scrollTrigger: once(track, 'top 92%') });
-          let settle: ReturnType<typeof setTimeout> | undefined;
-          gsap.timeline({
-            scrollTrigger: {
-              trigger: track,
-              start: 'top bottom',
-              end: 'bottom top',
-              onUpdate: (self) => {
-                loop.timeScale(1 + Math.min(3, Math.abs(self.getVelocity()) / 600));
-                clearTimeout(settle);
-                settle = setTimeout(() => gsap.to(loop, { timeScale: 1, duration: 0.8, ease: 'power2.out' }), 120);
-              },
-            },
-          });
-        }
-
-        // 6) Kinh nghiệm: thẻ số bật lên lần lượt (số tự đếm bằng appCountUp).
-        gsap.from(q('.stat > *'), { opacity: 0, y: 16, duration: 0.9, ease: 'power3.out', stagger: 0.08, scrollTrigger: once(root.querySelector('.stats'), 'top 88%') });
-
-        // Tiêu đề nhỏ của từng phần trượt vào.
-        q('.block-title').forEach((el) => gsap.from(el, { opacity: 0, x: -20, duration: 0.6, ease: 'power2.out', scrollTrigger: once(el, 'top 90%') }));
-      }, root),
-    );
+        x = clamp(x, w / 2 + 16, W - w / 2 - 16);
+        y = clamp(y, 80 + h / 2, H - h / 2 - 12);
+        place(el, w, h, flight(x, y, hole, enter, exit, i));
+      });
+    };
+    gsap.ticker.add(tick);
+    this.motion.add({ kill: () => gsap.ticker.remove(tick) });
   }
 }

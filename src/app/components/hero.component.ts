@@ -8,7 +8,8 @@ import { EditedImgComponent } from '../shared/edited-img.component';
 import { EditTargetDirective } from '../shared/edit-target.directive';
 
 /**
- * Phần mở đầu: khung bo lớn trong suốt nhìn xuống NỀN HỐ ĐEN 3D dùng chung của cả trang,
+ * Phần mở đầu: khung bo lớn trong suốt nhìn xuống NỀN HỐ ĐEN 3D dùng chung của cả trang (góc nhìn quen thuộc,
+ * hố đen ở giữa); cuộn xuống thì chữ bị hút xoáy vào hố đen, máy quay lao vào nửa trên hố đen (mục Giới thiệu).
  * tên thương hiệu in hoa cỡ khổng lồ (Michroma), dòng vai trò nhỏ, các nút dạng viên.
  * Hố đen / vòng sáng chỉ là trang trí, chữ hiện ngay từ đầu → không làm chậm LCP.
  */
@@ -20,8 +21,10 @@ import { EditTargetDirective } from '../shared/edit-target.directive';
       <div class="stage">
         @if (d().hero.backgroundImage) {
           <!-- Ảnh hero là phần tử LCP: <img> bên trong app-img có fetchpriority="high", không lazy -->
-          <app-img class="bg" [src]="d().hero.backgroundImage" fit="cover" [priority]="true" />
-          <div class="overlay"></div>
+          <div class="bg-wrap">
+            <app-img class="bg" [src]="d().hero.backgroundImage" fit="cover" [priority]="true" />
+            <div class="overlay"></div>
+          </div>
         }
         <!-- phía sau là nền hố đen 3D dùng chung của cả trang (app-black-hole trong site-layout) -->
 
@@ -42,7 +45,7 @@ import { EditTargetDirective } from '../shared/edit-target.directive';
                 <a routerLink="/bang-gia" class="btn btn-light"><span [innerHTML]="d().hero.secondaryButton | rich"></span></a>
               }
               @if (d().hero.contactButton) {
-                <a routerLink="/" fragment="contact" class="btn btn-outline"><span [innerHTML]="d().hero.contactButton | rich"></span></a>
+                <a routerLink="/bang-gia" fragment="contact" class="btn btn-outline"><span [innerHTML]="d().hero.contactButton | rich"></span></a>
               }
             </div>
           }
@@ -54,8 +57,7 @@ import { EditTargetDirective } from '../shared/edit-target.directive';
     /* Thẻ bo lớn nền đen chứa toàn bộ phần mở đầu (như mẫu) */
     .hero {
       position: relative;
-      padding: 8px;
-      background: var(--bg);
+      padding: 8px; /* trong suốt: nhìn xuyên xuống nền hố đen 3D dùng chung */
     }
     .stage {
       position: relative;
@@ -65,14 +67,14 @@ import { EditTargetDirective } from '../shared/edit-target.directive';
       display: flex;
       align-items: center;
       justify-content: center;
-      overflow: hidden;
-      isolation: isolate;
+      isolation: isolate; /* không cắt nội dung: chữ còn rơi xuống hố đen khi cuộn */
       border-radius: clamp(20px, 2.6vw, 36px);
       border: 1px solid var(--border-lit);
       background: transparent; /* nhìn xuyên xuống nền hố đen */
     }
-    .bg { position: absolute; inset: 0; z-index: -5; width: 100%; height: 100%; object-fit: cover; }
-    .overlay { position: absolute; inset: 0; z-index: -4; background: linear-gradient(180deg, var(--overlay), var(--hero-bg)); }
+    .bg-wrap { position: absolute; inset: 0; z-index: -5; overflow: hidden; border-radius: inherit; }
+    .bg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+    .overlay { position: absolute; inset: 0; background: linear-gradient(180deg, var(--overlay), var(--hero-bg)); }
 
     .content {
       width: 100%;
@@ -149,7 +151,7 @@ export class HeroComponent implements AfterViewInit {
    * Hiệu ứng hero (GSAP). KHÔNG ẩn tên lúc tải trang (giữ LCP): tên chỉ mờ nhẹ rồi rõ dần.
    * - Vào trang: tên rõ dần + khoảng cách chữ co từ .3em về .12em (900ms, chỉ dùng transform từng chữ → không gây CLS).
    * - Quầng sáng "thở" (opacity .85 ↔ 1, chu kỳ 8 giây), lớp ánh trắng xoay 80 giây/vòng.
-   * - Khi cuộn xuống: chữ trôi lên + mờ dần, quầng sáng trôi chậm hơn.
+   * - Khi cuộn xuống: chữ bị hút xoáy vào hố đen (nhỏ dần, xoay, mờ dần).
    */
   async ngAfterViewInit(): Promise<void> {
     if (prefersReducedMotion()) return;
@@ -162,8 +164,11 @@ export class HeroComponent implements AfterViewInit {
     this.motion.add(
       gsap.context(() => {
 
-        const scroll = { trigger: hero, start: 'top top', end: 'bottom top', scrub: true };
-        gsap.to(content, { yPercent: -14, opacity: 0.15, ease: 'none', scrollTrigger: scroll });
+        const scroll = { trigger: hero, start: 'top top', end: 'bottom top', scrub: 0.6 };
+        // Cuộn xuống: chữ bị hút xoáy vào hố đen phía sau (nhỏ dần, xoay, mờ dần, trôi về tâm hố đen).
+        // y bù lại quãng cuộn → chữ như đứng yên rồi rơi dần về tâm hố đen (đang trôi xuống dưới mép màn hình).
+        gsap.to(content, { y: () => hero.offsetHeight * 0.95, ease: 'none', scrollTrigger: { ...scroll, invalidateOnRefresh: true } });
+        gsap.to(content, { scale: 0.08, rotate: 32, opacity: 0, ease: 'power2.in', scrollTrigger: scroll });
         const bg = hero.querySelector('.bg');
         if (bg) gsap.to(bg, { yPercent: 12, scale: 1.08, ease: 'none', scrollTrigger: { ...scroll } });
       }, hero),

@@ -1,0 +1,76 @@
+/**
+ * Máy quay của nền hố đen 3D, dùng chung giữa nền (black-hole.component) và các thẻ "bay quanh quỹ đạo" ở trang Home.
+ *
+ * - Trang Home gắn 1 "người điều khiển" (setHoleDriver) trả về góc máy mong muốn theo vị trí cuộn
+ *   (mở đầu → zoom nửa trên → zoom nửa dưới → bay ra khỏi hố đen).
+ * - Trang khác: góc mặc định, xoay chậm quanh hố đen khi cuộn.
+ * - tickHoleCam() làm mượt góc máy theo thời gian; gọi nhiều lần trong cùng 1 khung hình vẫn đúng.
+ * - holeScreen(): vị trí tâm hố đen trên màn hình (px) + số px của 1 đơn vị → thẻ HTML bám đúng hố đen đang vẽ.
+ */
+export interface HoleCam {
+  /** khoảng cách máy quay tới hố đen (bán kính chân trời = 1) */
+  dist: number;
+  /** góc nhìn từ trên xuống mặt phẳng vành vật chất (radian) */
+  tilt: number;
+  /** góc xoay quanh hố đen (radian) */
+  yaw: number;
+  /** vị trí tâm hố đen trên màn hình, tính theo phần chiều rộng / chiều cao (0..1, có thể ra ngoài) */
+  hx: number;
+  hy: number;
+  /** độ tối phủ lên nền để chữ dễ đọc (0..1) */
+  dim: number;
+}
+
+export const HOLE_KEYS = ['dist', 'tilt', 'yaw', 'hx', 'hy', 'dim'] as const;
+
+type Driver = () => HoleCam;
+let driver: Driver | null = null;
+let lastTick = 0;
+const cur: HoleCam = { dist: 15, tilt: 0.13, yaw: 0, hx: 0.5, hy: 0.58, dim: 0 };
+
+/** Trang Home gắn người điều khiển góc máy; truyền null khi rời trang. */
+export function setHoleDriver(d: Driver | null): void {
+  driver = d;
+}
+
+/** Góc máy ở các trang không có người điều khiển (Bảng giá, Ảnh của bạn): cuộn thì xoay chậm quanh hố đen. */
+function defaultCam(): HoleCam {
+  const vh = innerHeight || 1;
+  const y = scrollY;
+  const s = Math.min(1, y / vh);
+  const page = Math.min(1, y / Math.max(1, document.documentElement.scrollHeight - vh));
+  return { dist: 15 - 2 * s, tilt: 0.12 + s * 0.14 + page * 0.22, yaw: page * 0.9, hx: 0.5, hy: 0.62, dim: 0.46 };
+}
+
+/** Cập nhật góc máy (mượt dần về góc mong muốn). instant = nhảy thẳng tới (giảm chuyển động). */
+export function tickHoleCam(now = performance.now(), instant = false): HoleCam {
+  const target = driver ? driver() : defaultCam();
+  const dt = lastTick ? Math.max(0, Math.min(0.1, (now - lastTick) / 1000)) : 1;
+  lastTick = now;
+  const k = instant ? 1 : 1 - Math.exp(-dt * 6);
+  for (const key of HOLE_KEYS) cur[key] += (target[key] - cur[key]) * k;
+  return cur;
+}
+
+export function holeCam(): Readonly<HoleCam> {
+  return cur;
+}
+
+/** Màn hình dọc (điện thoại) phải lùi ống kính để vành vật chất vừa bề ngang. */
+export function holeZoom(w: number, h: number): number {
+  const aspect = w / Math.max(1, h);
+  return aspect < 1.25 ? Math.sqrt(1.25 / aspect) : 1;
+}
+
+/** Tâm hố đen trên màn hình (px, gốc trên trái) + số px ứng với 1 đơn vị toạ độ của shader. */
+export function holeScreen(w = innerWidth, h = innerHeight, c: HoleCam = cur): { x: number; y: number; unit: number } {
+  return { x: c.hx * w, y: c.hy * h, unit: h / holeZoom(w, h) };
+}
+
+/** Nội suy giữa các góc máy theo vị trí cuộn (đường cong êm ở 2 đầu). */
+export function mixCam(a: HoleCam, b: HoleCam, t: number): HoleCam {
+  const e = t * t * (3 - 2 * t);
+  const out = { ...a };
+  for (const key of HOLE_KEYS) out[key] = a[key] + (b[key] - a[key]) * e;
+  return out;
+}

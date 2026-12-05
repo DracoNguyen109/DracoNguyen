@@ -1,6 +1,6 @@
 import { AfterViewInit, Component, ElementRef, OnDestroy, inject, viewChild } from '@angular/core';
-import { NavigationEnd, Router } from '@angular/router';
 import { loadGsap, prefersReducedMotion, useMotion } from '../animations/motion';
+import { holeZoom, tickHoleCam } from '../shared/hole-camera';
 
 /**
  * Hố đen 3D — NỀN CỐ ĐỊNH CHUNG của mọi trang khách (gắn 1 lần trong site-layout), WebGL thuần, KHÔNG dùng thư viện: dò tia sáng theo phương trình quỹ đạo photon quanh hố đen
@@ -47,9 +47,8 @@ import { loadGsap, prefersReducedMotion, useMotion } from '../animations/motion'
 })
 export class BlackHoleComponent implements AfterViewInit, OnDestroy {
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
-  private readonly router = inject(Router);
-  private page = 0;
   private lastDraw = 0;
+  private lastDim = -1;
   private readonly canvasRef = viewChild.required<ElementRef<HTMLCanvasElement>>('canvas');
   private readonly motion = useMotion();
 
@@ -63,13 +62,14 @@ export class BlackHoleComponent implements AfterViewInit, OnDestroy {
   private readonly reduced = prefersReducedMotion();
   private readonly mobile = matchMedia('(max-width: 767px), (pointer: coarse)').matches;
   private look = { x: 0, y: 0, tx: 0, ty: 0 };
-  private scroll = 0;
   private start = performance.now();
   private slowFrames = 0;
   private last = 0;
   private cleanups: (() => void)[] = [];
 
   ngAfterViewInit(): void {
+    // Lớp tối theo góc máy chạy ngay cả khi chưa có WebGL (vòng sáng dự phòng cũng được làm tối).
+    this.applyDim(tickHoleCam(performance.now(), true).dim);
     const begin = () => !this.destroyed && this.init();
     const idle = (window as Window & { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number }).requestIdleCallback;
     const later = () => (idle ? idle(begin, { timeout: 1500 }) : setTimeout(begin, 300));
@@ -84,12 +84,18 @@ export class BlackHoleComponent implements AfterViewInit, OnDestroy {
     this.gl?.getExtension('WEBGL_lose_context')?.loseContext();
   }
 
+  private applyDim(dim: number): void {
+    if (Math.abs(dim - this.lastDim) < 0.004) return;
+    this.lastDim = dim;
+    this.host.nativeElement.style.setProperty('--dim', dim.toFixed(3));
+  }
+
   private init(): void {
     const canvas = this.canvasRef().nativeElement;
     const gl = canvas.getContext('webgl', { antialias: false, alpha: false, depth: false, stencil: false, powerPreference: 'high-performance' });
-    if (!gl) return;
+    if (!gl) return this.fallbackLoop();
     const program = buildProgram(gl, VERT, frag(this.mobile ? 90 : 140));
-    if (!program) return;
+    if (!program) return this.fallbackLoop();
     this.gl = gl;
     this.program = program;
     gl.useProgram(program);
@@ -100,50 +106,32 @@ export class BlackHoleComponent implements AfterViewInit, OnDestroy {
     const loc = gl.getAttribLocation(program, 'p');
     gl.enableVertexAttribArray(loc);
     gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
-    for (const name of ['uRes', 'uTime', 'uLook', 'uScroll', 'uPage', 'uZoom', 'uCenter']) this.u[name] = gl.getUniformLocation(program, name);
+    for (const name of ['uRes', 'uTime', 'uLook', 'uDist', 'uTilt', 'uYaw', 'uZoom', 'uCenter']) this.u[name] = gl.getUniformLocation(program, name);
 
     this.scale = Math.min(window.devicePixelRatio || 1, 1.5);
     const host = this.host.nativeElement;
     const ro = new ResizeObserver(() => this.resize());
     ro.observe(host);
-    const io = new IntersectionObserver(([e]) => {
-      this.visible = e.isIntersecting;
-      if (this.visible) this.loop();
-    });
-    io.observe(host);
-    const onScroll = () => {
-      const vh = innerHeight || 1;
-      const y = window.scrollY;
-      // màn hình đầu: máy quay tiến lại gần; cả trang: xoay chậm quanh hố đen
-      this.scroll = Math.min(1, Math.max(0, y / vh));
-      this.page = Math.min(1, Math.max(0, y / Math.max(1, document.documentElement.scrollHeight - vh)));
-      const home = this.router.url.split(/[?#]/)[0] === '/';
-      const dim = home ? Math.min(0.6, (y / vh) * 0.6) : 0.46;
-      host.style.setProperty('--dim', dim.toFixed(3));
-      if (this.reduced) this.draw(20);
-    };
     const onPointer = (e: PointerEvent) => {
       this.look.tx = (e.clientX / innerWidth) * 2 - 1;
       this.look.ty = (e.clientY / innerHeight) * 2 - 1;
     };
+    // Giảm chuyển động: không chạy liên tục, chỉ vẽ lại 1 khung khi cuộn (góc máy nhảy thẳng tới chỗ mới).
+    const onScroll = () => this.draw(20, true);
     const onVis = () => !document.hidden && this.loop();
-    const nav = this.router.events.subscribe((e) => e instanceof NavigationEnd && requestAnimationFrame(onScroll));
-    this.cleanups.push(() => nav.unsubscribe());
-    window.addEventListener('scroll', onScroll, { passive: true });
+    if (this.reduced) window.addEventListener('scroll', onScroll, { passive: true });
     if (!this.mobile && !this.reduced) window.addEventListener('pointermove', onPointer, { passive: true });
     document.addEventListener('visibilitychange', onVis);
     this.cleanups.push(
       () => ro.disconnect(),
-      () => io.disconnect(),
       () => window.removeEventListener('scroll', onScroll),
       () => window.removeEventListener('pointermove', onPointer),
       () => document.removeEventListener('visibilitychange', onVis),
     );
-    onScroll();
     this.resize();
 
     if (this.reduced) {
-      this.draw(20);
+      this.draw(20, true);
       canvas.style.opacity = '1';
       return;
     }
@@ -151,6 +139,16 @@ export class BlackHoleComponent implements AfterViewInit, OnDestroy {
     loadGsap().then(({ gsap }) => {
       if (!this.destroyed) this.motion.add(gsap.to(canvas, { opacity: 1, duration: 1.8, ease: 'power2.out' }));
     });
+  }
+
+  /** Không có WebGL: vẫn cập nhật lớp tối theo góc máy (vòng sáng CSS dự phòng). */
+  private fallbackLoop(): void {
+    const tick = () => {
+      if (this.destroyed) return;
+      this.applyDim(tickHoleCam(performance.now(), this.reduced).dim);
+      this.raf = requestAnimationFrame(tick);
+    };
+    tick();
   }
 
   private resize(): void {
@@ -164,7 +162,7 @@ export class BlackHoleComponent implements AfterViewInit, OnDestroy {
     canvas.width = Math.max(1, Math.round(w * s));
     canvas.height = Math.max(1, Math.round(h * s));
     this.gl?.viewport(0, 0, canvas.width, canvas.height);
-    if (this.reduced) this.draw(20);
+    if (this.reduced) this.draw(20, true);
   }
 
   private loop = (): void => {
@@ -190,19 +188,22 @@ export class BlackHoleComponent implements AfterViewInit, OnDestroy {
     });
   };
 
-  private draw(time: number): void {
+  private draw(time: number, instant = false): void {
+    const cam = tickHoleCam(performance.now(), instant);
+    this.applyDim(cam.dim);
     const gl = this.gl;
     if (!gl || !this.program) return;
     const { width: w, height: h } = gl.canvas as HTMLCanvasElement;
-    const aspect = w / h;
+    const zoom = holeZoom(w, h);
     gl.uniform2f(this.u['uRes'], w, h);
     gl.uniform1f(this.u['uTime'], time);
     gl.uniform2f(this.u['uLook'], this.look.x, this.look.y);
-    gl.uniform1f(this.u['uScroll'], this.scroll);
-    gl.uniform1f(this.u['uPage'], this.page);
-    // Màn hình dọc (điện thoại): lùi xa để vành vật chất vừa bề ngang.
-    gl.uniform1f(this.u['uZoom'], aspect < 1.25 ? Math.sqrt(1.25 / aspect) : 1);
-    gl.uniform2f(this.u['uCenter'], 0, aspect < 1 ? -0.16 : -0.13);
+    gl.uniform1f(this.u['uDist'], cam.dist);
+    gl.uniform1f(this.u['uTilt'], cam.tilt);
+    gl.uniform1f(this.u['uYaw'], cam.yaw);
+    gl.uniform1f(this.u['uZoom'], zoom);
+    // tâm hố đen đặt đúng chỗ hx, hy trên màn hình (các thẻ HTML dùng cùng công thức trong holeScreen)
+    gl.uniform2f(this.u['uCenter'], ((cam.hx - 0.5) * w * zoom) / h, (0.5 - cam.hy) * zoom);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   }
 }
@@ -216,8 +217,9 @@ precision highp float;
 uniform vec2 uRes;
 uniform float uTime;
 uniform vec2 uLook;
-uniform float uScroll;
-uniform float uPage;
+uniform float uDist;
+uniform float uTilt;
+uniform float uYaw;
 uniform float uZoom;
 uniform vec2 uCenter;
 
@@ -249,10 +251,10 @@ void main() {
   vec2 uv = (gl_FragCoord.xy - 0.5 * uRes) / uRes.y;
   uv = uv * uZoom - uCenter;
 
-  /* Máy quay: hơi cao hơn mặt phẳng vành vật chất; cuộn trang thì tiến lại gần + nghiêng lên; rê chuột thì xoay nhẹ */
-  float dist = mix(15.0, 13.0, uScroll);
-  float tilt = 0.12 + uLook.y * 0.035 + uScroll * 0.14 + uPage * 0.22;
-  float yaw = uLook.x * 0.1 + uPage * 0.9; /* cuộn hết trang: máy quay vòng dần quanh hố đen */
+  /* Máy quay: góc lấy từ hole-camera (trang Home đổi góc theo vị trí cuộn); rê chuột thì xoay nhẹ */
+  float dist = uDist;
+  float tilt = uTilt + uLook.y * 0.035;
+  float yaw = uYaw + uLook.x * 0.1;
   vec3 ro = dist * vec3(sin(yaw) * cos(tilt), sin(tilt), -cos(yaw) * cos(tilt));
   vec3 ww = normalize(-ro);
   vec3 uu = normalize(cross(vec3(0.0, 1.0, 0.0), ww));
@@ -267,7 +269,7 @@ void main() {
     float r = length(pos);
     minR = min(minR, r);
     if (r < 1.0) { a = 1.0; break; } /* rơi vào chân trời sự kiện */
-    float h = clamp(0.07 * r, 0.04, 1.1);
+    float h = clamp(0.07 * r, 0.04, r > 16.0 ? 2.2 : 1.1);
     /* gia tốc bẻ cong ánh sáng (quỹ đạo photon Schwarzschild, bán kính chân trời = 1) */
     vec3 c3 = cross(pos, dir);
     float h2 = dot(c3, c3);
@@ -296,7 +298,7 @@ void main() {
         if (a > 0.97) break;
       }
     }
-    if (r > 32.0 && dot(pos, dir) > 0.0) break; /* đã bay xa khỏi hố đen */
+    if (r > max(32.0, dist + 2.0) && dot(pos, dir) > 0.0) break; /* đã bay xa khỏi hố đen */
   }
   if (a < 1.0) {
     col += (1.0 - a) * sky(normalize(dir));

@@ -43,6 +43,8 @@
   --surface: #0c0b15; /* nền đặc cho ô nhập, ô nhỏ (admin, hộp thoại) */
   --bg-alt: rgba(255, 255, 255, 0.04);
   --card: rgba(255, 255, 255, 0.04); /* nền thẻ kính */
+  --orbit-card: rgba(12, 8, 26, 0.58); /* thẻ trôi quanh hố đen: tối hơn để chữ đọc rõ trên vành sáng */
+  --orbit-cell: rgba(8, 5, 18, 0.72); /* ô số Kinh nghiệm trong thẻ quỹ đạo */
 
   /* Kính: nền trắng 4% + làm mờ 12px */
   --glass:

@@ -101,7 +101,7 @@ export function buildMenu(): MenuGroup[] {
   const whole = (id: keyof PortfolioData, label = sec(id).label): MenuItem => ({ id, label, section: id });
   const offsite = (id: keyof PortfolioData, label: string): MenuItem => ({ id: `${id}-offsite`, label, section: id, fields: sec(id).offsite ?? [] });
   return [
-    { label: 'Cài đặt trang', items: [offsite('site', 'Tab trình duyệt, intro, thông báo, ảnh Drive'), offsite('contact', 'Nhận lời nhắn liên hệ'), offsite('booking', 'Đặt lịch: Zalo, Messenger, tin nhắn')] },
+    { label: 'Cài đặt trang', items: [offsite('site', 'Tab trình duyệt, thông báo, ảnh Drive'), offsite('contact', 'Nhận lời nhắn liên hệ'), offsite('booking', 'Đặt lịch: Zalo, Messenger, tin nhắn')] },
     { label: 'Chatbot AI', items: [{ id: CHATS_TAB, label: 'Lịch sử trò chuyện' }, whole('chatbot'), whole('chatbotRules'), whole('chatbotKnowledge')] },
     { label: 'Khách hàng', items: [whole('clients', 'Mã khách hàng & kho ảnh')] },
     { label: 'Hình ảnh', items: [{ id: LIBRARY_TAB, label: 'Thư viện ảnh' }] },
