@@ -1,4 +1,4 @@
-import { AfterViewInit, Component, ElementRef, computed, inject, signal, viewChild } from '@angular/core';
+import { AfterViewInit, Component, DestroyRef, ElementRef, computed, inject, signal, viewChild } from '@angular/core';
 import { NavigationEnd, Router, RouterLink, RouterLinkActive } from '@angular/router';
 import { PortfolioService } from '../services/portfolio.service';
 import { PlainPipe, RichPipe } from '../shared/rich-text';
@@ -43,7 +43,8 @@ import { EditTargetDirective } from '../shared/edit-target.directive';
           }
         </nav>
       </div>
-      <div class="progress" #progress></div>
+      <!-- vạch tiến độ cuộn: chỉ hiện ở trang Home -->
+      <div class="progress" #progress [hidden]="!isHome()"></div>
     </header>
   `,
   styles: `
@@ -172,6 +173,13 @@ export class NavbarComponent implements AfterViewInit {
   private readonly progress = viewChild.required<ElementRef<HTMLElement>>('progress');
   private readonly motion = useMotion();
   private readonly router = inject(Router);
+  readonly isHome = signal(this.router.url.split(/[?#]/)[0] === '/');
+  constructor() {
+    const sub = this.router.events.subscribe((e) => {
+      if (e instanceof NavigationEnd) this.isHome.set(e.urlAfterRedirects.split(/[?#]/)[0] === '/');
+    });
+    inject(DestroyRef).onDestroy(() => sub.unsubscribe());
+  }
 
   async ngAfterViewInit(): Promise<void> {
     if (prefersReducedMotion()) return;

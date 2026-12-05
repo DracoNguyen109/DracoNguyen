@@ -24,6 +24,7 @@
   /* Chữ */
   --text: #f5f3fa;
   --muted: #a6a0b8;
+  --action: #d4cfe2; /* chữ nút trên trang khách (cùng 1 màu cho mọi nút) */
   --faint: rgba(166, 160, 184, 0.32); /* ngày đã qua / ngày ngoài tháng trong lịch chụp */
 
   /* Tím neon */
@@ -252,30 +253,19 @@ app-site-layout .btn:not(.keep-pill) {
   border-radius: 0;
   background: none;
   box-shadow: none;
-  color: var(--text);
+  color: var(--action);
   font-weight: 700;
-  text-decoration-line: underline;
-  text-decoration-thickness: 2px;
-  text-underline-offset: 9px;
-  text-decoration-color: var(--text);
-  transition: color 0.2s, text-decoration-color 0.2s, text-shadow 0.2s;
+  text-decoration: none;
+  transition: color 0.2s, text-shadow 0.2s;
 }
-app-site-layout .btn-primary:not(.keep-pill) {
-  color: var(--primary-light);
-  text-decoration-color: var(--primary);
-}
-app-site-layout .btn-outline:not(.keep-pill) {
-  color: var(--muted);
-  text-decoration-color: var(--border-strong);
-}
+/* mọi kiểu nút (primary / light / outline) cùng 1 màu chữ, không gạch chân; rê chuột thì sáng lên */
 app-site-layout .btn:not(.keep-pill):hover:not(:disabled) {
   background: none;
   box-shadow: none;
   color: var(--text);
-  text-decoration-color: var(--primary-light);
   text-shadow: var(--text-glow);
 }
 app-site-layout .btn:not(.keep-pill):disabled {
-  opacity: 0.4;
+  color: var(--faint);
   cursor: not-allowed;
 }

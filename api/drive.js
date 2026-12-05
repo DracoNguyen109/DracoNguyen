@@ -4,7 +4,7 @@
 // Chỉ đọc thư mục ĐÃ ĐƯỢC KHAI BÁO trong nội dung portfolio (hoặc thư mục con của nó) — không cho dùng ké để đọc Drive bất kỳ.
 // Trả về { folders: [{ id, name, cover }] (cover = ảnh đầu tiên trong thư mục con), files: [{ id, name, w, h, kind }] (album công khai: chỉ ảnh), trail: [{ id, name }] }.
 const { handle, readPortfolio, HttpError, rateLimit, clientIp, requireSameOrigin } = require('./_lib');
-const { driveFolderId, listDriveFolder, refreshMinutes, findClient, withCovers } = require('./_drive');
+const { driveFolderId, listDriveFolder, refreshMinutes, findClient, withCovers, fillSizes } = require('./_drive');
 
 const MAX_DEPTH = 12;
 
@@ -42,7 +42,8 @@ module.exports = handle(async (req, res) => {
       listing = await listDriveFolder(current, minutes);
     }
     res.setHeader('Cache-Control', `private, max-age=${Math.min(sec, 300)}`);
-    const folders = await withCovers(listing.folders, minutes); // ảnh đầu tiên của từng thư mục con làm ảnh bìa
+    // ảnh đầu tiên của từng thư mục con làm ảnh bìa + kích thước ảnh (để xếp đúng tỉ lệ), làm song song
+    const [folders] = await Promise.all([withCovers(listing.folders, minutes), fillSizes(listing.files)]);
     return res.status(200).json({ folder: current, folders, files: listing.files, trail });
   }
 

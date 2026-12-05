@@ -90,7 +90,7 @@ module.exports = handle(async (req, res) => {
     await supabase(`/rest/v1/client_flags?${byCode}&file_id=eq.${id}`, {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json', Prefer: 'return=minimal' },
-      body: JSON.stringify({ note: text(body.note, 100) }),
+      body: JSON.stringify({ note: text(body.note, 1000) }),
     }).catch(explain);
   } else {
     throw new HttpError(400, 'Thao tác không hợp lệ.');

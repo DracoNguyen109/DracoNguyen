@@ -123,6 +123,76 @@ async function listWithApi(folderId, key) {
   return { folders, files };
 }
 
+// ---------------------------------------------------------------------
+// KÍCH THƯỚC ẢNH (khi không có GOOGLE_API_KEY, Drive không cho biết kích thước)
+// Tải ảnh thu nhỏ rất nhỏ (rộng 120px, vài KB) rồi đọc kích thước trong phần đầu file → biết tỉ lệ ảnh để
+// trang web xếp ảnh đúng tỉ lệ ngay từ đầu (không bị nhảy bố cục). Kích thước ảnh không đổi nên nhớ mãi.
+// ---------------------------------------------------------------------
+const sizeCache = new Map(); // id → [w, h]
+
+/** Đọc rộng × cao từ phần đầu file JPEG / PNG / GIF / WebP. */
+function imageSize(b) {
+  if (b.length > 24 && b[0] === 0x89 && b[1] === 0x50) return [b.readUInt32BE(16), b.readUInt32BE(20)]; // PNG
+  if (b.length > 10 && b.toString('latin1', 0, 3) === 'GIF') return [b.readUInt16LE(6), b.readUInt16LE(8)];
+  if (b.length > 30 && b.toString('latin1', 0, 4) === 'RIFF' && b.toString('latin1', 8, 12) === 'WEBP') {
+    const kind = b.toString('latin1', 12, 16);
+    if (kind === 'VP8X') return [1 + b.readUIntLE(24, 3), 1 + b.readUIntLE(27, 3)];
+    if (kind === 'VP8L') {
+      const bits = b.readUInt32LE(21);
+      return [1 + (bits & 0x3fff), 1 + ((bits >> 14) & 0x3fff)];
+    }
+    if (kind === 'VP8 ') return [b.readUInt16LE(26) & 0x3fff, b.readUInt16LE(28) & 0x3fff];
+  }
+  if (b[0] === 0xff && b[1] === 0xd8) {
+    // JPEG: tìm khối SOF
+    let i = 2;
+    while (i + 9 < b.length) {
+      if (b[i] !== 0xff) {
+        i++;
+        continue;
+      }
+      const m = b[i + 1];
+      const len = b.readUInt16BE(i + 2);
+      if (m >= 0xc0 && m <= 0xcf && m !== 0xc4 && m !== 0xc8 && m !== 0xcc) return [b.readUInt16BE(i + 7), b.readUInt16BE(i + 5)];
+      i += 2 + len;
+    }
+  }
+  return null;
+}
+
+/**
+ * Điền kích thước (w, h) cho các file chưa có (sửa trực tiếp trên mảng, dùng chung bộ nhớ tạm).
+ * 48 file cùng lúc, dừng sau ~5 giây (file còn lại để 0, trình duyệt tự đo khi ảnh tải xong).
+ */
+async function fillSizes(files) {
+  const todo = files.filter((f) => !(f.w > 0 && f.h > 0));
+  for (const f of todo) {
+    const hit = sizeCache.get(f.id);
+    if (hit) [f.w, f.h] = hit;
+  }
+  const queue = todo.filter((f) => !(f.w > 0 && f.h > 0));
+  const until = Date.now() + 5000;
+  let next = 0;
+  const worker = async () => {
+    while (next < queue.length && Date.now() < until) {
+      const f = queue[next++];
+      try {
+        const res = await fetch(`https://lh3.googleusercontent.com/d/${encodeURIComponent(f.id)}=w120`, { signal: AbortSignal.timeout(Math.max(500, until - Date.now())) });
+        if (!res.ok) continue;
+        const size = imageSize(Buffer.from(await res.arrayBuffer()));
+        if (size && size[0] > 0 && size[1] > 0) {
+          [f.w, f.h] = size;
+          sizeCache.set(f.id, size);
+          if (sizeCache.size > 50000) sizeCache.delete(sizeCache.keys().next().value);
+        }
+      } catch {
+        /* bỏ qua, trình duyệt tự đo */
+      }
+    }
+  };
+  await Promise.all(Array.from({ length: 48 }, worker));
+}
+
 /**
  * Ảnh bìa cho các thư mục con: file đầu tiên (theo tên) nằm ngay trong từng thư mục, ưu tiên ảnh, không có thì video.
  * Đọc thư mục con (dùng chung bộ nhớ tạm, khách mở thư mục đó sau sẽ không phải đọc lại). Tối đa 40 thư mục, 6 thư mục cùng lúc.
@@ -156,4 +226,4 @@ function findClient(data, code) {
   return items.find((c) => c && norm(c.code) === want) || null;
 }
 
-module.exports = { driveFolderId, listDriveFolder, refreshMinutes, findClient, withCovers };
+module.exports = { driveFolderId, listDriveFolder, refreshMinutes, findClient, withCovers, fillSizes };

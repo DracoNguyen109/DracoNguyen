@@ -219,6 +219,7 @@ export interface PortfolioData {
     resetLabel: string;
     tickedLabel: string;
     flagIcon: string;
+    backToGalleryLabel: string;
     downloadLabel: string;
     zippingLabel: string;
     cancelLabel: string;
@@ -498,12 +499,13 @@ export const DEFAULT_DATA: PortfolioData = {
     selectHint: 'Bấm để chọn, bấm đúp để xem. Giữ Ctrl / Shift để chọn nhiều. Tick ảnh để tải về hoặc gắn cờ.',
     selectedLabel: 'đã chọn',
     selectAllLabel: 'Chọn tất cả',
-    clearLabel: 'Huỷ chọn',
+    clearLabel: 'Bỏ chọn',
     tickLabel: 'Tick',
     untickLabel: 'Bỏ tick',
     resetLabel: 'Huỷ',
     tickedLabel: 'đã tick',
     flagIcon: '',
+    backToGalleryLabel: '‹ Về kho ảnh',
     downloadLabel: 'Tải về',
     zippingLabel: 'Đang tải {done}/{total}...',
     cancelLabel: 'Huỷ',
