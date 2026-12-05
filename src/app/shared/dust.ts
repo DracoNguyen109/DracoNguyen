@@ -516,6 +516,7 @@ function flush(): void {
   dirty = jobs.length > 0;
   for (const j of jobs) (j.mode === 'in' ? drawIn : drawJob)(c, j, W, H);
   c.globalAlpha = 1;
+  c.globalCompositeOperation = 'source-over';
   jobs = [];
 }
 
@@ -529,15 +530,15 @@ function buckets(): Path2D[] {
 }
 
 /**
- * Màu đĩa bồi tụ (cùng bảng màu với shader của hố đen, black-hole.component.ts): tím sâu ở rìa ngoài →
- * tím sáng → oải hương → trắng tím nóng ở sát trong. Luồng sáng bị hút đổi màu DẦN theo thứ tự này
+ * Màu đĩa bồi tụ như đang thấy trên màn hình (tím xám dịu, đã qua lớp phủ tối): tím trầm ở rìa ngoài →
+ * tím xám → oải hương → trắng tím ở sát trong. Luồng sáng bị hút đổi màu DẦN theo thứ tự này
  * (càng vào trong càng nóng) để hoà vào dải sáng của hố đen.
  */
 const DISK: [number, number, number][] = [
-  [110, 45, 240],
-  [158, 87, 255],
-  [200, 160, 255],
-  [240, 222, 255],
+  [96, 62, 172],
+  [132, 108, 204],
+  [176, 160, 226],
+  [226, 218, 246],
 ];
 
 /** Chặng màu (0 = màu thành phần, 1 = nửa thành phần nửa tím đĩa, 2.. = màu đĩa) theo tiến độ bị hút. */
@@ -562,6 +563,8 @@ function level(a: number): number {
 }
 function flushBuckets(c: CanvasRenderingContext2D, L: Layer, lines: Path2D[], width: number): void {
   const st = stagesOf(L);
+  // hoà sáng kiểu "screen" như ánh sáng của đĩa (không phủ màu đặc lên đĩa)
+  c.globalCompositeOperation = 'screen';
   c.lineWidth = width;
   for (let g = 0; g < st.length; g++) {
     c.strokeStyle = st[g];
@@ -618,9 +621,12 @@ function drawJob(c: CanvasRenderingContext2D, j: Job, W: number, H: number): voi
       if (q <= 0 || L.r3[i] > STREAK_SHARE) continue;
       let a = L.a[i] * show;
       // mỗi hạt 1 quỹ đạo riêng trên đĩa: bán kính nhập đĩa, góc nhập (đầu phải), số vòng (≥ nửa vòng phía trước + vòng ra sau)
-      const R0 = hole.r * (1.55 + 1.3 * L.r2[i]) * (0.9 + 0.2 * seed.r4);
-      const th0 = -0.35 + 0.6 * L.r3[i];
-      const sweep = Math.PI * (1.4 + 0.45 * L.r1[i]);
+      // nhập đĩa NGAY TẠI vị trí ngang của hạt, ở nửa TRƯỚC của đĩa (không chạy sang phải trước):
+      // bán kính quỹ đạo đủ lớn để chứa vị trí ngang → góc nhập = acos(dx / R0) ∈ [0, π] (nửa trước)
+      const R0 = Math.max(hole.r * (1.55 + 1.3 * L.r2[i]) * (0.9 + 0.2 * seed.r4), Math.abs(bx - hole.x) * 1.03 + 4);
+      const th0 = Math.acos(Math.max(-1, Math.min(1, (bx - hole.x) / R0)));
+      // góc tăng = chạy sang TRÁI dọc phía trước, vòng lên mép trái rồi ra phía sau hố đen (đỉnh vòm ~1.5π)
+      const sweep = Math.max(Math.PI * 0.9, Math.PI * (1.45 + 0.3 * L.r1[i]) - th0);
       // vệt "mì ống": đuôi kéo dài dần theo tiến độ
       const tail = Math.max(0, q - (0.04 + 0.13 * q));
       orbitPath(P2, q, bx, by, hole, k, R0, th0, sweep);
