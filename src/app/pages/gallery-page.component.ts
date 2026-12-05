@@ -38,9 +38,10 @@ type DirPicker = (o?: { mode?: string; id?: string }) => Promise<DirHandle>;
  * - /anh-cua-ban: khách nhập mã khách hàng.
  * - /anh-cua-ban/:code: kho ảnh của khách (/api/gallery) = thư mục Google Drive của khách (/api/drive):
  *   thư mục con trên Drive tự hiện thành thẻ thư mục, ảnh + video hiện thành lưới xếp theo tên. ?p=ID1.ID2 = thư mục con đang mở.
- * - Chọn như File Explorer: bấm = chọn 1 (khung tím), Ctrl + bấm = thêm / bỏ, Shift + bấm = chọn dải, bấm đúp = xem.
+ * - Chọn như File Explorer: bấm = chọn 1 (khung tím), Ctrl + bấm = thêm / bỏ 1 ảnh, Shift + bấm = thêm / bỏ cả dải, bấm đúp = xem.
  *   Ô tick góc dưới trái: tick 1 ảnh đang chọn thì tick cả nhóm đang chọn.
- * - Thanh dưới cùng: tải về (nhiều file thì lưu vào 1 thư mục), gắn cờ (lưu ở /api/flags để Draco biết), xem ảnh đã gắn cờ.
+ * - Thanh công cụ dưới cùng (chỉ hiện khi đang chọn ảnh): chọn tất cả / huỷ chọn, tick / bỏ tick ảnh đang chọn, huỷ hết,
+ *   tải về + gắn cờ các ảnh đã tick. Nút xem ảnh đã gắn cờ nằm cạnh tên khách.
  */
 @Component({
   selector: 'app-gallery-page',
@@ -52,7 +53,17 @@ type DirPicker = (o?: { mode?: string; id?: string }) => Promise<DirHandle>;
         <div class="container">
           @if (st.status === 'ok') {
             @let gal = st.gallery;
-            <h1 class="section-title" appReveal><span [innerHTML]="gal.name | rich"></span></h1>
+            <div class="title-row">
+              <h1 class="section-title" appReveal><span [innerHTML]="gal.name | rich"></span></h1>
+              <span class="title-actions">
+                <button type="button" class="btn btn-outline flagged-btn" (click)="openPanel()">
+                  <span [innerHTML]="g().flaggedLabel | rich"></span> <span class="chip">{{ flags().size }}</span>
+                </button>
+                @if (g().backLabel) {
+                  <a routerLink="/anh-cua-ban" class="btn btn-outline"><span [innerHTML]="g().backLabel | rich"></span></a>
+                }
+              </span>
+            </div>
 
             @if (path().length) {
               <nav class="crumbs" aria-label="breadcrumb">
@@ -100,6 +111,9 @@ type DirPicker = (o?: { mode?: string; id?: string }) => Promise<DirHandle>;
                     {{ videoCount() }}&nbsp;<span [innerHTML]="g().videosLabel | rich"></span>
                   }
                 </span>
+                @if (g().selectHint) {
+                  <span class="hint" [innerHTML]="g().selectHint | rich"></span>
+                }
               </div>
               <div class="grid" role="listbox" aria-multiselectable="true">
                 @for (item of items(); track item.id; let i = $index) {
@@ -131,9 +145,15 @@ type DirPicker = (o?: { mode?: string; id?: string }) => Promise<DirHandle>;
                       }
                     </button>
                     @if (flags().has(item.id)) {
-                      <span class="flag-dot" [attr.title]="g().flaggedLabel | plain"></span>
+                      <span class="flag-mark" [attr.title]="g().flaggedLabel | plain">
+                        @if (g().flagIcon) {
+                          <img [src]="g().flagIcon" alt="" width="18" height="18" />
+                        } @else {
+                          ⚑
+                        }
+                      </span>
                     }
-                    <label class="tick" (click)="tickOnly = $event.ctrlKey || $event.metaKey; $event.stopPropagation()">
+                    <label class="tick" (click)="$event.stopPropagation()">
                       <input type="checkbox" [checked]="tick" (change)="tickChange(item, $event)" [attr.aria-label]="item.name" />
                     </label>
                   </div>
@@ -141,39 +161,39 @@ type DirPicker = (o?: { mode?: string; id?: string }) => Promise<DirHandle>;
               </div>
             }
 
-            <div class="bar glass" role="toolbar">
-              <span class="count">
-                @if (targets().length) {
-                  <strong>{{ targets().length }}</strong>&nbsp;<span [innerHTML]="g().selectedLabel | rich"></span>
-                } @else {
-                  <span class="hint" [innerHTML]="g().selectHint | rich"></span>
-                }
-              </span>
-              <span class="actions">
-                @if (items().length) {
-                  @if (selected().size || ticked().size) {
-                    <button type="button" class="btn btn-outline" (click)="clearAll()"><span [innerHTML]="g().clearLabel | rich"></span></button>
+            <!-- Thanh công cụ: chỉ hiện khi đang chọn ít nhất 1 ảnh. Tải về / gắn cờ áp dụng cho các ảnh ĐÃ TICK. -->
+            @if (selected().size) {
+              <div class="bar glass" role="toolbar">
+                <span class="count">
+                  <strong>{{ selected().size }}</strong>&nbsp;<span [innerHTML]="g().selectedLabel | rich"></span>
+                  @if (ticked().size) {
+                    · <strong>{{ ticked().size }}</strong>&nbsp;<span [innerHTML]="g().tickedLabel | rich"></span>
+                  }
+                </span>
+                <span class="actions">
+                  @if (allSelected()) {
+                    <button type="button" class="btn btn-outline" (click)="deselectAll()"><span [innerHTML]="g().clearLabel | rich"></span></button>
                   } @else {
                     <button type="button" class="btn btn-outline" (click)="selectAll()"><span [innerHTML]="g().selectAllLabel | rich"></span></button>
                   }
-                }
-                @if (progress(); as pr) {
-                  <span class="progress">{{ zipText(pr.done, pr.total) }}</span>
-                  <button type="button" class="btn btn-outline" (click)="cancelDownload()"><span [innerHTML]="g().cancelLabel | rich"></span></button>
-                } @else {
-                  <button type="button" class="btn btn-light" [disabled]="!targets().length" (click)="download()"><span [innerHTML]="g().downloadLabel | rich"></span></button>
-                }
-                <button type="button" class="btn btn-primary" [disabled]="!targets().length || flagBusy()" (click)="toggleFlags()">
-                  <span [innerHTML]="(allFlagged() ? g().unflagLabel : g().flagLabel) | rich"></span>
-                </button>
-                <button type="button" class="btn btn-outline flagged-btn" (click)="openPanel()">
-                  <span [innerHTML]="g().flaggedLabel | rich"></span> <span class="chip">{{ flags().size }}</span>
-                </button>
-              </span>
-              @if (notice()) {
-                <span class="notice" role="status">{{ notice() }}</span>
-              }
-            </div>
+                  <button type="button" class="btn btn-outline" (click)="tickSelected(true)"><span [innerHTML]="g().tickLabel | rich"></span></button>
+                  <button type="button" class="btn btn-outline" (click)="tickSelected(false)"><span [innerHTML]="g().untickLabel | rich"></span></button>
+                  <button type="button" class="btn btn-outline" (click)="clearAll()"><span [innerHTML]="g().resetLabel | rich"></span></button>
+                  @if (progress(); as pr) {
+                    <span class="progress">{{ zipText(pr.done, pr.total) }}</span>
+                    <button type="button" class="btn btn-outline" (click)="cancelDownload()"><span [innerHTML]="g().cancelLabel | rich"></span></button>
+                  } @else {
+                    <button type="button" class="btn btn-light" [disabled]="!targets().length" (click)="download()"><span [innerHTML]="g().downloadLabel | rich"></span></button>
+                  }
+                  <button type="button" class="btn btn-primary" [disabled]="!targets().length || flagBusy()" (click)="toggleFlags()">
+                    <span [innerHTML]="(allFlagged() ? g().unflagLabel : g().flagLabel) | rich"></span>
+                  </button>
+                </span>
+              </div>
+            }
+            @if (notice()) {
+              <div class="toast glass" role="status" [class.above]="selected().size">{{ notice() }}</div>
+            }
           } @else {
             <div class="narrow">
               <h1 class="section-title" appReveal><span [innerHTML]="g().title | rich"></span></h1>
@@ -286,6 +306,10 @@ type DirPicker = (o?: { mode?: string; id?: string }) => Promise<DirHandle>;
     .page { padding-top: calc(72px + 40px); min-height: 80vh; min-height: 80svh; }
     .page.has-bar { padding-bottom: 140px; } /* chừa chỗ cho thanh thao tác dưới cùng */
     .narrow { max-width: 620px; }
+    /* tên khách bên trái, nút "Nhập mã khác" bên phải cùng hàng */
+    .title-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px 24px; flex-wrap: wrap; margin-bottom: 40px; }
+    .title-row .section-title { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+    .title-actions { flex: none; display: flex; align-items: center; gap: 8px 24px; flex-wrap: wrap; margin-top: 0.6em; }
     .intro { color: var(--muted); margin-top: -16px; }
     .box { display: grid; gap: 20px; margin-top: 32px; padding: 32px; }
     .message { margin: 0; color: var(--muted); font-size: 1.05rem; }
@@ -382,17 +406,23 @@ type DirPicker = (o?: { mode?: string; id?: string }) => Promise<DirHandle>;
       font-size: 1.2rem;
       pointer-events: none;
     }
-    .flag-dot {
+    /* ảnh đã gắn cờ: cờ tím góc trên phải */
+    .flag-mark {
       position: absolute;
-      top: 10px;
-      right: 10px;
-      width: 12px;
-      height: 12px;
-      border-radius: 50%;
-      background: var(--primary-light);
-      box-shadow: var(--glow);
+      top: 8px;
+      right: 8px;
+      display: grid;
+      place-items: center;
+      width: 30px;
+      height: 30px;
+      border-radius: 8px;
+      background: var(--overlay);
+      color: var(--primary-light);
+      font-size: 1.05rem;
+      text-shadow: var(--text-glow);
       pointer-events: none;
     }
+    .flag-mark img { width: 18px; height: 18px; display: block; }
     /* ô tick góc dưới trái: hiện khi rê chuột, luôn hiện khi đã tick (điện thoại: luôn hiện) */
     .tick {
       position: absolute;
@@ -434,15 +464,27 @@ type DirPicker = (o?: { mode?: string; id?: string }) => Promise<DirHandle>;
       background: var(--nav-bg-solid);
     }
     .count { color: var(--muted); font-size: 0.92rem; }
+    .photos-head .hint { color: var(--muted); font-size: 0.85rem; }
+    .toast {
+      position: fixed;
+      left: 50%;
+      bottom: 16px;
+      z-index: 901;
+      transform: translateX(-50%);
+      max-width: calc(100vw - 32px);
+      padding: 10px 18px;
+      color: var(--primary-light);
+      font-size: 0.9rem;
+      background: var(--nav-bg-solid);
+    }
+    .toast.above { bottom: 96px; }
     .count strong { color: var(--text); }
-    .hint { font-size: 0.85rem; }
     .actions { display: flex; align-items: center; gap: 4px 22px; flex-wrap: wrap; }
     .actions .btn { font-size: 0.95rem; }
     .actions .btn:disabled { opacity: 0.4; cursor: default; }
     .progress { color: var(--primary-light); font-size: 0.9rem; font-variant-numeric: tabular-nums; }
     .flagged-btn .chip,
     .panel-head .chip { margin-left: 6px; }
-    .notice { flex-basis: 100%; color: var(--primary-light); font-size: 0.88rem; }
 
     .lightbox {
       position: fixed;
@@ -505,7 +547,8 @@ type DirPicker = (o?: { mode?: string; id?: string }) => Promise<DirHandle>;
       .tick { left: 4px; bottom: 4px; width: 28px; height: 28px; }
       .play { width: 40px; height: 40px; margin: -20px 0 0 -20px; font-size: 0.95rem; }
       .bar { bottom: 8px; width: calc(100vw - 16px); padding: 10px 14px; gap: 6px 14px; }
-      .hint { display: none; }
+      .photos-head .hint { display: none; }
+      .toast.above { bottom: 150px; }
       .actions { gap: 4px 16px; }
       .actions .btn { font-size: 0.9rem; }
       .lightbox { padding: 56px 8px; }
@@ -577,11 +620,13 @@ export class GalleryPageComponent {
   readonly ticked = signal<ReadonlySet<string>>(new Set());
   private anchor = -1;
   private lastClick = { id: '', at: 0 };
-  /** File được thao tác ở thanh dưới: các file đã tick, chưa tick file nào thì là các file đang chọn. */
+  /** File được tải về / gắn cờ: các file ĐÃ TICK. */
   readonly targets = computed(() => {
-    const ids = this.ticked().size ? this.ticked() : this.selected();
+    const ids = this.ticked();
     return ids.size ? this.items().filter((f) => ids.has(f.id)) : [];
   });
+  readonly barShown = computed(() => this.selected().size > 0);
+  readonly allSelected = computed(() => this.items().length > 0 && this.selected().size >= this.items().length);
 
   // ---- Gắn cờ ----
   readonly flags = signal<ReadonlyMap<string, Flag>>(new Map());
@@ -617,9 +662,9 @@ export class GalleryPageComponent {
       const code = this.gallery()?.code ?? '';
       untracked(() => this.loadFlags(code));
     });
-    // Thanh thao tác trượt lên khi vào kho ảnh.
+    // Thanh công cụ trượt lên khi bắt đầu chọn ảnh.
     effect(() => {
-      if (this.gallery()) untracked(() => this.animateBar());
+      if (this.barShown()) untracked(() => this.animateBar());
     });
   }
 
@@ -703,10 +748,19 @@ export class GalleryPageComponent {
     const item = list[i];
     if (!item) return;
     const multi = e.ctrlKey || e.metaKey;
+    if (multi || e.shiftKey) clearTimeout(this.collapseTimer);
     if (e.shiftKey && this.anchor >= 0) {
       const [a, b] = this.anchor < i ? [this.anchor, i] : [i, this.anchor];
       const range = list.slice(a, b + 1).map((f) => f.id);
-      this.selected.set(new Set(multi ? [...this.selected(), ...range] : range));
+      const next = new Set(this.selected());
+      // Shift + bấm ảnh CHƯA chọn → chọn thêm cả dải; ảnh ĐÃ chọn → bỏ chọn cả dải (từ ảnh bấm trước tới ảnh này).
+      const remove = this.selected().has(item.id);
+      for (const id of range) {
+        if (remove) next.delete(id);
+        else next.add(id);
+      }
+      this.selected.set(next);
+      this.anchor = i; // lần Shift sau tính từ ảnh vừa bấm
       return;
     }
     if (multi) {
@@ -719,45 +773,54 @@ export class GalleryPageComponent {
     }
     // bấm đúp (chuột hoặc chạm 2 lần) → xem ảnh / phát video
     const now = performance.now();
+    clearTimeout(this.collapseTimer);
     if (this.lastClick.id === item.id && now - this.lastClick.at < 450) {
       this.lastClick = { id: '', at: 0 };
-      this.open(item);
+      this.open(item); // giữ nguyên các ảnh đang chọn
       return;
     }
     this.lastClick = { id: item.id, at: now };
-    this.selected.set(new Set([item.id]));
     this.anchor = i;
+    // Bấm vào ảnh nằm trong nhóm đang chọn: đợi xem có bấm đúp không rồi mới thu về chỉ chọn ảnh đó
+    // (bấm đúp để xem thì nhóm đang chọn không bị huỷ, giống File Explorer).
+    if (this.selected().has(item.id) && this.selected().size > 1) {
+      this.collapseTimer = setTimeout(() => this.selected.set(new Set([item.id])), 450);
+      return;
+    }
+    this.selected.set(new Set([item.id]));
   }
-
-  /** Giữ Ctrl / ⌘ khi bấm ô tick → chỉ tick / bỏ tick đúng 1 file. */
-  tickOnly = false;
+  private collapseTimer: ReturnType<typeof setTimeout> | undefined;
 
   /**
    * Tick: file đang chọn → tick cả nhóm đang chọn; file chưa chọn → chỉ file đó.
-   * Bỏ tick: bỏ tick hàng loạt (mọi file đã tick + nhóm đang chọn). Giữ Ctrl / ⌘ → chỉ bỏ file đó.
+   * Bỏ tick: chỉ bỏ đúng file đó (bỏ hết thì bấm "Bỏ chọn").
    */
   tickChange(item: DriveImage, e: Event): void {
     const on = (e.target as HTMLInputElement).checked;
-    const only = this.tickOnly;
-    this.tickOnly = false;
-    if (on) {
-      const ids = !only && this.selected().has(item.id) ? [...this.selected()] : [item.id];
-      this.ticked.set(new Set([...this.ticked(), ...ids]));
-      return;
-    }
-    if (only) {
-      const next = new Set(this.ticked());
-      next.delete(item.id);
-      this.ticked.set(next);
-      return;
-    }
-    this.ticked.set(new Set());
-    this.selected.set(new Set());
-    this.anchor = -1;
+    const next = new Set(this.ticked());
+    if (on) for (const id of this.selected().has(item.id) ? this.selected() : [item.id]) next.add(id);
+    else next.delete(item.id);
+    this.ticked.set(next);
   }
 
   selectAll(): void {
     this.selected.set(new Set(this.items().map((f) => f.id)));
+  }
+
+  /** Bỏ chọn mọi ảnh (giữ tick). */
+  deselectAll(): void {
+    this.selected.set(new Set());
+    this.anchor = -1;
+  }
+
+  /** Tick / bỏ tick các ảnh đang chọn. */
+  tickSelected(on: boolean): void {
+    const next = new Set(this.ticked());
+    for (const id of this.selected()) {
+      if (on) next.add(id);
+      else next.delete(id);
+    }
+    this.ticked.set(next);
   }
 
   clearAll(): void {
@@ -980,7 +1043,7 @@ export class GalleryPageComponent {
     }
   }
 
-  /** Gắn cờ các file đang chọn; nếu tất cả đã gắn cờ thì bỏ cờ. */
+  /** Gắn cờ các file đã tick; nếu tất cả đã gắn cờ thì bỏ cờ. */
   async toggleFlags(): Promise<void> {
     const list = this.targets();
     if (!list.length) return;
