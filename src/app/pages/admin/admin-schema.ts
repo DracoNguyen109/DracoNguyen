@@ -357,7 +357,7 @@ export const SECTIONS: SectionDef[] = [
       { key: 'selectedLabel', label: 'Thanh dưới cùng: chữ sau số ảnh đã chọn (vd: đã chọn)', type: 'text' },
       { key: 'selectAllLabel', label: 'Chữ nút "Chọn tất cả"', type: 'text' },
       { key: 'clearLabel', label: 'Chữ nút "Bỏ chọn"', type: 'text' },
-      { key: 'downloadLabel', label: 'Chữ nút tải về', type: 'text', hint: 'Tải ảnh / video gốc (full size) từ Drive. Nhiều file thì gom thành 1 file .zip.' },
+      { key: 'downloadLabel', label: 'Chữ nút tải về', type: 'text', hint: 'Tải ảnh / video full size từ Drive. Nhiều file: Chrome / Edge máy tính cho khách chọn 1 thư mục để lưu vào; trình duyệt khác tải lần lượt từng file.' },
       { key: 'zippingLabel', label: 'Chữ khi đang tải nhiều file', type: 'text', hint: '{done} = số file đã tải, {total} = tổng số file.' },
       { key: 'cancelLabel', label: 'Chữ nút huỷ tải', type: 'text' },
       { key: 'downloadError', label: 'Báo lỗi khi tải về không được', type: 'text' },

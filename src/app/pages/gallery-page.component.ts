@@ -8,8 +8,7 @@ import { RevealDirective } from '../animations/reveal.directive';
 import { EditTargetDirective } from '../shared/edit-target.directive';
 import { EDIT_PREVIEW } from '../shared/edit-mode';
 import { EditedImgComponent } from '../shared/edited-img.component';
-import { DriveImage, DriveListing, driveFileUrl, driveFolderId, driveImageUrl, listDrive } from '../shared/drive';
-import { ZipEntry, makeZip, saveBlob } from '../shared/zip';
+import { DriveImage, DriveListing, driveFileUrl, driveFolderId, driveFullImageUrl, driveImageUrl, listDrive } from '../shared/drive';
 import { VideoPlayerComponent } from '../components/video-player.component';
 import { loadGsap, prefersReducedMotion, useMotion } from '../animations/motion';
 
@@ -30,8 +29,9 @@ interface Flag {
   note: string;
 }
 
-/** Gom zip theo từng phần ≤ 1.8GB (zip thường giới hạn 4GB, và đỡ tốn bộ nhớ máy khách). */
-const ZIP_PART_BYTES = 1.8e9;
+/** Trình duyệt có cho web ghi file vào 1 thư mục khách chọn không (Chrome / Edge máy tính). */
+type DirHandle = { getDirectoryHandle(name: string, o: { create: boolean }): Promise<DirHandle>; getFileHandle(name: string, o: { create: boolean }): Promise<{ createWritable(): Promise<{ write(b: Blob): Promise<void>; close(): Promise<void> }> }> };
+type DirPicker = (o?: { mode?: string; id?: string }) => Promise<DirHandle>;
 
 /**
  * Trang "Ảnh của bạn":
@@ -40,7 +40,7 @@ const ZIP_PART_BYTES = 1.8e9;
  *   thư mục con trên Drive tự hiện thành thẻ thư mục, ảnh + video hiện thành lưới xếp theo tên. ?p=ID1.ID2 = thư mục con đang mở.
  * - Chọn như File Explorer: bấm = chọn 1 (khung tím), Ctrl + bấm = thêm / bỏ, Shift + bấm = chọn dải, bấm đúp = xem.
  *   Ô tick góc dưới trái: tick 1 ảnh đang chọn thì tick cả nhóm đang chọn.
- * - Thanh dưới cùng: tải về (file gốc, nhiều file thì gom zip), gắn cờ (lưu ở /api/flags để Draco biết), xem ảnh đã gắn cờ.
+ * - Thanh dưới cùng: tải về (nhiều file thì lưu vào 1 thư mục), gắn cờ (lưu ở /api/flags để Draco biết), xem ảnh đã gắn cờ.
  */
 @Component({
   selector: 'app-gallery-page',
@@ -133,7 +133,7 @@ const ZIP_PART_BYTES = 1.8e9;
                     @if (flags().has(item.id)) {
                       <span class="flag-dot" [attr.title]="g().flaggedLabel | plain"></span>
                     }
-                    <label class="tick" (click)="$event.stopPropagation()">
+                    <label class="tick" (click)="tickOnly = $event.ctrlKey || $event.metaKey; $event.stopPropagation()">
                       <input type="checkbox" [checked]="tick" (change)="tickChange(item, $event)" [attr.aria-label]="item.name" />
                     </label>
                   </div>
@@ -536,7 +536,7 @@ export class GalleryPageComponent {
   /** Khung xem trước trong /admin: tên lấy từ bản nháp đang sửa (ảnh Drive vẫn đọc theo bản đã lưu). */
   readonly state = computed<State>(() => {
     if (!EDIT_PREVIEW) return this.fetched();
-    const want = this.code().trim().toUpperCase();
+    const want = (this.code() ?? '').trim().toUpperCase();
     const c = this.data().clients.items.find((x) => x.code.trim().toUpperCase() === want);
     return c ? { status: 'ok', gallery: { code: c.code, name: c.name, folder: driveFolderId(c.driveFolder) } } : { status: 'notfound' };
   });
@@ -602,7 +602,7 @@ export class GalleryPageComponent {
   constructor() {
     // Đổi mã → tải thông tin kho ảnh.
     effect(() => {
-      const code = this.code().trim();
+      const code = (this.code() ?? '').trim();
       if (EDIT_PREVIEW || !code) return;
       untracked(() => this.loadGallery(code));
     });
@@ -627,12 +627,12 @@ export class GalleryPageComponent {
     this.fetched.set({ status: 'loading' });
     try {
       const res = await fetch(`/api/gallery?code=${encodeURIComponent(code)}`, { signal: AbortSignal.timeout(20000) });
-      if (code !== this.code().trim()) return;
+      if (code !== (this.code() ?? '').trim()) return;
       if (res.status === 404) return this.fetched.set({ status: 'notfound' });
       if (!res.ok) return this.fetched.set({ status: 'error' });
       this.fetched.set({ status: 'ok', gallery: (await res.json()) as Gallery });
     } catch {
-      if (code === this.code().trim()) this.fetched.set({ status: 'error' });
+      if (code === (this.code() ?? '').trim()) this.fetched.set({ status: 'error' });
     }
   }
 
@@ -729,16 +729,31 @@ export class GalleryPageComponent {
     this.anchor = i;
   }
 
-  /** Tick 1 file đang chọn → tick / bỏ tick cả nhóm đang chọn; file chưa chọn → chỉ file đó. */
+  /** Giữ Ctrl / ⌘ khi bấm ô tick → chỉ tick / bỏ tick đúng 1 file. */
+  tickOnly = false;
+
+  /**
+   * Tick: file đang chọn → tick cả nhóm đang chọn; file chưa chọn → chỉ file đó.
+   * Bỏ tick: bỏ tick hàng loạt (mọi file đã tick + nhóm đang chọn). Giữ Ctrl / ⌘ → chỉ bỏ file đó.
+   */
   tickChange(item: DriveImage, e: Event): void {
     const on = (e.target as HTMLInputElement).checked;
-    const ids = this.selected().has(item.id) ? [...this.selected()] : [item.id];
-    const next = new Set(this.ticked());
-    for (const id of ids) {
-      if (on) next.add(id);
-      else next.delete(id);
+    const only = this.tickOnly;
+    this.tickOnly = false;
+    if (on) {
+      const ids = !only && this.selected().has(item.id) ? [...this.selected()] : [item.id];
+      this.ticked.set(new Set([...this.ticked(), ...ids]));
+      return;
     }
-    this.ticked.set(next);
+    if (only) {
+      const next = new Set(this.ticked());
+      next.delete(item.id);
+      this.ticked.set(next);
+      return;
+    }
+    this.ticked.set(new Set());
+    this.selected.set(new Set());
+    this.anchor = -1;
   }
 
   selectAll(): void {
@@ -815,9 +830,9 @@ export class GalleryPageComponent {
     }
   }
 
-  // ---------------- Tải về (file gốc) ----------------
+  // ---------------- Tải về ----------------
 
-  /** 1 file: mở link gốc của Drive (Drive tự tải về, không tốn bộ nhớ trình duyệt). */
+  /** Mở link tải file gốc của Drive (Drive tự tải về thư mục Tải xuống, không cần CORS). */
   downloadOne(f: DriveImage): void {
     const a = document.createElement('a');
     a.href = driveFileUrl(f.id);
@@ -828,50 +843,75 @@ export class GalleryPageComponent {
     a.remove();
   }
 
+  /**
+   * Nhiều file:
+   *  - Chrome / Edge máy tính: khách chọn 1 thư mục → web tạo thư mục con (tên khách - thư mục đang mở) và ghi ảnh full size vào đó
+   *    (ảnh lấy từ lh3.googleusercontent.com/d/ID=s0, có CORS). Video không đọc được bằng fetch (Drive chặn CORS) → tải bằng link gốc.
+   *  - Trình duyệt khác (Safari, Firefox, điện thoại): tải lần lượt từng file gốc vào thư mục Tải xuống.
+   */
   async download(): Promise<void> {
     const list = this.targets();
     if (!list.length || this.progress()) return;
     if (list.length === 1) return this.downloadOne(list[0]);
 
+    const picker = (window as unknown as { showDirectoryPicker?: DirPicker }).showDirectoryPicker;
+    let dir: DirHandle | null = null;
+    if (picker) {
+      try {
+        const root = await picker({ mode: 'readwrite', id: 'draco-gallery' });
+        dir = await root.getDirectoryHandle(this.folderName(), { create: true });
+      } catch (e) {
+        if ((e as Error)?.name === 'AbortError') return; // khách bấm Huỷ
+        dir = null; // không ghi được thư mục → tải từng file
+      }
+    }
+
     const ctrl = new AbortController();
     this.abort = ctrl;
-    this.progress.set({ done: 0, total: list.length });
-    const base = this.zipName();
-    let batch: ZipEntry[] = [];
-    let size = 0;
-    let part = 1;
-    const flush = async () => {
-      if (!batch.length) return;
-      const zip = await makeZip(batch);
-      if (ctrl.signal.aborted) return;
-      saveBlob(zip, part === 1 ? `${base}.zip` : `${base} (${part}).zip`);
-      part++;
-      batch = [];
-      size = 0;
-    };
+    let done = 0;
+    this.progress.set({ done, total: list.length });
+    let failed = 0;
     try {
-      let done = 0;
-      // tải 3 file cùng lúc, giữ đúng thứ tự tên
-      for (let i = 0; i < list.length; i += 3) {
-        const chunk = list.slice(i, i + 3);
-        const blobs = await Promise.all(
-          chunk.map(async (f) => {
-            const res = await fetch(driveFileUrl(f.id), { signal: ctrl.signal });
-            if (!res.ok) throw new Error(String(res.status));
-            const blob = await res.blob();
+      if (dir) {
+        const videos = list.filter((f) => f.kind === 'video');
+        const images = list.filter((f) => f.kind !== 'video');
+        const target = dir;
+        // 3 ảnh cùng lúc
+        let next = 0;
+        const worker = async () => {
+          while (next < images.length && !ctrl.signal.aborted) {
+            const f = images[next++];
+            try {
+              const res = await fetch(driveFullImageUrl(f.id), { signal: ctrl.signal });
+              if (!res.ok) throw new Error(String(res.status));
+              const blob = await res.blob();
+              const fh = await target.getFileHandle(safeFileName(f.name), { create: true });
+              const w = await fh.createWritable();
+              await w.write(blob);
+              await w.close();
+            } catch {
+              if (ctrl.signal.aborted) return;
+              failed++;
+            }
             this.progress.set({ done: ++done, total: list.length });
-            return blob;
-          }),
-        );
-        for (let k = 0; k < chunk.length; k++) {
-          if (size + blobs[k].size > ZIP_PART_BYTES) await flush();
-          batch.push({ name: chunk[k].name, blob: blobs[k] });
-          size += blobs[k].size;
+          }
+        };
+        await Promise.all([worker(), worker(), worker()]);
+        for (const v of videos) {
+          if (ctrl.signal.aborted) break;
+          this.downloadOne(v);
+          this.progress.set({ done: ++done, total: list.length });
+          await sleep(600);
+        }
+      } else {
+        for (const f of list) {
+          if (ctrl.signal.aborted) break;
+          this.downloadOne(f);
+          this.progress.set({ done: ++done, total: list.length });
+          await sleep(700); // giãn cách để trình duyệt không chặn tải nhiều file
         }
       }
-      await flush();
-    } catch {
-      if (!ctrl.signal.aborted) this.say(this.g().downloadError);
+      if (failed && !ctrl.signal.aborted) this.say(this.g().downloadError);
     } finally {
       if (this.abort === ctrl) this.abort = null;
       this.progress.set(null);
@@ -884,10 +924,10 @@ export class GalleryPageComponent {
     this.progress.set(null);
   }
 
-  /** Tên file zip: tên khách (+ thư mục đang mở), bỏ ký tự không hợp lệ trong tên file. */
-  private zipName(): string {
+  /** Tên thư mục lưu ảnh: tên khách (+ thư mục đang mở). */
+  private folderName(): string {
     const parts = [this.gallery()?.name || this.gallery()?.code || 'anh', ...this.trail().map((t) => t.name)];
-    return parts.join(' - ').replace(/[\\/:*?"<>|]+/g, ' ').replace(/\*\*|__|\*/g, '').trim().slice(0, 120) || 'anh';
+    return safeFileName(parts.join(' - ').replace(/\*\*|__|\*/g, '')) || 'anh';
   }
 
   // ---------------- Gắn cờ ----------------
@@ -923,8 +963,14 @@ export class GalleryPageComponent {
         body: JSON.stringify({ code, ...body }),
         signal: AbortSignal.timeout(20000),
       });
-      if (!res.ok) throw new Error(String(res.status));
-      this.setFlags((await res.json())?.flags);
+      const json = await res.json().catch(() => null);
+      if (!res.ok) {
+        // lỗi có hướng dẫn cụ thể (thao tác quá nhanh, chưa tạo bảng...) thì hiện luôn
+        const msg = typeof json?.error === 'string' && (res.status < 500 || /setup\.sql/.test(json.error)) ? json.error : this.g().flagError;
+        this.say(msg);
+        return false;
+      }
+      this.setFlags(json?.flags);
       return true;
     } catch {
       this.say(this.g().flagError);
@@ -1018,4 +1064,11 @@ export class GalleryPageComponent {
       gsap.fromTo(img, { opacity: 0, x: kind === 'next' ? 40 : -40 }, { opacity: 1, x: 0, duration: 0.4, ease: 'power3.out' });
     }
   }
+}
+
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+/** Bỏ ký tự không được dùng trong tên file / thư mục. */
+function safeFileName(name: string): string {
+  return name.replace(/[\\/:*?"<>|\u0000-\u001f]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 150);
 }

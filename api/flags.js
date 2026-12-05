@@ -15,9 +15,8 @@ const SELECT = 'select=code,file_id,name,kind,folder,note,created_at';
 /** Bảng chưa tạo (chưa chạy lại setup.sql) → báo rõ cách sửa. */
 function explain(e) {
   if (/client_flags/.test(e.message) || e.supabaseStatus === 404) {
-    const err = new HttpError(500, 'Chưa có bảng lưu ảnh gắn cờ. Hãy chạy lại file supabase/setup.sql trên Supabase.');
-    err.supabaseStatus = 404;
-    throw err;
+    // không đánh dấu lỗi nội bộ: câu này không lộ gì, hiện cho cả khách để biết cần chạy lại setup.sql
+    throw new HttpError(500, 'Chưa có bảng lưu ảnh gắn cờ. Hãy chạy lại file supabase/setup.sql trên Supabase.');
   }
   throw e;
 }
