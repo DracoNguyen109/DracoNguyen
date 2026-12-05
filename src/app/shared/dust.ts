@@ -27,6 +27,8 @@ interface Layer {
   r2: Float32Array;
   r3: Float32Array;
   size: number;
+  /** màu của luồng sáng qua từng chặng: màu thành phần → màu đĩa bồi tụ (tính 1 lần) */
+  stages?: string[];
 }
 
 export interface Cloud {
@@ -468,8 +470,6 @@ function drawIn(c: CanvasRenderingContext2D, j: Job, W: number, H: number): void
   const fade = 1 - assembleShow(cx + cloud.minX, cx + cloud.maxX, enter, W);
   c.lineCap = 'round';
   for (const L of cloud.layers) {
-    c.fillStyle = L.color;
-    c.strokeStyle = L.color;
     const lines = buckets();
     const sz = L.size;
     for (let i = 0; i < L.n; i++) {
@@ -491,11 +491,11 @@ function drawIn(c: CanvasRenderingContext2D, j: Job, W: number, H: number): void
       inPath(P2, q, bx, by, sx, sy, kx, ky);
       inPath(P0, tail, bx, by, sx, sy, kx, ky);
       if (P2[0] > W + 40 && P0[0] > W + 40) continue;
-      const b = lines[level(a)];
+      const b = lines[inStage(q) * LEVELS + level(a)];
       b.moveTo(P0[0], P0[1]);
       b.lineTo(P2[0], P2[1]);
     }
-    flushBuckets(c, lines, Math.min(1.5, Math.max(0.8, sz * 0.55)));
+    flushBuckets(c, L, lines, Math.min(1.5, Math.max(0.8, sz * 0.55)));
   }
 }
 
@@ -525,16 +525,50 @@ const LEVELS = 5;
 const STREAK_SHARE = 0.22;
 const STREAK_ALPHA = 0.38;
 function buckets(): Path2D[] {
-  return Array.from({ length: LEVELS }, () => new Path2D());
+  return Array.from({ length: LEVELS * (DISK.length + 2) }, () => new Path2D());
+}
+
+/**
+ * Màu đĩa bồi tụ (cùng bảng màu với shader của hố đen, black-hole.component.ts): tím sâu ở rìa ngoài →
+ * tím sáng → oải hương → trắng tím nóng ở sát trong. Luồng sáng bị hút đổi màu DẦN theo thứ tự này
+ * (càng vào trong càng nóng) để hoà vào dải sáng của hố đen.
+ */
+const DISK: [number, number, number][] = [
+  [110, 45, 240],
+  [158, 87, 255],
+  [200, 160, 255],
+  [240, 222, 255],
+];
+
+/** Chặng màu (0 = màu thành phần, 1 = nửa thành phần nửa tím đĩa, 2.. = màu đĩa) theo tiến độ bị hút. */
+function outStage(q: number): number {
+  return q < 0.06 ? 0 : q < 0.16 ? 1 : q < 0.3 ? 2 : q < 0.5 ? 3 : q < 0.72 ? 4 : 5;
+}
+/** Xuất hiện: ngược lại — bay tới với màu đĩa, về gần chỗ thì đổi dần sang màu thành phần. */
+function inStage(q: number): number {
+  return q < 0.35 ? 3 : q < 0.6 ? 2 : q < 0.82 ? 1 : 0;
+}
+
+function stagesOf(L: Layer): string[] {
+  if (L.stages) return L.stages;
+  const m = L.color.match(/\d+(\.\d+)?/g);
+  const [r, g, b] = m ? m.slice(0, 3).map(Number) : [236, 230, 255];
+  const d = DISK[0];
+  const mid = `rgb(${Math.round((r + d[0]) / 2)},${Math.round((g + d[1]) / 2)},${Math.round((b + d[2]) / 2)})`;
+  return (L.stages = [L.color, mid, ...DISK.map((c) => `rgb(${c[0]},${c[1]},${c[2]})`)]);
 }
 function level(a: number): number {
   return Math.min(LEVELS - 1, Math.floor(a * LEVELS));
 }
-function flushBuckets(c: CanvasRenderingContext2D, lines: Path2D[], width: number): void {
+function flushBuckets(c: CanvasRenderingContext2D, L: Layer, lines: Path2D[], width: number): void {
+  const st = stagesOf(L);
   c.lineWidth = width;
-  for (let k = 0; k < LEVELS; k++) {
-    c.globalAlpha = ((k + 0.75) / LEVELS) * STREAK_ALPHA;
-    c.stroke(lines[k]);
+  for (let g = 0; g < st.length; g++) {
+    c.strokeStyle = st[g];
+    for (let k = 0; k < LEVELS; k++) {
+      c.globalAlpha = ((k + 0.75) / LEVELS) * STREAK_ALPHA;
+      c.stroke(lines[g * LEVELS + k]);
+    }
   }
 }
 
@@ -570,8 +604,6 @@ function drawJob(c: CanvasRenderingContext2D, j: Job, W: number, H: number): voi
   const show = smooth(st0 - 0.07, st0, exit);
   c.lineCap = 'round';
   for (const L of cloud.layers) {
-    c.fillStyle = L.color;
-    c.strokeStyle = L.color;
     const lines = buckets();
     const sz = L.size;
     for (let i = 0; i < L.n; i++) {
@@ -599,10 +631,10 @@ function drawJob(c: CanvasRenderingContext2D, j: Job, W: number, H: number): voi
       const hx = P2[0];
       const hy = P2[1];
       if ((hx < -40 && P0[0] < -40) || (hx > W + 40 && P0[0] > W + 40) || (hy < -40 && P0[1] < -40) || (hy > H + 40 && P0[1] > H + 40)) continue;
-      const b = lines[level(a)];
+      const b = lines[outStage(q) * LEVELS + level(a)];
       b.moveTo(P0[0], P0[1]);
       b.quadraticCurveTo(2 * P1[0] - (P0[0] + hx) / 2, 2 * P1[1] - (P0[1] + hy) / 2, hx, hy);
     }
-    flushBuckets(c, lines, Math.min(1.5, Math.max(0.8, sz * 0.55)));
+    flushBuckets(c, L, lines, Math.min(1.5, Math.max(0.8, sz * 0.55)));
   }
 }
