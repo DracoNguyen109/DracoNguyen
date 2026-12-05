@@ -332,12 +332,14 @@ export class AboutComponent implements AfterViewInit {
       const W = innerWidth;
       const H = innerHeight;
       const t = (performance.now() - start) / 1000;
-      // tiêu đề trên cùng; thẻ nằm giữa khoảng còn lại (chừa đáy cho nút chuyển phần), trôi nhẹ như đang bay trên quỹ đạo
+      // tiêu đề nằm SÁT ngay trên thẻ; cả khối (tiêu đề + thẻ) canh giữa khoảng còn lại (dưới menu, chừa đáy cho nút chuyển phần),
+      // thẻ trôi nhẹ như đang bay trên quỹ đạo
       const hx = (W - head.offsetWidth) / 2;
-      const hy = Math.max(134, H * 0.14); // dưới mũi tên lên (nằm ngay dưới thanh menu)
-      const headBottom = hy + head.offsetHeight;
-      // màn thấp: thu nhỏ thẻ cho vừa (trang không cuộn), chừa đáy 84px cho nút chuyển phần
-      const avail = H - 80 - headBottom - 16;
+      const TOP = 134; // dưới thanh menu
+      const GAP = 18; // khoảng tiêu đề → thẻ
+      const headH = head.offsetHeight;
+      // màn thấp: thu nhỏ thẻ cho vừa (trang không cuộn), chừa đáy 80px cho nút chuyển phần
+      const avail = H - 80 - TOP - headH - GAP;
       const sc = card.offsetHeight > avail ? Math.max(0.66, avail / card.offsetHeight) : 1;
       if (Math.abs(sc - lastScale) > 0.002) {
         lastScale = sc;
@@ -345,8 +347,10 @@ export class AboutComponent implements AfterViewInit {
       }
       const cw = card.offsetWidth * sc;
       const ch = card.offsetHeight * sc;
+      const hy = TOP + Math.max(0, (avail - ch) / 2);
+      const bob = Math.sin(t * 0.5 + 1) * 6;
       const cx = (W - cw) / 2 + Math.sin(t * 0.35) * 8;
-      const cy = headBottom + 16 + Math.max(0, (avail - ch) / 2) + Math.sin(t * 0.5 + 1) * 6;
+      const cy = hy + headH + GAP + bob;
       head.style.transform = `translate3d(${hx.toFixed(1)}px, ${hy.toFixed(1)}px, 0)`;
       card.style.transformOrigin = '0 0';
       card.style.transform = `translate3d(${cx.toFixed(1)}px, ${cy.toFixed(1)}px, 0)` + (sc < 1 ? ` scale(${sc.toFixed(3)})` : '');

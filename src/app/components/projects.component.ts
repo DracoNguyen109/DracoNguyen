@@ -675,14 +675,19 @@ export class ProjectsComponent implements AfterViewInit, OnDestroy {
         if (this.spin.phase[k] === undefined) {
           // lần đầu / vào lại phần / đổi thể loại: đoàn album bắt đầu NGOÀI mép phải (phần khuất của quỹ đạo),
           // được đẩy nhanh lúc đầu rồi chậm dần, dừng ở giữa cung nhìn thấy (đà đẩy giảm dần theo hàm mũ)
-          this.spin.phase[k] = -0.04;
+          // tên thể loại con chạy trước album đầu → lùi cả đoàn thêm đúng khoảng đó để tên cũng nằm khuất lúc chờ
+          const lab = ring.querySelector<HTMLElement>('.ring-label');
+          const lead = lab ? (cw * 0.5 + lab.offsetWidth * 0.5 + 24) / Math.max(1, arc / VISIBLE) + 0.06 : 0;
+          this.spin.phase[k] = -0.04 - lead;
           this.spin.speed[k] = 0;
-          this.spin.boost[k] = (VISIBLE * 0.5 + (spacing * (N - 1)) / 2 + 0.04) / BOOST_TAU;
+          this.spin.boost[k] = (VISIBLE * 0.5 + (spacing * (N - 1)) / 2 + 0.04 + lead) / BOOST_TAU;
         }
-        const target = this.ringPaused[k] || exit > 0 ? 0 : TAU / (52 + k * 10);
-        this.spin.speed[k] += (target - this.spin.speed[k]) * Math.min(1, dt * 4);
-        // đà trôi vào chỉ chạy khi phần Dự án đã bắt đầu hiện (không chạy lúc đang bị hút)
-        const b = exit > 0 ? 0 : this.spin.boost[k] ?? 0;
+        // album chỉ bắt đầu trôi vào khi phần Dự án đã ỔN ĐỊNH (chuyển phần xong, máy quay đứng yên);
+        // trước đó đoàn album chờ ở phần khuất ngoài mép phải
+        const settled = enter >= 1 && exit <= 0;
+        const target = this.ringPaused[k] || !settled ? 0 : TAU / (52 + k * 10);
+        this.spin.speed[k] = settled ? this.spin.speed[k] + (target - this.spin.speed[k]) * Math.min(1, dt * 4) : exit > 0 ? this.spin.speed[k] * Math.max(0, 1 - dt * 4) : 0;
+        const b = settled ? this.spin.boost[k] ?? 0 : 0;
         if (b) {
           const decay = Math.exp(-dt / BOOST_TAU);
           this.spin.phase[k] += b * BOOST_TAU * (1 - decay);
@@ -701,7 +706,7 @@ export class ProjectsComponent implements AfterViewInit, OnDestroy {
           // độ gần: phía trước (đáy vòng) = gần, rõ, to; vòng lên phía sau hố đen = xa, nhỏ, mờ dần
           const near = Math.max(0, Math.sin(th));
           const sc = 0.6 + 0.4 * near;
-          const fade = 0.08 + 0.92 * near ** 1.6;
+          const fade = 0.92 * near ** 1.6 + 0.08 * Math.min(1, near * 8); // phía sau hố (sin ≤ 0) = ẩn hẳn
           const rest = { ...REST_W, a: sc, b: sc };
           const base = warpCss(rest, x - cw / 2, y - ch / 2, rot * 0.5);
           if (exit <= 0 && enter >= 1) {
@@ -749,7 +754,7 @@ export class ProjectsComponent implements AfterViewInit, OnDestroy {
           const sc = 0.7 + 0.3 * near;
           const lw = label.offsetWidth;
           const lh = label.offsetHeight;
-          const op = (exit > 0 ? dustKeep(x - lw / 2, exit, W) : 1) * (0.08 + 0.92 * near ** 1.6);
+          const op = (exit > 0 ? dustKeep(x - lw / 2, exit, W) : 1) * (0.92 * near ** 1.6 + 0.08 * Math.min(1, near * 8));
           applyWarp(label, { ...REST_W, a: sc, b: sc, op }, warpCss({ ...REST_W, a: sc, b: sc }, x - lw / 2, y - lh / 2, rot * 0.5), off);
         }
       });
