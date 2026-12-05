@@ -1,11 +1,10 @@
 import { AfterViewInit, Component, ElementRef, computed, inject, signal, viewChild } from '@angular/core';
 import { PortfolioService } from '../services/portfolio.service';
-import { RouterLink } from '@angular/router';
 import { RichPipe, stripRich } from '../shared/rich-text';
 import { loadGsap, loadSplitText, prefersReducedMotion, useMotion } from '../animations/motion';
 import { introPending, onHoleReady, setHoleForm, takeIntro, tickHoleCam } from '../shared/hole-camera';
 import { clamp01, useOrbitMode } from '../shared/orbit';
-import { deckGo, slideState } from '../shared/deck';
+import { slideState } from '../shared/deck';
 import { Swallow, holeNow } from '../shared/spaghetti';
 
 import { EditedImgComponent } from '../shared/edited-img.component';
@@ -13,14 +12,14 @@ import { EditTargetDirective } from '../shared/edit-target.directive';
 
 /**
  * Phần mở đầu: khung bo lớn trong suốt nhìn xuống NỀN HỐ ĐEN 3D dùng chung của cả trang (góc nhìn quen thuộc,
- * hố đen ở giữa). Tên thương hiệu in hoa cỡ khổng lồ (Michroma), dòng vai trò nhỏ, các nút dạng viên.
+ * hố đen ở giữa). Tên thương hiệu in hoa cỡ khổng lồ (Michroma), dòng vai trò nhỏ. KHÔNG có nút (đã bỏ 3 nút Dự án / Bảng giá / Liên hệ).
  * INTRO (mới mở web): hố đen hình thành — vật chất xoáy từ ngoài vào tạo thành vành sáng — rồi từng từ / nút HIỆN RA
  * tại chỗ (phần duy nhất "hiện ra" thay vì bay vào từ bên phải). Chữ chỉ mờ còn 4% chứ không ẩn hẳn (LCP).
  * Máy tính (slide): bấm nút ˅ thì chữ bị hút vào hố đen; quay lại thì hiện ra lại. Điện thoại: cuộn xuống thì bị hút.
  */
 @Component({
   selector: 'app-hero',
-  imports: [EditTargetDirective, RichPipe, RouterLink, EditedImgComponent],
+  imports: [EditTargetDirective, RichPipe, EditedImgComponent],
   host: { '[class.deck]': 'deck()' },
   template: `
     <section id="home" class="hero" #hero appEdit="hero|profile:name,role" appEditLabel="phần mở đầu">
@@ -42,24 +41,6 @@ import { EditTargetDirective } from '../shared/edit-target.directive';
             <span class="name" #name><span data-suck="chars" [innerHTML]="d().profile.name | rich"></span></span>
           </h1>
           <p class="role"><span data-suck="chars" [innerHTML]="d().profile.role | rich"></span></p>
-          @if (d().hero.primaryButton || d().hero.secondaryButton || d().hero.contactButton) {
-            <div class="actions">
-              @if (d().hero.primaryButton) {
-                @if (deck()) {
-                  <!-- trang dạng slide: chuyển thẳng tới phần Dự án -->
-                  <button type="button" class="btn btn-primary" data-suck="whole" (click)="toProjects()"><span [innerHTML]="d().hero.primaryButton | rich"></span></button>
-                } @else {
-                  <a routerLink="/" fragment="projects" class="btn btn-primary" data-suck="whole"><span [innerHTML]="d().hero.primaryButton | rich"></span></a>
-                }
-              }
-              @if (d().hero.secondaryButton) {
-                <a routerLink="/bang-gia" class="btn btn-light" data-suck="whole"><span [innerHTML]="d().hero.secondaryButton | rich"></span></a>
-              }
-              @if (d().hero.contactButton) {
-                <a routerLink="/bang-gia" fragment="contact" class="btn btn-outline" data-suck="whole"><span [innerHTML]="d().hero.contactButton | rich"></span></a>
-              }
-            </div>
-          }
         </div>
       </div>
     </section>
@@ -137,20 +118,11 @@ import { EditTargetDirective } from '../shared/edit-target.directive';
       line-height: 1.3;
       color: var(--text);
     }
-    .actions {
-      display: flex;
-      gap: 12px;
-      margin-top: 32px;
-      flex-wrap: wrap;
-      justify-content: center;
-    }
     @media (max-width: 767px) {
       .stage { padding: 104px 0 56px; }
       /* điện thoại: tên 48–72px, được xuống dòng giữa 2 từ (không cắt giữa từ) */
       h1 { font-size: clamp(30px, calc(86vw / (var(--word, 6) * 1.18)), 72px); }
       .name { white-space: normal; }
-      .actions { flex-direction: column; align-items: stretch; width: 100%; max-width: 280px; }
-      .actions .btn { width: 100%; }
     }
   `,
 })
@@ -166,14 +138,10 @@ export class HeroComponent implements AfterViewInit {
   /** Intro đang chờ: chữ mờ hẳn ngay từ khung hình đầu (không nháy chữ rõ rồi mới mờ). */
   readonly waiting = signal(introPending() && !prefersReducedMotion());
 
-  toProjects(): void {
-    deckGo(2);
-  }
-
   /**
    * Hiệu ứng hero (GSAP):
-   * - Intro (1 lần mỗi lần mở web): đợi nền hố đen vẽ được khung đầu → vành vật chất hình thành (~3.4 giây)
-   *   → từ giây ~1.7 từng từ / nút hiện ra tại chỗ, mỗi mảnh 1 nhịp riêng.
+   * - Intro (1 lần mỗi lần mở web): đợi nền hố đen vẽ được khung đầu → luồng ánh sáng từ bên phải xoáy vào tạo thành vành (~4.6 giây)
+   *   → từ giây ~2.9 từng từ / nút hiện ra tại chỗ, mỗi mảnh 1 nhịp riêng.
    *   Vào lại Home từ trang khác: chỉ hiện ra nhanh (~1.3 giây).
    * - Rời phần mở đầu (bấm ˅ / cuộn xuống trên điện thoại): từng từ, từng nút bị hố đen hút riêng ("mì ống").
    */
@@ -207,8 +175,9 @@ export class HeroComponent implements AfterViewInit {
         if (started || this.motion.destroyed) return;
         started = true;
         const tl = gsap.timeline();
-        tl.to(form, { f: 1, duration: 3.4, ease: 'power1.inOut', onUpdate: () => setHoleForm(form.f) }, 0);
-        tl.to(show, { v: 1, duration: 1.9, ease: 'none' }, 1.7);
+        // luồng ánh sáng từ bên phải xoáy vào (~0–2.6s) → vành bồi đầy, vòng photon bừng lên (tới 4.6s)
+        tl.to(form, { f: 1, duration: 4.6, ease: 'sine.inOut', onUpdate: () => setHoleForm(form.f) }, 0);
+        tl.to(show, { v: 1, duration: 1.9, ease: 'none' }, 2.9);
         this.motion.add(tl);
       };
       onHoleReady(start);

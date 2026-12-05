@@ -56,7 +56,7 @@ import { BookingCalendarComponent } from './booking-calendar.component';
       display: flex;
       flex-direction: column;
       justify-content: center;
-      padding: 80px 0 84px;
+      padding: 128px 0 84px; /* trên: menu + mũi tên lên */
       overflow: hidden;
     }
     :host(.deck) .narrow { transform-origin: 50% 50%; }
@@ -110,7 +110,7 @@ export class ScheduleComponent implements AfterViewInit {
       root.style.visibility = on ? 'visible' : 'hidden';
       if (!on) return;
       // màn thấp: thu nhỏ cả khối cho vừa (không cuộn) — chừa đầu cho menu, đáy cho nút chuyển phần
-      const avail = innerHeight - 164;
+      const avail = innerHeight - 212;
       const nat = body.offsetHeight;
       const sc = nat > avail ? Math.max(0.6, avail / nat) : 1;
       const want = sc < 1 ? `scale(${sc.toFixed(3)})` : '';

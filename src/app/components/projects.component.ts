@@ -636,7 +636,7 @@ export class ProjectsComponent implements AfterViewInit, OnDestroy {
       const top = 0;
 
       const hx = (W - head.offsetWidth) / 2;
-      const hy = 88;
+      const hy = 134; // dưới mũi tên lên (nằm ngay dưới thanh menu)
       head.style.transform = `translate3d(${hx.toFixed(1)}px, ${hy}px, 0)`;
       headSw.frame(hx, top + hy, enter, exit, hole, W, H);
 
@@ -648,7 +648,7 @@ export class ProjectsComponent implements AfterViewInit, OnDestroy {
       const cy = -0.02 * H;
       const bandTop = Math.max(hy + head.offsetHeight + 40, H * 0.4);
       // chừa đáy cho nút chuyển phần; mỗi vòng cao tối thiểu 150px (album 120px), không đủ chỗ thì cho cuộn
-      const room = H - 84 - bandTop;
+      const room = H - 80 - bandTop;
       const slot = Math.max(150, room / n);
       roll.max = Math.max(0, slot * n - room);
       roll.target = Math.min(roll.target, roll.max);

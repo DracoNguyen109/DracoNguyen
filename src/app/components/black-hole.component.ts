@@ -256,10 +256,17 @@ void main() {
   vec3 col = vec3(0.0);
   float a = 0.0;
   float minR = 100.0;
-  /* hố đen hình thành: vật chất từ xa xoáy vào (mép trước sáng rực), vùng bên trong mép trước chưa có gì */
-  float fe = uForm * uForm * (3.0 - 2.0 * uForm);
-  float front = mix(16.0, 1.6, fe);
-  float outerLim = 10.0 + 12.0 * (1.0 - fe);
+  /* Hố đen hình thành (intro): các LUỒNG ÁNH SÁNG đi vào từ ngoài mép PHẢI màn hình (hướng uu của máy quay
+     trên mặt phẳng vành = góc uYaw), xoắn ốc dần vào trong; đầu luồng sáng rực tiến vào tới tâm, vật chất dồn lại
+     thành vành sáng (vành hiện dần từ ngoài vào), cuối cùng các luồng tắt đi, vòng photon bừng lên. */
+  const float R0 = 34.0;
+  float intro = 1.0 - step(0.999, uForm);
+  float head = mix(R0, 2.3, smoothstep(0.0, 0.6, uForm));          /* đầu các luồng (đã vào tới bán kính này) */
+  float streamAmp = 1.0 - smoothstep(0.72, 1.0, uForm);              /* luồng tắt dần khi vành đã đầy */
+  float fill = smoothstep(0.3, 0.92, uForm);                          /* vành vật chất được bồi đầy */
+  float front = mix(11.0, 1.6, smoothstep(0.28, 0.92, uForm));        /* vành hiện từ ngoài vào */
+  float outerLim = mix(10.0, R0 + 2.0, intro * (1.0 - smoothstep(0.75, 1.0, uForm)));
+  float farR = mix(32.0, 42.0, intro);
   for (int i = 0; i < ${steps}; i++) {
     float r = length(pos);
     minR = min(minR, r);
@@ -277,18 +284,29 @@ void main() {
       vec3 hit = mix(prev, pos, prev.y / (prev.y - pos.y));
       float hr = length(hit.xz);
       if (hr > 2.4 && hr < outerLim) {
-        vec2 q = rot(uTime * 1.5 / pow(hr, 1.5) + (1.0 - fe) * 4.0 / hr) * hit.xz; /* trong nhanh, ngoài chậm */
+        vec2 q = rot(uTime * 1.5 / pow(hr, 1.5)) * hit.xz; /* trong nhanh, ngoài chậm */
         float n = fbm(q * 1.1 + vec2(0.0, uTime * 0.05));
         float n2 = fbm(q * 3.2 - 4.0);
         float bands = mix(1.0, 0.5 + 0.5 * sin(hr * 5.0 + n * 6.0), 0.35); /* vân xoáy nhẹ, không sọc đều */
         float dens = smoothstep(2.4, 3.1, hr) * smoothstep(10.0, 4.0, hr) * (0.2 + 1.15 * n * bands * (0.6 + 0.6 * n2));
-        if (uForm < 0.999) {
-          /* các nhánh vật chất xoắn ốc đang rơi vào + mép trước sáng; vành thật hiện dần */
-          float arms = pow(0.5 + 0.5 * sin(3.0 * atan(hit.z, hit.x) + 5.0 * log(hr) - uTime * 2.4), 4.0);
-          float infall = (1.0 - fe) * arms * smoothstep(outerLim, outerLim - 7.0, hr) * (0.3 + 0.9 * n);
-          float edge = exp(-abs(hr - front) * 1.6) * (1.0 - fe) * 1.3 * (0.4 + n);
-          float reach = mix(smoothstep(front - 0.4, front + 1.2, hr), 1.0, smoothstep(0.96, 1.0, uForm));
-          dens = (dens * smoothstep(0.05, 0.6, uForm) + infall + edge) * reach;
+        float streams = 0.0;
+        if (intro > 0.5) {
+          /* vành thật: bồi dần, hiện từ ngoài vào */
+          dens *= fill * mix(smoothstep(front - 0.4, front + 1.4, hr), 1.0, smoothstep(0.96, 1.0, uForm));
+          /* 3 luồng xoắn ốc logarit bắt nguồn ở bên phải (góc uYaw), cuộn vào theo chiều quay của vành */
+          float lr = log(R0 / hr);
+          float ang = atan(hit.z, hit.x);
+          for (int j = 0; j < 3; j++) {
+            float fj = float(j);
+            float d = ang - (uYaw + (fj - 1.0) * 0.16) - (1.5 + 0.3 * fj) * lr;
+            d = mod(d + 3.14159, 6.28318) - 3.14159;
+            float w = (0.4 + 0.25 * fj) / hr + 0.02;                    /* bề rộng luồng ~ không đổi theo khoảng cách */
+            float pulse = 0.55 + 0.45 * sin(lr * 16.0 - uTime * 7.0 + fj * 2.1); /* nhịp sáng chạy dọc luồng vào trong */
+            streams += (exp(-d * d / (w * w)) + 0.22 * exp(-d * d / (9.0 * w * w))) * pulse * (0.75 - 0.15 * fj); /* lõi + quầng mờ */
+          }
+          float alive = smoothstep(head - 0.3, head + 1.8, hr);         /* chỉ có phía sau đầu luồng */
+          float tip = exp(-abs(hr - head) * 1.1);                         /* đầu luồng sáng rực */
+          streams *= alive * (1.0 + 2.5 * tip) * streamAmp * (0.55 + 0.6 * n);
         }
         vec3 vel = normalize(vec3(-hit.z, 0.0, hit.x));
         float dop = clamp(1.0 + 0.6 * dot(vel, -normalize(dir)), 0.35, 1.9);
@@ -296,12 +314,13 @@ void main() {
         vec3 c = mix(vec3(0.3, 0.08, 0.9), vec3(0.62, 0.34, 1.0), heat);
         c = mix(c, vec3(0.97, 0.88, 1.0), pow(heat, 3.5) * 0.7);
         c *= dens * dop * dop * 1.7;
+        c += vec3(0.82, 0.66, 1.0) * streams * dop * 2.1;
         col += (1.0 - a) * c;
-        a += (1.0 - a) * clamp(dens * 0.95, 0.0, 1.0);
+        a += (1.0 - a) * clamp(dens * 0.95 + streams * 0.5, 0.0, 1.0);
         if (a > 0.97) break;
       }
     }
-    if (r > max(32.0, dist + 2.0) && dot(pos, dir) > 0.0) break; /* đã bay xa khỏi hố đen */
+    if (r > max(farR, dist + 2.0) && dot(pos, dir) > 0.0) break; /* đã bay xa khỏi hố đen */
   }
   if (a < 1.0) {
     col += (1.0 - a) * sky(normalize(dir));

@@ -299,12 +299,9 @@ export const SECTIONS: SectionDef[] = [
     label: 'Phần mở đầu',
     fields: [
       { key: 'greeting', label: 'Chữ đứng trước tên (vd: Mình là)', type: 'text', hint: 'Tên và chức danh (màu tím) sửa ở "Thông tin cá nhân".' },
-      { key: 'primaryButton', label: 'Chữ nút "Dự án"', type: 'text', hint: 'Chuyển tới phần Dự án. Để trống sẽ ẩn nút.' },
-      { key: 'secondaryButton', label: 'Chữ nút "Bảng giá"', type: 'text', hint: 'Mở trang Bảng giá. Để trống sẽ ẩn nút.' },
-      { key: 'contactButton', label: 'Chữ nút "Liên hệ"', type: 'text', hint: 'Mở mục Liên hệ ở trang Bảng giá. Để trống sẽ ẩn nút.' },
       { key: 'backgroundImage', label: 'Ảnh nền', type: 'image', hint: 'Nên dùng ảnh ngang, đẹp nhất của bạn.' },
-      { key: 'nextLabel', label: 'Chữ nút sang phần kế (trang Home)', type: 'text', hint: 'Nút ˅ ở giữa đáy màn hình (máy tính): trang Home không cuộn, bấm nút này để sang phần tiếp theo.' },
-      { key: 'prevLabel', label: 'Nhãn nút quay lại phần trước', type: 'text', hint: 'Hiện khi rê chuột vào nút ˄ (và đọc cho trình đọc màn hình).' },
+      { key: 'nextLabel', label: 'Nhãn mũi tên xuống (sang phần kế, trang Home)', type: 'text', hint: 'Mũi tên ở giữa đáy màn hình (máy tính) chỉ là icon; chữ này hiện khi rê chuột và đọc cho trình đọc màn hình.' },
+      { key: 'prevLabel', label: 'Nhãn mũi tên lên (về phần trước)', type: 'text', hint: 'Mũi tên ở giữa, ngay dưới thanh menu. Hiện khi rê chuột và đọc cho trình đọc màn hình.' },
     ],
   },
   {

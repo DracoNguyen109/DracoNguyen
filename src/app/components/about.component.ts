@@ -297,10 +297,10 @@ export class AboutComponent implements AfterViewInit {
       const t = (performance.now() - start) / 1000;
       // tiêu đề trên cùng; thẻ nằm giữa khoảng còn lại (chừa đáy cho nút chuyển phần), trôi nhẹ như đang bay trên quỹ đạo
       const hx = (W - head.offsetWidth) / 2;
-      const hy = Math.max(88, H * 0.09);
+      const hy = Math.max(134, H * 0.14); // dưới mũi tên lên (nằm ngay dưới thanh menu)
       const headBottom = hy + head.offsetHeight;
       // màn thấp: thu nhỏ thẻ cho vừa (trang không cuộn), chừa đáy 84px cho nút chuyển phần
-      const avail = H - 84 - headBottom - 16;
+      const avail = H - 80 - headBottom - 16;
       const sc = card.offsetHeight > avail ? Math.max(0.66, avail / card.offsetHeight) : 1;
       if (Math.abs(sc - lastScale) > 0.002) {
         lastScale = sc;
