@@ -328,7 +328,7 @@ export class Swallow {
           p.cloud ??= sampleCloud(p.el);
           drawAssemble(p.cloud, bx, by, enter, p.seed);
         }
-        const op = assembleShow(right, enter, W);
+        const op = assembleShow(left, right, enter, W);
         w = op >= 1 ? REST : { ...REST, op };
       }
       const st = p.el.style;

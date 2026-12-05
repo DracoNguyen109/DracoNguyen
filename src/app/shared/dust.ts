@@ -364,7 +364,7 @@ export function sweepAt(x: number, W: number): number {
  */
 export function dustKeep(left: number, exit: number, W: number): number {
   const st = sweepAt(left, W);
-  return 1 - smooth(st - 0.07, st, exit);
+  return 1 - smooth(st - 0.02, st + 0.16, exit);
 }
 
 let canvas: HTMLCanvasElement | null = null;
@@ -432,9 +432,8 @@ function inDone(right: number, W: number): number {
 }
 
 /** Độ đậm của mảnh THẬT lúc xuất hiện: chỉ hiện khi các hạt đã ghép đủ hình. left/right = mép mảnh trên màn hình. */
-export function assembleShow(right: number, enter: number, W: number): number {
-  const e = inDone(right, W);
-  return smooth(e - 0.1, e, enter);
+export function assembleShow(left: number, right: number, enter: number, W: number): number {
+  return smooth(inStart(left, W) + 0.12, inDone(right, W) - 0.04, enter);
 }
 
 /** Mảnh này đang ghép từ bụi (cần vẽ / cần lấy mẫu)? */
@@ -466,13 +465,12 @@ function drawIn(c: CanvasRenderingContext2D, j: Job, W: number, H: number): void
   const cos = Math.cos(j.rot);
   const sin = Math.sin(j.rot);
   // vệt mờ dần khi mảnh thật hiện lên thế chỗ
-  const fade = 1 - assembleShow(cx + cloud.maxX, enter, W);
+  const fade = 1 - assembleShow(cx + cloud.minX, cx + cloud.maxX, enter, W);
   c.lineCap = 'round';
   for (const L of cloud.layers) {
     c.fillStyle = L.color;
     c.strokeStyle = L.color;
     const lines = buckets();
-    const dots = buckets();
     const sz = L.size;
     for (let i = 0; i < L.n; i++) {
       const ox = L.x[i] * cos - L.y[i] * sin;
@@ -481,19 +479,15 @@ function drawIn(c: CanvasRenderingContext2D, j: Job, W: number, H: number): void
       const by = cy + oy;
       const d = inStart(bx, W) + JITTER * L.r1[i];
       const q = Math.min(1, Math.max(0, (enter - d) / IN_WINDOW));
-      if (q <= 0) continue;
-      const a = L.a[i] * Math.min(1, q * 4) * fade * (0.5 + 0.5 * q);
+      if (q <= 0 || q >= 0.995 || L.r3[i] > STREAK_SHARE) continue;
+      const a = L.a[i] * Math.min(1, q * 4) * (1 - smooth(0.85, 1, q)) * fade;
       if (a < 0.03) continue;
-      if (q >= 0.995) {
-        dots[level(a)].rect(bx - sz / 2, by - sz / 2, sz, sz);
-        continue;
-      }
       // đường cong riêng: từ ngoài mép phải, lượn rồi đáp đúng chỗ; vệt dài khi bay nhanh, co lại khi đáp
       const sx = W + 30 + L.r2[i] * W * 0.35;
       const sy = by + (L.r3[i] - 0.5) * H * 0.7;
       const kx = (sx + bx) / 2;
       const ky = (sy + by) / 2 - (L.r1[i] - 0.5) * 260;
-      const tail = Math.max(0, q - 0.035 * (1 - q));
+      const tail = Math.max(0, q - 0.06 * (1 - q));
       inPath(P2, q, bx, by, sx, sy, kx, ky);
       inPath(P0, tail, bx, by, sx, sy, kx, ky);
       if (P2[0] > W + 40 && P0[0] > W + 40) continue;
@@ -501,7 +495,7 @@ function drawIn(c: CanvasRenderingContext2D, j: Job, W: number, H: number): void
       b.moveTo(P0[0], P0[1]);
       b.lineTo(P2[0], P2[1]);
     }
-    flushBuckets(c, lines, dots, Math.min(1.5, Math.max(0.8, sz * 0.55)));
+    flushBuckets(c, lines, Math.min(1.5, Math.max(0.8, sz * 0.55)));
   }
 }
 
@@ -525,20 +519,22 @@ function flush(): void {
   jobs = [];
 }
 
-/** Gom nét vẽ theo độ đậm (5 mức) để mỗi lớp màu chỉ stroke / fill vài lần mỗi khung hình. */
+/** Gom luồng sáng theo độ đậm (5 mức) để mỗi lớp màu chỉ stroke / fill vài lần mỗi khung hình. */
 const LEVELS = 5;
+/** Tỉ lệ điểm được vẽ thành luồng sáng (còn lại bỏ) và độ đậm tối đa của luồng: ít + mờ, không chói. */
+const STREAK_SHARE = 0.22;
+const STREAK_ALPHA = 0.38;
 function buckets(): Path2D[] {
   return Array.from({ length: LEVELS }, () => new Path2D());
 }
 function level(a: number): number {
   return Math.min(LEVELS - 1, Math.floor(a * LEVELS));
 }
-function flushBuckets(c: CanvasRenderingContext2D, lines: Path2D[], dots: Path2D[], width: number): void {
+function flushBuckets(c: CanvasRenderingContext2D, lines: Path2D[], width: number): void {
   c.lineWidth = width;
   for (let k = 0; k < LEVELS; k++) {
-    c.globalAlpha = (k + 0.75) / LEVELS;
+    c.globalAlpha = ((k + 0.75) / LEVELS) * STREAK_ALPHA;
     c.stroke(lines[k]);
-    c.fill(dots[k]);
   }
 }
 
@@ -577,7 +573,6 @@ function drawJob(c: CanvasRenderingContext2D, j: Job, W: number, H: number): voi
     c.fillStyle = L.color;
     c.strokeStyle = L.color;
     const lines = buckets();
-    const dots = buckets();
     const sz = L.size;
     for (let i = 0; i < L.n; i++) {
       const ox = L.x[i] * cos - L.y[i] * sin;
@@ -587,15 +582,9 @@ function drawJob(c: CanvasRenderingContext2D, j: Job, W: number, H: number): voi
       // trái → phải: hạt bên trái màn hình bong ra trước
       const d = sweepAt(bx, W) + JITTER * L.r1[i];
       const q = Math.min(1, Math.max(0, (exit - d) / WINDOW));
+      // chỉ ~1/4 số điểm thành luồng sáng (ít, mờ); không vẽ đốm
+      if (q <= 0 || L.r3[i] > STREAK_SHARE) continue;
       let a = L.a[i] * show;
-      if (q <= 0) {
-        // sắp bong: rung nhẹ, vẫn là đốm đúng chỗ
-        const near = Math.max(0, 1 - (d - exit) / 0.1);
-        const x = bx + (L.r2[i] - 0.5) * 3 * near;
-        const y = by + (L.r3[i] - 0.5) * 3 * near;
-        if (a >= 0.03) dots[level(a)].rect(x - sz / 2, y - sz / 2, sz, sz);
-        continue;
-      }
       // mỗi hạt 1 quỹ đạo riêng trên đĩa: bán kính nhập đĩa, góc nhập (đầu phải), số vòng (≥ nửa vòng phía trước + vòng ra sau)
       const R0 = hole.r * (1.55 + 1.3 * L.r2[i]) * (0.9 + 0.2 * seed.r4);
       const th0 = -0.35 + 0.6 * L.r3[i];
@@ -605,9 +594,7 @@ function drawJob(c: CanvasRenderingContext2D, j: Job, W: number, H: number): voi
       orbitPath(P2, q, bx, by, hole, k, R0, th0, sweep);
       orbitPath(P1, (q + tail) / 2, bx, by, hole, k, R0, th0, sweep);
       orbitPath(P0, tail, bx, by, hole, k, R0, th0, sweep);
-      a *= (1 - smooth(0.82, 1, q)) * 0.62;
-      // chỉ ~45% hạt thành vệt dài tới cuối; số còn lại tắt sớm sau khi bong ra (đỡ rối, đỡ chói)
-      if (L.r3[i] > 0.45) a *= 1 - smooth(0.08, 0.22, q);
+      a *= smooth(0, 0.08, q) * (1 - smooth(0.8, 1, q));
       if (a < 0.03) continue;
       const hx = P2[0];
       const hy = P2[1];
@@ -616,6 +603,6 @@ function drawJob(c: CanvasRenderingContext2D, j: Job, W: number, H: number): voi
       b.moveTo(P0[0], P0[1]);
       b.quadraticCurveTo(2 * P1[0] - (P0[0] + hx) / 2, 2 * P1[1] - (P0[1] + hy) / 2, hx, hy);
     }
-    flushBuckets(c, lines, dots, Math.min(1.5, Math.max(0.8, sz * 0.55)));
+    flushBuckets(c, lines, Math.min(1.5, Math.max(0.8, sz * 0.55)));
   }
 }
