@@ -4,6 +4,7 @@ import { AboutComponent } from '../components/about.component';
 import { ProjectsComponent } from '../components/projects.component';
 import { ScheduleComponent } from '../components/schedule.component';
 import { HoleCam, mixCam, setHoleDriver } from '../shared/hole-camera';
+import { orbitActive } from '../shared/orbit';
 
 /** Góc máy của hố đen ở từng chặng của trang Home (hx, hy = vị trí tâm hố đen trên màn hình). */
 const HERO: HoleCam = { dist: 15, tilt: 0.13, yaw: 0, hx: 0.5, hy: 0.56, dim: 0 };
@@ -11,6 +12,12 @@ const HERO: HoleCam = { dist: 15, tilt: 0.13, yaw: 0, hx: 0.5, hy: 0.56, dim: 0 
 const ABOUT: HoleCam = { dist: 8.5, tilt: 0.16, yaw: -0.3, hx: 0.5, hy: 1.04, dim: 0.3 };
 /** Dự án: chúi xuống nửa dưới — tâm hố đen ở mép trên, vành vật chất trải ngang phía dưới. */
 const PROJECTS: HoleCam = { dist: 8.5, tilt: 0.42, yaw: 0.35, hx: 0.5, hy: -0.02, dim: 0.46 };
+/**
+ * "Nuốt": cuối mỗi chặng hố đen trượt sang BÊN TRÁI, thấy rõ vùng đen → nội dung bị hút từ phải qua trái vào đó.
+ * Điện thoại (màn dọc) đặt hố gần giữa hơn để vùng đen không lọt ra ngoài mép.
+ */
+const SWALLOW: HoleCam = { dist: 12, tilt: 0.2, yaw: 0.15, hx: 0.17, hy: 0.52, dim: 0.12 };
+const SWALLOW_NARROW: HoleCam = { ...SWALLOW, hx: 0.32, hy: 0.45 };
 /** Lịch chụp trở đi: bay ra khỏi hố đen, hố đen lùi xa thành 1 đốm nhỏ. */
 const OUTSIDE: HoleCam = { dist: 40, tilt: 0.28, yaw: 0.9, hx: 0.5, hy: 0.32, dim: 0.5 };
 
@@ -63,9 +70,25 @@ export class HomeComponent implements AfterViewInit, OnDestroy {
     const about = box('about');
     const projects = box('projects-scene');
     const schedule = box('schedule');
-    const keys: [number, HoleCam][] = [[0, HERO]];
-    if (about) keys.push([about.top, ABOUT], [about.top + about.span, ABOUT]);
-    if (projects) keys.push([projects.top + projects.span * 0.16, PROJECTS], [projects.top + projects.span, PROJECTS]);
+    const sw = innerWidth < 768 ? SWALLOW_NARROW : SWALLOW;
+    const hero = document.getElementById('home')?.offsetHeight ?? vh;
+    // Mở đầu: chữ bị hút (6% → 86% chiều cao phần mở đầu) → hố trượt sang trái ngay từ đầu để "nuốt"
+    const keys: [number, HoleCam][] = [
+      [0, HERO],
+      [hero * 0.05, HERO],
+      [hero * 0.3, sw],
+    ];
+    // Cảnh ghim (máy tính): bay vào 0–16% (máy quay về góc của chặng), giữ, 76–86% hố trượt sang trái, 84–100% bị hút.
+    // Điện thoại (không ghim): chỉ đổi góc theo mục.
+    const pinned = orbitActive();
+    if (about) {
+      if (pinned) keys.push([about.top, sw], [about.top + about.span * 0.16, ABOUT], [about.top + about.span * 0.76, ABOUT], [about.top + about.span * 0.86, sw], [about.top + about.span, sw]);
+      else keys.push([about.top, ABOUT], [about.top + about.span, ABOUT]);
+    }
+    if (projects) {
+      if (pinned) keys.push([projects.top + projects.span * 0.16, PROJECTS], [projects.top + projects.span * 0.76, PROJECTS], [projects.top + projects.span * 0.86, sw], [projects.top + projects.span, sw]);
+      else keys.push([projects.top + projects.span * 0.16, PROJECTS], [projects.top + projects.span, PROJECTS]);
+    }
     if (schedule) keys.push([schedule.top - vh * 0.15, OUTSIDE]);
     // mốc luôn tăng dần (phòng khi mục bị ẩn / quá ngắn)
     for (let i = 1; i < keys.length; i++) keys[i][0] = Math.max(keys[i][0], keys[i - 1][0] + 1);

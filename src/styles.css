@@ -130,6 +130,8 @@
   --ring-bloom: #4c1d95;
   --ring-deep: rgba(76, 29, 149, 0.6);
   --btn-glow: 0 0 40px rgba(139, 92, 246, 0.35);
+  --btn-line: rgba(255, 255, 255, 0.24); /* viền nút trong suốt (trang khách) */
+  --btn-halo: 0 0 26px rgba(139, 92, 246, 0.45), inset 0 0 18px rgba(139, 92, 246, 0.22); /* ánh tím khi rê chuột lên nút */
   --font-display: 'Montserrat', 'Segoe UI', system-ui, sans-serif;
   --font-brand: 'Michroma', 'Montserrat', 'Segoe UI', system-ui, sans-serif;
   --font-body: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
@@ -369,42 +371,62 @@ app-site-layout :is(app-about, app-projects, app-schedule, app-contact, app-book
 }
 
 /* ---------------------------------------------------------------------
-   Trang web khách xem: nút dạng VIÊN cao 44px
-   - Chính (primary): nền trắng, chữ đen
-   - Phụ (light): nền tím đêm, viền tím 60%, glow
-   - Ghost (outline): viền trắng 22%
-   Rê chuột sáng lên trong 160ms.
+   Trang web khách xem: nút VIÊN TRONG SUỐT cao 44px (không có nền),
+   chỉ có đường viền mảnh phát sáng (vẽ bằng ::before + mask nên bên trong vẫn trong suốt).
+   - Chính (primary): viền gradient trắng → tím, chữ trắng
+   - Phụ (light): viền tím điện, chữ tím nhạt, ánh tím
+   - Ghost (outline): viền trắng mờ
+   Rê chuột: viền sáng hơn + ánh tím loang nhẹ bên trong/ngoài (160ms).
    --------------------------------------------------------------------- */
 app-site-layout .btn:not(.keep-pill) {
+  position: relative;
+  isolation: isolate;
   min-height: 44px;
   padding: 0 24px;
   border-radius: 999px;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  color: var(--text);
   font-size: 0.95rem;
   font-weight: 500;
-  letter-spacing: 0.01em;
+  letter-spacing: 0.02em;
   line-height: 1.2;
+  --btn-edge: linear-gradient(var(--btn-line), var(--btn-line));
 }
+app-site-layout .btn:not(.keep-pill)::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  padding: 1px;
+  border-radius: inherit;
+  background: var(--btn-edge);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+  opacity: 0.85;
+  transition: opacity var(--ease-ui);
+  pointer-events: none;
+}
+app-site-layout .btn:not(.keep-pill):hover:not(:disabled)::before { opacity: 1; }
 app-site-layout .btn-primary:not(.keep-pill) {
-  background: var(--text);
-  border-color: transparent;
-  color: #000;
-  box-shadow: none;
+  --btn-edge: linear-gradient(110deg, var(--text) 0%, var(--primary-light) 45%, var(--electric) 100%);
 }
-app-site-layout .btn-primary:not(.keep-pill):hover:not(:disabled) { box-shadow: 0 0 28px rgba(255, 255, 255, 0.28); filter: brightness(1.04); }
+app-site-layout .btn-primary:not(.keep-pill):hover:not(:disabled) { box-shadow: var(--btn-halo); }
 app-site-layout .btn-light:not(.keep-pill) {
-  background: linear-gradient(180deg, var(--primary-hover) -20%, var(--electric) 60%, var(--primary-deep) 140%);
-  border-color: rgba(221, 214, 254, 0.35);
-  color: var(--text);
-  box-shadow: 0 0 32px rgba(139, 92, 246, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.25);
+  --btn-edge: linear-gradient(110deg, var(--electric), var(--primary-light) 55%, var(--electric));
+  color: var(--primary-light);
+  text-shadow: 0 0 18px rgba(139, 92, 246, 0.7);
 }
-app-site-layout .btn-light:not(.keep-pill):hover:not(:disabled) { box-shadow: 0 0 48px rgba(139, 92, 246, 0.8), inset 0 1px 0 rgba(255, 255, 255, 0.3); filter: brightness(1.12); }
-app-site-layout .btn-outline:not(.keep-pill) {
-  background: transparent;
-  border-color: var(--border-ghost);
-  color: var(--text);
-}
-app-site-layout .btn-outline:not(.keep-pill):hover:not(:disabled) { border-color: rgba(255, 255, 255, 0.5); background: rgba(255, 255, 255, 0.05); box-shadow: none; }
+app-site-layout .btn-light:not(.keep-pill):hover:not(:disabled) { color: var(--text); box-shadow: var(--btn-halo); }
+app-site-layout .btn-outline:not(.keep-pill) { color: var(--muted); }
+app-site-layout .btn-outline:not(.keep-pill):hover:not(:disabled) { color: var(--text); --btn-line: rgba(255, 255, 255, 0.55); }
 app-site-layout .btn:not(.keep-pill):disabled { opacity: 0.4; cursor: not-allowed; box-shadow: none; }
+
+/* Nội dung trang khách: cắt phần bay ra ngoài 2 mép (chữ bay vào từ bên phải, mảnh bị hút) để điện thoại không bị
+   nới rộng trang. "clip" không tạo khung cuộn nên position: sticky của các cảnh ghim vẫn chạy. */
+app-site-layout main { overflow-x: clip; }
 
 /* Ô nhập trên trang khách: kính, bo 12px, focus viền indigo + vòng mờ */
 app-site-layout :is(input, textarea, select):not([type='checkbox']):not([type='radio']) {

@@ -1,29 +1,32 @@
-import { Component, computed, inject } from '@angular/core';
+import { AfterViewInit, Component, ElementRef, computed, inject, viewChild } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { PortfolioService } from '../services/portfolio.service';
 import { RichPipe } from '../shared/rich-text';
-import { RevealDirective } from '../animations/reveal.directive';
+import { loadGsap, prefersReducedMotion, useMotion } from '../animations/motion';
 import { EditTargetDirective } from '../shared/edit-target.directive';
 import { BookingCalendarComponent } from './booking-calendar.component';
 
-/** Mục "Lịch chụp" ở trang chủ: lịch tháng này + tháng sau (chỉ xem), bên dưới nút Đặt lịch → trang Bảng giá. */
+/**
+ * Mục "Lịch chụp" ở trang chủ (đã bay ra khỏi hố đen): lịch tháng này + tháng sau (chỉ xem), nút Đặt lịch → trang Bảng giá.
+ * Các khối bay vào từ bên phải khi cuộn tới (GSAP, chỉ transform + opacity).
+ */
 @Component({
   selector: 'app-schedule',
-  imports: [EditTargetDirective, RichPipe, RevealDirective, RouterLink, BookingCalendarComponent],
+  imports: [EditTargetDirective, RichPipe, RouterLink, BookingCalendarComponent],
   template: `
-    <section id="schedule" class="section" appEdit="booking" appEditLabel="Lịch chụp">
+    <section id="schedule" class="section" #root appEdit="booking" appEditLabel="Lịch chụp">
       <div class="container narrow">
         <header class="section-head">
-          <h2 class="section-title" appReveal><span [innerHTML]="b().title | rich"></span></h2>
+          <h2 class="section-title" data-in><span [innerHTML]="b().title | rich"></span></h2>
           @if (b().intro) {
-            <p class="intro" appReveal [revealDelay]="0.1"><span [innerHTML]="b().intro | rich"></span></p>
+            <p class="intro" data-in><span [innerHTML]="b().intro | rich"></span></p>
           }
         </header>
-        <div class="glass box" appReveal="scale">
+        <div class="glass box" data-in>
           <app-booking-calendar [labels]="b()" [busy]="b().busy" mode="view" />
         </div>
         @if (b().bookButton) {
-          <div class="cta" appReveal>
+          <div class="cta" data-in>
             <a routerLink="/bang-gia" class="btn btn-primary"><span [innerHTML]="b().bookButton | rich"></span></a>
           </div>
         }
@@ -40,7 +43,31 @@ import { BookingCalendarComponent } from './booking-calendar.component';
     }
   `,
 })
-export class ScheduleComponent {
+export class ScheduleComponent implements AfterViewInit {
   private readonly d = inject(PortfolioService).data;
   readonly b = computed(() => this.d().booking);
+  private readonly root = viewChild.required<ElementRef<HTMLElement>>('root');
+  private readonly motion = useMotion();
+
+  async ngAfterViewInit(): Promise<void> {
+    if (prefersReducedMotion()) return;
+    const { gsap } = await loadGsap();
+    if (this.motion.destroyed) return;
+    const root = this.root().nativeElement;
+    this.motion.add(
+      gsap.context(() => {
+        root.querySelectorAll('[data-in]').forEach((el, i) =>
+          gsap.from(el, {
+            x: () => innerWidth * 0.55,
+            rotate: 3,
+            opacity: 0,
+            duration: 1,
+            delay: i * 0.08,
+            ease: 'power3.out',
+            scrollTrigger: { trigger: el, start: 'top 92%', once: true },
+          }),
+        );
+      }, root),
+    );
+  }
 }

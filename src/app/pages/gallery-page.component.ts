@@ -495,8 +495,7 @@ interface Flag {
       transition: color var(--ease-ui), background-color var(--ease-ui);
     }
     .vtab:hover { color: var(--text); }
-    .vtab.active { background: var(--text); color: #000; font-weight: 600; }
-    .vtab.active .flag-count { color: var(--primary-deep); }
+    .vtab.active { background: transparent; color: var(--text); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.6), 0 0 18px rgba(139, 92, 246, 0.35); }
     .folder-block { display: grid; gap: 6px; margin: 2px 0 20px; }
     .folder-line { display: flex; align-items: center; gap: 6px 20px; flex-wrap: wrap; }
     /* tên thư mục đang vào: chữ lớn, IN HOA */

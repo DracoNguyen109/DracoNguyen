@@ -3,9 +3,10 @@ import { AfterViewInit, Component, ElementRef, HostListener, OnDestroy, computed
 import { Project } from '../data/portfolio.data';
 import { PortfolioService } from '../services/portfolio.service';
 import { RichPipe, PlainPipe } from '../shared/rich-text';
-import { loadGsap, prefersReducedMotion, useMotion } from '../animations/motion';
-import { holeScreen, tickHoleCam } from '../shared/hole-camera';
-import { clamp, clamp01, flight, phases, place, sceneProgress, unplace, useOrbitMode } from '../shared/orbit';
+import { loadGsap, loadSplitText, prefersReducedMotion, useMotion } from '../animations/motion';
+import { tickHoleCam } from '../shared/hole-camera';
+import { phases, sceneProgress, unplace, useOrbitMode } from '../shared/orbit';
+import { Swallow, arrive, holeNow, makeSeed, suck, warpCss } from '../shared/spaghetti';
 
 interface Roll {
   name: string;
@@ -23,11 +24,11 @@ interface AlbumRef {
 }
 
 /**
- * Dự án — "zoom xuống nửa dưới hố đen": tiêu đề + các nút thể loại (Tốt nghiệp · Concept · Sự kiện...),
- * dưới là các thể loại con (vd: Lễ tốt nghiệp, Pre-graduation). Mặc định chọn thể loại đầu tiên.
- * Máy tính: cảnh ghim 300vh, album trôi chậm theo vành ngoài của hố đen (rê chuột vào thì dừng, nút ‹ › để đẩy),
- * bay vào từ ngoài và bị hút ngược lên hố đen khi cuộn sang Lịch chụp.
- * Điện thoại / màn nhỏ / giảm chuyển động: hàng album cuộn ngang.
+ * Dự án — "zoom xuống nửa dưới hố đen": tiêu đề + các nút thể loại (Tốt nghiệp · Concept · Sự kiện...).
+ * Mặc định chọn thể loại đầu tiên. Máy tính: cảnh ghim 300vh, mỗi thể loại con (vd: Lễ tốt nghiệp, Pre-graduation)
+ * là 1 vòng quỹ đạo quanh vành hố đen; album tự quay vòng ra khỏi màn hình rồi quay lại, rê chuột vào album thì
+ * vòng đó dừng. Bay vào từ bên phải, cuối cảnh bị hút từng mảnh vào vùng đen (shared/spaghetti.ts).
+ * Điện thoại / màn nhỏ / giảm chuyển động: mỗi thể loại con là 1 hàng album cuộn ngang.
  * Bấm 1 album → cửa sổ xem ảnh (lưới ảnh), bấm 1 ảnh → xem phóng to toàn màn hình.
  */
 import { EditedImgComponent } from '../shared/edited-img.component';
@@ -42,9 +43,9 @@ import { EditTargetDirective } from '../shared/edit-target.directive';
       <!-- đích của nút "Dự án" ở phần mở đầu: rơi đúng lúc các album đã bay vào -->
       <span id="projects" class="anchor" aria-hidden="true"></span>
       <div class="pin" #pin>
-        <div class="o-item head-wrap" data-a="head" appEdit="projects:title,intro,viewLabel,photosLabel,chooseHint,emptyCategory,emptyAlbum,closeLabel" appEditLabel="mục Dự án" appEditAdd="projects/categories" appEditAddLabel="Thêm thể loại">
+        <div class="o-item head-wrap" #head appEdit="projects:title,intro,viewLabel,photosLabel,chooseHint,emptyCategory,emptyAlbum,closeLabel" appEditLabel="mục Dự án" appEditAdd="projects/categories" appEditAddLabel="Thêm thể loại">
           <div class="head">
-            <h2 class="section-title"><span [innerHTML]="d().projects.title | rich"></span></h2>
+            <h2 class="section-title"><span data-suck="chars" [innerHTML]="d().projects.title | rich"></span></h2>
             @if (categories().length) {
               <div class="filters">
                 <div class="pills" role="tablist">
@@ -52,6 +53,7 @@ import { EditTargetDirective } from '../shared/edit-target.directive';
                     <button
                       type="button"
                       role="tab"
+                      data-suck="whole"
                       [appEdit]="'projects/categories/' + categoryIndex(c)"
                       appEditLabel="thể loại"
                       class="pill"
@@ -65,81 +67,83 @@ import { EditTargetDirective } from '../shared/edit-target.directive';
                   }
                 </div>
                 @if (d().projects.chooseHint) {
-                  <span class="hint"><span [innerHTML]="d().projects.chooseHint | rich"></span></span>
+                  <span class="hint"><span data-suck="chars" [innerHTML]="d().projects.chooseHint | rich"></span></span>
                 }
               </div>
             }
           </div>
-          @if (rolls().length > 1) {
-            <!-- các thể loại con của thể loại đang chọn -->
-            <div class="groups">
+          @if (rolls().length && orbit()) {
+            <!-- chú thích: mỗi thể loại con là 1 vòng quỹ đạo (vòng trong cùng ở trên) -->
+            <div class="legend">
               @for (r of rolls(); track $index) {
-                <button
-                  type="button"
-                  class="group"
-                  [class.active]="$index === groupIndex()"
+                <span
+                  class="ring-label"
+                  data-suck="whole"
                   [appEdit]="'projects/categories/' + r.ci + '/groups/' + r.gi"
                   appEditLabel="thể loại con"
                   [appEditAdd]="'projects/categories/' + r.ci + '/groups/' + r.gi + '/albums'"
                   appEditAddLabel="Thêm album"
-                  (click)="pickGroup($index)"
                 >
-                  <span [innerHTML]="r.name | rich"></span>
-                </button>
+                  <span class="ring-no">{{ $index + 1 }}</span><span [innerHTML]="r.name | rich"></span>
+                </span>
               }
             </div>
-          } @else if (roll()?.name) {
-            <h3 class="roll-title"><span [innerHTML]="roll()!.name | rich"></span></h3>
           }
           @if (d().projects.intro) {
-            <p class="intro"><span [innerHTML]="d().projects.intro | rich"></span></p>
+            <p class="intro"><span data-suck="chars" [innerHTML]="d().projects.intro | rich"></span></p>
           }
         </div>
 
         @if (selected()) {
-          @if (roll(); as r) {
-            <div
-              class="track"
-              id="project-rolls"
-              role="tabpanel"
-              [appEdit]="'projects/categories/' + r.ci + '/groups/' + r.gi"
-              appEditLabel="thể loại con"
-              [appEditAdd]="'projects/categories/' + r.ci + '/groups/' + r.gi + '/albums'"
-              appEditAddLabel="Thêm album"
-            >
-              <button type="button" class="arrow prev" (click)="nudge($event, -1)" aria-label="Album trước">‹</button>
-              <div class="strip" (pointerover)="paused = true" (pointerout)="paused = false">
-                @for (project of r.items; track $index) {
-                  <button
-                    type="button"
-                    class="card"
-                    (click)="openAlbum({ ci: r.ci, gi: r.gi, ai: $index })"
-                    [appEdit]="'projects/categories/' + r.ci + '/groups/' + r.gi + '/albums/' + $index"
-                    appEditLabel="album"
-                  >
-                    @if (project.cover || project.images[0]) {
-                      <app-img class="card-img" [src]="project.cover || project.images[0]" [alt]="project.title | plain" fit="cover" [width]="300" [height]="200" loading="lazy" />
-                    }
-                    <span class="shade"></span>
-                    @if (project.date) {
-                      <span class="date"><span [innerHTML]="project.date | rich"></span></span>
-                    }
-                    <span class="foot">
-                      <span class="name"><span [innerHTML]="project.title | rich"></span></span>
-                      @if (photosOf(project).length) {
-                        <span class="count">{{ photosOf(project).length }} <span [innerHTML]="d().projects.photosLabel | rich"></span></span>
-                      }
-                    </span>
-                  </button>
+          <div class="rings" id="project-rolls" role="tabpanel">
+            @for (r of rolls(); track $index; let ri = $index) {
+              <div
+                class="ring"
+                [appEdit]="'projects/categories/' + r.ci + '/groups/' + r.gi"
+                appEditLabel="thể loại con"
+                [appEditAdd]="'projects/categories/' + r.ci + '/groups/' + r.gi + '/albums'"
+                appEditAddLabel="Thêm album"
+              >
+                @if (r.name) {
+                  <h3 class="roll-title"><span [innerHTML]="r.name | rich"></span></h3>
                 }
+                <div class="film">
+                  <button type="button" class="arrow prev" (click)="scrollRoll($event, -1)" aria-label="Cuộn sang trái">‹</button>
+                  <!-- rê chuột vào 1 album → cả vòng (thể loại con) đó ngừng quay -->
+                  <div class="strip" (pointerover)="ringPaused[ri] = true" (pointerout)="ringPaused[ri] = false">
+                    @for (project of r.items; track $index) {
+                      <button
+                        type="button"
+                        class="card"
+                        (click)="openAlbum({ ci: r.ci, gi: r.gi, ai: $index })"
+                        [appEdit]="'projects/categories/' + r.ci + '/groups/' + r.gi + '/albums/' + $index"
+                        appEditLabel="album"
+                      >
+                        @if (project.cover || project.images[0]) {
+                          <app-img class="card-img" [src]="project.cover || project.images[0]" [alt]="project.title | plain" fit="cover" [width]="300" [height]="200" loading="lazy" />
+                        }
+                        <span class="shade"></span>
+                        @if (project.date) {
+                          <span class="date"><span [innerHTML]="project.date | rich"></span></span>
+                        }
+                        <span class="foot">
+                          <span class="name"><span [innerHTML]="project.title | rich"></span></span>
+                          @if (photosOf(project).length) {
+                            <span class="count">{{ photosOf(project).length }} <span [innerHTML]="d().projects.photosLabel | rich"></span></span>
+                          }
+                        </span>
+                      </button>
+                    }
+                  </div>
+                  <button type="button" class="arrow next" (click)="scrollRoll($event, 1)" aria-label="Cuộn sang phải">›</button>
+                </div>
               </div>
-              <button type="button" class="arrow next" (click)="nudge($event, 1)" aria-label="Album sau">›</button>
-            </div>
-          } @else {
-            <div class="o-item empty-wrap" data-a="empty" [appEdit]="'projects/categories/' + categoryIndex(selected()!)" appEditLabel="thể loại" [appEditAdd]="'projects/categories/' + categoryIndex(selected()!) + '/groups'" appEditAddLabel="Thêm thể loại con">
-              <p class="empty"><span [innerHTML]="d().projects.emptyCategory | rich"></span></p>
-            </div>
-          }
+            } @empty {
+              <div class="empty-wrap" [appEdit]="'projects/categories/' + categoryIndex(selected()!)" appEditLabel="thể loại" [appEditAdd]="'projects/categories/' + categoryIndex(selected()!) + '/groups'" appEditAddLabel="Thêm thể loại con">
+                <p class="empty"><span [innerHTML]="d().projects.emptyCategory | rich"></span></p>
+              </div>
+            }
+          </div>
         }
       </div>
     </section>
@@ -207,40 +211,49 @@ import { EditTargetDirective } from '../shared/edit-target.directive';
     .scene { position: relative; }
     .anchor { position: absolute; top: 0; left: 0; width: 1px; height: 1px; pointer-events: none; }
     .head-wrap { width: min(100% - 48px, var(--max-width)); margin-inline: auto; }
-    .track { position: relative; margin-top: clamp(28px, 4vw, 44px); }
+    .rings { display: grid; grid-template-columns: minmax(0, 1fr); gap: clamp(28px, 4vw, 44px); margin-top: clamp(28px, 4vw, 44px); }
+    .roll-title { width: min(100% - 48px, var(--max-width)); margin: 0 auto 14px; }
+    .film { position: relative; }
+    .empty-wrap { width: min(100% - 48px, var(--max-width)); margin-inline: auto; }
 
-    /* ----- Bố cục quỹ đạo (máy tính): album trôi theo vành ngoài, phía nửa dưới hố đen ----- */
+    /* ----- Bố cục quỹ đạo (máy tính): mỗi thể loại con là 1 vòng quỹ đạo quanh vành hố đen ----- */
     :host(.orbit) .scene { height: 300vh; }
     /* rơi vào lúc các album vừa bay vào xong (18% quãng ghim) */
     :host(.orbit) .anchor { top: calc((100% - 100vh) * 0.18); }
     :host(.orbit) .pin { position: sticky; top: 0; height: 100vh; overflow: hidden; }
-    :host(.orbit) .o-item,
-    :host(.orbit) .card { position: absolute; left: 0; top: 0; margin: 0; will-change: transform, opacity; }
-    :host(.orbit) .head-wrap { width: min(100vw - 48px, var(--max-width)); }
-    :host(.orbit) .track { position: absolute; inset: 0; margin: 0; pointer-events: none; }
+    :host(.orbit) .head-wrap { position: absolute; left: 0; top: 0; margin: 0; width: min(100vw - 48px, var(--max-width)); }
+    :host(.orbit) .rings,
+    :host(.orbit) .ring,
+    :host(.orbit) .film { position: absolute; inset: 0; margin: 0; display: block; pointer-events: none; }
+    :host(.orbit) .roll-title,
+    :host(.orbit) .arrow { display: none; }
     :host(.orbit) .strip { display: block; overflow: visible; padding: 0; }
-    :host(.orbit) .card { pointer-events: auto; width: clamp(240px, 19vw, 320px); }
-    :host(.orbit) .arrow { top: 64%; pointer-events: auto; opacity: 1; display: block; }
-    :host(.orbit) .arrow.prev { left: clamp(12px, 2vw, 32px); }
-    :host(.orbit) .arrow.next { right: clamp(12px, 2vw, 32px); }
+    :host(.orbit) .card { position: absolute; left: 0; top: 0; width: var(--cw, 300px); pointer-events: auto; scroll-snap-align: none; }
+    :host(.orbit) .empty-wrap { position: absolute; left: 0; right: 0; top: 60%; text-align: center; pointer-events: auto; }
 
-    .groups { display: flex; flex-wrap: wrap; gap: 6px 22px; margin-top: 22px; }
-    .group {
-      padding: 4px 0;
-      border: 0;
-      border-bottom: 1px solid transparent;
-      background: none;
-      color: var(--muted);
-      font: inherit;
+    .legend { display: flex; flex-wrap: wrap; gap: 8px 22px; margin-top: 20px; }
+    .ring-label {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
       font-family: var(--font-display);
-      font-size: clamp(0.9rem, 1.3vw, 1.05rem);
+      font-size: clamp(0.85rem, 1.2vw, 1rem);
       letter-spacing: 0.08em;
       text-transform: uppercase;
-      cursor: pointer;
-      transition: color var(--ease-ui), border-color var(--ease-ui);
+      color: var(--muted);
     }
-    .group:hover { color: var(--text); }
-    .group.active { color: var(--text); border-bottom-color: var(--primary); }
+    .ring-no {
+      display: inline-grid;
+      place-items: center;
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      border: 1px solid var(--border-lit);
+      font-family: var(--font-body);
+      font-size: 11px;
+      letter-spacing: 0;
+      color: var(--primary-light);
+    }
 
     /* ----- Tiêu đề + nút thể loại ----- */
     .head {
@@ -263,7 +276,7 @@ import { EditTargetDirective } from '../shared/edit-target.directive';
       padding: 9px 20px;
       border-radius: 999px;
       border: 1px solid var(--border);
-      background: var(--card);
+      background: transparent;
       color: var(--muted);
       font: inherit;
       font-size: 0.9rem;
@@ -272,14 +285,13 @@ import { EditTargetDirective } from '../shared/edit-target.directive';
       transition: border-color var(--ease-ui), color var(--ease-ui), background-color var(--ease-ui);
     }
     .pill:hover { color: var(--text); border-color: var(--border-ghost); }
-    .pill.active { border-color: transparent; background: var(--text); color: #000; }
+    .pill.active { border-color: rgba(255, 255, 255, 0.6); color: var(--text); box-shadow: 0 0 18px rgba(139, 92, 246, 0.35); }
     .hint { font-size: 11px; letter-spacing: 0.18em; text-transform: uppercase; color: var(--label); }
     .intro { color: var(--muted); margin: 18px 0 0; }
     .empty { color: var(--muted); margin: 0; }
 
     /* ----- Các cuộn phim ----- */
     .roll-title {
-      margin: 22px 0 0;
       font-family: var(--font-display);
       font-size: clamp(1rem, 1.8vw, 1.25rem);
       font-weight: 400;
@@ -376,7 +388,7 @@ import { EditTargetDirective } from '../shared/edit-target.directive';
     .arrow.prev { left: 12px; }
     .arrow.next { right: 12px; }
     .arrow:hover { border-color: var(--border-ghost); }
-    .track:hover .arrow,
+    .film:hover .arrow,
     .arrow:focus-visible { opacity: 1; }
     @media (hover: none) {
       .arrow { display: none; }
@@ -494,22 +506,18 @@ export class ProjectsComponent implements AfterViewInit, OnDestroy {
   readonly orbit = useOrbitMode();
   private readonly scene = viewChild.required<ElementRef<HTMLElement>>('scene');
   private readonly pin = viewChild.required<ElementRef<HTMLElement>>('pin');
+  private readonly headRef = viewChild.required<ElementRef<HTMLElement>>('head');
   /** Thể loại khách đã bấm; chưa bấm thì dùng thể loại đầu tiên. */
   private readonly chosen = signal<string | null>(null);
   readonly selected = computed(() => {
     const c = this.chosen();
     return c && this.categories().includes(c) ? c : (this.categories()[0] ?? null);
   });
-  /** Thể loại con đang xem (vị trí trong rolls()). */
-  readonly groupIndex = signal(0);
-  readonly roll = computed<Roll | null>(() => {
-    const r = this.rolls();
-    return r[Math.min(this.groupIndex(), r.length - 1)] ?? null;
-  });
-  /** Rê chuột vào album → album ngừng trôi. */
-  paused = false;
-  /** Trạng thái trôi của hàng album (bố cục quỹ đạo): độ dời (px), tốc độ, độ hiện khi đổi thể loại. */
-  private readonly drift = { off: 0, v: 0, appear: 1 };
+  /** Rê chuột vào 1 album → vòng quỹ đạo (thể loại con) đó ngừng quay. Vị trí = thứ tự trong rolls(). */
+  ringPaused: boolean[] = [];
+  /** Bố cục quỹ đạo: góc pha + tốc độ quay của từng vòng; độ hiện của album khi đổi thể loại. */
+  private readonly spin = { phase: [] as number[], speed: [] as number[], appear: 1, fresh: true };
+  private readonly seeds = new WeakMap<HTMLElement, ReturnType<typeof makeSeed>>();
   readonly albumRef = signal<AlbumRef | null>(null);
   readonly album = computed<Project | null>(() => {
     const r = this.albumRef();
@@ -560,115 +568,126 @@ export class ProjectsComponent implements AfterViewInit, OnDestroy {
   choose(category: string): void {
     if (this.selected() === category) return;
     this.chosen.set(category);
-    this.groupIndex.set(0);
+    this.ringPaused = [];
     this.animateRolls();
   }
 
-  pickGroup(i: number): void {
-    if (this.groupIndex() === i) return;
-    this.groupIndex.set(i);
-    this.animateRolls();
-  }
-
-  /** Nút ‹ ›: bố cục quỹ đạo thì đẩy hàng album trôi đi 2 thẻ; bố cục thường thì cuộn ngang. */
-  async nudge(event: Event, dir: 1 | -1): Promise<void> {
-    if (!this.orbit()) return this.scrollRoll(event, dir);
-    const card = this.host.nativeElement.querySelector<HTMLElement>('.track .card');
-    const gap = (card?.offsetWidth ?? 300) + 36;
-    const { gsap } = await loadGsap();
-    gsap.to(this.drift, { off: this.drift.off - dir * gap * 2, duration: 0.9, ease: 'power3.out', overwrite: true });
-  }
-
-  /** Bố cục quỹ đạo: mỗi khung hình đặt lại vị trí tiêu đề + album theo tiến độ cuộn (GSAP ticker). */
+  /**
+   * Bố cục quỹ đạo (GSAP ticker): tiêu đề + nút thể loại ở trên; mỗi thể loại con là 1 vòng elip quanh tâm hố đen
+   * (tâm ở mép trên màn hình). Album tự quay vòng: vào từ bên phải, chạy chậm qua cung dưới (phần nhìn thấy),
+   * ra khỏi mép trái, vòng nhanh qua phía trên màn hình rồi quay lại. Rê chuột vào album → vòng đó dừng.
+   * Đầu cảnh: mọi thứ bay vào từ bên phải; cuối cảnh: bị hút từng mảnh kiểu "mì ống" vào vùng đen.
+   */
   async ngAfterViewInit(): Promise<void> {
     if (prefersReducedMotion()) return;
-    const { gsap } = await loadGsap();
+    const [{ gsap }, SplitText] = await Promise.all([loadGsap(), loadSplitText()]);
     if (this.motion.destroyed) return;
     const scene = this.scene().nativeElement;
     const pin = this.pin().nativeElement;
+    const head = this.headRef().nativeElement;
+    const headSw = new Swallow(head, SplitText);
+    const onResize = () => headSw.invalidate();
+    addEventListener('resize', onResize, { passive: true });
+    const TAU = Math.PI * 2;
+    const VISIBLE = 0.62 * TAU; // phần vòng quay dành cho cung nhìn thấy (chạy chậm ở đây)
     let smooth = 0;
     let wasOrbit = false;
     let last = performance.now();
-    const start = last;
     const tick = () => {
       const now = performance.now();
       const dt = Math.min(0.1, (now - last) / 1000);
       last = now;
-      const items = Array.from(pin.querySelectorAll<HTMLElement>('.o-item'));
-      const cards = Array.from(pin.querySelectorAll<HTMLElement>('.track .card'));
-      const arrows = Array.from(pin.querySelectorAll<HTMLElement>('.track .arrow'));
+      const cards = Array.from(pin.querySelectorAll<HTMLElement>('.ring .card'));
       if (!this.orbit()) {
-        if (wasOrbit) unplace([...items, ...cards, ...arrows]);
+        if (wasOrbit) {
+          headSw.destroy();
+          unplace([head, ...cards]);
+          pin.style.removeProperty('--cw');
+        }
         wasOrbit = false;
         return;
       }
       wasOrbit = true;
       const raw = sceneProgress(scene);
       if (raw === null) {
-        [...items, ...cards, ...arrows].forEach((el) => (el.style.visibility = 'hidden'));
+        [head, ...cards].forEach((el) => (el.style.visibility = 'hidden'));
         return;
       }
+      head.style.visibility = '';
       smooth += (raw - smooth) * (Math.abs(raw - smooth) > 0.6 ? 1 : 0.2);
       const { enter, exit } = phases(smooth);
       tickHoleCam();
-      const hole = holeScreen();
+      const hole = holeNow();
       const W = innerWidth;
       const H = innerHeight;
-      const t = (now - start) / 1000;
+      const top = pin.getBoundingClientRect().top;
 
-      // tiêu đề + nút thể loại ở trên cùng
-      const itemSizes = items.map((el) => [el.offsetWidth, el.offsetHeight]);
-      items.forEach((el, i) => {
-        const [w, h] = itemSizes[i];
-        const y = el.dataset['a'] === 'head' ? 92 + h / 2 : H * 0.6;
-        place(el, w, h, flight(W / 2, y, hole, enter, exit, i));
-      });
+      const hx = (W - head.offsetWidth) / 2;
+      const hy = 88;
+      head.style.transform = `translate3d(${hx.toFixed(1)}px, ${hy}px, 0)`;
+      headSw.frame(hx, top + hy, enter, exit, hole, W, H);
 
-      // album trôi theo vành ngoài (cung dưới của 1 elip quanh tâm hố đen)
-      const n = cards.length;
-      if (n) {
-        const cw = cards[0].offsetWidth;
-        const ch = cards[0].offsetHeight;
-        const gap = cw + 36;
-        const total = n * gap;
-        const loop = total > W * 0.86;
-        const span = Math.max(total, W + gap);
-        this.drift.v += ((this.paused ? 0 : 24) - this.drift.v) * Math.min(1, dt * 3);
-        if (loop) this.drift.off += this.drift.v * dt;
-        const rx = 1.05 * W;
-        const ry = 0.68 * H;
-        cards.forEach((el, i) => {
-          let x: number;
-          if (loop) {
-            const u = (((i * gap + this.drift.off) % span) + span) % span;
-            x = W / 2 + u - span / 2 + gap / 2;
-          } else {
-            x = W / 2 + (i - (n - 1) / 2) * gap;
-          }
-          const dx = (x - hole.x) / rx;
-          const root = Math.sqrt(Math.max(0.02, 1 - dx * dx));
-          let y = hole.y + ry * root + Math.sin(t * 0.6 + i * 1.3) * 5;
-          y = Math.min(y, H - ch / 2 - 20);
-          const tangent = (Math.atan((-ry * dx) / (rx * root)) * 180) / Math.PI;
-          const fromCenter = Math.abs(x - W / 2) / (W / 2);
-          // thẻ lần lượt hiện khi đổi thể loại; mờ dần khi trôi ra 2 mép màn hình
-          const appear = clamp01(this.drift.appear * 1.6 - i * 0.07);
-          const edge = clamp01((W / 2 + cw * 0.2 - Math.abs(x - W / 2)) / (cw * 0.7));
-          const f = flight(x, y, hole, Math.min(enter, appear), exit, i);
-          f.rot += tangent * 0.6;
-          f.scale *= 1 - 0.1 * fromCenter * fromCenter;
-          f.op *= edge;
-          place(el, cw, ch, f);
+      // các vòng quỹ đạo: tâm cố định ở chỗ hố đen của chặng Dự án (giữa, mép trên)
+      const rings = Array.from(pin.querySelectorAll<HTMLElement>('.ring'));
+      const n = rings.length;
+      if (!n) return;
+      const cx = W * 0.5;
+      const cy = -0.02 * H;
+      const bandTop = Math.max(hy + head.offsetHeight + 40, H * 0.4);
+      const slot = (H - 16 - bandTop) / n;
+      const ch = Math.max(96, Math.min(210, slot * 0.8));
+      const cw = ch * 1.5;
+      pin.style.setProperty('--cw', `${cw.toFixed(0)}px`);
+      if (this.spin.fresh) this.spin.phase = [];
+      rings.forEach((ring, k) => {
+        const list = Array.from(ring.querySelectorAll<HTMLElement>('.card'));
+        const N = list.length;
+        if (!N) return;
+        const ry = bandTop + slot * (k + 0.5) - cy;
+        const rx = Math.max(W * 0.62, ry * 1.6) + k * W * 0.06;
+        const ta = Math.acos(Math.min(0.999, (W / 2 + cw * 0.6) / rx));
+        const tb = Math.PI - ta;
+        // u (0..2π, đều theo thời gian) → góc θ: cung nhìn thấy [ta, tb] chiếm 62% → chạy chậm khi trên màn hình
+        const warp = (u: number) => (u < VISIBLE ? ta + (tb - ta) * (u / VISIBLE) : tb + (TAU - (tb - ta)) * ((u - VISIBLE) / (TAU - VISIBLE)));
+        let arc = 0;
+        for (let j = 0; j < 12; j++) {
+          const th = ta + ((tb - ta) * (j + 0.5)) / 12;
+          arc += (Math.hypot(rx * Math.sin(th), ry * Math.cos(th)) * (tb - ta)) / 12;
+        }
+        const spacing = Math.min(TAU / N, (VISIBLE * (cw + 36)) / Math.max(1, arc));
+        if (this.spin.phase[k] === undefined) {
+          // lần đầu / vừa đổi thể loại: đoàn album nằm giữa cung nhìn thấy
+          this.spin.phase[k] = VISIBLE * 0.5 + (spacing * (N - 1)) / 2;
+          this.spin.speed[k] = 0;
+        }
+        const target = this.ringPaused[k] || exit > 0 ? 0 : TAU / (52 + k * 10);
+        this.spin.speed[k] += (target - this.spin.speed[k]) * Math.min(1, dt * 4);
+        this.spin.phase[k] += this.spin.speed[k] * dt;
+        list.forEach((el, i) => {
+          const u = (((this.spin.phase[k] - i * spacing) % TAU) + TAU) % TAU;
+          const th = warp(u);
+          const x = cx + rx * Math.cos(th);
+          const y = cy + ry * Math.sin(th);
+          const off = x < -cw || x > W + cw || y < -ch;
+          let seed = this.seeds.get(el);
+          if (!seed) this.seeds.set(el, (seed = makeSeed()));
+          const rot = (Math.atan((ry * Math.cos(th)) / (-rx * Math.sin(th) || -1e-6)) * 180) / Math.PI;
+          const w = exit > 0 ? suck(x, top + y, exit, seed, hole, W, cw) : arrive(x, top + y, Math.min(enter, this.spin.appear), seed, W, H);
+          el.style.transform = warpCss(w, x - cw / 2, y - ch / 2, rot * 0.5);
+          el.style.opacity = w.op.toFixed(3);
+          el.style.visibility = off || w.op < 0.01 ? 'hidden' : '';
         });
-      }
-      const arrowOp = clamp(enter * (1 - exit) * 1.2, 0, 1);
-      arrows.forEach((el) => {
-        el.style.opacity = arrowOp.toFixed(3);
-        el.style.visibility = arrowOp < 0.02 ? 'hidden' : '';
       });
+      this.spin.fresh = false;
     };
     gsap.ticker.add(tick);
-    this.motion.add({ kill: () => gsap.ticker.remove(tick) });
+    this.motion.add({
+      kill: () => {
+        gsap.ticker.remove(tick);
+        removeEventListener('resize', onResize);
+        headSw.destroy();
+      },
+    });
   }
 
   /** Nút ‹ › trên hàng album (bố cục thường): trượt khoảng 80% bề ngang bằng GSAP. */
@@ -757,12 +776,13 @@ export class ProjectsComponent implements AfterViewInit, OnDestroy {
     if (prefersReducedMotion()) return;
     const { gsap } = await loadGsap();
     if (this.orbit()) {
-      this.drift.off = 0;
-      gsap.fromTo(this.drift, { appear: 0 }, { appear: 1, duration: 1.1, ease: 'power2.out', overwrite: true });
+      // album của thể loại mới bay vào từ bên phải (dùng chung đường bay "xuất hiện")
+      this.spin.fresh = true;
+      gsap.fromTo(this.spin, { appear: 0 }, { appear: 1, duration: 1.4, ease: 'none', overwrite: true });
       return;
     }
     await new Promise(requestAnimationFrame);
-    const root = this.host.nativeElement.querySelector<HTMLElement>('.track');
+    const root = this.host.nativeElement.querySelector<HTMLElement>('.rings');
     if (!root || this.motion.destroyed) return;
     const cards = root.querySelectorAll('.card');
     gsap.killTweensOf(cards);

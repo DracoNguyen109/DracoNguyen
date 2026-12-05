@@ -127,8 +127,8 @@ import { EditTargetDirective } from '../shared/edit-target.directive';
       transition: color var(--ease-ui), background-color var(--ease-ui);
     }
     .tab:hover { color: var(--text); }
-    /* trang đang xem: viên trắng, chữ tối */
-    .tab.active { background: var(--text); color: #000; font-weight: 600; }
+    /* trang đang xem: viên trong suốt, viền sáng */
+    .tab.active { background: transparent; color: var(--text); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.6), 0 0 18px rgba(139, 92, 246, 0.35); }
     .toggle {
       display: none;
       justify-self: end;

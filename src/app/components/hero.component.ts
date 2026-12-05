@@ -3,6 +3,9 @@ import { PortfolioService } from '../services/portfolio.service';
 import { RouterLink } from '@angular/router';
 import { RichPipe, stripRich } from '../shared/rich-text';
 import { loadGsap, loadSplitText, prefersReducedMotion, useMotion } from '../animations/motion';
+import { tickHoleCam } from '../shared/hole-camera';
+import { clamp01 } from '../shared/orbit';
+import { Swallow, holeNow } from '../shared/spaghetti';
 
 import { EditedImgComponent } from '../shared/edited-img.component';
 import { EditTargetDirective } from '../shared/edit-target.directive';
@@ -31,21 +34,21 @@ import { EditTargetDirective } from '../shared/edit-target.directive';
         <div class="content" #content>
           <h1 [style.--chars]="nameChars()" [style.--word]="nameWord()">
             @if (d().hero.greeting) {
-              <span class="greet"><span [innerHTML]="d().hero.greeting | rich"></span></span>
+              <span class="greet"><span data-suck="chars" [innerHTML]="d().hero.greeting | rich"></span></span>
             }
-            <span class="name" #name><span [innerHTML]="d().profile.name | rich"></span></span>
+            <span class="name" #name><span data-suck="chars" [innerHTML]="d().profile.name | rich"></span></span>
           </h1>
-          <p class="role"><span [innerHTML]="d().profile.role | rich"></span></p>
+          <p class="role"><span data-suck="chars" [innerHTML]="d().profile.role | rich"></span></p>
           @if (d().hero.primaryButton || d().hero.secondaryButton || d().hero.contactButton) {
             <div class="actions">
               @if (d().hero.primaryButton) {
-                <a routerLink="/" fragment="projects" class="btn btn-primary"><span [innerHTML]="d().hero.primaryButton | rich"></span></a>
+                <a routerLink="/" fragment="projects" class="btn btn-primary" data-suck="whole"><span [innerHTML]="d().hero.primaryButton | rich"></span></a>
               }
               @if (d().hero.secondaryButton) {
-                <a routerLink="/bang-gia" class="btn btn-light"><span [innerHTML]="d().hero.secondaryButton | rich"></span></a>
+                <a routerLink="/bang-gia" class="btn btn-light" data-suck="whole"><span [innerHTML]="d().hero.secondaryButton | rich"></span></a>
               }
               @if (d().hero.contactButton) {
-                <a routerLink="/bang-gia" fragment="contact" class="btn btn-outline"><span [innerHTML]="d().hero.contactButton | rich"></span></a>
+                <a routerLink="/bang-gia" fragment="contact" class="btn btn-outline" data-suck="whole"><span [innerHTML]="d().hero.contactButton | rich"></span></a>
               }
             </div>
           }
@@ -151,7 +154,7 @@ export class HeroComponent implements AfterViewInit {
    * Hiệu ứng hero (GSAP). KHÔNG ẩn tên lúc tải trang (giữ LCP): tên chỉ mờ nhẹ rồi rõ dần.
    * - Vào trang: tên rõ dần + khoảng cách chữ co từ .3em về .12em (900ms, chỉ dùng transform từng chữ → không gây CLS).
    * - Quầng sáng "thở" (opacity .85 ↔ 1, chu kỳ 8 giây), lớp ánh trắng xoay 80 giây/vòng.
-   * - Khi cuộn xuống: chữ bị hút xoáy vào hố đen (nhỏ dần, xoay, mờ dần).
+   * - Khi cuộn xuống: từng ký tự / nút bị hố đen hút riêng kiểu "mì ống" (shared/spaghetti.ts).
    */
   async ngAfterViewInit(): Promise<void> {
     if (prefersReducedMotion()) return;
@@ -164,15 +167,37 @@ export class HeroComponent implements AfterViewInit {
     this.motion.add(
       gsap.context(() => {
 
-        const scroll = { trigger: hero, start: 'top top', end: 'bottom top', scrub: 0.6 };
-        // Cuộn xuống: chữ bị hút xoáy vào hố đen phía sau (nhỏ dần, xoay, mờ dần, trôi về tâm hố đen).
-        // y bù lại quãng cuộn → chữ như đứng yên rồi rơi dần về tâm hố đen (đang trôi xuống dưới mép màn hình).
-        gsap.to(content, { y: () => hero.offsetHeight * 0.95, ease: 'none', scrollTrigger: { ...scroll, invalidateOnRefresh: true } });
-        gsap.to(content, { scale: 0.08, rotate: 32, opacity: 0, ease: 'power2.in', scrollTrigger: scroll });
+        const scroll = { trigger: hero, start: 'top top', end: 'bottom top', scrub: true };
         const bg = hero.querySelector('.bg');
         if (bg) gsap.to(bg, { yPercent: 12, scale: 1.08, ease: 'none', scrollTrigger: { ...scroll } });
       }, hero),
     );
+
+    // Cuộn xuống: từng chữ, từng nút bị hố đen hút riêng (kéo dài kiểu "mì ống", xoáy vào vùng đen bên trái).
+    // Chỉ bắt đầu sau khi hiệu ứng tên chạy xong (cùng tách chữ tên).
+    const startSwallow = () => {
+      if (this.motion.destroyed) return;
+      const sw = new Swallow(content, SplitText);
+      const onResize = () => sw.invalidate();
+      addEventListener('resize', onResize, { passive: true });
+      const tick = () => {
+        const h = hero.offsetHeight || 1;
+        const y = scrollY;
+        if (y > h * 1.6) return; // đã cuộn qua xa, mọi mảnh đã mất hẳn
+        const exit = clamp01((y / h - 0.06) / 0.8);
+        tickHoleCam();
+        const r = content.getBoundingClientRect();
+        sw.frame(r.left, r.top, 1, exit, holeNow(), innerWidth, innerHeight);
+      };
+      gsap.ticker.add(tick);
+      this.motion.add({
+        kill: () => {
+          gsap.ticker.remove(tick);
+          removeEventListener('resize', onResize);
+          sw.destroy();
+        },
+      });
+    };
 
     // Tên: các chữ khép lại từ xa về đúng khoảng cách.
     const playName = () => {
@@ -186,7 +211,16 @@ export class HeroComponent implements AfterViewInit {
           gsap.fromTo(
             split.chars,
             { opacity: 0.25, x: (i: number) => `${(i - mid) * 0.18}em` },
-            { opacity: 1, x: 0, duration: 0.9, ease: 'power3.out', onComplete: () => split.revert() },
+            {
+              opacity: 1,
+              x: 0,
+              duration: 0.9,
+              ease: 'power3.out',
+              onComplete: () => {
+                split.revert();
+                startSwallow();
+              },
+            },
           );
         }, el),
       );
