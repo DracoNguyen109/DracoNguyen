@@ -2,7 +2,8 @@ import { holeCam, holeScreen } from './hole-camera';
 import { clamp01 } from './orbit';
 
 /**
- * Hiệu ứng "mì ống" (spaghettification) khi nội dung bị hố đen hút vào, và bay vào từ bên phải khi xuất hiện.
+ * HIỆN TẠI: các phần chỉ rõ dần khi hiện (appear) và mờ dần khi biến mất (vanish), đồng loạt, tại chỗ.
+ * Bên dưới vẫn giữ hiệu ứng cũ "mì ống" (suck / arrive: bị hố đen hút vào, bay vào từ bên phải) nhưng không dùng.
  *
  * - Mỗi TỪ (tách bằng GSAP SplitText), mỗi nút / ô số / nền thẻ là 1 "mảnh" độc lập,
  *   có bộ số ngẫu nhiên riêng: lúc bắt đầu, độ xoáy, độ kéo dài, điểm rơi trong vùng đen.
@@ -155,14 +156,25 @@ export function arrive(bx: number, by: number, enter: number, sd: Seed, W: numbe
 
 /**
  * Hiện ra tại chỗ (chỉ phần Mở đầu): enter 0 → 1. MỌI mảnh hiện ĐỒNG LOẠT (cùng 1 nhịp, không lần lượt từng từ):
- * từ mờ nhoè, hơi phóng to → rõ nét. Không về hẳn 0 (giữ 4% độ đậm) để chữ lớn đầu trang vẫn được tính là đã vẽ (LCP).
+ * từ mờ nhoè → rõ nét. Không về hẳn 0 (giữ 4% độ đậm) để chữ lớn đầu trang vẫn được tính là đã vẽ (LCP).
  */
 export function appear(enter: number, _sd?: Seed): Warp {
   const e = clamp01(enter);
   if (e >= 1) return REST;
   const k = (1 - e) ** 3;
-  const sc = 1 + 0.12 * k;
+  const sc = 1 + 0.03 * k;
   return { dx: 0, dy: 0, phi: 0, a: sc, b: sc, twist: 0, op: 0.04 + 0.96 * smooth(0, 0.8, e), blur: 9 * k };
+}
+
+/**
+ * Biến mất (mọi phần): exit 0 → 1. MỜ DẦN tại chỗ, đồng loạt — KHÔNG còn bị hút vào hố đen (theo yêu cầu).
+ * Nhoè dần rồi tắt hẳn.
+ */
+export function vanish(exit: number): Warp {
+  const e = clamp01(exit / 0.85);
+  if (e <= 0) return REST;
+  const k = smooth(0, 1, e);
+  return { dx: 0, dy: 0, phi: 0, a: 1, b: 1, twist: 0, op: 1 - k, blur: 9 * k }; // không phóng to: các từ không dính vào nhau
 }
 
 /** Ghi biến dạng lên 1 mảnh (transform + opacity + nhoè). Nhoè chỉ đặt cho mảnh nhỏ (mảnh lớn nhoè rất nặng). */
@@ -261,9 +273,10 @@ export class Swallow {
   /**
    * Vẽ 1 khung hình. rootX/rootY: góc trên trái root trên màn hình (lúc nghỉ). enter / exit: 0..1.
    * enter = 1 và exit = 0 → trạng thái nghỉ: xoá hết biến dạng (1 lần).
-   * mode: 'fly' = bay vào từ bên phải, 'appear' = hiện ra tại chỗ (phần Mở đầu).
+   * Hiện ra = rõ dần tại chỗ (appear), biến mất = mờ dần tại chỗ (vanish); mọi mảnh cùng 1 nhịp.
+   * (hole, W, H giữ lại cho chữ ký cũ; hiệu ứng hút "mì ống" suck()/arrive() hiện không dùng.)
    */
-  frame(rootX: number, rootY: number, enter: number, exit: number, hole: Hole, W: number, H: number, mode: 'fly' | 'appear' = 'fly'): void {
+  frame(_rootX: number, _rootY: number, enter: number, exit: number, _hole?: Hole, _W?: number, _H?: number): void {
     if (enter >= 1 && exit <= 0) {
       if (this.moving) this.clear();
       return;
@@ -273,9 +286,7 @@ export class Swallow {
     if (this.dirty || !this.moving) this.measure();
     this.moving = true;
     for (const p of this.pieces) {
-      const bx = rootX + p.ox;
-      const by = rootY + p.oy;
-      const w = exit > 0 ? suck(bx, by, exit, p.seed, hole, W, H, p.size) : mode === 'appear' ? appear(enter, p.seed) : arrive(bx, by, enter, p.seed, W, H);
+      let w = exit > 0 ? vanish(exit) : appear(enter);
       const st = p.el.style;
       if (w === REST) {
         if (st.transform) {
@@ -286,6 +297,7 @@ export class Swallow {
         }
         continue;
       }
+      if (p.size > 160 && w.blur) w = { ...w, blur: 0 }; // mảnh lớn (nền kính, khung lịch): không nhoè (nặng + hỏng kính mờ)
       applyWarp(p.el, w, warpCss(w));
     }
   }
