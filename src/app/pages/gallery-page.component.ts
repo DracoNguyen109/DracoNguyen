@@ -79,57 +79,61 @@ interface Flag {
             <!-- Thanh công cụ dưới tên khách, LUÔN hiện và dính theo khi cuộn. Nút Quay lại (thư mục trên) nằm đầu thanh.
                  Tick / Bỏ tick cần ảnh đang chọn; Tải về / Gắn cờ áp dụng cho các ảnh ĐÃ TICK (chưa có thì mờ). -->
             <div class="bar glass" role="toolbar">
-              <span class="count">
-                @if (path().length) {
-                  <button type="button" class="btn btn-outline up" (click)="go(path().slice(0, -1))">‹ <span [innerHTML]="g().upLabel | rich"></span></button>
+              <!-- cụm công cụ bên trái, luôn hiện đủ (nút chưa dùng được thì mờ) -->
+              <span class="actions">
+                @if (allSelected()) {
+                  <button type="button" class="btn btn-outline" (click)="deselectAll()"><span [innerHTML]="g().clearLabel | rich"></span></button>
+                } @else {
+                  <button type="button" class="btn btn-outline" [disabled]="!items().length" (click)="selectAll()"><span [innerHTML]="g().selectAllLabel | rich"></span></button>
                 }
+                <button type="button" class="btn btn-outline" [disabled]="!selected().size" (click)="tickSelected(true)"><span [innerHTML]="g().tickLabel | rich"></span></button>
+                <button type="button" class="btn btn-outline" [disabled]="!selected().size" (click)="tickSelected(false)"><span [innerHTML]="g().untickLabel | rich"></span></button>
+                @if (progress(); as pr) {
+                  <span class="progress">{{ zipText(pr.done, pr.total) }}</span>
+                  <button type="button" class="btn btn-outline" (click)="cancelDownload()"><span [innerHTML]="g().cancelLabel | rich"></span></button>
+                } @else {
+                  <button type="button" class="btn btn-light" [disabled]="!targets().length" (click)="download()"><span [innerHTML]="g().downloadLabel | rich"></span></button>
+                }
+                <button type="button" class="btn btn-primary" [disabled]="!targets().length || flagBusy()" (click)="toggleFlags()">
+                  <span [innerHTML]="(allFlagged() ? g().unflagLabel : g().flagLabel) | rich"></span>
+                </button>
+                <!-- Huỷ (bỏ chọn + bỏ tick) luôn ở cuối cụm -->
+                <button type="button" class="btn btn-outline" [disabled]="!selected().size && !ticked().size" (click)="clearAll()"><span [innerHTML]="g().resetLabel | rich"></span></button>
+              </span>
+              <!-- bên phải: số ảnh đã chọn / đã tick + nút Quay lại (chỉ khi đang ở thư mục con) -->
+              <span class="count">
                 @if (selected().size || ticked().size) {
                   <span><strong>{{ selected().size }}</strong>&nbsp;<span [innerHTML]="g().selectedLabel | rich"></span></span>
                   @if (ticked().size) {
                     <span>· <strong>{{ ticked().size }}</strong>&nbsp;<span [innerHTML]="g().tickedLabel | rich"></span></span>
                   }
-                } @else if (g().selectHint && items().length) {
-                  <span class="hint"><span [innerHTML]="g().selectHint | rich"></span></span>
+                }
+                @if (path().length) {
+                  <button type="button" class="btn btn-outline up" (click)="go(path().slice(0, -1))">‹ <span [innerHTML]="g().upLabel | rich"></span></button>
                 }
               </span>
-              @if (items().length) {
-                <span class="actions">
-                  @if (allSelected()) {
-                    <button type="button" class="btn btn-outline" (click)="deselectAll()"><span [innerHTML]="g().clearLabel | rich"></span></button>
-                  } @else {
-                    <button type="button" class="btn btn-outline" (click)="selectAll()"><span [innerHTML]="g().selectAllLabel | rich"></span></button>
-                  }
-                  <button type="button" class="btn btn-outline" [disabled]="!selected().size" (click)="tickSelected(true)"><span [innerHTML]="g().tickLabel | rich"></span></button>
-                  <button type="button" class="btn btn-outline" [disabled]="!selected().size" (click)="tickSelected(false)"><span [innerHTML]="g().untickLabel | rich"></span></button>
-                  @if (progress(); as pr) {
-                    <span class="progress">{{ zipText(pr.done, pr.total) }}</span>
-                    <button type="button" class="btn btn-outline" (click)="cancelDownload()"><span [innerHTML]="g().cancelLabel | rich"></span></button>
-                  } @else {
-                    <button type="button" class="btn btn-light" [disabled]="!targets().length" (click)="download()"><span [innerHTML]="g().downloadLabel | rich"></span></button>
-                  }
-                  <button type="button" class="btn btn-primary" [disabled]="!targets().length || flagBusy()" (click)="toggleFlags()">
-                    <span [innerHTML]="(allFlagged() ? g().unflagLabel : g().flagLabel) | rich"></span>
-                  </button>
-                  <!-- Huỷ (bỏ chọn + bỏ tick) luôn ở cuối thanh -->
-                  <button type="button" class="btn btn-outline" [disabled]="!selected().size && !ticked().size" (click)="clearAll()"><span [innerHTML]="g().resetLabel | rich"></span></button>
-                </span>
-              }
             </div>
 
-            @if (path().length) {
-              <nav class="crumbs" aria-label="breadcrumb">
-                <span class="trail">
-                  <a class="crumb" [routerLink]="[]" [queryParams]="{ p: null }"><span [innerHTML]="gal.name | rich"></span></a>
-                  @for (c of trail(); track c.id) {
-                    <span class="sep">/</span>
-                    @if ($last) {
-                      <span class="crumb current">{{ c.name }}</span>
-                    } @else {
-                      <a class="crumb" [routerLink]="[]" [queryParams]="{ p: path().slice(0, $index + 1).join('.') }">{{ c.name }}</a>
+            <!-- dưới thanh: đường dẫn thư mục bên trái, hướng dẫn chọn ảnh bên phải -->
+            @if (path().length || g().selectHint) {
+              <div class="crumbs">
+                @if (path().length) {
+                  <nav class="trail" aria-label="breadcrumb">
+                    <a class="crumb" [routerLink]="[]" [queryParams]="{ p: null }"><span [innerHTML]="gal.name | rich"></span></a>
+                    @for (c of trail(); track c.id) {
+                      <span class="sep">/</span>
+                      @if ($last) {
+                        <span class="crumb current">{{ c.name }}</span>
+                      } @else {
+                        <a class="crumb" [routerLink]="[]" [queryParams]="{ p: path().slice(0, $index + 1).join('.') }">{{ c.name }}</a>
+                      }
                     }
-                  }
-                </span>
-              </nav>
+                  </nav>
+                }
+                @if (g().selectHint) {
+                  <span class="hint"><span [innerHTML]="g().selectHint | rich"></span></span>
+                }
+              </div>
             }
 
             @if (children().length) {
@@ -401,7 +405,8 @@ interface Flag {
     textarea:focus { outline: none; border-color: var(--border-strong); box-shadow: 0 0 0 3px var(--primary-soft), var(--hover-glow); }
     .error { margin: -8px 0 0; color: var(--danger); font-size: 0.9rem; }
 
-    .crumbs { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; margin: 8px 0 24px; }
+    .crumbs { display: flex; align-items: center; justify-content: space-between; gap: 8px 24px; flex-wrap: wrap; margin: -6px 0 24px; }
+    .crumbs .hint { margin-left: auto; color: var(--muted); font-size: 0.85rem; text-align: right; }
     .small { font-size: 0.9rem; }
     .trail { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; color: var(--muted); font-size: 0.92rem; }
     .crumb { color: var(--muted); text-decoration: none; transition: color 0.2s; }
@@ -538,7 +543,6 @@ interface Flag {
       border-color: var(--border-strong);
       background: var(--nav-bg-solid);
     }
-    .bar .hint { font-size: 0.85rem; }
     .up { font-size: 0.95rem; }
     .count { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 14px; color: var(--muted); font-size: 0.92rem; }
     .toast {
@@ -652,7 +656,7 @@ interface Flag {
       .tick { left: 4px; bottom: 4px; width: 28px; height: 28px; }
       .play { width: 40px; height: 40px; margin: -20px 0 0 -20px; font-size: 0.95rem; }
       .bar { padding: 8px 14px; gap: 4px 14px; }
-      .bar .hint { display: none; }
+      .crumbs .hint { display: none; }
       .actions { gap: 4px 16px; }
       .actions .btn { font-size: 0.9rem; }
       .lightbox { padding: 56px 8px; }
