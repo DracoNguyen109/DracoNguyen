@@ -219,7 +219,6 @@ export interface PortfolioData {
     resetLabel: string;
     tickedLabel: string;
     flagIcon: string;
-    backToGalleryLabel: string;
     downloadLabel: string;
     zippingLabel: string;
     cancelLabel: string;
@@ -505,7 +504,6 @@ export const DEFAULT_DATA: PortfolioData = {
     resetLabel: 'Huỷ',
     tickedLabel: 'đã tick',
     flagIcon: '',
-    backToGalleryLabel: '‹ Về kho ảnh',
     downloadLabel: 'Tải về',
     zippingLabel: 'Đang tải {done}/{total}...',
     cancelLabel: 'Huỷ',

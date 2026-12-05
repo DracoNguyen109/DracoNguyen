@@ -21,12 +21,6 @@ export const routes: Routes = [
         path: 'anh-cua-ban/:code',
         loadComponent: () => import('./pages/gallery-page.component').then((m) => m.GalleryPageComponent),
       },
-      {
-        // Ảnh khách đã gắn cờ (mở ở tab riêng từ nút "Đã gắn cờ")
-        path: 'anh-cua-ban/:code/da-gan-co',
-        data: { view: 'flagged' },
-        loadComponent: () => import('./pages/gallery-page.component').then((m) => m.GalleryPageComponent),
-      },
     ],
   },
   {

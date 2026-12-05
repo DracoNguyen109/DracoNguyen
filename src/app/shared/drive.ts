@@ -41,8 +41,6 @@ export function largeImageUrl(url: string): string {
 export interface DriveFolder {
   id: string;
   name: string;
-  /** Mã file đầu tiên trong thư mục (ảnh bìa thẻ thư mục, chỉ có ở kho ảnh khách). */
-  cover?: string;
 }
 
 /** Nội dung 1 thư mục: thư mục con + ảnh; trail = các thư mục từ gốc tới thư mục đang xem (kho ảnh khách). */

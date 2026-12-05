@@ -2,9 +2,9 @@
 // GET /api/drive?code=MÃ&path=ID1.ID2      : kho ảnh của khách có mã này. Bắt đầu từ thư mục Drive gốc của khách,
 //                                            đi xuống từng thư mục con trong path (mỗi bước phải là thư mục con thật của bước trước).
 // Chỉ đọc thư mục ĐÃ ĐƯỢC KHAI BÁO trong nội dung portfolio (hoặc thư mục con của nó) — không cho dùng ké để đọc Drive bất kỳ.
-// Trả về { folders: [{ id, name, cover }] (cover = ảnh đầu tiên trong thư mục con), files: [{ id, name, w, h, kind }] (album công khai: chỉ ảnh), trail: [{ id, name }] }.
+// Trả về { folders: [{ id, name }], files: [{ id, name, w, h, kind }] (album công khai: chỉ ảnh), trail: [{ id, name }] }.
 const { handle, readPortfolio, HttpError, rateLimit, clientIp, requireSameOrigin } = require('./_lib');
-const { driveFolderId, listDriveFolder, refreshMinutes, findClient, withCovers, fillSizes } = require('./_drive');
+const { driveFolderId, listDriveFolder, refreshMinutes, findClient, fillSizes } = require('./_drive');
 
 const MAX_DEPTH = 12;
 
@@ -42,9 +42,8 @@ module.exports = handle(async (req, res) => {
       listing = await listDriveFolder(current, minutes);
     }
     res.setHeader('Cache-Control', `private, max-age=${Math.min(sec, 300)}`);
-    // ảnh đầu tiên của từng thư mục con làm ảnh bìa + kích thước ảnh (để xếp đúng tỉ lệ), làm song song
-    const [folders] = await Promise.all([withCovers(listing.folders, minutes), fillSizes(listing.files)]);
-    return res.status(200).json({ folder: current, folders, files: listing.files, trail });
+    await fillSizes(listing.files); // kích thước ảnh để trang web xếp đúng tỉ lệ
+    return res.status(200).json({ folder: current, folders: listing.folders, files: listing.files, trail });
   }
 
   const folder = driveFolderId(q.folder);

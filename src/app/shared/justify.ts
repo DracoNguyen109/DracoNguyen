@@ -25,7 +25,7 @@ export interface JustifyOptions {
 
 /**
  * ratios[i] = rộng / cao của ảnh i. width = chiều ngang khung.
- * Hàng cuối được kéo cho kín nếu không phải phóng quá 2 lần chiều cao mong muốn (tránh 1 ảnh lẻ bị phóng khổng lồ).
+ * Hàng cuối được kéo cho kín nếu không phải phóng quá 1.5 lần chiều cao mong muốn (tránh 1 ảnh lẻ bị phóng khổng lồ).
  */
 export function justify<T>(items: readonly T[], ratios: readonly number[], width: number, o: JustifyOptions): JustifiedRow<T>[] {
   const rows: JustifiedRow<T>[] = [];
@@ -46,7 +46,7 @@ export function justify<T>(items: readonly T[], ratios: readonly number[], width
     if (end >= items.length && heightFor(start, end) > o.target) {
       // hàng cuối chưa đủ rộng: kéo cho kín nếu không quá to, không thì giữ chiều cao mong muốn
       const h = heightFor(start, end);
-      push(start, end, h <= o.target * 2 ? h : o.target);
+      push(start, end, h <= o.target * 1.5 ? h : o.target);
       break;
     }
     // chọn ngắt hàng có hoặc không có ảnh cuối, cái nào chiều cao gần mong muốn hơn
