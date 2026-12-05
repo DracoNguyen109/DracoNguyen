@@ -1,4 +1,4 @@
-import { Component, ElementRef, HostListener, computed, effect, inject, input, signal, untracked } from '@angular/core';
+import { Component, ElementRef, HostListener, Injectable, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
@@ -8,9 +8,23 @@ import { RevealDirective } from '../animations/reveal.directive';
 import { EditTargetDirective } from '../shared/edit-target.directive';
 import { EDIT_PREVIEW } from '../shared/edit-mode';
 import { EditedImgComponent } from '../shared/edited-img.component';
-import { DriveImage, DriveListing, driveFileUrl, driveFolderId, driveFullImageUrl, driveImageUrl, listDrive } from '../shared/drive';
+import { DriveImage, DriveListing, driveFileUrl, driveFolderId, driveImageUrl, listDrive } from '../shared/drive';
 import { VideoPlayerComponent } from '../components/video-player.component';
 import { loadGsap, prefersReducedMotion, useMotion } from '../animations/motion';
+
+/**
+ * Nhớ mã khách + thư mục đang mở trong bộ nhớ của tab (không lưu vào trình duyệt): sang Home / Bảng giá rồi quay lại
+ * "Ảnh của bạn" thì vào thẳng kho ảnh, không phải nhập lại mã. Tải lại trang (F5) thì quên, phải nhập lại.
+ */
+@Injectable({ providedIn: 'root' })
+export class GalleryMemory {
+  code = '';
+  p = '';
+  forget(): void {
+    this.code = '';
+    this.p = '';
+  }
+}
 
 /** Kho ảnh như /api/gallery trả về (folder = mã thư mục Drive gốc của khách). */
 interface Gallery {
@@ -29,9 +43,6 @@ interface Flag {
   note: string;
 }
 
-/** Trình duyệt có cho web ghi file vào 1 thư mục khách chọn không (Chrome / Edge máy tính). */
-type DirHandle = { getDirectoryHandle(name: string, o: { create: boolean }): Promise<DirHandle>; getFileHandle(name: string, o: { create: boolean }): Promise<{ createWritable(): Promise<{ write(b: Blob): Promise<void>; close(): Promise<void> }> }> };
-type DirPicker = (o?: { mode?: string; id?: string }) => Promise<DirHandle>;
 
 /**
  * Trang "Ảnh của bạn":
@@ -47,7 +58,7 @@ type DirPicker = (o?: { mode?: string; id?: string }) => Promise<DirHandle>;
   selector: 'app-gallery-page',
   imports: [EditTargetDirective, FormsModule, RouterLink, RichPipe, PlainPipe, RevealDirective, EditedImgComponent, VideoPlayerComponent],
   template: `
-    <section class="section page" [class.has-bar]="gallery()" appEdit="gallery" appEditLabel="trang Ảnh của bạn" (click)="backgroundClick($event)">
+    <section class="section page" appEdit="gallery" appEditLabel="trang Ảnh của bạn" (click)="backgroundClick($event)">
       @if (code()) {
         @let st = state();
         <div class="container">
@@ -60,14 +71,53 @@ type DirPicker = (o?: { mode?: string; id?: string }) => Promise<DirHandle>;
                   <span [innerHTML]="g().flaggedLabel | rich"></span> <span class="chip">{{ flags().size }}</span>
                 </button>
                 @if (g().backLabel) {
-                  <a routerLink="/anh-cua-ban" class="btn btn-outline"><span [innerHTML]="g().backLabel | rich"></span></a>
+                  <a routerLink="/anh-cua-ban" class="btn btn-outline" (click)="memory.forget()"><span [innerHTML]="g().backLabel | rich"></span></a>
                 }
               </span>
             </div>
 
+            <!-- Thanh công cụ dưới tên khách, LUÔN hiện và dính theo khi cuộn. Nút Quay lại (thư mục trên) nằm đầu thanh.
+                 Tick / Bỏ tick cần ảnh đang chọn; Tải về / Gắn cờ áp dụng cho các ảnh ĐÃ TICK (chưa có thì mờ). -->
+            <div class="bar glass" role="toolbar">
+              <span class="count">
+                @if (path().length) {
+                  <button type="button" class="btn btn-outline up" (click)="go(path().slice(0, -1))">‹ <span [innerHTML]="g().upLabel | rich"></span></button>
+                }
+                @if (selected().size || ticked().size) {
+                  <span><strong>{{ selected().size }}</strong>&nbsp;<span [innerHTML]="g().selectedLabel | rich"></span></span>
+                  @if (ticked().size) {
+                    <span>· <strong>{{ ticked().size }}</strong>&nbsp;<span [innerHTML]="g().tickedLabel | rich"></span></span>
+                  }
+                } @else if (g().selectHint && items().length) {
+                  <span class="hint"><span [innerHTML]="g().selectHint | rich"></span></span>
+                }
+              </span>
+              @if (items().length) {
+                <span class="actions">
+                  @if (allSelected()) {
+                    <button type="button" class="btn btn-outline" (click)="deselectAll()"><span [innerHTML]="g().clearLabel | rich"></span></button>
+                  } @else {
+                    <button type="button" class="btn btn-outline" (click)="selectAll()"><span [innerHTML]="g().selectAllLabel | rich"></span></button>
+                  }
+                  <button type="button" class="btn btn-outline" [disabled]="!selected().size" (click)="tickSelected(true)"><span [innerHTML]="g().tickLabel | rich"></span></button>
+                  <button type="button" class="btn btn-outline" [disabled]="!selected().size" (click)="tickSelected(false)"><span [innerHTML]="g().untickLabel | rich"></span></button>
+                  @if (progress(); as pr) {
+                    <span class="progress">{{ zipText(pr.done, pr.total) }}</span>
+                    <button type="button" class="btn btn-outline" (click)="cancelDownload()"><span [innerHTML]="g().cancelLabel | rich"></span></button>
+                  } @else {
+                    <button type="button" class="btn btn-light" [disabled]="!targets().length" (click)="download()"><span [innerHTML]="g().downloadLabel | rich"></span></button>
+                  }
+                  <button type="button" class="btn btn-primary" [disabled]="!targets().length || flagBusy()" (click)="toggleFlags()">
+                    <span [innerHTML]="(allFlagged() ? g().unflagLabel : g().flagLabel) | rich"></span>
+                  </button>
+                  <!-- Huỷ (bỏ chọn + bỏ tick) luôn ở cuối thanh -->
+                  <button type="button" class="btn btn-outline" [disabled]="!selected().size && !ticked().size" (click)="clearAll()"><span [innerHTML]="g().resetLabel | rich"></span></button>
+                </span>
+              }
+            </div>
+
             @if (path().length) {
               <nav class="crumbs" aria-label="breadcrumb">
-                <button type="button" class="btn btn-outline small" (click)="go(path().slice(0, -1))">‹ <span [innerHTML]="g().upLabel | rich"></span></button>
                 <span class="trail">
                   <a class="crumb" [routerLink]="[]" [queryParams]="{ p: null }"><span [innerHTML]="gal.name | rich"></span></a>
                   @for (c of trail(); track c.id) {
@@ -86,6 +136,21 @@ type DirPicker = (o?: { mode?: string; id?: string }) => Promise<DirHandle>;
               <div class="folders" appReveal="stagger">
                 @for (f of children(); track f.id) {
                   <button type="button" class="folder glass" (click)="openChild(f.id)">
+                    <!-- ảnh đầu tiên trong thư mục làm ảnh bìa -->
+                    <span class="folder-cover">
+                      @if (f.cover) {
+                        <img
+                          [src]="driveThumb(f.cover, 600)"
+                          [attr.srcset]="driveThumb(f.cover, 400) + ' 400w, ' + driveThumb(f.cover, 800) + ' 800w'"
+                          sizes="(max-width: 720px) 92vw, 300px"
+                          alt=""
+                          width="600"
+                          height="400"
+                          loading="lazy"
+                          decoding="async"
+                        />
+                      }
+                    </span>
                     <span class="folder-name">{{ f.name }}</span>
                   </button>
                 }
@@ -111,9 +176,6 @@ type DirPicker = (o?: { mode?: string; id?: string }) => Promise<DirHandle>;
                     {{ videoCount() }}&nbsp;<span [innerHTML]="g().videosLabel | rich"></span>
                   }
                 </span>
-                @if (g().selectHint) {
-                  <span class="hint" [innerHTML]="g().selectHint | rich"></span>
-                }
               </div>
               <div class="grid" role="listbox" aria-multiselectable="true">
                 @for (item of items(); track item.id; let i = $index) {
@@ -145,13 +207,17 @@ type DirPicker = (o?: { mode?: string; id?: string }) => Promise<DirHandle>;
                       }
                     </button>
                     @if (flags().has(item.id)) {
-                      <span class="flag-mark" [attr.title]="g().flaggedLabel | plain">
-                        @if (g().flagIcon) {
-                          <img [src]="g().flagIcon" alt="" width="18" height="18" />
-                        } @else {
-                          ⚑
-                        }
-                      </span>
+                      <!-- bấm cờ để gỡ cờ nhanh; rê chuột lên hiện dấu X -->
+                      <button type="button" class="flag-mark" [attr.title]="g().removeFlagLabel | plain" [attr.aria-label]="g().removeFlagLabel | plain" [disabled]="flagBusy()" (click)="$event.stopPropagation(); removeFlags([item.id])">
+                        <span class="f">
+                          @if (g().flagIcon) {
+                            <img [src]="g().flagIcon" alt="" width="18" height="18" />
+                          } @else {
+                            ⚑
+                          }
+                        </span>
+                        <span class="x" aria-hidden="true">✕</span>
+                      </button>
                     }
                     <label class="tick" (click)="$event.stopPropagation()">
                       <input type="checkbox" [checked]="tick" (change)="tickChange(item, $event)" [attr.aria-label]="item.name" />
@@ -161,38 +227,8 @@ type DirPicker = (o?: { mode?: string; id?: string }) => Promise<DirHandle>;
               </div>
             }
 
-            <!-- Thanh công cụ: chỉ hiện khi đang chọn ít nhất 1 ảnh. Tải về / gắn cờ áp dụng cho các ảnh ĐÃ TICK. -->
-            @if (selected().size) {
-              <div class="bar glass" role="toolbar">
-                <span class="count">
-                  <strong>{{ selected().size }}</strong>&nbsp;<span [innerHTML]="g().selectedLabel | rich"></span>
-                  @if (ticked().size) {
-                    · <strong>{{ ticked().size }}</strong>&nbsp;<span [innerHTML]="g().tickedLabel | rich"></span>
-                  }
-                </span>
-                <span class="actions">
-                  @if (allSelected()) {
-                    <button type="button" class="btn btn-outline" (click)="deselectAll()"><span [innerHTML]="g().clearLabel | rich"></span></button>
-                  } @else {
-                    <button type="button" class="btn btn-outline" (click)="selectAll()"><span [innerHTML]="g().selectAllLabel | rich"></span></button>
-                  }
-                  <button type="button" class="btn btn-outline" (click)="tickSelected(true)"><span [innerHTML]="g().tickLabel | rich"></span></button>
-                  <button type="button" class="btn btn-outline" (click)="tickSelected(false)"><span [innerHTML]="g().untickLabel | rich"></span></button>
-                  <button type="button" class="btn btn-outline" (click)="clearAll()"><span [innerHTML]="g().resetLabel | rich"></span></button>
-                  @if (progress(); as pr) {
-                    <span class="progress">{{ zipText(pr.done, pr.total) }}</span>
-                    <button type="button" class="btn btn-outline" (click)="cancelDownload()"><span [innerHTML]="g().cancelLabel | rich"></span></button>
-                  } @else {
-                    <button type="button" class="btn btn-light" [disabled]="!targets().length" (click)="download()"><span [innerHTML]="g().downloadLabel | rich"></span></button>
-                  }
-                  <button type="button" class="btn btn-primary" [disabled]="!targets().length || flagBusy()" (click)="toggleFlags()">
-                    <span [innerHTML]="(allFlagged() ? g().unflagLabel : g().flagLabel) | rich"></span>
-                  </button>
-                </span>
-              </div>
-            }
             @if (notice()) {
-              <div class="toast glass" role="status" [class.above]="selected().size">{{ notice() }}</div>
+              <div class="toast glass" role="status">{{ notice() }}</div>
             }
           } @else {
             <div class="narrow">
@@ -206,7 +242,7 @@ type DirPicker = (o?: { mode?: string; id?: string }) => Promise<DirHandle>;
                   <p class="message"><span [innerHTML]="g().loading | rich"></span></p>
                 }
                 @if (st.status === 'notfound' || st.status === 'error') {
-                  <a routerLink="/anh-cua-ban" class="btn btn-outline"><span [innerHTML]="g().backLabel | rich"></span></a>
+                  <a routerLink="/anh-cua-ban" class="btn btn-outline" (click)="memory.forget()"><span [innerHTML]="g().backLabel | rich"></span></a>
                 }
               </div>
             </div>
@@ -265,34 +301,61 @@ type DirPicker = (o?: { mode?: string; id?: string }) => Promise<DirHandle>;
         <div class="panel glass" role="dialog" aria-modal="true" (click)="$event.stopPropagation()">
           <div class="panel-head">
             <h2><span [innerHTML]="g().flaggedTitle | rich"></span> <span class="chip">{{ flags().size }}</span></h2>
-            <button type="button" class="round panel-close" (click)="panelOpen.set(false)" [attr.aria-label]="g().closeLabel | plain">✕</button>
+            <span class="panel-tools">
+              @if (flags().size && !confirmAll()) {
+                <button type="button" class="btn btn-outline keep-pill small-pill" [disabled]="flagBusy()" (click)="confirmAll.set(true)"><span [innerHTML]="g().removeAllLabel | rich"></span></button>
+              }
+              <button type="button" class="round panel-close" (click)="panelOpen.set(false)" [attr.aria-label]="g().closeLabel | plain">✕</button>
+            </span>
           </div>
+          @if (confirmAll()) {
+            <!-- hỏi xác nhận trước khi gỡ toàn bộ cờ -->
+            <div class="confirm-all" role="alertdialog">
+              <span [innerHTML]="removeAllText() | rich"></span>
+              <span class="confirm-actions">
+                <button type="button" class="btn btn-outline keep-pill small-pill" (click)="confirmAll.set(false)"><span [innerHTML]="g().cancelLabel | rich"></span></button>
+                <button type="button" class="btn btn-primary keep-pill small-pill" [disabled]="flagBusy()" (click)="removeAllFlags()"><span [innerHTML]="g().removeAllConfirmLabel | rich"></span></button>
+              </span>
+            </div>
+          }
           @if (!flagList().length) {
             <p class="message"><span [innerHTML]="g().flaggedEmpty | rich"></span></p>
           } @else {
             <ul class="flag-list">
               @for (f of flagList(); track f.id) {
                 <li class="flag-item">
-                  <span class="flag-thumb">
-                    <img [src]="driveThumb(f.id, 200)" [alt]="f.name" width="96" height="96" loading="lazy" decoding="async" />
+                  <!-- ảnh lớn (2/3), tên file ở 1/3 dưới ảnh, nút gỡ cờ góc trên phải -->
+                  <div class="flag-photo">
+                    <img
+                      [src]="driveThumb(f.id, 800)"
+                      [attr.srcset]="driveThumb(f.id, 600) + ' 600w, ' + driveThumb(f.id, 1200) + ' 1200w'"
+                      sizes="(max-width: 720px) 92vw, 600px"
+                      [alt]="f.name"
+                      width="600"
+                      height="400"
+                      loading="lazy"
+                      decoding="async"
+                    />
                     @if (f.kind === 'video') {
-                      <span class="play small-play" aria-hidden="true">▶︎</span>
+                      <span class="play" aria-hidden="true">▶︎</span>
                     }
-                  </span>
-                  <span class="flag-info">
-                    <strong>{{ f.name }}</strong>
-                    @if (f.folder) {
-                      <span class="flag-folder">{{ f.folder }}</span>
-                    }
+                    <button type="button" class="btn btn-outline keep-pill unflag" [disabled]="flagBusy()" (click)="removeFlags([f.id])"><span [innerHTML]="g().removeFlagLabel | rich"></span></button>
+                    <div class="flag-caption">
+                      <strong>{{ f.name }}</strong>
+                    </div>
+                  </div>
+                  <!-- ghi chú (1/3), tối đa 100 ký tự -->
+                  <label class="flag-note">
                     <textarea
-                      rows="2"
-                      maxlength="1000"
+                      #note
+                      [maxLength]="noteMax"
                       [value]="f.note"
                       [placeholder]="g().notePlaceholder | plain"
+                      (input)="noteTyping()"
                       (change)="saveNote(f, $event)"
                     ></textarea>
-                  </span>
-                  <button type="button" class="btn btn-outline" (click)="removeFlags([f.id])"><span [innerHTML]="g().removeFlagLabel | rich"></span></button>
+                    <span class="note-count">{{ pad2(note.value.length) }}/{{ noteMax }}</span>
+                  </label>
                 </li>
               }
             </ul>
@@ -304,10 +367,9 @@ type DirPicker = (o?: { mode?: string; id?: string }) => Promise<DirHandle>;
   styles: `
     /* chừa chỗ cho header cố định (72px) và đủ cao để chân trang không nhảy lên giữa màn hình */
     .page { padding-top: calc(72px + 40px); min-height: 80vh; min-height: 80svh; }
-    .page.has-bar { padding-bottom: 140px; } /* chừa chỗ cho thanh thao tác dưới cùng */
     .narrow { max-width: 620px; }
     /* tên khách bên trái, nút "Nhập mã khác" bên phải cùng hàng */
-    .title-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px 24px; flex-wrap: wrap; margin-bottom: 40px; }
+    .title-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px 24px; flex-wrap: wrap; margin-bottom: 20px; }
     .title-row .section-title { margin: 0; min-width: 0; overflow-wrap: anywhere; }
     .title-actions { flex: none; display: flex; align-items: center; gap: 8px 24px; flex-wrap: wrap; margin-top: 0.6em; }
     .intro { color: var(--muted); margin-top: -16px; }
@@ -350,8 +412,8 @@ type DirPicker = (o?: { mode?: string; id?: string }) => Promise<DirHandle>;
     .folders { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 16px; margin: 8px 0 32px; }
     .folder {
       display: grid;
-      gap: 6px;
-      padding: 22px 22px 20px;
+      gap: 12px;
+      padding: 10px 10px 16px;
       text-align: left;
       color: var(--text);
       font: inherit;
@@ -359,7 +421,10 @@ type DirPicker = (o?: { mode?: string; id?: string }) => Promise<DirHandle>;
       transition: border-color 0.2s, box-shadow 0.2s;
     }
     .folder:hover { border-color: var(--border-strong); box-shadow: var(--glass-shadow), var(--glow); }
-    .folder-name { font-weight: 700; font-size: 1.08rem; overflow-wrap: anywhere; }
+    .folder-name { padding: 0 8px; font-weight: 700; font-size: 1.08rem; overflow-wrap: anywhere; }
+    .folder-cover { display: block; aspect-ratio: 3 / 2; border-radius: 12px; overflow: hidden; background: var(--surface); }
+    .folder-cover img { display: block; width: 100%; height: 100%; object-fit: cover; transition: opacity 0.2s; }
+    .folder:hover .folder-cover img { opacity: 0.9; }
 
     .photos-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 16px; }
 
@@ -413,16 +478,27 @@ type DirPicker = (o?: { mode?: string; id?: string }) => Promise<DirHandle>;
       right: 8px;
       display: grid;
       place-items: center;
-      width: 30px;
-      height: 30px;
+      width: 32px;
+      height: 32px;
+      padding: 0;
+      border: 1px solid transparent;
       border-radius: 8px;
       background: var(--overlay);
       color: var(--primary-light);
+      font: inherit;
       font-size: 1.05rem;
       text-shadow: var(--text-glow);
-      pointer-events: none;
+      cursor: pointer;
+      transition: border-color 0.15s;
     }
     .flag-mark img { width: 18px; height: 18px; display: block; }
+    .flag-mark .x { display: none; color: var(--text); font-size: 0.95rem; text-shadow: none; }
+    .flag-mark:hover,
+    .flag-mark:focus-visible { border-color: var(--border-strong); }
+    .flag-mark:hover .f,
+    .flag-mark:focus-visible .f { display: none; }
+    .flag-mark:hover .x,
+    .flag-mark:focus-visible .x { display: block; }
     /* ô tick góc dưới trái: hiện khi rê chuột, luôn hiện khi đã tick (điện thoại: luôn hiện) */
     .tick {
       position: absolute;
@@ -446,25 +522,25 @@ type DirPicker = (o?: { mode?: string; id?: string }) => Promise<DirHandle>;
       .tick { opacity: 0.85; }
     }
 
-    /* Thanh thao tác: luôn ở dưới màn hình */
+    /* Thanh công cụ: dưới tên khách, luôn hiện, dính dưới thanh menu (72px) khi cuộn. */
     .bar {
-      position: fixed;
-      left: 50%;
-      bottom: 16px;
-      z-index: 900;
-      transform: translateX(-50%);
-      width: min(980px, calc(100vw - 32px));
+      position: sticky;
+      top: 80px;
+      z-index: 800;
+      min-height: 56px;
+      margin-bottom: 20px;
       display: flex;
       align-items: center;
       justify-content: space-between;
       flex-wrap: wrap;
       gap: 8px 20px;
-      padding: 12px 22px;
+      padding: 10px 22px;
       border-color: var(--border-strong);
       background: var(--nav-bg-solid);
     }
-    .count { color: var(--muted); font-size: 0.92rem; }
-    .photos-head .hint { color: var(--muted); font-size: 0.85rem; }
+    .bar .hint { font-size: 0.85rem; }
+    .up { font-size: 0.95rem; }
+    .count { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 14px; color: var(--muted); font-size: 0.92rem; }
     .toast {
       position: fixed;
       left: 50%;
@@ -477,7 +553,6 @@ type DirPicker = (o?: { mode?: string; id?: string }) => Promise<DirHandle>;
       font-size: 0.9rem;
       background: var(--nav-bg-solid);
     }
-    .toast.above { bottom: 96px; }
     .count strong { color: var(--text); }
     .actions { display: flex; align-items: center; gap: 4px 22px; flex-wrap: wrap; }
     .actions .btn { font-size: 0.95rem; }
@@ -485,6 +560,21 @@ type DirPicker = (o?: { mode?: string; id?: string }) => Promise<DirHandle>;
     .progress { color: var(--primary-light); font-size: 0.9rem; font-variant-numeric: tabular-nums; }
     .flagged-btn .chip,
     .panel-head .chip { margin-left: 6px; }
+    .panel-tools { display: flex; align-items: center; gap: 12px; flex: none; }
+    .small-pill { padding: 7px 16px; font-size: 0.88rem; }
+    .confirm-all {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px 16px;
+      padding: 12px 16px;
+      border: 1px solid var(--border-strong);
+      border-radius: 14px;
+      background: var(--primary-soft);
+      color: var(--text);
+    }
+    .confirm-actions { display: flex; gap: 10px; }
 
     .lightbox {
       position: fixed;
@@ -526,43 +616,57 @@ type DirPicker = (o?: { mode?: string; id?: string }) => Promise<DirHandle>;
       background: var(--overlay);
       backdrop-filter: blur(6px);
     }
-    .panel { width: min(760px, 100%); max-height: min(80vh, 900px); display: grid; grid-template-rows: auto 1fr; gap: 16px; padding: 24px; background: var(--nav-bg-solid); }
+    .panel { width: min(1080px, 100%); max-height: min(90vh, 1100px); display: grid; grid-template-rows: auto auto 1fr; gap: 16px; padding: 24px; background: var(--nav-bg-solid); }
     .panel-head { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
     .panel-head h2 { margin: 0; font-size: 1.35rem; font-weight: 800; letter-spacing: -0.02em; }
     .panel-close { position: static; flex: none; }
-    .flag-list { list-style: none; margin: 0; padding: 0 4px 0 0; display: grid; gap: 12px; overflow: auto; }
-    .flag-item { display: grid; grid-template-columns: 96px 1fr auto; gap: 14px; align-items: start; padding: 10px; border: 1px solid var(--border); border-radius: 14px; background: var(--surface); }
-    .flag-thumb { position: relative; width: 96px; height: 96px; border-radius: 10px; overflow: hidden; background: var(--bg); }
-    .flag-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
-    .small-play { width: 32px; height: 32px; margin: -16px 0 0 -16px; font-size: 0.8rem; padding-left: 2px; }
-    .flag-info { display: grid; gap: 4px; min-width: 0; }
-    .flag-info strong { overflow-wrap: anywhere; }
-    .flag-folder { color: var(--muted); font-size: 0.85rem; }
-    .flag-info textarea { margin-top: 6px; font-size: 0.92rem; padding: 10px 12px; resize: vertical; }
+    .flag-list { list-style: none; margin: 0; padding: 0 4px 0 0; display: grid; gap: 16px; overflow: auto; }
+    .flag-item { display: grid; grid-template-columns: 2fr 1fr; gap: 16px; align-items: stretch; }
+    .flag-photo { position: relative; aspect-ratio: 3 / 2; border-radius: 14px; overflow: hidden; background: var(--bg); }
+    .flag-photo img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .flag-caption {
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      height: 33.34%;
+      display: flex;
+      flex-direction: column;
+      justify-content: flex-end;
+      gap: 2px;
+      padding: 14px 16px;
+      background: linear-gradient(to top, var(--overlay), transparent);
+    }
+    .flag-caption strong { overflow-wrap: anywhere; color: var(--text); }
+    .unflag { position: absolute; top: 10px; right: 10px; padding: 6px 14px; font-size: 0.85rem; background: var(--nav-bg-solid); }
+    .flag-note { position: relative; display: flex; text-transform: none; letter-spacing: normal; font-weight: 400; }
+    .flag-note textarea { flex: 1; min-height: 120px; font-size: 0.95rem; padding: 12px 14px 30px; resize: none; }
+    .note-count { position: absolute; right: 12px; bottom: 9px; color: var(--muted); font-size: 0.78rem; font-variant-numeric: tabular-nums; }
 
     @media (max-width: 720px) {
       .box { padding: 24px 20px; }
       .box .btn { justify-self: stretch; text-align: center; }
       .grid { grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 6px; }
+      .folders { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+      .folder-name { font-size: 0.98rem; padding: 0 4px; }
       .tick { left: 4px; bottom: 4px; width: 28px; height: 28px; }
       .play { width: 40px; height: 40px; margin: -20px 0 0 -20px; font-size: 0.95rem; }
-      .bar { bottom: 8px; width: calc(100vw - 16px); padding: 10px 14px; gap: 6px 14px; }
-      .photos-head .hint { display: none; }
-      .toast.above { bottom: 150px; }
+      .bar { padding: 8px 14px; gap: 4px 14px; }
+      .bar .hint { display: none; }
       .actions { gap: 4px 16px; }
       .actions .btn { font-size: 0.9rem; }
       .lightbox { padding: 56px 8px; }
       .lb-nav { top: auto; bottom: 14px; margin: 0; }
       .panel-wrap { padding: 8px; }
       .panel { padding: 18px 14px; max-height: 88vh; }
-      .flag-item { grid-template-columns: 72px 1fr; }
-      .flag-thumb { width: 72px; height: 72px; }
-      .flag-item .btn { grid-column: 1 / -1; justify-self: start; }
+      .flag-item { grid-template-columns: 1fr; gap: 8px; }
+      .flag-note textarea { min-height: 80px; }
     }
   `,
 })
 export class GalleryPageComponent {
   private readonly router = inject(Router);
+  readonly memory = inject(GalleryMemory);
   private readonly sanitizer = inject(DomSanitizer);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly motion = useMotion();
@@ -625,7 +729,6 @@ export class GalleryPageComponent {
     const ids = this.ticked();
     return ids.size ? this.items().filter((f) => ids.has(f.id)) : [];
   });
-  readonly barShown = computed(() => this.selected().size > 0);
   readonly allSelected = computed(() => this.items().length > 0 && this.selected().size >= this.items().length);
 
   // ---- Gắn cờ ----
@@ -645,6 +748,26 @@ export class GalleryPageComponent {
   private noticeTimer: ReturnType<typeof setTimeout> | undefined;
 
   constructor() {
+    // Vào /anh-cua-ban (chưa có mã) mà trong tab này đã nhập mã rồi → vào thẳng kho ảnh đó.
+    effect(() => {
+      const code = (this.code() ?? '').trim();
+      if (code || EDIT_PREVIEW || !this.memory.code) return;
+      untracked(() =>
+        this.router.navigate(['/anh-cua-ban', this.memory.code], { queryParams: { p: this.memory.p || null }, replaceUrl: true }),
+      );
+    });
+    // Mở kho ảnh thành công → nhớ mã + thư mục đang mở; sai mã thì quên.
+    effect(() => {
+      const st = this.state();
+      const p = this.path().join('.');
+      if (EDIT_PREVIEW) return;
+      if (st.status === 'ok') {
+        this.memory.code = st.gallery.code;
+        this.memory.p = p;
+      } else if (st.status === 'notfound') {
+        this.memory.forget();
+      }
+    });
     // Đổi mã → tải thông tin kho ảnh.
     effect(() => {
       const code = (this.code() ?? '').trim();
@@ -662,10 +785,7 @@ export class GalleryPageComponent {
       const code = this.gallery()?.code ?? '';
       untracked(() => this.loadFlags(code));
     });
-    // Thanh công cụ trượt lên khi bắt đầu chọn ảnh.
-    effect(() => {
-      if (this.barShown()) untracked(() => this.animateBar());
-    });
+
   }
 
   private async loadGallery(code: string): Promise<void> {
@@ -906,75 +1026,22 @@ export class GalleryPageComponent {
     a.remove();
   }
 
-  /**
-   * Nhiều file:
-   *  - Chrome / Edge máy tính: khách chọn 1 thư mục → web tạo thư mục con (tên khách - thư mục đang mở) và ghi ảnh full size vào đó
-   *    (ảnh lấy từ lh3.googleusercontent.com/d/ID=s0, có CORS). Video không đọc được bằng fetch (Drive chặn CORS) → tải bằng link gốc.
-   *  - Trình duyệt khác (Safari, Firefox, điện thoại): tải lần lượt từng file gốc vào thư mục Tải xuống.
-   */
+  /** Tải lần lượt từng file gốc (Drive tự lưu vào thư mục Tải xuống của khách). */
   async download(): Promise<void> {
     const list = this.targets();
     if (!list.length || this.progress()) return;
     if (list.length === 1) return this.downloadOne(list[0]);
-
-    const picker = (window as unknown as { showDirectoryPicker?: DirPicker }).showDirectoryPicker;
-    let dir: DirHandle | null = null;
-    if (picker) {
-      try {
-        const root = await picker({ mode: 'readwrite', id: 'draco-gallery' });
-        dir = await root.getDirectoryHandle(this.folderName(), { create: true });
-      } catch (e) {
-        if ((e as Error)?.name === 'AbortError') return; // khách bấm Huỷ
-        dir = null; // không ghi được thư mục → tải từng file
-      }
-    }
-
     const ctrl = new AbortController();
     this.abort = ctrl;
     let done = 0;
     this.progress.set({ done, total: list.length });
-    let failed = 0;
     try {
-      if (dir) {
-        const videos = list.filter((f) => f.kind === 'video');
-        const images = list.filter((f) => f.kind !== 'video');
-        const target = dir;
-        // 3 ảnh cùng lúc
-        let next = 0;
-        const worker = async () => {
-          while (next < images.length && !ctrl.signal.aborted) {
-            const f = images[next++];
-            try {
-              const res = await fetch(driveFullImageUrl(f.id), { signal: ctrl.signal });
-              if (!res.ok) throw new Error(String(res.status));
-              const blob = await res.blob();
-              const fh = await target.getFileHandle(safeFileName(f.name), { create: true });
-              const w = await fh.createWritable();
-              await w.write(blob);
-              await w.close();
-            } catch {
-              if (ctrl.signal.aborted) return;
-              failed++;
-            }
-            this.progress.set({ done: ++done, total: list.length });
-          }
-        };
-        await Promise.all([worker(), worker(), worker()]);
-        for (const v of videos) {
-          if (ctrl.signal.aborted) break;
-          this.downloadOne(v);
-          this.progress.set({ done: ++done, total: list.length });
-          await sleep(600);
-        }
-      } else {
-        for (const f of list) {
-          if (ctrl.signal.aborted) break;
-          this.downloadOne(f);
-          this.progress.set({ done: ++done, total: list.length });
-          await sleep(700); // giãn cách để trình duyệt không chặn tải nhiều file
-        }
+      for (const f of list) {
+        if (ctrl.signal.aborted) break;
+        this.downloadOne(f);
+        this.progress.set({ done: ++done, total: list.length });
+        await sleep(700); // giãn cách để trình duyệt không chặn tải nhiều file
       }
-      if (failed && !ctrl.signal.aborted) this.say(this.g().downloadError);
     } finally {
       if (this.abort === ctrl) this.abort = null;
       this.progress.set(null);
@@ -985,12 +1052,6 @@ export class GalleryPageComponent {
     this.abort?.abort();
     this.abort = null;
     this.progress.set(null);
-  }
-
-  /** Tên thư mục lưu ảnh: tên khách (+ thư mục đang mở). */
-  private folderName(): string {
-    const parts = [this.gallery()?.name || this.gallery()?.code || 'anh', ...this.trail().map((t) => t.name)];
-    return safeFileName(parts.join(' - ').replace(/\*\*|__|\*/g, '')) || 'anh';
   }
 
   // ---------------- Gắn cờ ----------------
@@ -1057,16 +1118,39 @@ export class GalleryPageComponent {
   }
 
   async removeFlags(ids: string[]): Promise<void> {
-    if (ids.length) await this.postFlags({ action: 'remove', ids });
+    // server nhận tối đa 500 mã mỗi lần
+    for (let i = 0; i < ids.length; i += 500) {
+      if (!(await this.postFlags({ action: 'remove', ids: ids.slice(i, i + 500) }))) return;
+    }
+  }
+
+  /** Hỏi xác nhận gỡ toàn bộ cờ (trong khung ảnh đã gắn cờ). */
+  readonly confirmAll = signal(false);
+  readonly removeAllText = computed(() => this.g().removeAllQuestion.replaceAll('{count}', String(this.flags().size)));
+
+  async removeAllFlags(): Promise<void> {
+    await this.removeFlags([...this.flags().keys()]);
+    this.confirmAll.set(false);
   }
 
   async saveNote(f: Flag, e: Event): Promise<void> {
-    const note = (e.target as HTMLTextAreaElement).value.trim();
+    const note = (e.target as HTMLTextAreaElement).value.trim().slice(0, this.noteMax);
     if (note === f.note) return;
     await this.postFlags({ action: 'note', id: f.id, note });
   }
 
+  /** Ghi chú tối đa 100 ký tự. */
+  readonly noteMax = 100;
+
+  /** Đang gõ ghi chú → cập nhật bộ đếm ký tự (sự kiện tự chạy lại giao diện). */
+  noteTyping(): void {}
+
+  pad2(n: number): string {
+    return String(n).padStart(2, '0');
+  }
+
   openPanel(): void {
+    this.confirmAll.set(false);
     this.panelOpen.set(true);
     this.animatePanel();
   }
@@ -1087,15 +1171,6 @@ export class GalleryPageComponent {
     if (this.motion.destroyed) return;
     const tiles = this.host.nativeElement.querySelectorAll('.tile');
     if (tiles.length) this.motion.add(gsap.fromTo(tiles, { opacity: 0, y: 16 }, { opacity: 1, y: 0, duration: 0.45, stagger: { each: 0.03, amount: 0.8 }, ease: 'power2.out', clearProps: 'transform,opacity' }));
-  }
-
-  private async animateBar(): Promise<void> {
-    if (prefersReducedMotion()) return;
-    const { gsap } = await loadGsap();
-    await new Promise(requestAnimationFrame);
-    const bar = this.host.nativeElement.querySelector('.bar');
-    if (!bar || this.motion.destroyed) return;
-    this.motion.add(gsap.fromTo(bar, { opacity: 0, y: 40, xPercent: -50 }, { opacity: 1, y: 0, xPercent: -50, duration: 0.6, ease: 'power3.out', clearProps: 'opacity' }));
   }
 
   private async animatePanel(): Promise<void> {
@@ -1130,8 +1205,3 @@ export class GalleryPageComponent {
 }
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
-
-/** Bỏ ký tự không được dùng trong tên file / thư mục. */
-function safeFileName(name: string): string {
-  return name.replace(/[\\/:*?"<>|\u0000-\u001f]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 150);
-}

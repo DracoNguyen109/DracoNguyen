@@ -230,6 +230,9 @@ export interface PortfolioData {
     flaggedEmpty: string;
     notePlaceholder: string;
     removeFlagLabel: string;
+    removeAllLabel: string;
+    removeAllQuestion: string;
+    removeAllConfirmLabel: string;
     flagError: string;
     videoError: string;
     playLabel: string;
@@ -512,6 +515,9 @@ export const DEFAULT_DATA: PortfolioData = {
     flaggedEmpty: 'Bạn chưa gắn cờ ảnh nào. Chọn ảnh rồi bấm "Gắn cờ" để Draco biết ảnh bạn muốn hậu kỳ.',
     notePlaceholder: 'Ghi chú cho Draco (không bắt buộc)',
     removeFlagLabel: 'Gỡ cờ',
+    removeAllLabel: 'Gỡ toàn bộ cờ',
+    removeAllQuestion: 'Gỡ cờ cả **{count}** ảnh? Ghi chú của các ảnh này cũng sẽ bị xoá.',
+    removeAllConfirmLabel: 'Gỡ hết',
     flagError: 'Chưa lưu được, bạn thử lại nhé.',
     videoError: 'Trình duyệt không phát được video này, bạn bấm "Tải về" để xem nhé.',
     playLabel: 'Phát',

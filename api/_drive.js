@@ -123,6 +123,30 @@ async function listWithApi(folderId, key) {
   return { folders, files };
 }
 
+/**
+ * Ảnh bìa cho các thư mục con: file đầu tiên (theo tên) nằm ngay trong từng thư mục, ưu tiên ảnh, không có thì video.
+ * Đọc thư mục con (dùng chung bộ nhớ tạm, khách mở thư mục đó sau sẽ không phải đọc lại). Tối đa 40 thư mục, 6 thư mục cùng lúc.
+ * Trả về bản sao [{ id, name, cover }] (cover = mã file Drive, '' nếu thư mục không có ảnh / lỗi).
+ */
+async function withCovers(folders, minutes = 5) {
+  const out = folders.map((f) => ({ id: f.id, name: f.name, cover: '' }));
+  let next = 0;
+  const worker = async () => {
+    while (next < Math.min(out.length, 40)) {
+      const f = out[next++];
+      try {
+        const sub = await listDriveFolder(f.id, minutes);
+        const first = sub.files.find((x) => x.kind !== 'video') || sub.files[0];
+        f.cover = first ? first.id : '';
+      } catch {
+        /* thư mục lỗi → không có ảnh bìa */
+      }
+    }
+  };
+  await Promise.all(Array.from({ length: 6 }, worker));
+  return out;
+}
+
 /** Tìm khách theo mã (không phân biệt hoa thường, bỏ khoảng trắng). */
 function findClient(data, code) {
   const norm = (v) => String(v || '').trim().toUpperCase();
@@ -132,4 +156,4 @@ function findClient(data, code) {
   return items.find((c) => c && norm(c.code) === want) || null;
 }
 
-module.exports = { driveFolderId, listDriveFolder, refreshMinutes, findClient };
+module.exports = { driveFolderId, listDriveFolder, refreshMinutes, findClient, withCovers };

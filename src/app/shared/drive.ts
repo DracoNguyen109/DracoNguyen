@@ -24,11 +24,6 @@ export function driveImageUrl(id: string, width: number): string {
   return `https://lh3.googleusercontent.com/d/${encodeURIComponent(id)}=w${width}`;
 }
 
-/** Ảnh full size (đúng kích thước gốc) — có CORS nên đọc được bằng fetch để ghi vào thư mục khách chọn. */
-export function driveFullImageUrl(id: string): string {
-  return `https://lh3.googleusercontent.com/d/${encodeURIComponent(id)}=s0`;
-}
-
 /**
  * File gốc trên Drive (ảnh / video). Drive tự gửi kèm "Content-Disposition: attachment" nên mở link là tải về.
  * Trình duyệt KHÔNG đọc được bằng fetch (Drive chặn CORS). confirm=t: bỏ trang cảnh báo quét virus với file lớn.
@@ -46,6 +41,8 @@ export function largeImageUrl(url: string): string {
 export interface DriveFolder {
   id: string;
   name: string;
+  /** Mã file đầu tiên trong thư mục (ảnh bìa thẻ thư mục, chỉ có ở kho ảnh khách). */
+  cover?: string;
 }
 
 /** Nội dung 1 thư mục: thư mục con + ảnh; trail = các thư mục từ gốc tới thư mục đang xem (kho ảnh khách). */
