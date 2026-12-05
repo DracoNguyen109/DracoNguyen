@@ -240,3 +240,42 @@ a {
     -webkit-backdrop-filter: blur(10px);
   }
 }
+
+/* ---------------------------------------------------------------------
+   Trang web khách xem: nút dạng CHỮ + GẠCH CHÂN (không phải viên thuốc).
+   /admin (nằm ngoài app-site-layout) vẫn giữ dạng nút ở trên; nút nổi cần nền (nút mở chatbot) thêm class keep-pill.
+   Chính: chữ tím, gạch tím · Phụ (light): chữ trắng, gạch trắng · Viền (outline): chữ xám, gạch mờ.
+   --------------------------------------------------------------------- */
+app-site-layout .btn:not(.keep-pill) {
+  padding: 6px 2px;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  color: var(--text);
+  font-weight: 700;
+  text-decoration-line: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 9px;
+  text-decoration-color: var(--text);
+  transition: color 0.2s, text-decoration-color 0.2s, text-shadow 0.2s;
+}
+app-site-layout .btn-primary:not(.keep-pill) {
+  color: var(--primary-light);
+  text-decoration-color: var(--primary);
+}
+app-site-layout .btn-outline:not(.keep-pill) {
+  color: var(--muted);
+  text-decoration-color: var(--border-strong);
+}
+app-site-layout .btn:not(.keep-pill):hover:not(:disabled) {
+  background: none;
+  box-shadow: none;
+  color: var(--text);
+  text-decoration-color: var(--primary-light);
+  text-shadow: var(--text-glow);
+}
+app-site-layout .btn:not(.keep-pill):disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}

@@ -57,7 +57,7 @@ import { BookingState, serviceName } from './booking-form.component';
     .intro { color: var(--muted); margin: -16px 0 32px; }
     .grid {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); /* loại hình chỉ có 1 gói thì thẻ không bị kéo dài */
       gap: 24px;
       align-items: stretch;
     }

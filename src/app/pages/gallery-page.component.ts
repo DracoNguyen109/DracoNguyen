@@ -201,7 +201,7 @@ type State = { status: 'idle' | 'loading' | 'notfound' | 'error' } | { status: '
     .error { margin: -8px 0 0; color: var(--danger); font-size: 0.9rem; }
 
     .crumbs { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; margin: 8px 0 24px; }
-    .small { padding: 8px 16px; font-size: 0.88rem; }
+    .small { font-size: 0.9rem; }
     .trail { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; color: var(--muted); font-size: 0.92rem; }
     .crumb { color: var(--muted); text-decoration: none; transition: color 0.2s; }
     a.crumb:hover { color: var(--primary-light); }
@@ -238,6 +238,7 @@ type State = { status: 'idle' | 'loading' | 'notfound' | 'error' } | { status: '
       background: var(--surface);
       cursor: zoom-in;
       break-inside: avoid;
+      min-height: 120px; /* giữ chỗ khi chưa biết kích thước ảnh Drive */
     }
     .tile app-img { width: 100%; height: auto; }
     .back { margin-top: 40px; }

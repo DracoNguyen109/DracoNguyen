@@ -53,6 +53,10 @@ export interface ListDef {
   imagesKey?: string;
   /** Dòng tóm tắt cạnh tên mục (vd: "2 thể loại con · 5 album"). */
   summary?: (item: any) => string;
+  /** Mỗi lần chỉ mở 1 mục (mở mục khác thì mục đang mở tự thu lại). */
+  accordion?: boolean;
+  /** Có thanh tìm kiếm phía trên danh sách: tìm trong các ô này (không phân biệt hoa thường, dấu). */
+  searchKeys?: string[];
   /** Nơi có thể chuyển mục này sang (vd: chuyển album sang thể loại con khác). */
   moveTargets?: (d: PortfolioData) => { label: string; list: any[] }[];
 }
@@ -96,7 +100,7 @@ export function buildMenu(): MenuGroup[] {
   const whole = (id: keyof PortfolioData, label = sec(id).label): MenuItem => ({ id, label, section: id });
   const offsite = (id: keyof PortfolioData, label: string): MenuItem => ({ id: `${id}-offsite`, label, section: id, fields: sec(id).offsite ?? [] });
   return [
-    { label: 'Cài đặt trang', items: [offsite('site', 'Tab trình duyệt, intro, thông báo'), offsite('contact', 'Nhận lời nhắn liên hệ'), offsite('booking', 'Đặt lịch: Zalo, Messenger, tin nhắn')] },
+    { label: 'Cài đặt trang', items: [offsite('site', 'Tab trình duyệt, intro, thông báo, ảnh Drive'), offsite('contact', 'Nhận lời nhắn liên hệ'), offsite('booking', 'Đặt lịch: Zalo, Messenger, tin nhắn')] },
     { label: 'Chatbot AI', items: [{ id: CHATS_TAB, label: 'Lịch sử trò chuyện' }, whole('chatbot'), whole('chatbotRules'), whole('chatbotKnowledge')] },
     { label: 'Khách hàng', items: [whole('clients', 'Mã khách hàng & kho ảnh')] },
     { label: 'Hình ảnh', items: [{ id: LIBRARY_TAB, label: 'Thư viện ảnh' }] },
@@ -106,9 +110,9 @@ export function buildMenu(): MenuGroup[] {
 
 /** Hướng dẫn dán link thư mục Google Drive. */
 const DRIVE_HINT =
-  'Dán link thư mục Drive (dạng https://drive.google.com/drive/folders/...). Thư mục phải chia sẻ "Bất kỳ ai có đường liên kết đều xem được". Chỉ lấy ảnh nằm NGAY trong thư mục (không lấy thư mục con), xếp theo tên file. Thêm / xoá ảnh trên Drive thì vài phút sau web tự cập nhật. Nhớ Lưu thì ảnh mới hiện.';
+  'Dán link thư mục Drive (dạng https://drive.google.com/drive/folders/...). Thư mục phải chia sẻ "Bất kỳ ai có đường liên kết đều xem được". Chỉ lấy ảnh nằm NGAY trong thư mục (không lấy thư mục con), xếp theo tên file. Thêm / xoá ảnh trên Drive thì vài phút sau web tự cập nhật. Nhớ Lưu thì ảnh mới hiện. Có cài GOOGLE_API_KEY trên Vercel thì ảnh giữ chỗ đúng tỉ lệ khi đang tải (không bắt buộc).';
 
-/** Thư mục trong kho ảnh của khách: tự lồng nhau tới MAX_FOLDER_DEPTH cấp. */
+/** Dự án con trong kho ảnh của khách (chỉ 1 cấp, MAX_FOLDER_DEPTH = 1). */
 function folderList(depth: number): ListDef {
   return {
     key: depth === 0 ? 'folders' : 'children',
@@ -116,10 +120,11 @@ function folderList(depth: number): ListDef {
     itemName: depth === 0 ? 'dự án con' : 'thư mục con',
     titleKey: 'name',
     collapsible: true,
-    summary: (f) => [driveSummary(f.driveFolder), f.children.length ? `${f.children.length} thư mục con` : ''].filter(Boolean).join(' · '),
+    accordion: true,
+    summary: (f) => [driveSummary(f.driveFolder), f.children.length ? `${f.children.length} thư mục con` : ''].filter(Boolean).join(' · ') || 'chưa có link Drive',
     fields: [
       { key: 'name', label: depth === 0 ? 'Tên dự án con' : 'Tên thư mục', type: 'text', hint: 'Khách thấy tên này trên thẻ thư mục.' },
-      { key: 'driveFolder', label: 'Link thư mục Google Drive', type: 'url', hint: DRIVE_HINT + ' Để trống nếu thư mục này chỉ chứa thư mục con.' },
+      { key: 'driveFolder', label: 'Link thư mục Google Drive', type: 'url', hint: DRIVE_HINT },
     ],
     create: newFolder,
     lists: depth + 1 < MAX_FOLDER_DEPTH ? [folderList(depth + 1)] : undefined,
@@ -389,8 +394,9 @@ export const SECTIONS: SectionDef[] = [
       { key: 'updateButton', label: 'Chữ nút tải lại trang', type: 'text' },
       { key: 'introEnabled', label: 'Bật intro chữ ký khi vào web', type: 'checkbox', hint: 'Intro chạy 1 lần mỗi phiên. Thêm ?intro vào cuối địa chỉ web để xem lại.' },
       { key: 'introSignature', label: 'Ảnh chữ ký cho intro', type: 'image', noEdit: true, hint: 'Dùng ảnh chữ ký MÀU TRẮNG trên NỀN TRONG SUỐT (PNG). Phần trắng sẽ là "ô cửa" nhìn xuyên vào trang web.' },
+      { key: 'driveRefreshMinutes', label: 'Làm mới ảnh Google Drive sau (phút)', type: 'number', min: 1, max: 1440, step: 5, hint: 'Danh sách ảnh trong thư mục Drive (album + kho ảnh khách) được lưu tạm chừng này phút cho trang tải nhanh. Thêm / xoá ảnh trên Drive thì sau tối đa chừng đó phút web mới cập nhật. Mặc định 5.' },
     ],
-    offsite: ['title', 'favicon', 'updateMessage', 'updateButton', 'introEnabled', 'introSignature'],
+    offsite: ['title', 'favicon', 'updateMessage', 'updateButton', 'introEnabled', 'introSignature', 'driveRefreshMinutes'],
   },
   {
     id: 'nav',
@@ -434,6 +440,8 @@ export const SECTIONS: SectionDef[] = [
         itemName: 'khách hàng',
         titleKey: 'name',
         collapsible: true,
+        accordion: true,
+        searchKeys: ['code', 'name', 'note'],
         summary: (c) => `${c.code || '(chưa có mã)'} · ${c.folders.length} dự án con`,
         fields: [
           {

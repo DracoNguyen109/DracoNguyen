@@ -1,4 +1,6 @@
-// Đọc ảnh trong thư mục Google Drive (Drive API v3 + API key). CHỈ chạy trên server: GOOGLE_API_KEY chỉ đọc ở đây.
+// Đọc ảnh trong thư mục Google Drive. CHỈ chạy trên server: GOOGLE_API_KEY chỉ đọc ở đây.
+//  - Có GOOGLE_API_KEY: dùng Drive API v3 (chính thức, có kích thước ảnh).
+//  - Không có key: đọc trang xem thư mục công khai của Drive (embeddedfolderview), không cần cài đặt gì thêm.
 // Thư mục phải để "Bất kỳ ai có đường liên kết đều xem được". Chỉ lấy ảnh nằm NGAY trong thư mục (cấp 1).
 const { HttpError } = require('./_lib');
 
@@ -10,17 +12,69 @@ function driveFolderId(link) {
   return m ? m[1] : '';
 }
 
-const CACHE_MS = 5 * 60 * 1000;
 const cache = new Map(); // folderId → { at, files }
 
-/** Danh sách ảnh: [{ id, name, w, h }], xếp theo tên file. Lưu tạm 5 phút trong bộ nhớ máy chủ. */
-async function listDriveImages(folderId) {
+/** Số phút làm mới danh sách ảnh (admin chỉnh ở Cài đặt trang, 1 → 1440, mặc định 5). */
+function refreshMinutes(data) {
+  const n = Number(data && data.site && data.site.driveRefreshMinutes);
+  return Number.isFinite(n) && n >= 1 ? Math.min(1440, Math.round(n)) : 5;
+}
+
+/** Danh sách ảnh: [{ id, name, w, h }], xếp theo tên file. Lưu tạm `minutes` phút trong bộ nhớ máy chủ. */
+async function listDriveImages(folderId, minutes = 5) {
   const hit = cache.get(folderId);
-  if (hit && Date.now() - hit.at < CACHE_MS) return hit.files;
+  if (hit && Date.now() - hit.at < minutes * 60_000) return hit.files;
 
   const key = (process.env.GOOGLE_API_KEY || '').trim();
-  if (!key) throw new HttpError(500, 'Thiếu biến môi trường GOOGLE_API_KEY trên Vercel (cần để đọc ảnh từ Google Drive).');
+  const files = key ? await listWithApi(folderId, key) : await listPublicFolder(folderId);
+  cache.set(folderId, { at: Date.now(), files });
+  if (cache.size > 500) cache.delete(cache.keys().next().value);
+  return files;
+}
 
+function driveError(status, detail) {
+  const err = new HttpError(
+    status === 404 ? 404 : 502,
+    status === 404
+      ? 'Không tìm thấy thư mục Google Drive (kiểm tra link và chế độ chia sẻ "Bất kỳ ai có đường liên kết").'
+      : `Google Drive báo lỗi ${status}: ${String(detail || '').slice(0, 300)}`,
+  );
+  err.supabaseStatus = status; // đánh dấu lỗi nội bộ: khách chỉ thấy câu chung
+  return err;
+}
+
+/** Không có API key: đọc trang thư mục công khai (danh sách file + loại file), lấy các file ảnh. */
+async function listPublicFolder(folderId) {
+  const res = await fetch(`https://drive.google.com/embeddedfolderview?id=${encodeURIComponent(folderId)}`, {
+    signal: AbortSignal.timeout(15000),
+    headers: { 'Accept-Language': 'en' },
+  });
+  if (!res.ok) throw driveError(res.status === 404 ? 404 : res.status, await res.text().catch(() => ''));
+  const html = await res.text();
+  if (!html.includes('flip-entries')) throw driveError(404); // không công khai / không phải thư mục
+  const files = [];
+  for (const chunk of html.split('<div class="flip-entry" id="entry-').slice(1)) {
+    const id = /^([\w-]+)"/.exec(chunk);
+    if (!id || !chunk.includes('/file/d/') || !/type\/image\//.test(chunk)) continue; // bỏ thư mục con, video, file khác
+    const title = /class="flip-entry-title">([^<]*)</.exec(chunk);
+    files.push({ id: id[1], name: decodeHtml(title ? title[1] : ''), w: 0, h: 0 });
+  }
+  return files.sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: 'base' }));
+}
+
+function decodeHtml(s) {
+  return s
+    .replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(+n))
+    .replace(/&#x([0-9a-f]+);/gi, (_, n) => String.fromCodePoint(parseInt(n, 16)))
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;|&apos;/g, "'")
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&amp;/g, '&');
+}
+
+/** Có API key: Drive API v3 (có kích thước ảnh, tối đa 20 trang × 1000 ảnh). */
+async function listWithApi(folderId, key) {
   const files = [];
   let pageToken = '';
   for (let page = 0; page < 20; page++) {
@@ -35,17 +89,7 @@ async function listDriveImages(folderId) {
     });
     if (pageToken) params.set('pageToken', pageToken);
     const res = await fetch(`https://www.googleapis.com/drive/v3/files?${params}`, { signal: AbortSignal.timeout(10000) });
-    if (!res.ok) {
-      const detail = await res.text().catch(() => '');
-      const err = new HttpError(
-        res.status === 404 ? 404 : 502,
-        res.status === 404
-          ? 'Không tìm thấy thư mục Google Drive (kiểm tra link và chế độ chia sẻ "Bất kỳ ai có đường liên kết").'
-          : `Google Drive báo lỗi ${res.status}: ${detail.slice(0, 300)}`,
-      );
-      err.supabaseStatus = res.status; // đánh dấu lỗi nội bộ: khách chỉ thấy câu chung
-      throw err;
-    }
+    if (!res.ok) throw driveError(res.status, await res.text().catch(() => ''));
     const body = await res.json();
     for (const f of body.files || []) {
       const meta = f.imageMediaMetadata || {};
@@ -55,8 +99,6 @@ async function listDriveImages(folderId) {
     pageToken = body.nextPageToken || '';
     if (!pageToken) break;
   }
-  cache.set(folderId, { at: Date.now(), files });
-  if (cache.size > 500) cache.delete(cache.keys().next().value);
   return files;
 }
 
@@ -81,4 +123,4 @@ function findClient(data, code) {
   return items.find((c) => c && norm(c.code) === want) || null;
 }
 
-module.exports = { driveFolderId, listDriveImages, collectFolderIds, findClient };
+module.exports = { driveFolderId, listDriveImages, refreshMinutes, collectFolderIds, findClient };

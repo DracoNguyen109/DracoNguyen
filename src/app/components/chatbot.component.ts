@@ -104,7 +104,7 @@ import { EditTargetDirective } from '../shared/edit-target.directive';
         </form>
       </section>
     } @else {
-      <button type="button" class="launcher btn btn-primary" appEdit="chatbot" appEditLabel="chatbot" [class.raised]="updates.available()" (click)="toggle()">
+      <button type="button" class="launcher btn btn-primary keep-pill" appEdit="chatbot" appEditLabel="chatbot" [class.raised]="updates.available()" (click)="toggle()">
         @if (c().launcherIcon) {
           <img [src]="c().launcherIcon" alt="" width="22" height="22" decoding="async" />
         }

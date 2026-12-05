@@ -202,11 +202,13 @@
           } @else {
             @let v = settingsView();
             @if (v) {
-            <div class="panel">
-              @for (f of v.fields; track f.key) {
-                <ng-container *ngTemplateOutlet="field; context: { $implicit: f, obj: group(v.section.id) }" />
-              }
-            </div>
+            @if (v.fields.length) {
+              <div class="panel">
+                @for (f of v.fields; track f.key) {
+                  <ng-container *ngTemplateOutlet="field; context: { $implicit: f, obj: group(v.section.id) }" />
+                }
+              </div>
+            }
             @for (l of v.lists; track l.key) {
               <h2 class="list-title">{{ l.label }}</h2>
               <ng-container *ngTemplateOutlet="listBlock; context: { $implicit: l, items: list(v.section.id, l.key), depth: 0 }" />
@@ -278,12 +280,20 @@
 <!-- Một danh sách (có thể lồng nhau: Thể loại → Thể loại con → Album) -->
 <ng-template #listBlock let-l let-items="items" let-depth="depth">
   <div class="list-block" [class.nested]="depth > 0" [attr.data-depth]="depth">
+    @if (l.searchKeys && items.length) {
+      <div class="list-search">
+        <input type="search" [value]="searchOf(items)" (input)="setSearch(items, valueOf($event))" placeholder="Tìm {{ l.itemName }} theo mã, tên…" [attr.aria-label]="'Tìm ' + l.itemName" />
+        @if (searchOf(items)) {
+          <span class="muted">Tìm thấy {{ searchCount(l, items) }}/{{ items.length }}</span>
+        }
+      </div>
+    }
     @for (item of items; track item; let i = $index, first = $first, last = $last) {
       @let open = !l.collapsible || isOpen(item);
-      <div class="panel item" [class.collapsed]="!open" [class.tree-item]="l.collapsible">
+      <div class="panel item" [class.collapsed]="!open" [class.tree-item]="l.collapsible" [hidden]="!matchesSearch(l, items, item)">
         <div class="item-head">
           @if (l.collapsible) {
-            <button type="button" class="item-toggle" (click)="toggleOpen(item)" [attr.aria-expanded]="open">
+            <button type="button" class="item-toggle" (click)="toggleOpen(item, l, items)" [attr.aria-expanded]="open">
               <span class="chevron" [class.open]="open">▸</span>
               @if (thumbOf(l, item); as t) {
                 <img class="item-thumb" [src]="t" alt="" width="40" height="40" loading="lazy" decoding="async" />

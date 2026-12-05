@@ -772,7 +772,11 @@ export class AdminComponent {
   addItem(items: any[], def: ListDef): void {
     const item = def.create();
     items.push(item);
-    if (def.collapsible) this.openItems.add(item); // mục mới mở sẵn để điền luôn
+    if (def.collapsible) {
+      if (def.accordion) for (const other of items) this.openItems.delete(other);
+      this.openItems.add(item); // mục mới mở sẵn để điền luôn
+    }
+    if (def.searchKeys) this.listSearch.delete(items); // bỏ lọc để thấy mục vừa thêm
     this.markDirty();
   }
 
@@ -823,9 +827,33 @@ export class AdminComponent {
     return this.openItems.has(item);
   }
 
-  toggleOpen(item: object): void {
-    if (this.openItems.has(item)) this.openItems.delete(item);
-    else this.openItems.add(item);
+  toggleOpen(item: object, def?: ListDef, items?: any[]): void {
+    if (this.openItems.has(item)) return void this.openItems.delete(item);
+    if (def?.accordion) for (const other of items ?? []) this.openItems.delete(other);
+    this.openItems.add(item);
+  }
+
+  // ---------- Thanh tìm kiếm của danh sách (ListDef.searchKeys) ----------
+  private listSearch = new Map<any[], string>();
+
+  searchOf(items: any[]): string {
+    return this.listSearch.get(items) ?? '';
+  }
+
+  setSearch(items: any[], value: string): void {
+    if (value.trim()) this.listSearch.set(items, value);
+    else this.listSearch.delete(items);
+  }
+
+  /** Mục có khớp từ khoá không (không phân biệt hoa thường, bỏ dấu tiếng Việt). */
+  matchesSearch(def: ListDef, items: any[], item: any): boolean {
+    const q = foldText(this.searchOf(items));
+    if (!q || !def.searchKeys) return true;
+    return def.searchKeys.some((k) => foldText(String(item?.[k] ?? '')).includes(q));
+  }
+
+  searchCount(def: ListDef, items: any[]): number {
+    return items.filter((it) => this.matchesSearch(def, items, it)).length;
   }
 
   /** Bản nháp được tạo lại (sau khi lưu / hoàn tác): mục nào đang mở ở vị trí nào thì vẫn mở ở vị trí đó. */
@@ -1277,4 +1305,16 @@ function replaceRange(el: TextField, from: number, to: number, text: string, sel
   setTimeout(() => {
     if (document.activeElement === el) el.setSelectionRange(selStart, selEnd);
   });
+}
+
+/** Chữ thường, bỏ dấu tiếng Việt, gọn khoảng trắng: để tìm kiếm "khach hang" vẫn ra "Khách hàng". */
+function foldText(s: string): string {
+  return s
+    .normalize('NFD')
+    .replace(/[̀-ͯ]/g, '')
+    .replace(/đ/g, 'd')
+    .replace(/Đ/g, 'D')
+    .toLowerCase()
+    .replace(/\s+/g, ' ')
+    .trim();
 }

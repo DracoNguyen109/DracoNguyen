@@ -19,7 +19,7 @@ export interface Project {
   driveFolder: string;
 }
 
-/** 1 thư mục trong kho ảnh của khách: ảnh lấy từ link Google Drive (cấp 1) + các thư mục con (admin tự tạo, nhiều cấp). */
+/** 1 dự án con trong kho ảnh của khách: ảnh lấy từ link Google Drive (cấp 1). children để trống (chỉ 1 cấp). */
 export interface ClientFolder {
   name: string;
   driveFolder: string;
@@ -186,6 +186,8 @@ export interface PortfolioData {
     updateButton: string;
     introEnabled: boolean;
     introSignature: string;
+    /** Số phút làm mới danh sách ảnh Google Drive (thêm/xoá ảnh trên Drive thì sau chừng đó phút web cập nhật). */
+    driveRefreshMinutes: number;
   };
   nav: {
     home: string;
@@ -449,6 +451,7 @@ export const DEFAULT_DATA: PortfolioData = {
     updateButton: 'Tải lại trang',
     introEnabled: true,
     introSignature: '/intro/signature.png',
+    driveRefreshMinutes: 5,
   },
   nav: {
     home: 'Home',
@@ -595,7 +598,7 @@ function folderArray(value: unknown, depth: number): ClientFolder[] {
 }
 
 /** Số cấp thư mục tối đa trong kho ảnh của khách. */
-export const MAX_FOLDER_DEPTH = 6;
+export const MAX_FOLDER_DEPTH = 1; // chỉ 1 cấp: khách → dự án con (không có thư mục con)
 
 function objectArray(value: unknown): any[] {
   return Array.isArray(value) ? value.filter((v) => v && typeof v === 'object' && !Array.isArray(v)) : [];

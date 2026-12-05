@@ -36,7 +36,7 @@ export function listDriveFolder(folderId: string, code = ''): Promise<DriveImage
   if (!p) {
     const q = new URLSearchParams({ folder: folderId });
     if (code) q.set('code', code);
-    p = fetch(`/api/drive?${q}`, { signal: AbortSignal.timeout(15000) }).then(async (res) => {
+    p = fetch(`/api/drive?${q}`, { signal: AbortSignal.timeout(60000) }).then(async (res) => {
       if (!res.ok) throw new Error(String(res.status));
       const body = await res.json();
       return Array.isArray(body?.files) ? (body.files as DriveImage[]) : [];

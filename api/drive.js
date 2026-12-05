@@ -3,7 +3,7 @@
 // Chỉ đọc thư mục ĐÃ ĐƯỢC KHAI BÁO trong nội dung portfolio (không cho dùng ké để đọc thư mục Drive bất kỳ).
 // Trả về [{ id, name, w, h }]; trình duyệt tự ghép link ảnh thu nhỏ của Google.
 const { handle, readPortfolio, HttpError, rateLimit, clientIp, requireSameOrigin } = require('./_lib');
-const { driveFolderId, listDriveImages, collectFolderIds, findClient } = require('./_drive');
+const { driveFolderId, listDriveImages, refreshMinutes, collectFolderIds, findClient } = require('./_drive');
 
 module.exports = handle(async (req, res) => {
   if (req.method !== 'GET') throw new HttpError(405, 'Method not allowed');
@@ -29,8 +29,10 @@ module.exports = handle(async (req, res) => {
   }
   if (!allowed) throw new HttpError(404, 'Không tìm thấy thư mục.');
 
-  const files = await listDriveImages(folder);
-  // CDN giữ 5 phút; thêm/xoá ảnh trên Drive thì vài phút sau web tự cập nhật.
-  res.setHeader('Cache-Control', code ? 'private, max-age=120' : 'public, max-age=0, s-maxage=300, stale-while-revalidate=3600');
+  const minutes = refreshMinutes(data);
+  const files = await listDriveImages(folder, minutes);
+  // Lưu tạm theo số phút admin chọn; thêm/xoá ảnh trên Drive thì sau chừng đó phút web tự cập nhật.
+  const sec = minutes * 60;
+  res.setHeader('Cache-Control', code ? `private, max-age=${Math.min(sec, 300)}` : `public, max-age=0, s-maxage=${sec}, stale-while-revalidate=${sec * 4}`);
   return res.status(200).json({ files });
 });
