@@ -19,19 +19,15 @@ export interface Project {
   driveFolder: string;
 }
 
-/** 1 dự án con trong kho ảnh của khách: ảnh lấy từ link Google Drive (cấp 1). children để trống (chỉ 1 cấp). */
-export interface ClientFolder {
-  name: string;
-  driveFolder: string;
-  children: ClientFolder[];
-}
-
-/** Kho ảnh của 1 khách hàng: khách nhập đúng mã ở trang "Ảnh của bạn" thì xem được các dự án con. */
+/**
+ * Kho ảnh của 1 khách hàng: khách nhập đúng mã ở trang "Ảnh của bạn" thì xem được thư mục Drive của mình.
+ * Thư mục con trên Drive tự hiện thành thư mục trên web, ảnh hiện thành lưới ảnh.
+ */
 export interface ClientGallery {
   code: string;
   name: string;
   note: string;
-  folders: ClientFolder[];
+  driveFolder: string;
 }
 
 /** Thể loại con (vd: Lễ tốt nghiệp, Pre-graduation): hiện thành 1 cuộn phim ngang. */
@@ -213,7 +209,6 @@ export interface PortfolioData {
     openDriveLabel: string;
     upLabel: string;
     photosLabel: string;
-    foldersLabel: string;
     closeLabel: string;
   };
   /** Mã khách hàng + kho ảnh của từng khách. RIÊNG TƯ: khách chỉ lấy được kho của mình qua /api/gallery?code=... */
@@ -258,8 +253,6 @@ export const newProject = (): Project => ({
   driveFolder: '',
 });
 
-export const newFolder = (): ClientFolder => ({ name: 'Thư mục mới', driveFolder: '', children: [] });
-
 /** Mã khách hàng ngẫu nhiên (không có ký tự dễ nhầm như 0/O, 1/I/L). */
 export function randomClientCode(): string {
   const chars = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
@@ -268,7 +261,7 @@ export function randomClientCode(): string {
   return `DN-${Array.from(bytes, (b) => chars[b % chars.length]).join('')}`;
 }
 
-export const newClient = (): ClientGallery => ({ code: randomClientCode(), name: 'Khách hàng mới', note: '', folders: [] });
+export const newClient = (): ClientGallery => ({ code: randomClientCode(), name: 'Khách hàng mới', note: '', driveFolder: '' });
 
 export const newGroup = (): ProjectGroup => ({ name: 'Thể loại con mới', albums: [] });
 
@@ -476,7 +469,6 @@ export const DEFAULT_DATA: PortfolioData = {
     openDriveLabel: 'Mở trên Google Drive',
     upLabel: 'Quay lại',
     photosLabel: 'ảnh',
-    foldersLabel: 'thư mục',
     closeLabel: 'Đóng',
   },
   clients: { items: [] },
@@ -548,7 +540,12 @@ export function mergeWithDefaults(saved: unknown): PortfolioData {
   merged.profile.fields = stringArray(merged.profile.fields);
   merged.chatbot.suggestions = stringArray(merged.chatbot.suggestions);
   merged.booking.busy = stringArray(merged.booking.busy);
-  merged.clients.items = objectArray(merged.clients.items).map((c: any) => ({ ...newClient(), ...c, code: String(c.code ?? ''), folders: folderArray(c.folders, 0) }));
+  merged.clients.items = objectArray(merged.clients.items).map((c: any) => {
+    const { folders, ...rest } = c;
+    // bản trước có "dự án con" (folders[]): lấy link Drive của dự án con đầu tiên
+    const legacy = objectArray(folders).find((f: any) => typeof f.driveFolder === 'string' && f.driveFolder.trim());
+    return { ...newClient(), ...rest, code: String(c.code ?? ''), driveFolder: typeof c.driveFolder === 'string' && c.driveFolder ? c.driveFolder : (legacy?.driveFolder ?? '') };
+  });
   merged.booking.weekdays = stringArray(merged.booking.weekdays);
   return merged;
 }
@@ -586,19 +583,6 @@ function migrateLegacy(saved: unknown): unknown {
   }
   return s;
 }
-
-/** Thư mục kho ảnh (lồng nhau tối đa MAX_FOLDER_DEPTH cấp). */
-function folderArray(value: unknown, depth: number): ClientFolder[] {
-  if (depth >= MAX_FOLDER_DEPTH) return [];
-  return objectArray(value).map((f: any) => ({
-    name: typeof f.name === 'string' ? f.name : '',
-    driveFolder: typeof f.driveFolder === 'string' ? f.driveFolder : '',
-    children: folderArray(f.children, depth + 1),
-  }));
-}
-
-/** Số cấp thư mục tối đa trong kho ảnh của khách. */
-export const MAX_FOLDER_DEPTH = 1; // chỉ 1 cấp: khách → dự án con (không có thư mục con)
 
 function objectArray(value: unknown): any[] {
   return Array.isArray(value) ? value.filter((v) => v && typeof v === 'object' && !Array.isArray(v)) : [];

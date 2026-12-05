@@ -1,5 +1,5 @@
 // Mô tả các ô nhập ở trang /admin. Mỗi trường hiển thị trên portfolio phải có mặt ở đây.
-import { MAX_FOLDER_DEPTH, PortfolioData, newCategory, newClient, newFolder, newGroup, newHighlight, newPlan, newProject, newSocial } from '../../data/portfolio.data';
+import { PortfolioData, newCategory, newClient, newGroup, newHighlight, newPlan, newProject, newSocial } from '../../data/portfolio.data';
 
 export type FieldType =
   | 'text'
@@ -111,29 +111,6 @@ export function buildMenu(): MenuGroup[] {
 /** Hướng dẫn dán link thư mục Google Drive. */
 const DRIVE_HINT =
   'Dán link thư mục Drive (dạng https://drive.google.com/drive/folders/...). Thư mục phải chia sẻ "Bất kỳ ai có đường liên kết đều xem được". Chỉ lấy ảnh nằm NGAY trong thư mục (không lấy thư mục con), xếp theo tên file. Thêm / xoá ảnh trên Drive thì vài phút sau web tự cập nhật. Nhớ Lưu thì ảnh mới hiện. Có cài GOOGLE_API_KEY trên Vercel thì ảnh giữ chỗ đúng tỉ lệ khi đang tải (không bắt buộc).';
-
-/** Dự án con trong kho ảnh của khách (chỉ 1 cấp, MAX_FOLDER_DEPTH = 1). */
-function folderList(depth: number): ListDef {
-  return {
-    key: depth === 0 ? 'folders' : 'children',
-    label: depth === 0 ? 'Dự án con' : 'Thư mục con',
-    itemName: depth === 0 ? 'dự án con' : 'thư mục con',
-    titleKey: 'name',
-    collapsible: true,
-    accordion: true,
-    summary: (f) => [driveSummary(f.driveFolder), f.children.length ? `${f.children.length} thư mục con` : ''].filter(Boolean).join(' · ') || 'chưa có link Drive',
-    fields: [
-      { key: 'name', label: depth === 0 ? 'Tên dự án con' : 'Tên thư mục', type: 'text', hint: 'Khách thấy tên này trên thẻ thư mục.' },
-      { key: 'driveFolder', label: 'Link thư mục Google Drive', type: 'url', hint: DRIVE_HINT },
-    ],
-    create: newFolder,
-    lists: depth + 1 < MAX_FOLDER_DEPTH ? [folderList(depth + 1)] : undefined,
-  };
-}
-
-function driveSummary(link: string): string {
-  return link?.trim() ? 'có link Drive' : '';
-}
 
 export const SECTIONS: SectionDef[] = [
   // ---------------- Nội dung toàn trang ----------------
@@ -376,7 +353,6 @@ export const SECTIONS: SectionDef[] = [
       { key: 'openDriveLabel', label: 'Chữ link "Mở trên Google Drive"', type: 'text', hint: 'Khách bấm để mở thư mục gốc trên Drive (tải ảnh gốc). Để trống sẽ ẩn.' },
       { key: 'upLabel', label: 'Chữ nút quay lại thư mục trên', type: 'text' },
       { key: 'photosLabel', label: 'Đơn vị ảnh (vd: ảnh)', type: 'text' },
-      { key: 'foldersLabel', label: 'Đơn vị thư mục (vd: thư mục)', type: 'text' },
       { key: 'closeLabel', label: 'Chữ nút đóng ảnh phóng to (cho trình đọc màn hình)', type: 'text' },
     ],
   },
@@ -442,7 +418,7 @@ export const SECTIONS: SectionDef[] = [
         collapsible: true,
         accordion: true,
         searchKeys: ['code', 'name', 'note'],
-        summary: (c) => `${c.code || '(chưa có mã)'} · ${c.folders.length} dự án con`,
+        summary: (c) => `${c.code || '(chưa có mã)'}${c.driveFolder?.trim() ? '' : ' · chưa có link Drive'}`,
         fields: [
           {
             key: 'code',
@@ -452,9 +428,14 @@ export const SECTIONS: SectionDef[] = [
           },
           { key: 'name', label: 'Tên khách', type: 'text', hint: 'Hiện ở tiêu đề kho ảnh ({name}).' },
           { key: 'note', label: 'Lời nhắn cho khách', type: 'textarea', hint: 'Hiện dưới tiêu đề kho ảnh. Để trống sẽ dùng lời hướng dẫn chung của trang "Ảnh của bạn".' },
+          {
+            key: 'driveFolder',
+            label: 'Link thư mục Google Drive',
+            type: 'url',
+            hint: 'Dán link thư mục Drive của khách (chia sẻ "Bất kỳ ai có đường liên kết đều xem được"). Thư mục con bên trong tự hiện thành thư mục trên web (bấm vào để xem tiếp), ảnh hiện thành lưới ảnh, xếp theo tên. Thêm / xoá trên Drive thì web tự cập nhật sau vài phút. Nhớ Lưu.',
+          },
         ],
         create: newClient,
-        lists: [folderList(0)],
       },
     ],
   },

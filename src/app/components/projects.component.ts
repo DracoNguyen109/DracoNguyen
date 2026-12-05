@@ -1,4 +1,4 @@
-import { DriveImage, driveFolderId, driveImageUrl, largeImageUrl, listDriveFolder } from '../shared/drive';
+import { DriveImage, driveFolderId, driveImageUrl, largeImageUrl, listDrive } from '../shared/drive';
 import { Component, ElementRef, HostListener, OnDestroy, computed, inject, signal, viewChild } from '@angular/core';
 import { Project } from '../data/portfolio.data';
 import { PortfolioService } from '../services/portfolio.service';
@@ -539,7 +539,7 @@ export class ProjectsComponent implements OnDestroy {
     if (!folder) return;
     this.driveLoading.set(true);
     try {
-      const files = await listDriveFolder(folder);
+      const { files } = await listDrive({ folder });
       if (this.albumRef() === ref) this.driveImgs.set(files);
     } catch {
       /* thư mục sai / chưa lưu / thiếu GOOGLE_API_KEY */

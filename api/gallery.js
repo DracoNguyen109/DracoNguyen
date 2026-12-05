@@ -1,15 +1,9 @@
-// GET /api/gallery?code=MÃ : kho ảnh của khách có mã này (tên khách, ghi chú, cây thư mục).
+// GET /api/gallery?code=MÃ : kho ảnh của khách có mã này (tên khách, lời nhắn, mã thư mục Drive gốc).
+// Nội dung thư mục (thư mục con + ảnh) lấy ở /api/drive?code=MÃ&path=...
 // Danh sách mã là RIÊNG TƯ (/api/portfolio không trả về): chỉ ai biết đúng mã mới xem được kho đó.
 // Giới hạn số lần thử để không dò mã được.
 const { handle, readPortfolio, HttpError, rateLimit, clientIp, requireSameOrigin } = require('./_lib');
 const { driveFolderId, findClient } = require('./_drive');
-
-function cleanFolders(folders, depth = 0) {
-  if (!Array.isArray(folders) || depth > 10) return [];
-  return folders
-    .filter((f) => f && typeof f === 'object')
-    .map((f) => ({ name: String(f.name || ''), folder: driveFolderId(f.driveFolder), children: cleanFolders(f.children, depth + 1) }));
-}
 
 module.exports = handle(async (req, res) => {
   if (req.method !== 'GET') throw new HttpError(405, 'Method not allowed');
@@ -28,6 +22,6 @@ module.exports = handle(async (req, res) => {
     code: String(client.code || '').trim(),
     name: String(client.name || ''),
     note: String(client.note || ''),
-    folders: cleanFolders(client.folders),
+    folder: driveFolderId(client.driveFolder),
   });
 });

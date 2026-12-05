@@ -7,29 +7,23 @@ import { RevealDirective } from '../animations/reveal.directive';
 import { EditTargetDirective } from '../shared/edit-target.directive';
 import { EDIT_PREVIEW } from '../shared/edit-mode';
 import { EditedImgComponent } from '../shared/edited-img.component';
-import { DriveImage, driveFolderId, driveImageUrl, listDriveFolder } from '../shared/drive';
-import { ClientFolder } from '../data/portfolio.data';
+import { DriveImage, DriveListing, driveFolderId, driveImageUrl, listDrive } from '../shared/drive';
 import { loadGsap, prefersReducedMotion, useMotion } from '../animations/motion';
 
-/** Thư mục của kho ảnh như server trả về (folder = mã thư mục Drive). */
-interface GalleryFolder {
-  name: string;
-  folder: string;
-  children: GalleryFolder[];
-}
+/** Kho ảnh như /api/gallery trả về (folder = mã thư mục Drive gốc của khách). */
 interface Gallery {
   code: string;
   name: string;
   note: string;
-  folders: GalleryFolder[];
+  folder: string;
 }
 type State = { status: 'idle' | 'loading' | 'notfound' | 'error' } | { status: 'ok'; gallery: Gallery };
 
 /**
  * Trang "Ảnh của bạn":
  * - /anh-cua-ban: khách nhập mã khách hàng.
- * - /anh-cua-ban/:code: kho ảnh của khách (/api/gallery): các dự án con → thư mục con (nhiều cấp, admin tự tạo).
- *   Mỗi thư mục hiện ảnh trong thư mục Google Drive tương ứng (/api/drive, chỉ ảnh cấp 1). ?p=0.1 = đường dẫn thư mục đang mở.
+ * - /anh-cua-ban/:code: kho ảnh của khách (/api/gallery) = thư mục Google Drive của khách (/api/drive):
+ *   thư mục con trên Drive tự hiện thành thẻ thư mục (bấm để vào), ảnh hiện thành lưới. ?p=ID1.ID2 = thư mục con đang mở.
  */
 @Component({
   selector: 'app-gallery-page',
@@ -49,12 +43,12 @@ type State = { status: 'idle' | 'loading' | 'notfound' | 'error' } | { status: '
                 <button type="button" class="btn btn-outline small" (click)="go(path().slice(0, -1))">‹ <span [innerHTML]="g().upLabel | rich"></span></button>
                 <span class="trail">
                   <a class="crumb" [routerLink]="[]" [queryParams]="{ p: null }"><span [innerHTML]="gal.name | rich"></span></a>
-                  @for (c of chain(); track $index) {
+                  @for (c of trail(); track c.id) {
                     <span class="sep">/</span>
                     @if ($last) {
-                      <span class="crumb current"><span [innerHTML]="c.name | rich"></span></span>
+                      <span class="crumb current">{{ c.name }}</span>
                     } @else {
-                      <a class="crumb" [routerLink]="[]" [queryParams]="{ p: path().slice(0, $index + 1).join('.') }"><span [innerHTML]="c.name | rich"></span></a>
+                      <a class="crumb" [routerLink]="[]" [queryParams]="{ p: path().slice(0, $index + 1).join('.') }">{{ c.name }}</a>
                     }
                   }
                 </span>
@@ -63,34 +57,32 @@ type State = { status: 'idle' | 'loading' | 'notfound' | 'error' } | { status: '
 
             @if (children().length) {
               <div class="folders" appReveal="stagger">
-                @for (f of children(); track $index) {
-                  <button type="button" class="folder glass" (click)="openChild($index)" [appEdit]="editPath($index)" appEditLabel="thư mục">
-                    <span class="folder-name"><span [innerHTML]="f.name | rich"></span></span>
-                    @if (f.children.length) {
-                      <span class="folder-meta">{{ f.children.length }} <span [innerHTML]="g().foldersLabel | rich"></span></span>
-                    }
+                @for (f of children(); track f.id) {
+                  <button type="button" class="folder glass" (click)="openChild(f.id)">
+                    <span class="folder-name">{{ f.name }}</span>
                   </button>
                 }
               </div>
             }
 
-            @if (current(); as cur) {
-              @if (cur.folder) {
+            @if (listState() === 'loading') {
+              <p class="message"><span [innerHTML]="g().loading | rich"></span></p>
+            } @else if (listState() === 'error') {
+              <p class="message"><span [innerHTML]="g().driveError | rich"></span></p>
+            } @else if (!images().length && !children().length) {
+              <p class="message"><span [innerHTML]="g().emptyFolder | rich"></span></p>
+            } @else {
+              @if (images().length || g().openDriveLabel) {
                 <div class="photos-head">
                   @if (images().length) {
                     <span class="eyebrow">{{ images().length }} <span [innerHTML]="g().photosLabel | rich"></span></span>
                   }
                   @if (g().openDriveLabel) {
-                    <a class="drive-link" [href]="'https://drive.google.com/drive/folders/' + cur.folder" target="_blank" rel="noopener noreferrer"><span [innerHTML]="g().openDriveLabel | rich"></span> ↗</a>
+                    <a class="drive-link" [href]="'https://drive.google.com/drive/folders/' + currentFolder()" target="_blank" rel="noopener noreferrer"><span [innerHTML]="g().openDriveLabel | rich"></span> ↗</a>
                   }
                 </div>
-                @if (imagesState() === 'loading') {
-                  <p class="message"><span [innerHTML]="g().loading | rich"></span></p>
-                } @else if (imagesState() === 'error') {
-                  <p class="message"><span [innerHTML]="g().driveError | rich"></span></p>
-                } @else if (!images().length) {
-                  <p class="message"><span [innerHTML]="g().emptyFolder | rich"></span></p>
-                } @else {
+              }
+              @if (images().length) {
                   <div class="masonry">
                     @for (img of images(); track img.id; let i = $index) {
                       <button type="button" class="tile" (click)="openViewer(i)">
@@ -98,9 +90,6 @@ type State = { status: 'idle' | 'loading' | 'notfound' | 'error' } | { status: '
                       </button>
                     }
                   </div>
-                }
-              } @else if (!children().length) {
-                <p class="message"><span [innerHTML]="g().emptyFolder | rich"></span></p>
               }
             }
 
@@ -296,12 +285,12 @@ export class GalleryPageComponent {
   value = '';
 
   private readonly fetched = signal<State>({ status: 'idle' });
-  /** Khung xem trước trong /admin: dùng bản nháp đang sửa (thấy ngay thư mục vừa thêm). */
+  /** Khung xem trước trong /admin: tên + lời nhắn lấy từ bản nháp đang sửa (ảnh Drive vẫn đọc theo bản đã lưu). */
   readonly state = computed<State>(() => {
     if (!EDIT_PREVIEW) return this.fetched();
     const want = this.code().trim().toUpperCase();
     const c = this.data().clients.items.find((x) => x.code.trim().toUpperCase() === want);
-    return c ? { status: 'ok', gallery: { code: c.code, name: c.name, note: c.note, folders: toGallery(c.folders) } } : { status: 'notfound' };
+    return c ? { status: 'ok', gallery: { code: c.code, name: c.name, note: c.note, folder: driveFolderId(c.driveFolder) } } : { status: 'notfound' };
   });
   private readonly gallery = computed(() => {
     const s = this.state();
@@ -313,51 +302,41 @@ export class GalleryPageComponent {
       .replaceAll('{name}', this.gallery()?.name || ''),
   );
 
+  /** Mã các thư mục con đang mở, tính từ thư mục gốc của khách (?p=ID1.ID2). */
   readonly path = computed(() =>
     (this.p() || '')
       .split('.')
-      .filter((x) => x !== '')
-      .map(Number)
-      .filter((n) => Number.isInteger(n) && n >= 0),
+      .filter((x) => /^[\w-]{10,}$/.test(x))
+      .slice(0, 12),
   );
-  /** Các thư mục từ dự án con tới thư mục đang mở (đường dẫn sai thì cắt bớt). */
-  readonly chain = computed(() => {
-    const out: GalleryFolder[] = [];
-    let list = this.gallery()?.folders ?? [];
-    for (const i of this.path()) {
-      const f = list[i];
-      if (!f) break;
-      out.push(f);
-      list = f.children;
-    }
-    return out;
-  });
-  readonly current = computed(() => this.chain().at(-1) ?? null);
-  readonly children = computed(() => (this.current() ? this.current()!.children : (this.gallery()?.folders ?? [])));
 
-  readonly images = signal<DriveImage[]>([]);
-  readonly imagesState = signal<'idle' | 'loading' | 'error'>('idle');
+  private readonly listing = signal<DriveListing | null>(null);
+  readonly listState = signal<'idle' | 'loading' | 'error'>('idle');
+  readonly trail = computed(() => this.listing()?.trail ?? []);
+  readonly children = computed(() => this.listing()?.folders ?? []);
+  readonly images = computed(() => this.listing()?.files ?? []);
+  readonly currentFolder = computed(() => this.listing()?.folder || this.gallery()?.folder || '');
   readonly viewer = signal<number | null>(null);
 
   constructor() {
-    // Đổi mã → tải kho ảnh.
+    // Đổi mã → tải thông tin kho ảnh.
     effect(() => {
       const code = this.code().trim();
       if (EDIT_PREVIEW || !code) return;
       untracked(() => this.loadGallery(code));
     });
-    // Đổi thư mục → tải ảnh Drive của thư mục đó.
+    // Đổi thư mục → đọc thư mục con + ảnh của thư mục đó trên Drive.
     effect(() => {
-      const folder = this.current()?.folder ?? '';
-      const code = this.gallery()?.code ?? '';
-      untracked(() => this.loadImages(folder, code));
+      const g = this.gallery();
+      const path = this.path();
+      untracked(() => this.loadListing(g, path));
     });
   }
 
   private async loadGallery(code: string): Promise<void> {
     this.fetched.set({ status: 'loading' });
     try {
-      const res = await fetch(`/api/gallery?code=${encodeURIComponent(code)}`, { signal: AbortSignal.timeout(10000) });
+      const res = await fetch(`/api/gallery?code=${encodeURIComponent(code)}`, { signal: AbortSignal.timeout(20000) });
       if (code !== this.code().trim()) return;
       if (res.status === 404) return this.fetched.set({ status: 'notfound' });
       if (!res.ok) return this.fetched.set({ status: 'error' });
@@ -367,19 +346,20 @@ export class GalleryPageComponent {
     }
   }
 
-  private async loadImages(folder: string, code: string): Promise<void> {
+  private async loadListing(g: Gallery | null, path: string[]): Promise<void> {
     this.viewer.set(null);
-    this.images.set([]);
-    if (!folder) return this.imagesState.set('idle');
-    this.imagesState.set('loading');
+    this.listing.set(null);
+    if (!g?.folder) return this.listState.set(g ? 'idle' : 'idle');
+    const key = path.join('.');
+    this.listState.set('loading');
     try {
-      const files = await listDriveFolder(folder, code);
-      if (this.current()?.folder !== folder) return;
-      this.images.set(files);
-      this.imagesState.set('idle');
+      const listing = await listDrive({ code: g.code, path });
+      if (this.path().join('.') !== key) return;
+      this.listing.set(listing);
+      this.listState.set('idle');
       this.animateTiles();
     } catch {
-      if (this.current()?.folder === folder) this.imagesState.set('error');
+      if (this.path().join('.') === key) this.listState.set('error');
     }
   }
 
@@ -392,23 +372,13 @@ export class GalleryPageComponent {
     this.router.navigate(['/anh-cua-ban', code]);
   }
 
-  /** Mở thư mục theo đường dẫn vị trí (rỗng = danh sách dự án con). */
-  go(path: number[]): void {
+  /** Mở thư mục theo đường dẫn (rỗng = thư mục gốc của khách). */
+  go(path: string[]): void {
     this.router.navigate([], { queryParams: { p: path.length ? path.join('.') : null } });
   }
 
-  openChild(i: number): void {
-    this.go([...this.path().slice(0, this.chain().length), i]);
-  }
-
-  /** Đích sửa trong /admin của thư mục con thứ i ở cấp đang xem. */
-  editPath(i: number): string {
-    const c = this.gallery();
-    const ci = c ? this.data().clients.items.findIndex((x) => x.code.trim().toUpperCase() === c.code.trim().toUpperCase()) : -1;
-    if (ci < 0) return '';
-    let target = `clients/items/${ci}/folders`;
-    for (const idx of this.path().slice(0, this.chain().length)) target += `/${idx}/children`;
-    return `${target}/${i}`;
+  openChild(id: string): void {
+    this.go([...this.path(), id]);
   }
 
   thumb(img: DriveImage): string {
@@ -475,8 +445,4 @@ export class GalleryPageComponent {
       gsap.fromTo(img, { opacity: 0, x: kind === 'next' ? 40 : -40 }, { opacity: 1, x: 0, duration: 0.4, ease: 'power3.out' });
     }
   }
-}
-
-function toGallery(folders: ClientFolder[]): GalleryFolder[] {
-  return folders.map((f) => ({ name: f.name, folder: driveFolderId(f.driveFolder), children: toGallery(f.children) }));
 }

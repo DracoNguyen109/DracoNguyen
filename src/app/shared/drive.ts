@@ -27,19 +27,41 @@ export function largeImageUrl(url: string): string {
   return url.startsWith('https://lh3.googleusercontent.com/d/') ? url.replace(/=w\d+$/, '=w2400') : url;
 }
 
-const cache = new Map<string, Promise<DriveImage[]>>();
+/** 1 thư mục con trên Drive. */
+export interface DriveFolder {
+  id: string;
+  name: string;
+}
 
-/** Danh sách ảnh trong thư mục (lưu tạm trong phiên). `code`: mã khách khi xem kho ảnh riêng. */
-export function listDriveFolder(folderId: string, code = ''): Promise<DriveImage[]> {
-  const key = `${code}|${folderId}`;
+/** Nội dung 1 thư mục: thư mục con + ảnh; trail = các thư mục từ gốc tới thư mục đang xem (kho ảnh khách). */
+export interface DriveListing {
+  folder: string;
+  folders: DriveFolder[];
+  files: DriveImage[];
+  trail: DriveFolder[];
+}
+
+const cache = new Map<string, Promise<DriveListing>>();
+
+/**
+ * Đọc 1 thư mục (lưu tạm trong phiên).
+ *  - Album công khai: { folder }.
+ *  - Kho ảnh khách: { code, path } — path = mã các thư mục con từ thư mục gốc của khách.
+ */
+export function listDrive(opts: { folder?: string; code?: string; path?: string[] }): Promise<DriveListing> {
+  const q = new URLSearchParams();
+  if (opts.code) {
+    q.set('code', opts.code);
+    if (opts.path?.length) q.set('path', opts.path.join('.'));
+  } else if (opts.folder) q.set('folder', opts.folder);
+  const key = q.toString();
   let p = cache.get(key);
   if (!p) {
-    const q = new URLSearchParams({ folder: folderId });
-    if (code) q.set('code', code);
     p = fetch(`/api/drive?${q}`, { signal: AbortSignal.timeout(60000) }).then(async (res) => {
       if (!res.ok) throw new Error(String(res.status));
-      const body = await res.json();
-      return Array.isArray(body?.files) ? (body.files as DriveImage[]) : [];
+      const b = await res.json();
+      const arr = (v: unknown) => (Array.isArray(v) ? v : []);
+      return { folder: String(b?.folder ?? ''), folders: arr(b?.folders), files: arr(b?.files), trail: arr(b?.trail) } as DriveListing;
     });
     p.catch(() => cache.delete(key)); // lỗi thì lần sau thử lại
     cache.set(key, p);

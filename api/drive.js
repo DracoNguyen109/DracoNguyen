@@ -1,9 +1,12 @@
-// GET /api/drive?folder=ID            : ảnh trong thư mục Drive của 1 album công khai (mục Dự án).
-// GET /api/drive?folder=ID&code=MÃ    : ảnh trong 1 thư mục thuộc kho ảnh của khách có mã này.
-// Chỉ đọc thư mục ĐÃ ĐƯỢC KHAI BÁO trong nội dung portfolio (không cho dùng ké để đọc thư mục Drive bất kỳ).
-// Trả về [{ id, name, w, h }]; trình duyệt tự ghép link ảnh thu nhỏ của Google.
+// GET /api/drive?folder=ID                 : ảnh trong thư mục Drive của 1 album công khai (mục Dự án).
+// GET /api/drive?code=MÃ&path=ID1.ID2      : kho ảnh của khách có mã này. Bắt đầu từ thư mục Drive gốc của khách,
+//                                            đi xuống từng thư mục con trong path (mỗi bước phải là thư mục con thật của bước trước).
+// Chỉ đọc thư mục ĐÃ ĐƯỢC KHAI BÁO trong nội dung portfolio (hoặc thư mục con của nó) — không cho dùng ké để đọc Drive bất kỳ.
+// Trả về { folders: [{ id, name }], files: [{ id, name, w, h }], trail: [{ id, name }] }.
 const { handle, readPortfolio, HttpError, rateLimit, clientIp, requireSameOrigin } = require('./_lib');
-const { driveFolderId, listDriveImages, refreshMinutes, collectFolderIds, findClient } = require('./_drive');
+const { driveFolderId, listDriveFolder, refreshMinutes, findClient } = require('./_drive');
+
+const MAX_DEPTH = 12;
 
 module.exports = handle(async (req, res) => {
   if (req.method !== 'GET') throw new HttpError(405, 'Method not allowed');
@@ -14,25 +17,40 @@ module.exports = handle(async (req, res) => {
     { key: `drive-ip-day:${ip}`, max: 1500, windowSec: 86400 },
   ]);
 
-  const folder = driveFolderId(req.query && req.query.folder);
-  if (!folder) throw new HttpError(400, 'Thiếu thư mục.');
-  const code = String((req.query && req.query.code) || '').slice(0, 64);
-
+  const q = req.query || {};
+  const code = String(q.code || '').slice(0, 64);
   const { data } = await readPortfolio();
-  let allowed;
+  const minutes = refreshMinutes(data);
+  const sec = minutes * 60;
+
   if (code) {
     const client = findClient(data, code);
-    allowed = Boolean(client) && collectFolderIds(client.folders).has(folder);
-  } else {
-    const cats = (data && data.projects && data.projects.categories) || [];
-    allowed = cats.some((c) => (c.groups || []).some((g) => (g.albums || []).some((a) => driveFolderId(a && a.driveFolder) === folder)));
+    const root = client && driveFolderId(client.driveFolder);
+    if (!root) throw new HttpError(404, 'Không tìm thấy thư mục.');
+    const path = String(q.path || '')
+      .split('.')
+      .filter(Boolean)
+      .slice(0, MAX_DEPTH);
+    let current = root;
+    const trail = [];
+    let listing = await listDriveFolder(current, minutes);
+    for (const id of path) {
+      const sub = listing.folders.find((f) => f.id === id);
+      if (!sub) throw new HttpError(404, 'Không tìm thấy thư mục.');
+      trail.push(sub);
+      current = sub.id;
+      listing = await listDriveFolder(current, minutes);
+    }
+    res.setHeader('Cache-Control', `private, max-age=${Math.min(sec, 300)}`);
+    return res.status(200).json({ folder: current, folders: listing.folders, files: listing.files, trail });
   }
-  if (!allowed) throw new HttpError(404, 'Không tìm thấy thư mục.');
 
-  const minutes = refreshMinutes(data);
-  const files = await listDriveImages(folder, minutes);
+  const folder = driveFolderId(q.folder);
+  const cats = (data && data.projects && data.projects.categories) || [];
+  const allowed = folder && cats.some((c) => (c.groups || []).some((g) => (g.albums || []).some((a) => driveFolderId(a && a.driveFolder) === folder)));
+  if (!allowed) throw new HttpError(404, 'Không tìm thấy thư mục.');
+  const listing = await listDriveFolder(folder, minutes);
   // Lưu tạm theo số phút admin chọn; thêm/xoá ảnh trên Drive thì sau chừng đó phút web tự cập nhật.
-  const sec = minutes * 60;
-  res.setHeader('Cache-Control', code ? `private, max-age=${Math.min(sec, 300)}` : `public, max-age=0, s-maxage=${sec}, stale-while-revalidate=${sec * 4}`);
-  return res.status(200).json({ files });
+  res.setHeader('Cache-Control', `public, max-age=0, s-maxage=${sec}, stale-while-revalidate=${sec * 4}`);
+  return res.status(200).json({ folder, folders: [], files: listing.files, trail: [] });
 });

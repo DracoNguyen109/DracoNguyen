@@ -1,7 +1,7 @@
 // Đọc ảnh trong thư mục Google Drive. CHỈ chạy trên server: GOOGLE_API_KEY chỉ đọc ở đây.
 //  - Có GOOGLE_API_KEY: dùng Drive API v3 (chính thức, có kích thước ảnh).
 //  - Không có key: đọc trang xem thư mục công khai của Drive (embeddedfolderview), không cần cài đặt gì thêm.
-// Thư mục phải để "Bất kỳ ai có đường liên kết đều xem được". Chỉ lấy ảnh nằm NGAY trong thư mục (cấp 1).
+// Thư mục phải để "Bất kỳ ai có đường liên kết đều xem được". Mỗi lần đọc 1 cấp: thư mục con + ảnh nằm ngay trong thư mục.
 const { HttpError } = require('./_lib');
 
 /** Lấy mã thư mục từ link Drive (…/folders/ID, …?id=ID) hoặc chính mã. */
@@ -20,16 +20,22 @@ function refreshMinutes(data) {
   return Number.isFinite(n) && n >= 1 ? Math.min(1440, Math.round(n)) : 5;
 }
 
-/** Danh sách ảnh: [{ id, name, w, h }], xếp theo tên file. Lưu tạm `minutes` phút trong bộ nhớ máy chủ. */
-async function listDriveImages(folderId, minutes = 5) {
+/**
+ * Nội dung 1 thư mục: { folders: [{ id, name }], files: [{ id, name, w, h }] }, xếp theo tên.
+ * Lưu tạm `minutes` phút trong bộ nhớ máy chủ.
+ */
+async function listDriveFolder(folderId, minutes = 5) {
   const hit = cache.get(folderId);
-  if (hit && Date.now() - hit.at < minutes * 60_000) return hit.files;
+  if (hit && Date.now() - hit.at < minutes * 60_000) return hit.value;
 
   const key = (process.env.GOOGLE_API_KEY || '').trim();
-  const files = key ? await listWithApi(folderId, key) : await listPublicFolder(folderId);
-  cache.set(folderId, { at: Date.now(), files });
+  const value = key ? await listWithApi(folderId, key) : await listPublicFolder(folderId);
+  const byName = (a, b) => a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: 'base' });
+  value.folders.sort(byName);
+  value.files.sort(byName);
+  cache.set(folderId, { at: Date.now(), value });
   if (cache.size > 500) cache.delete(cache.keys().next().value);
-  return files;
+  return value;
 }
 
 function driveError(status, detail) {
@@ -43,7 +49,7 @@ function driveError(status, detail) {
   return err;
 }
 
-/** Không có API key: đọc trang thư mục công khai (danh sách file + loại file), lấy các file ảnh. */
+/** Không có API key: đọc trang thư mục công khai (danh sách file + loại file): lấy thư mục con và file ảnh. */
 async function listPublicFolder(folderId) {
   const res = await fetch(`https://drive.google.com/embeddedfolderview?id=${encodeURIComponent(folderId)}`, {
     signal: AbortSignal.timeout(15000),
@@ -52,14 +58,17 @@ async function listPublicFolder(folderId) {
   if (!res.ok) throw driveError(res.status === 404 ? 404 : res.status, await res.text().catch(() => ''));
   const html = await res.text();
   if (!html.includes('flip-entries')) throw driveError(404); // không công khai / không phải thư mục
+  const folders = [];
   const files = [];
   for (const chunk of html.split('<div class="flip-entry" id="entry-').slice(1)) {
     const id = /^([\w-]+)"/.exec(chunk);
-    if (!id || !chunk.includes('/file/d/') || !/type\/image\//.test(chunk)) continue; // bỏ thư mục con, video, file khác
+    if (!id) continue;
     const title = /class="flip-entry-title">([^<]*)</.exec(chunk);
-    files.push({ id: id[1], name: decodeHtml(title ? title[1] : ''), w: 0, h: 0 });
+    const name = decodeHtml(title ? title[1] : '');
+    if (chunk.includes('/drive/folders/')) folders.push({ id: id[1], name });
+    else if (chunk.includes('/file/d/') && /type\/image\//.test(chunk)) files.push({ id: id[1], name, w: 0, h: 0 }); // bỏ video, file khác
   }
-  return files.sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: 'base' }));
+  return { folders, files };
 }
 
 function decodeHtml(s) {
@@ -75,12 +84,14 @@ function decodeHtml(s) {
 
 /** Có API key: Drive API v3 (có kích thước ảnh, tối đa 20 trang × 1000 ảnh). */
 async function listWithApi(folderId, key) {
+  const FOLDER = 'application/vnd.google-apps.folder';
+  const folders = [];
   const files = [];
   let pageToken = '';
   for (let page = 0; page < 20; page++) {
     const params = new URLSearchParams({
-      q: `'${folderId}' in parents and trashed = false and mimeType contains 'image/'`,
-      fields: 'nextPageToken,files(id,name,imageMediaMetadata(width,height,rotation))',
+      q: `'${folderId}' in parents and trashed = false and (mimeType = '${FOLDER}' or mimeType contains 'image/')`,
+      fields: 'nextPageToken,files(id,name,mimeType,imageMediaMetadata(width,height,rotation))',
       orderBy: 'name_natural',
       pageSize: '1000',
       supportsAllDrives: 'true',
@@ -92,6 +103,10 @@ async function listWithApi(folderId, key) {
     if (!res.ok) throw driveError(res.status, await res.text().catch(() => ''));
     const body = await res.json();
     for (const f of body.files || []) {
+      if (f.mimeType === FOLDER) {
+        folders.push({ id: f.id, name: f.name });
+        continue;
+      }
       const meta = f.imageMediaMetadata || {};
       const turned = meta.rotation === 1 || meta.rotation === 3;
       files.push({ id: f.id, name: f.name, w: (turned ? meta.height : meta.width) || 0, h: (turned ? meta.width : meta.height) || 0 });
@@ -99,19 +114,7 @@ async function listWithApi(folderId, key) {
     pageToken = body.nextPageToken || '';
     if (!pageToken) break;
   }
-  return files;
-}
-
-/** Mọi mã thư mục trong 1 cây thư mục của khách. */
-function collectFolderIds(folders, out = new Set(), depth = 0) {
-  if (!Array.isArray(folders) || depth > 10) return out;
-  for (const f of folders) {
-    if (!f || typeof f !== 'object') continue;
-    const id = driveFolderId(f.driveFolder);
-    if (id) out.add(id);
-    collectFolderIds(f.children, out, depth + 1);
-  }
-  return out;
+  return { folders, files };
 }
 
 /** Tìm khách theo mã (không phân biệt hoa thường, bỏ khoảng trắng). */
@@ -123,4 +126,4 @@ function findClient(data, code) {
   return items.find((c) => c && norm(c.code) === want) || null;
 }
 
-module.exports = { driveFolderId, listDriveImages, refreshMinutes, collectFolderIds, findClient };
+module.exports = { driveFolderId, listDriveFolder, refreshMinutes, findClient };
