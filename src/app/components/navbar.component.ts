@@ -49,7 +49,7 @@ import { EditTargetDirective } from '../shared/edit-target.directive';
   `,
   styles: `
     /* Thanh menu NỔI bo tròn (như mẫu landing page): cách mép trên 12px, dính theo khi cuộn.
-       Logo trái · các tab ở giữa (tab đang xem là viên trắng, chữ tối) · nút ☰ bên phải (điện thoại). */
+       Logo trái · các tab ngay cạnh logo, bên trái (tab đang xem là viên trắng, chữ tối) · nút ☰ bên phải (điện thoại). */
     .navbar {
       position: fixed;
       top: 12px;
@@ -65,7 +65,8 @@ import { EditTargetDirective } from '../shared/edit-target.directive';
     }
     .inner {
       display: grid;
-      grid-template-columns: 1fr auto 1fr;
+      grid-template-columns: auto auto 1fr;
+      column-gap: clamp(20px, 3vw, 40px);
       align-items: center;
       height: 56px;
       max-width: none;
@@ -105,6 +106,7 @@ import { EditTargetDirective } from '../shared/edit-target.directive';
     }
     nav {
       grid-column: 2;
+      justify-self: start;
       display: flex;
       align-items: center;
       gap: 4px;

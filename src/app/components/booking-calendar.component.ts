@@ -1,6 +1,6 @@
 import { Component, ElementRef, computed, input, output, signal, viewChild } from '@angular/core';
 import { PortfolioData } from '../data/portfolio.data';
-import { RichPipe, PlainPipe } from '../shared/rich-text';
+import { PlainPipe } from '../shared/rich-text';
 import { CalendarCell, Half, addMonths, monthCells, slotKey, startOfMonth } from '../shared/booking';
 import { loadGsap, useMotion } from '../animations/motion';
 
@@ -13,7 +13,7 @@ import { loadGsap, useMotion } from '../animations/motion';
  */
 @Component({
   selector: 'app-booking-calendar',
-  imports: [RichPipe, PlainPipe],
+  imports: [PlainPipe],
   template: `
     @let b = labels();
     <div class="cal" [class.admin]="mode() === 'admin'">
@@ -52,11 +52,6 @@ import { loadGsap, useMotion } from '../animations/motion';
             <div class="day out"><span class="num">{{ c.day }}</span></div>
           }
         }
-      </div>
-      <div class="legend">
-        <span><i class="sw busy"></i><span [innerHTML]="b.busyLabel | rich"></span></span>
-        <span><i class="sw"></i><span [innerHTML]="b.freeLabel | rich"></span></span>
-        <span class="muted"><span [innerHTML]="b.morningLabel | rich"></span> / <span [innerHTML]="b.afternoonLabel | rich"></span></span>
       </div>
     </div>
   `,
@@ -99,17 +94,19 @@ import { loadGsap, useMotion } from '../animations/motion';
     /* ngày đang chọn: trắng, chữ đen */
     .day.selected { border-color: transparent; background: var(--text); }
     .day.selected .num { color: #000; }
-    .day.selected .half:not(.busy) { color: #000; border-color: rgba(0, 0, 0, 0.2); }
     .halves { display: grid; gap: 3px; flex: 1; }
+    /* buổi trống: chỉ có chữ, không màu, không viền; buổi bận mới tô tím */
     .half {
+      display: flex;
+      align-items: center;
       min-height: 18px;
-      padding: 0 6px;
+      padding: 0 5px;
       border-radius: 999px;
-      border: 1px solid var(--border);
+      border: 1px solid transparent;
       background: transparent;
       color: var(--muted);
       font: inherit;
-      font-size: 0.66rem;
+      font-size: 0.62rem;
       line-height: 1;
       text-align: left;
       cursor: pointer;
@@ -117,21 +114,18 @@ import { loadGsap, useMotion } from '../animations/motion';
     }
     .half:disabled { cursor: default; }
     .half:hover:not(:disabled) { border-color: var(--border-ghost); color: var(--text); }
-    /* buổi đã có lịch: tím nhạt, khoá */
-    .half.busy { background: var(--busy); border-color: rgba(79, 70, 229, 0.5); color: var(--text); }
+    .half.busy { background: var(--busy); color: var(--text); font-weight: 600; }
     .half.busy:disabled { cursor: not-allowed; }
-    .day.past .half { opacity: 0.35; box-shadow: none; }
-    .half-label { display: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .day.past .half { opacity: 0.35; }
+    .day.selected .half:not(.busy) { color: #000; }
+    .half-label { display: block; min-width: 0; line-height: 1.35; white-space: nowrap; overflow: hidden; text-overflow: clip; }
     @container (min-width: 520px) {
-      .half-label { display: block; }
       .day { min-height: 78px; }
-      .half { min-height: 22px; }
+      .half { min-height: 22px; padding: 0 7px; font-size: 0.7rem; }
     }
-    .legend { display: flex; flex-wrap: wrap; gap: 8px 20px; margin-top: 16px; font-size: 0.8rem; color: var(--muted); }
-    .legend > span { display: inline-flex; align-items: center; gap: 7px; }
-    .sw { width: 16px; height: 10px; border-radius: 999px; border: 1px solid var(--border-ghost); }
-    .sw.busy { background: var(--busy); border-color: rgba(79, 70, 229, 0.5); }
-    .muted { color: var(--muted); }
+    @container (max-width: 380px) {
+      .half { padding: 0 2px; font-size: 0.56rem; letter-spacing: -0.01em; }
+    }
   `,
 })
 export class BookingCalendarComponent {

@@ -8,7 +8,7 @@ import { EditedImgComponent } from '../shared/edited-img.component';
 import { EditTargetDirective } from '../shared/edit-target.directive';
 
 /**
- * Phần mở đầu theo mẫu ZYNO: thẻ đen bo lớn, quầng sáng vòng tròn xanh-tím rất lớn (lõi #CFD8FF → xanh điện → tím sâu)
+ * Phần mở đầu theo mẫu ZYNO: thẻ đen bo lớn, quầng sáng vòng tròn tím rất lớn (lõi trắng tím → tím điện → tím sâu)
  * + lớp ánh trắng xoay chậm, lưới mảnh 120px, vignette đáy; tên thương hiệu in hoa cỡ khổng lồ (Michroma),
  * dòng vai trò nhỏ, các nút dạng viên. Quầng sáng / lưới chỉ là trang trí (CSS), chữ hiện ngay từ đầu → không làm chậm LCP.
  */
@@ -23,7 +23,7 @@ import { EditTargetDirective } from '../shared/edit-target.directive';
           <app-img class="bg" [src]="d().hero.backgroundImage" fit="cover" [priority]="true" />
           <div class="overlay"></div>
         }
-        <!-- trang trí: lưới mảnh + quầng sáng vòng tròn xanh-tím (1 nguồn sáng duy nhất) + vignette đáy -->
+        <!-- trang trí: lưới mảnh + quầng sáng vòng tròn tím (1 nguồn sáng duy nhất) + vignette đáy -->
         <div class="grid-lines" aria-hidden="true"></div>
         <div class="halo-wrap" aria-hidden="true">
           <div class="halo" #halo>
@@ -108,7 +108,7 @@ import { EditTargetDirective } from '../shared/edit-target.directive';
     }
     .ring,
     .sweep { position: absolute; inset: 0; border-radius: 50%; }
-    /* trong suốt 38% → lõi #CFD8FF 39.5% → xanh điện 43% → tím sâu 50% → trong suốt 62% */
+    /* trong suốt 38% → lõi trắng tím 39.5% → tím điện 43% → tím sâu 50% → trong suốt 62% */
     .ring {
       background: radial-gradient(circle, transparent 38%, var(--ring-hot) 39.5%, var(--ring-core) 43%, var(--ring-bloom) 50%, transparent 62%);
       filter: blur(22px);

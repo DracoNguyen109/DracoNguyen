@@ -47,7 +47,7 @@ import { EditTargetDirective } from '../shared/edit-target.directive';
       width: min(1400px, 160vw);
       height: 320px;
       transform: translateX(-50%);
-      background: radial-gradient(50% 100% at 50% 100%, rgba(79, 70, 229, 0.28), rgba(27, 11, 107, 0.12) 50%, transparent 100%);
+      background: radial-gradient(50% 100% at 50% 100%, rgba(139, 92, 246, 0.28), rgba(76, 29, 149, 0.12) 50%, transparent 100%);
       pointer-events: none;
       z-index: -1;
     }
