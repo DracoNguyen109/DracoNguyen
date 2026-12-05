@@ -1,16 +1,17 @@
-import { Component, computed, inject } from '@angular/core';
+import { Component, ElementRef, computed, inject, signal } from '@angular/core';
 import { PortfolioService } from '../services/portfolio.service';
 import { RichPipe } from '../shared/rich-text';
 import { RevealDirective } from '../animations/reveal.directive';
 import { EditTargetDirective } from '../shared/edit-target.directive';
-import { PricingPlan } from '../data/portfolio.data';
+import { PricingCategory, PricingPlan } from '../data/portfolio.data';
+import { loadGsap, prefersReducedMotion, useMotion } from '../animations/motion';
 import { BookingState, serviceName } from './booking-form.component';
 
 @Component({
   selector: 'app-pricing',
   imports: [EditTargetDirective, RichPipe, RevealDirective],
   template: `
-    <section id="pricing" class="section" appEdit="pricing:title,intro,note" appEditLabel="mục Bảng giá" appEditAdd="pricing/items" appEditAddLabel="Thêm gói chụp">
+    <section id="pricing" class="section" appEdit="pricing:title,intro,note" appEditLabel="mục Bảng giá" appEditAdd="pricing/categories" appEditAddLabel="Thêm loại gói">
       <div class="container">
         <header class="section-head">
           <h2 class="section-title" appReveal><span [innerHTML]="pr().title | rich"></span></h2>
@@ -18,37 +19,47 @@ import { BookingState, serviceName } from './booking-form.component';
             <p class="intro" appReveal [revealDelay]="0.1"><span [innerHTML]="pr().intro | rich"></span></p>
           }
         </header>
-        @for (g of groups(); track $index) {
-        @if (g.name) {
-          <h3 class="cat" appReveal><span [innerHTML]="g.name | rich"></span></h3>
+        @if (cats().length > 1) {
+          <div class="pills" role="tablist" appReveal>
+            @for (c of cats(); track $index) {
+              <button type="button" class="pill" role="tab" [class.active]="$index === active()" [attr.aria-selected]="$index === active()"
+                [appEdit]="'pricing/categories/' + $index" appEditLabel="loại gói" [appEditAdd]="'pricing/categories/' + $index + '/plans'" appEditAddLabel="Thêm gói chụp"
+                (click)="pick($index)"><span [innerHTML]="(c.name || '—') | rich"></span></button>
+            }
+          </div>
+        } @else if (current()?.name) {
+          <h3 class="cat" appReveal [appEdit]="'pricing/categories/0'" appEditLabel="loại gói" appEditAdd="pricing/categories/0/plans" appEditAddLabel="Thêm gói chụp"><span [innerHTML]="current()!.name | rich"></span></h3>
         }
-        <div class="grid" appReveal="stagger">
-          @for (p of g.plans; track p.index) {
-            @let plan = p.plan;
-            <article class="plan glass" [class.highlighted]="plan.highlighted" [class.chosen]="isChosen(plan)" [appEdit]="'pricing/items/' + p.index" appEditLabel="gói chụp">
-              @if (plan.badge) {
-                <span class="badge"><span [innerHTML]="plan.badge | rich"></span></span>
+        <div class="plans" appReveal>
+          @for (row of rows(); track $index) {
+            <div class="row">
+              @for (i of row; track i) {
+                @let plan = current()!.plans[i];
+                <article class="plan glass" [class.highlighted]="plan.highlighted" [class.chosen]="isChosen(plan)" [appEdit]="'pricing/categories/' + active() + '/plans/' + i" appEditLabel="gói chụp">
+                  @if (plan.badge) {
+                    <span class="badge"><span [innerHTML]="plan.badge | rich"></span></span>
+                  }
+                  <h3 class="name"><span [innerHTML]="plan.name | rich"></span></h3>
+                  <div class="price">
+                    <span class="amount"><span [innerHTML]="plan.price | rich"></span></span>
+                    <span class="unit"><span [innerHTML]="plan.unit | rich"></span></span>
+                  </div>
+                  @if (plan.description) {
+                    <p class="desc"><span [innerHTML]="plan.description | rich"></span></p>
+                  }
+                  <ul>
+                    @for (f of plan.features; track $index) {
+                      <li><span [innerHTML]="f | rich"></span></li>
+                    }
+                  </ul>
+                  <button type="button" class="btn" [class.btn-primary]="plan.highlighted || isChosen(plan)" [class.btn-light]="!plan.highlighted && !isChosen(plan)" (click)="choose(plan)">
+                    <span [innerHTML]="plan.buttonLabel | rich"></span>
+                  </button>
+                </article>
               }
-              <h3><span [innerHTML]="plan.name | rich"></span></h3>
-              <div class="price">
-                <span class="amount"><span [innerHTML]="plan.price | rich"></span></span>
-                <span class="unit"><span [innerHTML]="plan.unit | rich"></span></span>
-              </div>
-              @if (plan.description) {
-                <p class="desc"><span [innerHTML]="plan.description | rich"></span></p>
-              }
-              <ul>
-                @for (f of plan.features; track $index) {
-                  <li><span [innerHTML]="f | rich"></span></li>
-                }
-              </ul>
-              <button type="button" class="btn" [class.btn-primary]="plan.highlighted || isChosen(plan)" [class.btn-light]="!plan.highlighted && !isChosen(plan)" (click)="choose(plan)">
-                <span [innerHTML]="plan.buttonLabel | rich"></span>
-              </button>
-            </article>
+            </div>
           }
         </div>
-        }
         @if (pr().note) {
           <p class="note"><span [innerHTML]="pr().note | rich"></span></p>
         }
@@ -56,26 +67,49 @@ import { BookingState, serviceName } from './booking-form.component';
     </section>
   `,
   styles: `
-    /* các gói canh giữa, mỗi thẻ rộng 300–380px (ít gói thì không bị lệch trái) */
-    .grid {
-      display: flex;
-      flex-wrap: wrap;
-      justify-content: center;
-      gap: 24px;
-      align-items: stretch;
+    /* Nút loại gói (giống nút thể loại ở Dự án): 1 lần chỉ hiện các gói của 1 loại */
+    .pills { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin: 8px 0 48px; }
+    .pill {
+      padding: 9px 20px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: transparent;
+      color: var(--muted);
+      font: inherit;
+      font-size: 0.9rem;
+      font-weight: 500;
+      cursor: pointer;
+      transition: border-color var(--ease-ui), color var(--ease-ui), box-shadow var(--ease-ui);
     }
+    .pill:hover { color: var(--text); border-color: var(--border-ghost); }
+    .pill.active { border-color: var(--pill-active-border); color: var(--text); box-shadow: var(--pill-active-glow); }
+    .cat {
+      margin: 8px 0 40px;
+      text-align: center;
+      font-family: var(--font-display);
+      font-size: clamp(1rem, 1.8vw, 1.25rem);
+      font-weight: 400;
+      letter-spacing: 0.08em;
+      color: var(--text);
+      text-transform: uppercase;
+    }
+    /* Bố cục theo số gói: 1 · 2 · 3 · 2-2 · 3-2 · 3-3 (mỗi hàng tối đa 3, hàng sau xuống dòng, canh giữa) */
+    .plans { display: grid; gap: 28px; }
+    .row { display: flex; justify-content: center; gap: 28px; align-items: stretch; }
     .plan {
-      flex: 1 1 300px;
-      max-width: 380px;
+      flex: 0 1 360px;
+      min-width: 0;
       position: relative;
       display: flex;
       flex-direction: column;
       padding: 40px 32px 32px;
     }
+    /* Gói nổi bật: viền tím + quầng tím rõ */
     .plan.highlighted {
-      border-color: var(--border-ghost);
-      box-shadow: var(--glass-shadow), var(--glow);
+      border-color: var(--primary);
+      box-shadow: var(--glass-shadow), var(--glow-strong), inset 0 0 0 1px var(--primary-soft);
     }
+    .plan.chosen { border-color: var(--primary-light); box-shadow: var(--glass-shadow), var(--glow-strong); }
     .badge {
       position: absolute;
       top: -13px;
@@ -89,28 +123,21 @@ import { BookingState, serviceName } from './booking-form.component';
       background: var(--text);
       color: #000;
     }
-    .cat {
-      margin: 64px 0 24px;
-      text-align: center;
+    .plan.highlighted .badge { background: var(--primary); color: var(--text); box-shadow: var(--glow); }
+    /* Tên gói: to, nổi */
+    .name {
+      margin: 0 0 18px;
       font-family: var(--font-display);
-      font-size: clamp(1rem, 1.8vw, 1.25rem);
+      font-size: clamp(1.3rem, 2vw, 1.65rem);
       font-weight: 400;
-      letter-spacing: 0.08em;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
       color: var(--text);
-      text-transform: uppercase;
+      line-height: 1.2;
     }
-    .cat:first-of-type { margin-top: 8px; }
-    .plan.chosen { border-color: var(--primary); box-shadow: var(--glass-shadow), var(--glow); }
-    .plan h3 {
-      margin: 0 0 16px;
-      font-size: 11px;
-      font-weight: 500;
-      letter-spacing: 0.18em;
-      text-transform: uppercase;
-      color: var(--label);
-    }
+    .plan.highlighted .name { color: var(--primary-light); }
     .price { display: flex; align-items: baseline; gap: 6px; flex-wrap: wrap; }
-    .amount { font-family: var(--font-display); font-size: clamp(1.75rem, 3vw, 2.25rem); font-weight: 300; letter-spacing: 0.02em; }
+    .amount { font-family: var(--font-display); font-size: clamp(1.5rem, 2.6vw, 2rem); font-weight: 300; letter-spacing: 0.02em; }
     .unit { color: var(--muted); }
     .desc { color: var(--muted); margin: 12px 0 0; }
     ul {
@@ -133,31 +160,58 @@ import { BookingState, serviceName } from './booking-form.component';
     }
     .btn { text-align: center; }
     .note { color: var(--muted); font-size: 0.9rem; margin-top: 32px; text-align: center; }
+    @media (max-width: 760px) {
+      .row { flex-direction: column; align-items: stretch; }
+      .plan { flex: none; }
+    }
   `,
 })
 export class PricingComponent {
   private readonly d = inject(PortfolioService).data;
   private readonly state = inject(BookingState);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly motion = useMotion();
   readonly pr = computed(() => this.d().pricing);
-  /** Gói gom theo loại hình chụp (thứ tự theo gói đầu tiên của mỗi loại). */
-  readonly groups = computed(() => {
-    const out: { name: string; plans: { plan: PricingPlan; index: number }[] }[] = [];
-    this.pr().items.forEach((plan, index) => {
-      const name = (plan.category ?? '').trim();
-      let g = out.find((x) => x.name === name);
-      if (!g) out.push((g = { name, plans: [] }));
-      g.plans.push({ plan, index });
-    });
+  readonly cats = computed(() => this.pr().categories);
+  /** Loại gói đang xem (mặc định loại đầu tiên). */
+  private readonly picked = signal(0);
+  readonly active = computed(() => Math.min(this.picked(), Math.max(0, this.cats().length - 1)));
+  readonly current = computed<PricingCategory | undefined>(() => this.cats()[this.active()]);
+  /** Chia hàng theo số gói: 1 · 2 · 3 · 2-2 · 3-2 · 3-3 (nhiều hơn: mỗi hàng ≤ 3, chia đều, hàng trên nhiều hơn). */
+  readonly rows = computed(() => {
+    const n = this.current()?.plans.length ?? 0;
+    const count = Math.ceil(n / 3);
+    const out: number[][] = [];
+    let i = 0;
+    for (let r = 0; r < count; r++) {
+      const size = Math.ceil((n - i) / (count - r));
+      out.push(Array.from({ length: size }, (_, k) => i + k));
+      i += size;
+    }
     return out;
   });
 
+  pick(i: number): void {
+    if (i === this.active()) return;
+    this.picked.set(i);
+    if (prefersReducedMotion()) return;
+    // các thẻ gói mới hiện lần lượt (sau khi Angular vẽ xong)
+    requestAnimationFrame(() =>
+      loadGsap().then(({ gsap }) => {
+        if (this.motion.destroyed) return;
+        const cards = this.host.nativeElement.querySelectorAll('.plan');
+        this.motion.add(gsap.fromTo(cards, { opacity: 0, y: 18 }, { opacity: 1, y: 0, duration: 0.45, stagger: 0.06, ease: 'power2.out', clearProps: 'transform,opacity' }));
+      }),
+    );
+  }
+
   isChosen(plan: PricingPlan): boolean {
-    return !!this.state.service() && this.state.service() === serviceName(plan);
+    return !!this.state.service() && this.state.service() === serviceName(plan, this.current()?.name);
   }
 
   /** "Chọn gói": điền gói vào form đặt lịch rồi cuộn xuống lịch + form. */
   choose(plan: PricingPlan): void {
-    this.state.service.set(serviceName(plan));
+    this.state.service.set(serviceName(plan, this.current()?.name));
     document.getElementById('booking')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
 }

@@ -87,6 +87,8 @@
   --primary-light: #c4b5fd;
   --primary-deep: #4c1d95;
   --primary-soft: rgba(139, 92, 246, 0.2);
+  --pill-active-border: rgba(255, 255, 255, 0.6);
+  --pill-active-glow: 0 0 18px rgba(139, 92, 246, 0.35);
   --busy: linear-gradient(180deg, rgba(167, 139, 250, 0.9), rgba(109, 40, 217, 0.9)); /* buổi đã có lịch */
   --glow: 0 0 40px rgba(139, 92, 246, 0.35);
   --glow-strong: 0 0 48px rgba(139, 92, 246, 0.55);

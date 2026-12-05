@@ -43,9 +43,13 @@ export interface ProjectCategory {
   groups: ProjectGroup[];
 }
 
+/** Loại gói chụp (vd: Chân dung, Tốt nghiệp): 1 nút trên trang Bảng giá, mỗi lần hiện các gói của 1 loại. */
+export interface PricingCategory {
+  name: string;
+  plans: PricingPlan[];
+}
+
 export interface PricingPlan {
-  /** Loại hình chụp (vd: Chân dung, Tốt nghiệp). Các gói cùng loại hình gom vào 1 nút lọc trên trang Bảng giá. */
-  category: string;
   name: string;
   price: string;
   unit: string;
@@ -99,7 +103,8 @@ export interface PortfolioData {
     title: string;
     intro: string;
     note: string;
-    items: PricingPlan[];
+    /** Phân cấp: Loại gói → Gói chụp (mỗi loại tối đa nên 6 gói: 1 · 2 · 3 · 2-2 · 3-2 · 3-3). */
+    categories: PricingCategory[];
   };
   /**
    * Lịch chụp + đặt lịch. Lịch chia mỗi ngày 2 buổi Sáng / Chiều; buổi bận (chỉ admin sửa) hiện màu tím.
@@ -298,8 +303,9 @@ export const newGroup = (): ProjectGroup => ({ name: 'Thể loại con mới', a
 
 export const newCategory = (): ProjectCategory => ({ name: 'Thể loại mới', groups: [] });
 
+export const newPricingCategory = (): PricingCategory => ({ name: 'Loại gói mới', plans: [] });
+
 export const newPlan = (): PricingPlan => ({
-  category: '',
   name: 'Gói mới',
   price: '0đ',
   unit: '/buổi',
@@ -368,39 +374,51 @@ export const DEFAULT_DATA: PortfolioData = {
     title: 'Bảng giá',
     intro: 'Chọn gói chụp phù hợp với bạn. Có thể tuỳ chỉnh theo nhu cầu.',
     note: 'Giá chưa bao gồm chi phí di chuyển ngoài thành phố.',
-    items: [
+    categories: [
       {
-        category: 'Chân dung',
-        name: 'Cơ bản',
-        price: '1.500.000đ',
-        unit: '/buổi',
-        description: 'Phù hợp chụp chân dung, cá nhân.',
-        features: ['2 giờ chụp', '1 địa điểm', '30 ảnh chỉnh sửa', 'Gửi ảnh online'],
-        highlighted: false,
-        badge: '',
-        buttonLabel: 'Chọn gói',
+        name: 'Chân dung',
+        plans: [
+          {
+            name: 'Cơ bản',
+            price: '1.500.000đ',
+            unit: '/buổi',
+            description: 'Phù hợp chụp chân dung, cá nhân.',
+            features: ['2 giờ chụp', '1 địa điểm', '30 ảnh chỉnh sửa', 'Gửi ảnh online'],
+            highlighted: false,
+            badge: '',
+            buttonLabel: 'Chọn gói',
+          },
+        ],
       },
       {
-        category: 'Couple & gia đình',
-        name: 'Tiêu chuẩn',
-        price: '3.000.000đ',
-        unit: '/buổi',
-        description: 'Phù hợp chụp couple, gia đình, kỷ yếu.',
-        features: ['4 giờ chụp', '2 địa điểm', '80 ảnh chỉnh sửa', 'Gửi ảnh online', 'Hỗ trợ tạo dáng'],
-        highlighted: true,
-        badge: 'Phổ biến',
-        buttonLabel: 'Chọn gói',
+        name: 'Couple & gia đình',
+        plans: [
+          {
+            name: 'Tiêu chuẩn',
+            price: '3.000.000đ',
+            unit: '/buổi',
+            description: 'Phù hợp chụp couple, gia đình, kỷ yếu.',
+            features: ['4 giờ chụp', '2 địa điểm', '80 ảnh chỉnh sửa', 'Gửi ảnh online', 'Hỗ trợ tạo dáng'],
+            highlighted: true,
+            badge: 'Phổ biến',
+            buttonLabel: 'Chọn gói',
+          },
+        ],
       },
       {
-        category: 'Cưới & sự kiện',
-        name: 'Cao cấp',
-        price: '6.000.000đ',
-        unit: '/ngày',
-        description: 'Phù hợp chụp cưới, sự kiện cả ngày.',
-        features: ['Cả ngày chụp', 'Không giới hạn địa điểm', '200 ảnh chỉnh sửa', 'Album in 30x30', 'Video highlight 1 phút'],
-        highlighted: false,
-        badge: '',
-        buttonLabel: 'Chọn gói',
+        name: 'Cưới & sự kiện',
+        plans: [
+          {
+            name: 'Cao cấp',
+            price: '6.000.000đ',
+            unit: '/ngày',
+            description: 'Phù hợp chụp cưới, sự kiện cả ngày.',
+            features: ['Cả ngày chụp', 'Không giới hạn địa điểm', '200 ảnh chỉnh sửa', 'Album in 30x30', 'Video highlight 1 phút'],
+            highlighted: false,
+            badge: '',
+            buttonLabel: 'Chọn gói',
+          },
+        ],
       },
     ],
   },
@@ -591,7 +609,14 @@ export function mergeWithDefaults(saved: unknown): PortfolioData {
       albums: objectArray(g.albums).map((a: any) => ({ ...newProject(), ...a, images: stringArray(a.images), driveFolder: typeof a.driveFolder === 'string' ? a.driveFolder : '' })),
     })),
   }));
-  merged.pricing.items = merged.pricing.items.map((p) => ({ ...newPlan(), ...p, features: stringArray(p.features) }));
+  merged.pricing.categories = objectArray(merged.pricing.categories).map((c: any) => ({
+    ...newPricingCategory(),
+    ...c,
+    plans: objectArray(c.plans).map((p: any) => {
+      const { category, ...rest } = p;
+      return { ...newPlan(), ...rest, features: stringArray(p.features) };
+    }),
+  }));
   merged.footer.socials = merged.footer.socials.map((s) => ({ ...newSocial(), ...s }));
   merged.profile.bio = stringArray(merged.profile.bio);
   merged.profile.equipment = stringArray(merged.profile.equipment);
@@ -612,6 +637,19 @@ export function mergeWithDefaults(saved: unknown): PortfolioData {
 function migrateLegacy(saved: unknown): unknown {
   if (!saved || typeof saved !== 'object') return saved;
   const s: any = structuredClone(saved);
+  // bản trước: pricing.items phẳng, mỗi gói có ô "category" → gom thành Loại gói → Gói
+  if (s.pricing && Array.isArray(s.pricing.items) && !Array.isArray(s.pricing.categories)) {
+    const cats: { name: string; plans: any[] }[] = [];
+    for (const p of s.pricing.items) {
+      if (!p || typeof p !== 'object') continue;
+      const name = String(p.category ?? '').trim();
+      let c = cats.find((x) => x.name === name);
+      if (!c) cats.push((c = { name, plans: [] }));
+      c.plans.push(p);
+    }
+    s.pricing.categories = cats;
+    delete s.pricing.items;
+  }
   if (!s.profile) {
     s.profile = {
       name: s.hero?.name,

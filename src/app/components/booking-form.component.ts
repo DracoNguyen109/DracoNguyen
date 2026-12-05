@@ -15,8 +15,8 @@ export class BookingState {
 }
 
 /** Tên gói hiển thị trong form / tin nhắn: "Loại hình · Tên gói". */
-export function serviceName(plan: { category: string; name: string }): string {
-  return [stripRich(plan.category), stripRich(plan.name)].filter((s) => s.trim()).join(' · ');
+export function serviceName(plan: { name: string }, category = ''): string {
+  return [stripRich(category), stripRich(plan.name)].filter((s) => s.trim()).join(' · ');
 }
 
 /**
@@ -203,7 +203,7 @@ export class BookingFormComponent {
   readonly copied = signal(false);
 
   readonly services = computed(() => {
-    const list = this.d().pricing.items.map(serviceName).filter(Boolean);
+    const list = this.d().pricing.categories.flatMap((c) => c.plans.map((p) => serviceName(p, c.name))).filter(Boolean);
     const cur = this.state.service();
     return cur && !list.includes(cur) ? [cur, ...list] : list;
   });

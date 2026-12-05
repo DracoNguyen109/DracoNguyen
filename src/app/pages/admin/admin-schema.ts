@@ -1,5 +1,6 @@
 // Mô tả các ô nhập ở trang /admin. Mỗi trường hiển thị trên portfolio phải có mặt ở đây.
-import { PortfolioData, newCategory, newClient, newGroup, newHighlight, newPlan, newProject, newSocial } from '../../data/portfolio.data';
+import { PortfolioData, newCategory, newClient, newGroup, newHighlight, newPlan,
+  newPricingCategory, newProject, newSocial } from '../../data/portfolio.data';
 
 export type FieldType =
   | 'text'
@@ -231,22 +232,36 @@ export const SECTIONS: SectionDef[] = [
     ],
     lists: [
       {
-        key: 'items',
-        label: 'Các gói chụp',
-        itemName: 'gói chụp',
+        key: 'categories',
+        label: 'Loại gói chụp',
+        itemName: 'loại gói',
         titleKey: 'name',
-        fields: [
-          { key: 'category', label: 'Loại hình chụp', type: 'text', hint: 'Các gói cùng loại hình được gom chung dưới 1 tiêu đề (vd: Chân dung, Tốt nghiệp, Cưới & sự kiện). Để trống thì không có tiêu đề.' },
-          { key: 'name', label: 'Tên gói', type: 'text' },
-          { key: 'price', label: 'Giá', type: 'text', hint: 'Ghi tự do, vd: 1.500.000đ hoặc "Liên hệ".' },
-          { key: 'unit', label: 'Đơn vị (vd: /buổi)', type: 'text' },
-          { key: 'description', label: 'Mô tả ngắn', type: 'textarea' },
-          { key: 'features', label: 'Quyền lợi', type: 'lines', hint: 'Mỗi dòng 1 quyền lợi.' },
-          { key: 'highlighted', label: 'Làm nổi bật gói này', type: 'checkbox' },
-          { key: 'badge', label: 'Nhãn (vd: Phổ biến)', type: 'text', hint: 'Để trống sẽ ẩn.' },
-          { key: 'buttonLabel', label: 'Chữ nút chọn gói', type: 'text', hint: 'Bấm nút: gói được điền vào form đặt lịch bên dưới và trang cuộn xuống lịch.' },
+        collapsible: true,
+        summary: (c) => `${c.plans.length} gói`,
+        fields: [{ key: 'name', label: 'Tên loại gói (chữ trên nút)', type: 'text', hint: 'Mỗi loại là 1 nút ở trang Bảng giá (vd: Chân dung, Tốt nghiệp); khách bấm nút để xem các gói của loại đó, mặc định mở loại đầu tiên. Gói xếp theo số lượng: 1 · 2 · 3 · 2-2 · 3-2 · 3-3.' }],
+        create: newPricingCategory,
+        lists: [
+          {
+            key: 'plans',
+            label: 'Các gói chụp',
+            itemName: 'gói chụp',
+            titleKey: 'name',
+            collapsible: true,
+            summary: (p) => [p.price, p.highlighted ? 'nổi bật' : ''].filter(Boolean).join(' · '),
+            moveTargets: (d) => d.pricing.categories.map((c) => ({ label: c.name || '(chưa đặt tên)', list: c.plans })),
+            fields: [
+              { key: 'name', label: 'Tên gói', type: 'text' },
+              { key: 'price', label: 'Giá', type: 'text', hint: 'Ghi tự do, vd: 1.500.000đ hoặc "Liên hệ".' },
+              { key: 'unit', label: 'Đơn vị (vd: /buổi)', type: 'text' },
+              { key: 'description', label: 'Mô tả ngắn', type: 'textarea' },
+              { key: 'features', label: 'Quyền lợi', type: 'lines', hint: 'Mỗi dòng 1 quyền lợi.' },
+              { key: 'highlighted', label: 'Làm nổi bật gói này', type: 'checkbox', hint: 'Gói nổi bật có viền tím phát sáng.' },
+              { key: 'badge', label: 'Nhãn (vd: Phổ biến)', type: 'text', hint: 'Để trống sẽ ẩn.' },
+              { key: 'buttonLabel', label: 'Chữ nút chọn gói', type: 'text', hint: 'Bấm nút: gói được điền vào form đặt lịch bên dưới và trang cuộn xuống lịch.' },
+            ],
+            create: newPlan,
+          },
         ],
-        create: newPlan,
       },
     ],
   },
