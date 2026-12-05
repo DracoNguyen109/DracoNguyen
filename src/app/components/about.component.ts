@@ -167,10 +167,12 @@ import { EditTargetDirective } from '../shared/edit-target.directive';
       z-index: 2;
       margin: 0;
       font-family: var(--font-display);
-      font-size: clamp(3rem, 12vw, 11.5rem);
-      font-weight: 400;
+      /* luôn 1 dòng: cỡ chữ co theo bề rộng khung (tiêu đề ~6.6em) */
+      font-size: min(11rem, calc((min(100vw, var(--max-width)) - 48px) / 6.4));
+      font-weight: 500;
       letter-spacing: 0.02em;
       line-height: 0.92;
+      white-space: nowrap;
       text-transform: uppercase;
       color: var(--text);
       mix-blend-mode: difference; /* chữ đảo màu khi nằm trên ảnh */
@@ -182,7 +184,9 @@ import { EditTargetDirective } from '../shared/edit-target.directive';
       grid-row: 1 / span 2;
       grid-column: 1 / span 5;
       align-self: start;
-      margin-top: clamp(80px, 10vw, 150px);
+      position: sticky; /* ảnh dính theo khi cuộn, cột trái không bị trống */
+      top: 96px;
+      margin-top: clamp(64px, 8vw, 120px);
     }
     .viewfinder { position: relative; }
     .frame {
@@ -210,7 +214,7 @@ import { EditTargetDirective } from '../shared/edit-target.directive';
     }
     .caption {
       position: absolute;
-      top: 0;
+      bottom: 0;
       left: calc(100% + 14px);
       margin: 0;
       writing-mode: vertical-rl;
@@ -367,8 +371,8 @@ import { EditTargetDirective } from '../shared/edit-target.directive';
     }
     @media (max-width: 767px) {
       .stage { display: flex; flex-direction: column; }
-      .title { font-size: clamp(2.6rem, 15vw, 4.5rem); }
-      .portrait { margin: -0.9rem 0 0; width: min(100%, 340px); align-self: center; }
+      .title { font-size: clamp(2.6rem, 15vw, 4.5rem); white-space: normal; }
+      .portrait { position: relative; top: auto; margin: -0.9rem 0 0; width: min(100%, 340px); align-self: center; }
       .caption { position: static; writing-mode: horizontal-tb; margin-top: 14px; text-align: center; }
       .story { padding-top: 40px; }
       .info li,

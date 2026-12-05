@@ -227,7 +227,7 @@ export class HeroComponent implements AfterViewInit {
       }, hero),
     );
 
-    // Tên: chạy sau khi intro chữ ký xong (nếu đang chạy) để người xem thấy được hiệu ứng.
+    // Tên: các chữ khép lại từ xa về đúng khoảng cách.
     const playName = () => {
       if (this.motion.destroyed) return;
       const el = this.name().nativeElement;
@@ -244,7 +244,6 @@ export class HeroComponent implements AfterViewInit {
         }, el),
       );
     };
-    if (document.querySelector('app-intro .intro')) window.addEventListener('intro-done', playName, { once: true });
-    else playName();
+    playName();
   }
 }

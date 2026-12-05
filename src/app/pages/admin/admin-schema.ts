@@ -395,11 +395,9 @@ export const SECTIONS: SectionDef[] = [
       { key: 'logoText', label: 'Chữ logo', type: 'text', hint: 'Hiện khi không có ảnh logo; khi có logo thì dùng làm chữ thay thế (alt) cho trình đọc màn hình.' },
       { key: 'updateMessage', label: 'Thông báo khi có bản cập nhật mới', type: 'text', hint: 'Hiện ở góc dưới phải khi web vừa được deploy bản mới.' },
       { key: 'updateButton', label: 'Chữ nút tải lại trang', type: 'text' },
-      { key: 'introEnabled', label: 'Bật intro chữ ký khi vào web', type: 'checkbox', hint: 'Intro chạy 1 lần mỗi phiên. Thêm ?intro vào cuối địa chỉ web để xem lại.' },
-      { key: 'introSignature', label: 'Ảnh chữ ký cho intro', type: 'image', noEdit: true, hint: 'Dùng ảnh chữ ký MÀU TRẮNG trên NỀN TRONG SUỐT (PNG). Phần trắng sẽ là "ô cửa" nhìn xuyên vào trang web.' },
       { key: 'driveRefreshMinutes', label: 'Làm mới ảnh Google Drive sau (phút)', type: 'number', min: 1, max: 1440, step: 5, hint: 'Danh sách ảnh trong thư mục Drive (album + kho ảnh khách) được lưu tạm chừng này phút cho trang tải nhanh. Thêm / xoá ảnh trên Drive thì sau tối đa chừng đó phút web mới cập nhật. Mặc định 5.' },
     ],
-    offsite: ['title', 'favicon', 'updateMessage', 'updateButton', 'introEnabled', 'introSignature', 'driveRefreshMinutes'],
+    offsite: ['title', 'favicon', 'updateMessage', 'updateButton', 'driveRefreshMinutes'],
   },
   {
     id: 'nav',

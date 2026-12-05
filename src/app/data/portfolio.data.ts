@@ -181,8 +181,6 @@ export interface PortfolioData {
     logoText: string;
     updateMessage: string;
     updateButton: string;
-    introEnabled: boolean;
-    introSignature: string;
     /** Số phút làm mới danh sách ảnh Google Drive (thêm/xoá ảnh trên Drive thì sau chừng đó phút web cập nhật). */
     driveRefreshMinutes: number;
   };
@@ -475,8 +473,6 @@ export const DEFAULT_DATA: PortfolioData = {
     logoText: 'Draco Nguyen',
     updateMessage: 'Đã có bản cập nhật mới',
     updateButton: 'Tải lại trang',
-    introEnabled: true,
-    introSignature: '/intro/signature.png',
     driveRefreshMinutes: 5,
   },
   nav: {

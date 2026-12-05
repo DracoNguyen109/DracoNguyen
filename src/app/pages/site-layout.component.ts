@@ -4,20 +4,17 @@ import { EDIT_PREVIEW, onAdminMessage, postToAdmin } from '../shared/edit-mode';
 import { PortfolioService } from '../services/portfolio.service';
 import { NavbarComponent } from '../components/navbar.component';
 import { FooterComponent } from '../components/footer.component';
-import { IntroComponent } from '../components/intro.component';
 import { ChatbotComponent } from '../components/chatbot.component';
 
 /**
  * Khung chung của các trang công khai (Home, Bảng giá, Ảnh của bạn):
- * intro + menu + chân trang + chatbot. Chuyển trang chỉ đổi phần <router-outlet>,
- * nên intro không chạy lại và chatbot giữ nguyên cuộc trò chuyện.
+ * menu + chân trang + chatbot. Chuyển trang chỉ đổi phần <router-outlet>,
+ * nên chatbot giữ nguyên cuộc trò chuyện.
  */
 @Component({
   selector: 'app-site-layout',
-  imports: [RouterOutlet, NavbarComponent, FooterComponent, IntroComponent, ChatbotComponent],
+  imports: [RouterOutlet, NavbarComponent, FooterComponent, ChatbotComponent],
   template: `
-    <!-- Intro nằm ngoài @if để màn đen hiện ngay từ đầu, trước khi dữ liệu tải xong -->
-    <app-intro />
     @if (portfolio.loaded()) {
       <app-navbar />
       <main>
