@@ -120,8 +120,7 @@ export const SECTIONS: SectionDef[] = [
     label: 'Thông tin cá nhân',
     fields: [
       { key: 'name', label: 'Họ tên', type: 'text', hint: 'Hiện ở phần mở đầu và các chỗ khác trên trang.' },
-      { key: 'role', label: 'Nghề nghiệp / chức danh', type: 'text', hint: 'Hiện màu tím dưới tên ở phần mở đầu.' },
-      { key: 'avatar', label: 'Ảnh đại diện', type: 'image', aspect: '4:5', hint: 'Đẹp nhất là ảnh dọc ĐÃ TÁCH NỀN (PNG nền trong suốt), độ trong suốt được giữ khi chuyển sang WebP. Để trống sẽ hiện chữ cái đầu của tên.' },
+      { key: 'role', label: 'Nghề nghiệp / chức danh', type: 'text', hint: 'Hiện dưới tên ở phần mở đầu.' },
       { key: 'bio', label: 'Tiểu sử', type: 'paragraphs', hint: 'Hiện ở phần "Tiểu sử" trong mục Giới thiệu. Cách nhau 1 dòng trống để tách đoạn.' },
       { key: 'equipment', label: 'Thiết bị', type: 'lines', hint: 'Hiện ở phần "Thiết bị". Mỗi dòng 1 món (vd: Máy ảnh: Sony A7 IV). Để trống sẽ ẩn phần này.' },
       { key: 'fields', label: 'Lĩnh vực chụp', type: 'lines', hint: 'Hiện ở phần "Lĩnh vực". Mỗi dòng 1 lĩnh vực. Để trống sẽ ẩn phần này.' },

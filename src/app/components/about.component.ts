@@ -3,14 +3,12 @@ import { PortfolioService } from '../services/portfolio.service';
 import { RichPipe, PlainPipe, stripRich } from '../shared/rich-text';
 import { CountUpDirective } from '../animations/count-up.directive';
 import { loadGsap, loadSplitText, prefersReducedMotion, useMotion } from '../animations/motion';
-import { EditedImgComponent } from '../shared/edited-img.component';
 import { EditTargetDirective } from '../shared/edit-target.directive';
 
 /**
- * Giới thiệu — bố cục tạp chí phá cách: tiêu đề khổng lồ đè lên ảnh chân dung (mix-blend difference),
- * tên · vai trò chạy dọc mép ảnh, nội dung lệch phải, dải Lĩnh vực tràn mép nghiêng nhẹ, ô số Kinh nghiệm trải ngang.
+ * Giới thiệu — KHÔNG có ảnh đại diện: nhãn tên · vai trò, tiêu đề khổng lồ 1 dòng, tiểu sử chữ lớn (trái) + thẻ kính
+ * ánh tím chứa thông tin liên hệ & thiết bị (phải), dải Lĩnh vực tràn mép nghiêng nhẹ, ô số Kinh nghiệm trải ngang.
  * Hiệu ứng (GSAP + ScrollTrigger, chỉ transform/opacity):
- *  - Ảnh đại diện (trái, dính theo khi cuộn trên máy tính) trong khung chân dung 4:5 bo 28px, hiện dần, trôi chậm (parallax).
  *  - Tiêu đề hiện từng chữ; tiểu sử "sáng dần từng từ" theo nhịp cuộn (như rửa ảnh trong phòng tối).
  *  - Thiết bị: từng dòng trượt vào kèm vạch kẻ chạy ngang. Lĩnh vực: dải chữ chạy vô tận như cuộn phim.
  *  - Kinh nghiệm: các ô số liền nhau chung viền, hiện lần lượt + đếm số.
@@ -18,33 +16,20 @@ import { EditTargetDirective } from '../shared/edit-target.directive';
  */
 @Component({
   selector: 'app-about',
-  imports: [RichPipe, PlainPipe, CountUpDirective, EditedImgComponent, EditTargetDirective],
+  imports: [RichPipe, PlainPipe, CountUpDirective, EditTargetDirective],
   host: { '[class.static]': 'static' },
   template: `
-    <section id="about" class="section" #root appEdit="about|profile:avatar,bio,equipment,fields,location,email,phone" appEditLabel="mục Giới thiệu">
-      <!-- Bố cục tạp chí phá cách: tiêu đề khổng lồ đè lên ảnh chân dung (chữ đảo màu trên ảnh),
-           tên · vai trò chạy dọc mép ảnh, nội dung lệch sang phải -->
+    <section id="about" class="section" #root appEdit="about|profile:bio,equipment,fields,location,email,phone" appEditLabel="mục Giới thiệu">
+      <!-- Bố cục: nhãn tên · vai trò → tiêu đề khổng lồ 1 dòng → tiểu sử chữ lớn (trái) + thẻ kính thông tin & thiết bị (phải) -->
       <div class="container stage">
+        @if (p().name) {
+          <p class="caption"><span [innerHTML]="p().name | rich"></span> · <span [innerHTML]="p().role | rich"></span></p>
+        }
         <h2 class="title"><span class="split" [innerHTML]="d().about.title | rich"></span></h2>
 
-        <div class="portrait">
-          <div class="viewfinder">
-            <div class="frame">
-              @if (p().avatar) {
-                <app-img class="avatar" [src]="p().avatar" [alt]="p().name | plain" fit="cover" [width]="420" [height]="525" loading="lazy" />
-              } @else {
-                <div class="avatar initials">{{ initials() }}</div>
-              }
-            </div>
-            @if (p().name) {
-              <p class="caption"><span [innerHTML]="p().name | rich"></span> · <span [innerHTML]="p().role | rich"></span></p>
-            }
-          </div>
-        </div>
-
-        <div class="story">
+        <div class="cols">
           @if (show().bio) {
-            <section class="block">
+            <section class="block story">
               @if (d().about.bioTab) {
                 <h3 class="block-title"><span [innerHTML]="d().about.bioTab | rich"></span></h3>
               }
@@ -53,6 +38,11 @@ import { EditTargetDirective } from '../shared/edit-target.directive';
                   <p class="lead"><span [innerHTML]="paragraph | rich"></span></p>
                 }
               </div>
+            </section>
+          }
+
+          @if (p().location || p().email || p().phone || show().equipment) {
+            <aside class="side glass">
               @if (p().location || p().email || p().phone) {
                 <ul class="info">
                   @if (p().location) {
@@ -72,28 +62,27 @@ import { EditTargetDirective } from '../shared/edit-target.directive';
                   }
                 </ul>
               }
-            </section>
-          }
-
-          @if (show().equipment) {
-            <section class="block">
-              @if (d().about.equipmentTab) {
-                <h3 class="block-title"><span [innerHTML]="d().about.equipmentTab | rich"></span></h3>
+              @if (show().equipment) {
+                <section class="gear-block">
+                  @if (d().about.equipmentTab) {
+                    <h3 class="block-title"><span [innerHTML]="d().about.equipmentTab | rich"></span></h3>
+                  }
+                  <ul class="gear">
+                    @for (line of equipment(); track $index) {
+                      <li>
+                        <span class="gear-label eyebrow">
+                          @if (line.label) {
+                            <span [innerHTML]="line.label | rich"></span>
+                          }
+                        </span>
+                        <span class="gear-value" [innerHTML]="line.value | rich"></span>
+                        <span class="gear-line"></span>
+                      </li>
+                    }
+                  </ul>
+                </section>
               }
-              <ul class="gear">
-                @for (line of equipment(); track $index) {
-                  <li>
-                    <span class="gear-label eyebrow">
-                      @if (line.label) {
-                        <span [innerHTML]="line.label | rich"></span>
-                      }
-                    </span>
-                    <span class="gear-value" [innerHTML]="line.value | rich"></span>
-                    <span class="gear-line"></span>
-                  </li>
-                }
-              </ul>
-            </section>
+            </aside>
           }
         </div>
       </div>
@@ -153,86 +142,39 @@ import { EditTargetDirective } from '../shared/edit-target.directive';
     /* mục Giới thiệu cắt phần tràn ngang (dải chữ nghiêng tràn mép) */
     #about { overflow-x: clip; }
 
-    /* ----- Sân khấu: lưới 12 cột, tiêu đề hàng 1 đè lên ảnh (ảnh bắt đầu từ giữa tiêu đề) ----- */
-    .stage {
-      display: grid;
-      grid-template-columns: repeat(12, minmax(0, 1fr));
-      grid-template-rows: auto 1fr;
-      column-gap: clamp(16px, 2vw, 24px);
-      isolation: isolate;
-    }
-    .title {
-      grid-row: 1;
-      grid-column: 1 / -1;
-      z-index: 2;
-      margin: 0;
-      font-family: var(--font-display);
-      /* luôn 1 dòng: cỡ chữ co theo bề rộng khung (tiêu đề ~6.6em) */
-      font-size: min(11rem, calc((min(100vw, var(--max-width)) - 48px) / 6.4));
-      font-weight: 500;
-      letter-spacing: 0.02em;
-      line-height: 0.92;
-      white-space: nowrap;
-      text-transform: uppercase;
-      color: var(--text);
-      mix-blend-mode: difference; /* chữ đảo màu khi nằm trên ảnh */
-      pointer-events: none;
-    }
-
-    /* ----- Ảnh đại diện: khung 4:5 bo 28px, tên · vai trò chạy dọc mép phải ----- */
-    .portrait {
-      grid-row: 1 / span 2;
-      grid-column: 1 / span 5;
-      align-self: start;
-      position: sticky; /* ảnh dính theo khi cuộn, cột trái không bị trống */
-      top: 96px;
-      margin-top: clamp(64px, 8vw, 120px);
-    }
-    .viewfinder { position: relative; }
-    .frame {
-      position: relative;
-      overflow: hidden;
-      aspect-ratio: 4 / 5;
-      border-radius: 28px;
-      border: 1px solid var(--border);
-      background: var(--card);
-    }
-    .avatar {
-      display: block;
-      width: 100%;
-      height: 100%;
-      object-fit: cover;
-      object-position: center top;
-    }
-    .initials {
-      display: grid;
-      place-items: center;
-      font-family: var(--font-display);
-      font-size: clamp(3.5rem, 8vw, 5rem);
-      font-weight: 300;
-      color: var(--text);
-    }
+    /* ----- Đầu mục: nhãn tên · vai trò + tiêu đề khổng lồ 1 dòng ----- */
     .caption {
-      position: absolute;
-      bottom: 0;
-      left: calc(100% + 14px);
-      margin: 0;
-      writing-mode: vertical-rl;
-      white-space: nowrap;
+      margin: 0 0 18px;
       font-size: 11px;
       letter-spacing: 0.18em;
       text-transform: uppercase;
       color: var(--label);
     }
-
-    /* ----- Nội dung: lệch sang phải, bắt đầu dưới tiêu đề ----- */
-    .story {
-      grid-row: 2;
-      grid-column: 7 / -1;
-      min-width: 0;
-      padding-top: clamp(32px, 4vw, 56px);
+    .title {
+      margin: 0;
+      font-family: var(--font-display);
+      /* luôn 1 dòng: cỡ chữ co theo bề rộng khung (tiêu đề ~6.4em) */
+      font-size: min(11rem, calc((min(100vw, var(--max-width)) - 48px) / 6.4));
+      font-weight: 500;
+      letter-spacing: 0.02em;
+      line-height: 0.95;
+      white-space: nowrap;
+      text-transform: uppercase;
+      color: var(--text);
+      text-shadow: 0 0 60px rgba(139, 92, 246, 0.35);
     }
-    .block { padding: 0 0 clamp(40px, 5vw, 64px); }
+
+    /* ----- 2 cột: tiểu sử (trái) · thẻ kính thông tin + thiết bị (phải) ----- */
+    .cols {
+      display: grid;
+      grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+      gap: clamp(32px, 5vw, 80px);
+      align-items: start;
+      margin-top: clamp(48px, 6vw, 88px);
+    }
+    .story { min-width: 0; }
+    .side { padding: clamp(24px, 2.6vw, 36px); min-width: 0; }
+    .gear-block { margin-top: 32px; }
     .block-title {
       display: flex;
       align-items: center;
@@ -244,21 +186,21 @@ import { EditTargetDirective } from '../shared/edit-target.directive';
       text-transform: uppercase;
       color: var(--label);
     }
-    /* vạch ngắn trước nhãn */
-    .block-title::before { content: ''; width: 32px; height: 1px; background: var(--primary); flex: none; }
+    /* vạch ngắn tím trước nhãn */
+    .block-title::before { content: ''; width: 32px; height: 1px; background: var(--primary); box-shadow: var(--glow); flex: none; }
     .lead {
-      margin: 0 0 16px;
+      margin: 0 0 18px;
       font-size: clamp(1.05rem, 1.4vw, 1.2rem);
-      line-height: 1.65;
+      line-height: 1.7;
       color: var(--muted);
     }
     /* đoạn đầu cỡ lớn, như lời dẫn của tạp chí */
     .lead:first-child {
-      margin-bottom: 24px;
-      font-size: clamp(1.35rem, 2.3vw, 2rem);
-      line-height: 1.35;
+      margin-bottom: 28px;
+      font-size: clamp(1.5rem, 2.7vw, 2.4rem);
+      line-height: 1.3;
       font-weight: 400;
-      letter-spacing: -0.01em;
+      letter-spacing: -0.015em;
       color: var(--text);
     }
     .muted-text { color: var(--muted); margin: 0; max-width: 34ch; }
@@ -266,12 +208,12 @@ import { EditTargetDirective } from '../shared/edit-target.directive';
     /* Danh sách thông tin dạng hàng: nhãn / giá trị, kẻ dưới mảnh */
     .info,
     .gear { list-style: none; margin: 0; padding: 0; display: grid; }
-    .info { margin-top: 32px; border-top: 1px solid var(--border); }
+    .info { border-top: 1px solid var(--border); }
     .info li,
     .gear li {
       position: relative;
       display: grid;
-      grid-template-columns: 140px minmax(0, 1fr);
+      grid-template-columns: 112px minmax(0, 1fr);
       gap: 4px 24px;
       align-items: baseline;
       padding: 16px 0;
@@ -340,9 +282,10 @@ import { EditTargetDirective } from '../shared/edit-target.directive';
       grid-template-columns: repeat(var(--n, 4), minmax(0, 1fr));
       gap: 1px;
       overflow: hidden;
-      border: 1px solid var(--border);
+      border: 1px solid var(--border-lit);
       border-radius: 28px;
-      background: var(--border);
+      background: var(--border-lit);
+      box-shadow: 0 30px 80px -40px rgba(124, 58, 237, 0.6);
     }
     .stat {
       display: flex;
@@ -350,10 +293,10 @@ import { EditTargetDirective } from '../shared/edit-target.directive';
       justify-content: flex-end;
       gap: 16px;
       padding: clamp(24px, 3vw, 40px);
-      background: var(--bg);
-      transition: background-color var(--ease-ui);
+      background: radial-gradient(120% 90% at 50% 120%, rgba(124, 58, 237, 0.28), rgba(124, 58, 237, 0) 60%), var(--bg);
+      transition: background-color var(--ease-ui), filter var(--ease-ui);
     }
-    .stat:hover { background: #0b0914; }
+    .stat:hover { filter: brightness(1.25); }
     .value {
       font-family: var(--font-display);
       font-size: clamp(2.2rem, 5vw, 4.25rem);
@@ -369,12 +312,11 @@ import { EditTargetDirective } from '../shared/edit-target.directive';
       .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
       .stat:last-child:nth-child(odd) { grid-column: 1 / -1; }
     }
+    @media (max-width: 900px) {
+      .cols { grid-template-columns: 1fr; }
+    }
     @media (max-width: 767px) {
-      .stage { display: flex; flex-direction: column; }
       .title { font-size: clamp(2.6rem, 15vw, 4.5rem); white-space: normal; }
-      .portrait { position: relative; top: auto; margin: -0.9rem 0 0; width: min(100%, 340px); align-self: center; }
-      .caption { position: static; writing-mode: horizontal-tb; margin-top: 14px; text-align: center; }
-      .story { padding-top: 40px; }
       .info li,
       .gear li { grid-template-columns: 1fr; }
       .band { transform: rotate(-3deg); }
@@ -388,15 +330,6 @@ export class AboutComponent implements AfterViewInit {
   /** Số cột của dải ô Kinh nghiệm (tối đa 4 ô một hàng). */
   readonly statCols = computed(() => Math.min(4, 1 + this.e().highlights.length));
   readonly tel = computed(() => 'tel:' + this.p().phone.replace(/[^\d+]/g, ''));
-  readonly initials = computed(() =>
-    stripRich(this.p().name)
-      .split(' ')
-      .filter(Boolean)
-      .map((w) => w[0])
-      .slice(-2)
-      .join('')
-      .toUpperCase(),
-  );
 
   /** Phần nào có nội dung thì hiện (Kinh nghiệm luôn hiện). */
   readonly show = computed(() => {
@@ -432,17 +365,10 @@ export class AboutComponent implements AfterViewInit {
         const q = (sel: string) => Array.from(root.querySelectorAll<HTMLElement>(sel));
         const once = (el: Element | null, start = 'top 85%') => ({ trigger: el, start, once: true });
 
-        // 1) Khung chân dung: hiện dần + trượt lên 16px, ảnh thu nhẹ về đúng cỡ.
-        gsap
-          .timeline({ scrollTrigger: once(root.querySelector('.portrait'), 'top 80%') })
-          .from(q('.frame'), { opacity: 0, y: 16, duration: 0.9, ease: 'power3.out' })
-          .from(q('.frame .avatar'), { scale: 1.06, duration: 1.4, ease: 'power3.out' }, 0)
-          .from(q('.caption'), { opacity: 0, y: 12, duration: 0.6, ease: 'power2.out' }, 0.3);
-
-        // Ảnh trôi chậm khi cuộn (parallax nhẹ, chỉ máy tính).
-        gsap.matchMedia().add('(min-width: 768px)', () => {
-          gsap.to(q('.viewfinder'), { y: -32, ease: 'none', scrollTrigger: { trigger: root, start: 'top bottom', end: 'bottom top', scrub: true } });
-        });
+        // 1) Nhãn tên · vai trò + thẻ thông tin hiện dần.
+        gsap.from(q('.caption'), { opacity: 0, y: 12, duration: 0.7, ease: 'power2.out', scrollTrigger: once(root.querySelector('.caption')) });
+        const side = root.querySelector('.side');
+        if (side) gsap.from(side, { opacity: 0, y: 24, duration: 0.9, ease: 'power3.out', scrollTrigger: once(side) });
 
         // 2) Tiêu đề hiện từng chữ.
         const title = root.querySelector('.title .split');

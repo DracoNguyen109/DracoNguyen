@@ -67,7 +67,6 @@ export interface PortfolioData {
   profile: {
     name: string;
     role: string;
-    avatar: string;
     bio: string[];
     /** Thiết bị (mỗi dòng 1 món). */
     equipment: string[];
@@ -316,7 +315,6 @@ export const DEFAULT_DATA: PortfolioData = {
   profile: {
     name: 'Draco Nguyen',
     role: 'Photographer',
-    avatar: '',
     bio: [
       'Xin chào! Mình là nhiếp ảnh gia chuyên chụp ảnh cưới, chân dung và sự kiện, với niềm đam mê lưu giữ những khoảnh khắc tự nhiên và chân thật nhất.',
       'Với mỗi buổi chụp, mình luôn lắng nghe câu chuyện của bạn để tạo ra những bức ảnh mang đậm dấu ấn riêng.',
@@ -618,7 +616,6 @@ function migrateLegacy(saved: unknown): unknown {
     s.profile = {
       name: s.hero?.name,
       role: s.hero?.role,
-      avatar: s.about?.avatar,
       bio: s.about?.paragraphs,
       location: s.about?.location,
       email: s.about?.email,

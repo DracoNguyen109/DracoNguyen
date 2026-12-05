@@ -6,15 +6,16 @@ import { loadGsap, loadSplitText, prefersReducedMotion, useMotion } from '../ani
 
 import { EditedImgComponent } from '../shared/edited-img.component';
 import { EditTargetDirective } from '../shared/edit-target.directive';
+import { BlackHoleComponent } from './black-hole.component';
 
 /**
- * Phần mở đầu theo mẫu ZYNO: thẻ đen bo lớn, quầng sáng vòng tròn tím rất lớn (lõi trắng tím → tím điện → tím sâu)
- * + lớp ánh trắng xoay chậm, lưới mảnh 120px, vignette đáy; tên thương hiệu in hoa cỡ khổng lồ (Michroma),
- * dòng vai trò nhỏ, các nút dạng viên. Quầng sáng / lưới chỉ là trang trí (CSS), chữ hiện ngay từ đầu → không làm chậm LCP.
+ * Phần mở đầu: thẻ đen bo lớn, HỐ ĐEN 3D (WebGL, ánh sáng bị bẻ cong, vành vật chất tím xoay) phía sau,
+ * tên thương hiệu in hoa cỡ khổng lồ (Michroma), dòng vai trò nhỏ, các nút dạng viên.
+ * Hố đen / vòng sáng chỉ là trang trí, chữ hiện ngay từ đầu → không làm chậm LCP.
  */
 @Component({
   selector: 'app-hero',
-  imports: [EditTargetDirective, RichPipe, RouterLink, EditedImgComponent],
+  imports: [EditTargetDirective, RichPipe, RouterLink, EditedImgComponent, BlackHoleComponent],
   template: `
     <section id="home" class="hero" #hero appEdit="hero|profile:name,role" appEditLabel="phần mở đầu">
       <div class="stage">
@@ -23,14 +24,11 @@ import { EditTargetDirective } from '../shared/edit-target.directive';
           <app-img class="bg" [src]="d().hero.backgroundImage" fit="cover" [priority]="true" />
           <div class="overlay"></div>
         }
-        <!-- trang trí: lưới mảnh + quầng sáng vòng tròn tím (1 nguồn sáng duy nhất) + vignette đáy -->
-        <div class="grid-lines" aria-hidden="true"></div>
+        <!-- trang trí: vòng sáng CSS (dự phòng, hiện ngay) → hố đen 3D WebGL hiện dần đè lên khi trình duyệt rảnh -->
         <div class="halo-wrap" aria-hidden="true">
-          <div class="halo" #halo>
-            <span class="ring"></span>
-            <span class="sweep" #sweep></span>
-          </div>
+          <div class="halo"><span class="ring"></span></div>
         </div>
+        <app-black-hole class="bh" />
         <div class="vignette" aria-hidden="true"></div>
 
         <div class="content" #content>
@@ -82,20 +80,6 @@ import { EditTargetDirective } from '../shared/edit-target.directive';
     .bg { position: absolute; inset: 0; z-index: -5; width: 100%; height: 100%; object-fit: cover; }
     .overlay { position: absolute; inset: 0; z-index: -4; background: linear-gradient(180deg, var(--overlay), var(--hero-bg)); }
 
-    /* Lưới mảnh trắng 5%, ô 120px, mờ dần ra rìa */
-    .grid-lines {
-      position: absolute;
-      inset: 0;
-      z-index: -3;
-      background-image:
-        linear-gradient(var(--grid-line) 1px, transparent 1px),
-        linear-gradient(90deg, var(--grid-line) 1px, transparent 1px);
-      background-size: 120px 120px;
-      background-position: center center;
-      -webkit-mask-image: radial-gradient(ellipse 70% 60% at 50% 45%, #000 15%, transparent 80%);
-      mask-image: radial-gradient(ellipse 70% 60% at 50% 45%, #000 15%, transparent 80%);
-    }
-
     /* Quầng sáng: vòng tròn rất lớn (rộng ≥ 130% màn hình), đỉnh vòng sát mép trên → 2 vai sáng ở 2 bên */
     .halo-wrap { position: absolute; inset: 0; z-index: -2; pointer-events: none; }
     .halo {
@@ -106,21 +90,14 @@ import { EditTargetDirective } from '../shared/edit-target.directive';
       aspect-ratio: 1;
       translate: -50% -50%;
     }
-    .ring,
-    .sweep { position: absolute; inset: 0; border-radius: 50%; }
+    .ring { position: absolute; inset: 0; border-radius: 50%; }
     /* trong suốt 38% → lõi trắng tím 39.5% → tím điện 43% → tím sâu 50% → trong suốt 62% */
     .ring {
       background: radial-gradient(circle, transparent 38%, var(--ring-hot) 39.5%, var(--ring-core) 43%, var(--ring-bloom) 50%, transparent 62%);
       filter: blur(22px);
     }
-    /* lớp ánh trắng xoay chậm (80 giây/vòng), chỉ nằm trên dải vòng sáng */
-    .sweep {
-      background: conic-gradient(from 0deg, transparent 0deg, rgba(255, 255, 255, 0.55) 40deg, transparent 95deg, transparent 180deg, rgba(255, 255, 255, 0.4) 225deg, transparent 280deg, transparent 360deg);
-      -webkit-mask-image: radial-gradient(circle, transparent 37%, #000 39.5%, #000 44%, transparent 49%);
-      mask-image: radial-gradient(circle, transparent 37%, #000 39.5%, #000 44%, transparent 49%);
-      mix-blend-mode: screen;
-      filter: blur(16px);
-    }
+    /* hố đen 3D (canvas WebGL) nằm trên vòng sáng dự phòng */
+    .bh { z-index: -2; }
     /* vignette đen ở nửa dưới */
     .vignette { position: absolute; inset: 0; z-index: -1; background: var(--vignette); pointer-events: none; }
 
@@ -144,6 +121,7 @@ import { EditTargetDirective } from '../shared/edit-target.directive';
       line-height: 1.05;
       text-transform: uppercase;
       text-align: left;
+      text-shadow: 0 0 40px rgba(0, 0, 0, 0.7); /* tách chữ khỏi vòng sáng phía sau */
     }
     .greet {
       display: block;
@@ -178,7 +156,6 @@ import { EditTargetDirective } from '../shared/edit-target.directive';
       .stage { padding: 104px 0 56px; }
       .halo { top: 47%; width: max(190vw, 680px); }
       .ring { filter: blur(14px); }
-      .grid-lines { background-size: 72px 72px; }
       /* điện thoại: tên 48–72px, được xuống dòng giữa 2 từ (không cắt giữa từ) */
       h1 { font-size: clamp(30px, calc(86vw / (var(--word, 6) * 1.18)), 72px); }
       .name { white-space: normal; }
@@ -194,8 +171,6 @@ export class HeroComponent implements AfterViewInit {
   readonly nameWord = computed(() => Math.max(4, ...stripRich(this.d().profile.name).trim().split(/\s+/).map((w) => w.length)));
   private readonly hero = viewChild.required<ElementRef<HTMLElement>>('hero');
   private readonly content = viewChild.required<ElementRef<HTMLElement>>('content');
-  private readonly halo = viewChild.required<ElementRef<HTMLElement>>('halo');
-  private readonly sweep = viewChild.required<ElementRef<HTMLElement>>('sweep');
   private readonly name = viewChild.required<ElementRef<HTMLElement>>('name');
   private readonly motion = useMotion();
 
@@ -212,16 +187,12 @@ export class HeroComponent implements AfterViewInit {
 
     const hero = this.hero().nativeElement;
     const content = this.content().nativeElement;
-    const halo = this.halo().nativeElement;
 
     this.motion.add(
       gsap.context(() => {
-        gsap.fromTo(halo, { opacity: 0.85 }, { opacity: 1, duration: 4, ease: 'sine.inOut', repeat: -1, yoyo: true });
-        gsap.to(this.sweep().nativeElement, { rotation: 360, duration: 80, ease: 'none', repeat: -1 });
 
         const scroll = { trigger: hero, start: 'top top', end: 'bottom top', scrub: true };
         gsap.to(content, { yPercent: -14, opacity: 0.15, ease: 'none', scrollTrigger: scroll });
-        gsap.to(halo, { yPercent: 6, ease: 'none', scrollTrigger: { ...scroll } });
         const bg = hero.querySelector('.bg');
         if (bg) gsap.to(bg, { yPercent: 12, scale: 1.08, ease: 'none', scrollTrigger: { ...scroll } });
       }, hero),

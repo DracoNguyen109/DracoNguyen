@@ -343,7 +343,7 @@ export class ChatbotComponent implements OnInit, OnDestroy {
   private readonly motion = useMotion();
 
   readonly c = computed(() => this.portfolio.data().chatbot);
-  readonly avatar = computed(() => this.c().avatar || this.portfolio.data().profile.avatar);
+  readonly avatar = computed(() => this.c().avatar);
   readonly initial = computed(() => (stripRich(this.portfolio.data().profile.name) || '?').trim().charAt(0).toUpperCase());
   readonly ownerName = computed(() => this.portfolio.data().profile.name);
   readonly maxInput = MAX_INPUT;

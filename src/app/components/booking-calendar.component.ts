@@ -118,7 +118,8 @@ import { loadGsap, useMotion } from '../animations/motion';
     .half.busy:disabled { cursor: not-allowed; }
     .day.past .half { opacity: 0.35; }
     .day.selected .half:not(.busy) { color: #000; }
-    .half-label { display: block; min-width: 0; line-height: 1.35; white-space: nowrap; overflow: hidden; text-overflow: clip; }
+    /* không hiện chữ Sáng / Chiều trên lịch (vẫn có trong aria-label / title cho trình đọc màn hình) */
+    .half-label { display: none; }
     @container (min-width: 520px) {
       .day { min-height: 78px; }
       .half { min-height: 22px; padding: 0 7px; font-size: 0.7rem; }
