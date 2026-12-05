@@ -11,6 +11,7 @@ import { CHATS_TAB, FieldDef, LIBRARY_TAB, ListDef, SECTIONS, STORAGE_TAB, build
 import { DrawerBlock, resolveList, resolveTarget, withIndex } from './visual-edit';
 import type { EditOption, FromPreview } from '../../shared/edit-mode';
 import { ChatInboxComponent } from './chat-inbox.component';
+import { ClientFlagsComponent } from './client-flags.component';
 import { EditorResult, ImageEditorComponent } from './image-editor.component';
 import { buildBreakdown, collectImageRefs } from './storage-usage';
 import { ImageEdit, baseImageUrl, parseImage, withEdit } from '../../shared/image-edit';
@@ -47,7 +48,7 @@ const TABLE_LABELS: Record<string, string> = {
 
 @Component({
   selector: 'app-admin',
-  imports: [FormsModule, RouterLink, NgTemplateOutlet, ChatInboxComponent, ImageEditorComponent, EditedImgComponent, BookingCalendarComponent],
+  imports: [FormsModule, RouterLink, NgTemplateOutlet, ChatInboxComponent, ClientFlagsComponent, ImageEditorComponent, EditedImgComponent, BookingCalendarComponent],
   templateUrl: './admin.component.html',
   styleUrl: './admin.component.css',
 })

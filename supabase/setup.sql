@@ -229,6 +229,23 @@ revoke all on function public.chat_add_message(uuid, text, text) from public, an
 grant execute on function public.chat_add_message(uuid, text, text) to service_role;
 
 
--- 8) KIỂM TRA ------------------------------------------------------------
+-- 8) ẢNH KHÁCH GẮN CỜ (trang "Ảnh của bạn") -------------------------------
+--    Khách gắn cờ ảnh/video muốn Draco hậu kỳ hoặc ghi chú. Chỉ server (service role) đọc/ghi.
+create table if not exists public.client_flags (
+  code        text not null,             -- mã khách hàng (IN HOA)
+  file_id     text not null,             -- mã file trên Google Drive
+  name        text not null default '',  -- tên file
+  kind        text not null default 'image',
+  folder      text not null default '',  -- thư mục chứa file (để admin biết ảnh nằm ở đâu)
+  note        text not null default '',  -- ghi chú của khách
+  created_at  timestamptz not null default now(),
+  primary key (code, file_id)
+);
+alter table public.client_flags enable row level security;
+alter table public.client_flags add column if not exists folder text not null default '';
+alter table public.client_flags add column if not exists note text not null default '';
+
+
+-- 9) KIỂM TRA ------------------------------------------------------------
 --    Kết quả cuối cùng phải hiện 1 dòng: id = 1.
 select id, updated_at, jsonb_typeof(data) as data_type from public.portfolio;

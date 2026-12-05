@@ -1,42 +1,58 @@
 import { Component, ElementRef, HostListener, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
+import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
 import { PortfolioService } from '../services/portfolio.service';
 import { PlainPipe, RichPipe } from '../shared/rich-text';
 import { RevealDirective } from '../animations/reveal.directive';
 import { EditTargetDirective } from '../shared/edit-target.directive';
 import { EDIT_PREVIEW } from '../shared/edit-mode';
 import { EditedImgComponent } from '../shared/edited-img.component';
-import { DriveImage, DriveListing, driveFolderId, driveImageUrl, listDrive } from '../shared/drive';
+import { DriveImage, DriveListing, driveFileUrl, driveFolderId, driveImageUrl, listDrive } from '../shared/drive';
+import { ZipEntry, makeZip, saveBlob } from '../shared/zip';
+import { VideoPlayerComponent } from '../components/video-player.component';
 import { loadGsap, prefersReducedMotion, useMotion } from '../animations/motion';
 
 /** Kho ảnh như /api/gallery trả về (folder = mã thư mục Drive gốc của khách). */
 interface Gallery {
   code: string;
   name: string;
-  note: string;
   folder: string;
 }
 type State = { status: 'idle' | 'loading' | 'notfound' | 'error' } | { status: 'ok'; gallery: Gallery };
+
+/** 1 ảnh / video khách đã gắn cờ (/api/flags). */
+interface Flag {
+  id: string;
+  name: string;
+  kind: 'image' | 'video';
+  folder: string;
+  note: string;
+}
+
+/** Gom zip theo từng phần ≤ 1.8GB (zip thường giới hạn 4GB, và đỡ tốn bộ nhớ máy khách). */
+const ZIP_PART_BYTES = 1.8e9;
 
 /**
  * Trang "Ảnh của bạn":
  * - /anh-cua-ban: khách nhập mã khách hàng.
  * - /anh-cua-ban/:code: kho ảnh của khách (/api/gallery) = thư mục Google Drive của khách (/api/drive):
- *   thư mục con trên Drive tự hiện thành thẻ thư mục (bấm để vào), ảnh hiện thành lưới. ?p=ID1.ID2 = thư mục con đang mở.
+ *   thư mục con trên Drive tự hiện thành thẻ thư mục, ảnh + video hiện thành lưới xếp theo tên. ?p=ID1.ID2 = thư mục con đang mở.
+ * - Chọn như File Explorer: bấm = chọn 1 (khung tím), Ctrl + bấm = thêm / bỏ, Shift + bấm = chọn dải, bấm đúp = xem.
+ *   Ô tick góc dưới trái: tick 1 ảnh đang chọn thì tick cả nhóm đang chọn.
+ * - Thanh dưới cùng: tải về (file gốc, nhiều file thì gom zip), gắn cờ (lưu ở /api/flags để Draco biết), xem ảnh đã gắn cờ.
  */
 @Component({
   selector: 'app-gallery-page',
-  imports: [EditTargetDirective, FormsModule, RouterLink, RichPipe, PlainPipe, RevealDirective, EditedImgComponent],
+  imports: [EditTargetDirective, FormsModule, RouterLink, RichPipe, PlainPipe, RevealDirective, EditedImgComponent, VideoPlayerComponent],
   template: `
-    <section class="section page" appEdit="gallery" appEditLabel="trang Ảnh của bạn">
+    <section class="section page" [class.has-bar]="gallery()" appEdit="gallery" appEditLabel="trang Ảnh của bạn" (click)="backgroundClick($event)">
       @if (code()) {
         @let st = state();
         <div class="container">
           @if (st.status === 'ok') {
             @let gal = st.gallery;
-            <h1 class="section-title" appReveal><span [innerHTML]="resultTitle() | rich"></span></h1>
-            <p class="intro" appReveal [revealDelay]="0.1"><span [innerHTML]="(gal.note || g().resultMessage) | rich"></span></p>
+            <h1 class="section-title" appReveal><span [innerHTML]="gal.name | rich"></span></h1>
 
             @if (path().length) {
               <nav class="crumbs" aria-label="breadcrumb">
@@ -69,33 +85,95 @@ type State = { status: 'idle' | 'loading' | 'notfound' | 'error' } | { status: '
               <p class="message"><span [innerHTML]="g().loading | rich"></span></p>
             } @else if (listState() === 'error') {
               <p class="message"><span [innerHTML]="g().driveError | rich"></span></p>
-            } @else if (!images().length && !children().length) {
+            } @else if (!items().length && !children().length) {
               <p class="message"><span [innerHTML]="g().emptyFolder | rich"></span></p>
-            } @else {
-              @if (images().length || g().openDriveLabel) {
-                <div class="photos-head">
-                  @if (images().length) {
-                    <span class="eyebrow">{{ images().length }} <span [innerHTML]="g().photosLabel | rich"></span></span>
+            } @else if (items().length) {
+              <div class="photos-head">
+                <span class="eyebrow">
+                  @if (imageCount()) {
+                    {{ imageCount() }}&nbsp;<span [innerHTML]="g().photosLabel | rich"></span>
                   }
-                  @if (g().openDriveLabel) {
-                    <a class="drive-link" [href]="'https://drive.google.com/drive/folders/' + currentFolder()" target="_blank" rel="noopener noreferrer"><span [innerHTML]="g().openDriveLabel | rich"></span> ↗</a>
+                  @if (imageCount() && videoCount()) {
+                    ·
                   }
-                </div>
-              }
-              @if (images().length) {
-                  <div class="masonry">
-                    @for (img of images(); track img.id; let i = $index) {
-                      <button type="button" class="tile" (click)="openViewer(i)">
-                        <app-img [src]="thumb(img)" [alt]="img.name" fit="natural" loading="lazy" [width]="img.w || null" [height]="img.h || null" />
-                      </button>
+                  @if (videoCount()) {
+                    {{ videoCount() }}&nbsp;<span [innerHTML]="g().videosLabel | rich"></span>
+                  }
+                </span>
+              </div>
+              <div class="grid" role="listbox" aria-multiselectable="true">
+                @for (item of items(); track item.id; let i = $index) {
+                  @let sel = selected().has(item.id);
+                  @let tick = ticked().has(item.id);
+                  <div class="tile" [class.selected]="sel" [class.ticked]="tick" [class.video]="item.kind === 'video'">
+                    <button
+                      type="button"
+                      class="hit"
+                      role="option"
+                      [attr.aria-selected]="sel"
+                      [attr.title]="item.name"
+                      (click)="tileClick(i, $event)"
+                      (keydown.enter)="$event.preventDefault(); open(item)"
+                    >
+                      <img
+                        [src]="thumb(item, 400)"
+                        [attr.srcset]="thumb(item, 400) + ' 400w, ' + thumb(item, 800) + ' 800w'"
+                        sizes="(max-width: 720px) 50vw, 280px"
+                        [alt]="item.name"
+                        width="400"
+                        height="400"
+                        loading="lazy"
+                        decoding="async"
+                        draggable="false"
+                      />
+                      @if (item.kind === 'video') {
+                        <span class="play" aria-hidden="true">▶︎</span>
+                      }
+                    </button>
+                    @if (flags().has(item.id)) {
+                      <span class="flag-dot" [attr.title]="g().flaggedLabel | plain"></span>
                     }
+                    <label class="tick" (click)="$event.stopPropagation()">
+                      <input type="checkbox" [checked]="tick" (change)="tickChange(item, $event)" [attr.aria-label]="item.name" />
+                    </label>
                   </div>
-              }
+                }
+              </div>
             }
 
-            @if (g().backLabel) {
-              <a routerLink="/anh-cua-ban" class="btn btn-outline back"><span [innerHTML]="g().backLabel | rich"></span></a>
-            }
+            <div class="bar glass" role="toolbar">
+              <span class="count">
+                @if (targets().length) {
+                  <strong>{{ targets().length }}</strong>&nbsp;<span [innerHTML]="g().selectedLabel | rich"></span>
+                } @else {
+                  <span class="hint" [innerHTML]="g().selectHint | rich"></span>
+                }
+              </span>
+              <span class="actions">
+                @if (items().length) {
+                  @if (selected().size || ticked().size) {
+                    <button type="button" class="btn btn-outline" (click)="clearAll()"><span [innerHTML]="g().clearLabel | rich"></span></button>
+                  } @else {
+                    <button type="button" class="btn btn-outline" (click)="selectAll()"><span [innerHTML]="g().selectAllLabel | rich"></span></button>
+                  }
+                }
+                @if (progress(); as pr) {
+                  <span class="progress">{{ zipText(pr.done, pr.total) }}</span>
+                  <button type="button" class="btn btn-outline" (click)="cancelDownload()"><span [innerHTML]="g().cancelLabel | rich"></span></button>
+                } @else {
+                  <button type="button" class="btn btn-light" [disabled]="!targets().length" (click)="download()"><span [innerHTML]="g().downloadLabel | rich"></span></button>
+                }
+                <button type="button" class="btn btn-primary" [disabled]="!targets().length || flagBusy()" (click)="toggleFlags()">
+                  <span [innerHTML]="(allFlagged() ? g().unflagLabel : g().flagLabel) | rich"></span>
+                </button>
+                <button type="button" class="btn btn-outline flagged-btn" (click)="openPanel()">
+                  <span [innerHTML]="g().flaggedLabel | rich"></span> <span class="chip">{{ flags().size }}</span>
+                </button>
+              </span>
+              @if (notice()) {
+                <span class="notice" role="status">{{ notice() }}</span>
+              }
+            </div>
           } @else {
             <div class="narrow">
               <h1 class="section-title" appReveal><span [innerHTML]="g().title | rich"></span></h1>
@@ -147,7 +225,7 @@ type State = { status: 'idle' | 'loading' | 'notfound' | 'error' } | { status: '
       @let img = images()[viewer() ?? 0];
       <div class="lightbox" (click)="closeViewer()">
         <button type="button" class="round lb-close" (click)="closeViewer()" [attr.aria-label]="g().closeLabel | plain">✕</button>
-        <div class="lb-title">{{ (viewer() ?? 0) + 1 }}/{{ images().length }}</div>
+        <div class="lb-title">{{ (viewer() ?? 0) + 1 }}/{{ images().length }}@if (img) { · {{ img.name }} }</div>
         @if (images().length > 1) {
           <button type="button" class="round lb-nav prev" (click)="step(-1, $event)" aria-label="‹">‹</button>
           <button type="button" class="round lb-nav next" (click)="step(1, $event)" aria-label="›">›</button>
@@ -157,10 +235,56 @@ type State = { status: 'idle' | 'loading' | 'notfound' | 'error' } | { status: '
         }
       </div>
     }
+
+    @if (playing(); as v) {
+      <app-video-player [src]="fileUrl(v)" [fallback]="playingPreview()" [title]="v.name" [labels]="g()" (close)="playing.set(null)" (download)="downloadOne(v)" />
+    }
+
+    @if (panelOpen()) {
+      <div class="panel-wrap" (click)="panelOpen.set(false)">
+        <div class="panel glass" role="dialog" aria-modal="true" (click)="$event.stopPropagation()">
+          <div class="panel-head">
+            <h2><span [innerHTML]="g().flaggedTitle | rich"></span> <span class="chip">{{ flags().size }}</span></h2>
+            <button type="button" class="round panel-close" (click)="panelOpen.set(false)" [attr.aria-label]="g().closeLabel | plain">✕</button>
+          </div>
+          @if (!flagList().length) {
+            <p class="message"><span [innerHTML]="g().flaggedEmpty | rich"></span></p>
+          } @else {
+            <ul class="flag-list">
+              @for (f of flagList(); track f.id) {
+                <li class="flag-item">
+                  <span class="flag-thumb">
+                    <img [src]="driveThumb(f.id, 200)" [alt]="f.name" width="96" height="96" loading="lazy" decoding="async" />
+                    @if (f.kind === 'video') {
+                      <span class="play small-play" aria-hidden="true">▶︎</span>
+                    }
+                  </span>
+                  <span class="flag-info">
+                    <strong>{{ f.name }}</strong>
+                    @if (f.folder) {
+                      <span class="flag-folder">{{ f.folder }}</span>
+                    }
+                    <textarea
+                      rows="2"
+                      maxlength="1000"
+                      [value]="f.note"
+                      [placeholder]="g().notePlaceholder | plain"
+                      (change)="saveNote(f, $event)"
+                    ></textarea>
+                  </span>
+                  <button type="button" class="btn btn-outline" (click)="removeFlags([f.id])"><span [innerHTML]="g().removeFlagLabel | rich"></span></button>
+                </li>
+              }
+            </ul>
+          }
+        </div>
+      </div>
+    }
   `,
   styles: `
     /* chừa chỗ cho header cố định (72px) và đủ cao để chân trang không nhảy lên giữa màn hình */
     .page { padding-top: calc(72px + 40px); min-height: 80vh; min-height: 80svh; }
+    .page.has-bar { padding-bottom: 140px; } /* chừa chỗ cho thanh thao tác dưới cùng */
     .narrow { max-width: 620px; }
     .intro { color: var(--muted); margin-top: -16px; }
     .box { display: grid; gap: 20px; margin-top: 32px; padding: 32px; }
@@ -175,7 +299,8 @@ type State = { status: 'idle' | 'loading' | 'notfound' | 'error' } | { status: '
       text-transform: uppercase;
       color: var(--muted);
     }
-    input {
+    input:not([type='checkbox']),
+    textarea {
       font: inherit;
       font-size: 1rem;
       letter-spacing: normal;
@@ -186,7 +311,8 @@ type State = { status: 'idle' | 'loading' | 'notfound' | 'error' } | { status: '
       color: var(--text);
       transition: border-color 0.2s, box-shadow 0.2s;
     }
-    input:focus { outline: none; border-color: var(--border-strong); box-shadow: 0 0 0 3px var(--primary-soft), var(--hover-glow); }
+    input:focus,
+    textarea:focus { outline: none; border-color: var(--border-strong); box-shadow: 0 0 0 3px var(--primary-soft), var(--hover-glow); }
     .error { margin: -8px 0 0; color: var(--danger); font-size: 0.9rem; }
 
     .crumbs { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; margin: 8px 0 24px; }
@@ -210,27 +336,113 @@ type State = { status: 'idle' | 'loading' | 'notfound' | 'error' } | { status: '
     }
     .folder:hover { border-color: var(--border-strong); box-shadow: var(--glass-shadow), var(--glow); }
     .folder-name { font-weight: 700; font-size: 1.08rem; overflow-wrap: anywhere; }
-    .folder-meta { color: var(--muted); font-size: 0.85rem; }
 
     .photos-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 16px; }
-    .drive-link { color: var(--primary-light); font-size: 0.9rem; text-decoration: none; }
-    .drive-link:hover { text-decoration: underline; }
-    .masonry { columns: 3 260px; column-gap: 12px; }
-    .tile {
+
+    /* Lưới ô vuông đều nhau: xếp theo tên từ trái sang phải, từ trên xuống (như Drive / File Explorer). */
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+      gap: 10px;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    .tile { position: relative; aspect-ratio: 1; border-radius: 12px; }
+    .hit {
       display: block;
       width: 100%;
-      margin: 0 0 12px;
+      height: 100%;
       padding: 0;
       border: 0;
       border-radius: 12px;
       overflow: hidden;
       background: var(--surface);
-      cursor: zoom-in;
-      break-inside: avoid;
-      min-height: 120px; /* giữ chỗ khi chưa biết kích thước ảnh Drive */
+      cursor: pointer;
+      -webkit-touch-callout: none;
     }
-    .tile app-img { width: 100%; height: auto; }
-    .back { margin-top: 40px; }
+    .hit img { display: block; width: 100%; height: 100%; object-fit: cover; }
+    .hit:focus-visible { outline: 2px solid var(--primary-light); outline-offset: 2px; }
+    /* đang chọn: khung tím */
+    .tile.selected .hit { box-shadow: 0 0 0 3px var(--primary), var(--glow); }
+    .tile.selected .hit img { opacity: 0.88; }
+    .play {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      width: 52px;
+      height: 52px;
+      margin: -26px 0 0 -26px;
+      display: grid;
+      place-items: center;
+      padding-left: 4px;
+      border-radius: 50%;
+      border: 1px solid var(--border-strong);
+      background: var(--overlay);
+      color: var(--text);
+      font-size: 1.2rem;
+      pointer-events: none;
+    }
+    .flag-dot {
+      position: absolute;
+      top: 10px;
+      right: 10px;
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      background: var(--primary-light);
+      box-shadow: var(--glow);
+      pointer-events: none;
+    }
+    /* ô tick góc dưới trái: hiện khi rê chuột, luôn hiện khi đã tick (điện thoại: luôn hiện) */
+    .tick {
+      position: absolute;
+      left: 8px;
+      bottom: 8px;
+      display: grid;
+      place-items: center;
+      width: 32px;
+      height: 32px;
+      border-radius: 8px;
+      background: var(--overlay);
+      opacity: 0;
+      cursor: pointer;
+      transition: opacity 0.15s;
+    }
+    .tick input { width: 18px; height: 18px; margin: 0; accent-color: var(--primary); cursor: pointer; }
+    .tile:hover .tick,
+    .tile.ticked .tick,
+    .tick:focus-within { opacity: 1; }
+    @media (hover: none) {
+      .tick { opacity: 0.85; }
+    }
+
+    /* Thanh thao tác: luôn ở dưới màn hình */
+    .bar {
+      position: fixed;
+      left: 50%;
+      bottom: 16px;
+      z-index: 900;
+      transform: translateX(-50%);
+      width: min(980px, calc(100vw - 32px));
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px 20px;
+      padding: 12px 22px;
+      border-color: var(--border-strong);
+      background: var(--nav-bg-solid);
+    }
+    .count { color: var(--muted); font-size: 0.92rem; }
+    .count strong { color: var(--text); }
+    .hint { font-size: 0.85rem; }
+    .actions { display: flex; align-items: center; gap: 4px 22px; flex-wrap: wrap; }
+    .actions .btn { font-size: 0.95rem; }
+    .actions .btn:disabled { opacity: 0.4; cursor: default; }
+    .progress { color: var(--primary-light); font-size: 0.9rem; font-variant-numeric: tabular-nums; }
+    .flagged-btn .chip,
+    .panel-head .chip { margin-left: 6px; }
+    .notice { flex-basis: 100%; color: var(--primary-light); font-size: 0.88rem; }
 
     .lightbox {
       position: fixed;
@@ -243,7 +455,7 @@ type State = { status: 'idle' | 'loading' | 'notfound' | 'error' } | { status: '
       backdrop-filter: blur(6px);
     }
     .lb-img { max-width: 100%; max-height: 100%; --img-w: auto; --img-max-h: calc(100vh - 112px); border-radius: 8px; }
-    .lb-title { position: absolute; top: 18px; left: 50%; transform: translateX(-50%); color: var(--muted); font-size: 0.9rem; }
+    .lb-title { position: absolute; top: 18px; left: 72px; right: 72px; text-align: center; color: var(--muted); font-size: 0.9rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .round {
       position: absolute;
       width: 44px;
@@ -261,46 +473,77 @@ type State = { status: 'idle' | 'loading' | 'notfound' | 'error' } | { status: '
     .lb-nav { top: 50%; margin-top: -22px; }
     .lb-nav.prev { left: 14px; }
     .lb-nav.next { right: 14px; }
+
+    .panel-wrap {
+      position: fixed;
+      inset: 0;
+      z-index: 1120;
+      display: grid;
+      place-items: center;
+      padding: 24px;
+      background: var(--overlay);
+      backdrop-filter: blur(6px);
+    }
+    .panel { width: min(760px, 100%); max-height: min(80vh, 900px); display: grid; grid-template-rows: auto 1fr; gap: 16px; padding: 24px; background: var(--nav-bg-solid); }
+    .panel-head { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+    .panel-head h2 { margin: 0; font-size: 1.35rem; font-weight: 800; letter-spacing: -0.02em; }
+    .panel-close { position: static; flex: none; }
+    .flag-list { list-style: none; margin: 0; padding: 0 4px 0 0; display: grid; gap: 12px; overflow: auto; }
+    .flag-item { display: grid; grid-template-columns: 96px 1fr auto; gap: 14px; align-items: start; padding: 10px; border: 1px solid var(--border); border-radius: 14px; background: var(--surface); }
+    .flag-thumb { position: relative; width: 96px; height: 96px; border-radius: 10px; overflow: hidden; background: var(--bg); }
+    .flag-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .small-play { width: 32px; height: 32px; margin: -16px 0 0 -16px; font-size: 0.8rem; padding-left: 2px; }
+    .flag-info { display: grid; gap: 4px; min-width: 0; }
+    .flag-info strong { overflow-wrap: anywhere; }
+    .flag-folder { color: var(--muted); font-size: 0.85rem; }
+    .flag-info textarea { margin-top: 6px; font-size: 0.92rem; padding: 10px 12px; resize: vertical; }
+
     @media (max-width: 720px) {
       .box { padding: 24px 20px; }
       .box .btn { justify-self: stretch; text-align: center; }
-      .masonry { columns: 2 140px; column-gap: 8px; }
-      .tile { margin-bottom: 8px; }
+      .grid { grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 6px; }
+      .tick { left: 4px; bottom: 4px; width: 28px; height: 28px; }
+      .play { width: 40px; height: 40px; margin: -20px 0 0 -20px; font-size: 0.95rem; }
+      .bar { bottom: 8px; width: calc(100vw - 16px); padding: 10px 14px; gap: 6px 14px; }
+      .hint { display: none; }
+      .actions { gap: 4px 16px; }
+      .actions .btn { font-size: 0.9rem; }
       .lightbox { padding: 56px 8px; }
       .lb-nav { top: auto; bottom: 14px; margin: 0; }
+      .panel-wrap { padding: 8px; }
+      .panel { padding: 18px 14px; max-height: 88vh; }
+      .flag-item { grid-template-columns: 72px 1fr; }
+      .flag-thumb { width: 72px; height: 72px; }
+      .flag-item .btn { grid-column: 1 / -1; justify-self: start; }
     }
   `,
 })
 export class GalleryPageComponent {
   private readonly router = inject(Router);
+  private readonly sanitizer = inject(DomSanitizer);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly motion = useMotion();
   private readonly data = inject(PortfolioService).data;
   readonly g = computed(() => this.data().gallery);
   /** Mã khách hàng lấy từ địa chỉ /anh-cua-ban/:code (withComponentInputBinding). */
   readonly code = input<string>('');
-  /** Thư mục đang mở: ?p=0.2 (vị trí từng cấp). */
+  /** Thư mục đang mở: ?p=ID1.ID2 (mã thư mục con từng cấp). */
   readonly p = input<string>('');
   readonly error = signal(false);
   value = '';
 
   private readonly fetched = signal<State>({ status: 'idle' });
-  /** Khung xem trước trong /admin: tên + lời nhắn lấy từ bản nháp đang sửa (ảnh Drive vẫn đọc theo bản đã lưu). */
+  /** Khung xem trước trong /admin: tên lấy từ bản nháp đang sửa (ảnh Drive vẫn đọc theo bản đã lưu). */
   readonly state = computed<State>(() => {
     if (!EDIT_PREVIEW) return this.fetched();
     const want = this.code().trim().toUpperCase();
     const c = this.data().clients.items.find((x) => x.code.trim().toUpperCase() === want);
-    return c ? { status: 'ok', gallery: { code: c.code, name: c.name, note: c.note, folder: driveFolderId(c.driveFolder) } } : { status: 'notfound' };
+    return c ? { status: 'ok', gallery: { code: c.code, name: c.name, folder: driveFolderId(c.driveFolder) } } : { status: 'notfound' };
   });
-  private readonly gallery = computed(() => {
+  readonly gallery = computed(() => {
     const s = this.state();
     return s.status === 'ok' ? s.gallery : null;
   });
-  readonly resultTitle = computed(() =>
-    this.g()
-      .resultTitle.replaceAll('{code}', this.gallery()?.code || this.code())
-      .replaceAll('{name}', this.gallery()?.name || ''),
-  );
 
   /** Mã các thư mục con đang mở, tính từ thư mục gốc của khách (?p=ID1.ID2). */
   readonly path = computed(() =>
@@ -314,9 +557,47 @@ export class GalleryPageComponent {
   readonly listState = signal<'idle' | 'loading' | 'error'>('idle');
   readonly trail = computed(() => this.listing()?.trail ?? []);
   readonly children = computed(() => this.listing()?.folders ?? []);
-  readonly images = computed(() => this.listing()?.files ?? []);
-  readonly currentFolder = computed(() => this.listing()?.folder || this.gallery()?.folder || '');
+  /** Ảnh + video, xếp theo tên như Drive (số so như số: 2 trước 10). */
+  readonly items = computed(() =>
+    [...(this.listing()?.files ?? [])].sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: 'base' })),
+  );
+  readonly images = computed(() => this.items().filter((f) => f.kind !== 'video'));
+  readonly imageCount = computed(() => this.images().length);
+  readonly videoCount = computed(() => this.items().length - this.images().length);
   readonly viewer = signal<number | null>(null);
+  readonly playing = signal<DriveImage | null>(null);
+  /** Trình phát của Google Drive cho video đang mở (dự phòng khi trình duyệt không đọc được file gốc, vd: .MOV âm thanh PCM). */
+  readonly playingPreview = computed<SafeResourceUrl | null>(() => {
+    const id = this.playing()?.id ?? '';
+    return /^[\w-]{10,}$/.test(id) ? this.sanitizer.bypassSecurityTrustResourceUrl(`https://drive.google.com/file/d/${id}/preview`) : null;
+  });
+
+  // ---- Chọn (khung tím) + tick ----
+  readonly selected = signal<ReadonlySet<string>>(new Set());
+  readonly ticked = signal<ReadonlySet<string>>(new Set());
+  private anchor = -1;
+  private lastClick = { id: '', at: 0 };
+  /** File được thao tác ở thanh dưới: các file đã tick, chưa tick file nào thì là các file đang chọn. */
+  readonly targets = computed(() => {
+    const ids = this.ticked().size ? this.ticked() : this.selected();
+    return ids.size ? this.items().filter((f) => ids.has(f.id)) : [];
+  });
+
+  // ---- Gắn cờ ----
+  readonly flags = signal<ReadonlyMap<string, Flag>>(new Map());
+  readonly flagList = computed(() => [...this.flags().values()]);
+  readonly allFlagged = computed(() => {
+    const t = this.targets();
+    return t.length > 0 && t.every((f) => this.flags().has(f.id));
+  });
+  readonly flagBusy = signal(false);
+  readonly panelOpen = signal(false);
+
+  // ---- Tải về ----
+  readonly progress = signal<{ done: number; total: number } | null>(null);
+  private abort: AbortController | null = null;
+  readonly notice = signal('');
+  private noticeTimer: ReturnType<typeof setTimeout> | undefined;
 
   constructor() {
     // Đổi mã → tải thông tin kho ảnh.
@@ -330,6 +611,15 @@ export class GalleryPageComponent {
       const g = this.gallery();
       const path = this.path();
       untracked(() => this.loadListing(g, path));
+    });
+    // Vào kho ảnh → tải danh sách ảnh đã gắn cờ.
+    effect(() => {
+      const code = this.gallery()?.code ?? '';
+      untracked(() => this.loadFlags(code));
+    });
+    // Thanh thao tác trượt lên khi vào kho ảnh.
+    effect(() => {
+      if (this.gallery()) untracked(() => this.animateBar());
     });
   }
 
@@ -348,8 +638,12 @@ export class GalleryPageComponent {
 
   private async loadListing(g: Gallery | null, path: string[]): Promise<void> {
     this.viewer.set(null);
+    this.playing.set(null);
     this.listing.set(null);
-    if (!g?.folder) return this.listState.set(g ? 'idle' : 'idle');
+    this.selected.set(new Set());
+    this.ticked.set(new Set());
+    this.anchor = -1;
+    if (!g?.folder) return this.listState.set('idle');
     const key = path.join('.');
     this.listState.set('loading');
     try {
@@ -381,12 +675,97 @@ export class GalleryPageComponent {
     this.go([...this.path(), id]);
   }
 
-  thumb(img: DriveImage): string {
-    return driveImageUrl(img.id, 800);
+  thumb(img: DriveImage, w: number): string {
+    return driveImageUrl(img.id, w);
+  }
+
+  driveThumb(id: string, w: number): string {
+    return driveImageUrl(id, w);
   }
 
   big(img: DriveImage): string {
     return driveImageUrl(img.id, 2400);
+  }
+
+  fileUrl(f: DriveImage): string {
+    return driveFileUrl(f.id);
+  }
+
+
+  zipText(done: number, total: number): string {
+    return this.g().zippingLabel.replaceAll('{done}', String(done)).replaceAll('{total}', String(total));
+  }
+
+  // ---------------- Chọn như File Explorer ----------------
+
+  tileClick(i: number, e: MouseEvent): void {
+    const list = this.items();
+    const item = list[i];
+    if (!item) return;
+    const multi = e.ctrlKey || e.metaKey;
+    if (e.shiftKey && this.anchor >= 0) {
+      const [a, b] = this.anchor < i ? [this.anchor, i] : [i, this.anchor];
+      const range = list.slice(a, b + 1).map((f) => f.id);
+      this.selected.set(new Set(multi ? [...this.selected(), ...range] : range));
+      return;
+    }
+    if (multi) {
+      const next = new Set(this.selected());
+      if (next.has(item.id)) next.delete(item.id);
+      else next.add(item.id);
+      this.selected.set(next);
+      this.anchor = i;
+      return;
+    }
+    // bấm đúp (chuột hoặc chạm 2 lần) → xem ảnh / phát video
+    const now = performance.now();
+    if (this.lastClick.id === item.id && now - this.lastClick.at < 450) {
+      this.lastClick = { id: '', at: 0 };
+      this.open(item);
+      return;
+    }
+    this.lastClick = { id: item.id, at: now };
+    this.selected.set(new Set([item.id]));
+    this.anchor = i;
+  }
+
+  /** Tick 1 file đang chọn → tick / bỏ tick cả nhóm đang chọn; file chưa chọn → chỉ file đó. */
+  tickChange(item: DriveImage, e: Event): void {
+    const on = (e.target as HTMLInputElement).checked;
+    const ids = this.selected().has(item.id) ? [...this.selected()] : [item.id];
+    const next = new Set(this.ticked());
+    for (const id of ids) {
+      if (on) next.add(id);
+      else next.delete(id);
+    }
+    this.ticked.set(next);
+  }
+
+  selectAll(): void {
+    this.selected.set(new Set(this.items().map((f) => f.id)));
+  }
+
+  clearAll(): void {
+    this.selected.set(new Set());
+    this.ticked.set(new Set());
+    this.anchor = -1;
+  }
+
+  /** Bấm vào chỗ trống → bỏ chọn (giống File Explorer; không bỏ tick). */
+  backgroundClick(e: MouseEvent): void {
+    if (!this.selected().size || e.ctrlKey || e.metaKey || e.shiftKey) return;
+    const t = e.target as HTMLElement;
+    if (t.closest('.tile, .bar, button, a, input, textarea, label')) return;
+    this.selected.set(new Set());
+  }
+
+  open(item: DriveImage): void {
+    if (item.kind === 'video') {
+      this.playing.set(item);
+      return;
+    }
+    const i = this.images().findIndex((f) => f.id === item.id);
+    if (i >= 0) this.openViewer(i);
   }
 
   openViewer(i: number): void {
@@ -411,13 +790,187 @@ export class GalleryPageComponent {
 
   @HostListener('document:keydown', ['$event'])
   onKey(e: KeyboardEvent): void {
-    if (this.viewer() === null) return;
-    if (e.key === 'Escape') this.closeViewer();
-    if (e.key === 'ArrowLeft') this.step(-1);
-    if (e.key === 'ArrowRight') this.step(1);
+    if (this.playing()) {
+      if (e.key === 'Escape') this.playing.set(null);
+      return;
+    }
+    if (this.viewer() !== null) {
+      if (e.key === 'Escape') this.closeViewer();
+      if (e.key === 'ArrowLeft') this.step(-1);
+      if (e.key === 'ArrowRight') this.step(1);
+      return;
+    }
+    if (this.panelOpen()) {
+      if (e.key === 'Escape') this.panelOpen.set(false);
+      return;
+    }
+    if (!this.gallery() || !this.items().length) return;
+    const typing = (e.target as HTMLElement | null)?.closest?.('input, textarea, select, [contenteditable="true"]');
+    if (typing) return;
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'a') {
+      e.preventDefault();
+      this.selectAll();
+    } else if (e.key === 'Escape') {
+      this.clearAll();
+    }
   }
 
-  /** Ảnh trong lưới hiện lần lượt (GSAP, chỉ transform + opacity). */
+  // ---------------- Tải về (file gốc) ----------------
+
+  /** 1 file: mở link gốc của Drive (Drive tự tải về, không tốn bộ nhớ trình duyệt). */
+  downloadOne(f: DriveImage): void {
+    const a = document.createElement('a');
+    a.href = driveFileUrl(f.id);
+    a.download = f.name;
+    a.rel = 'noopener';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+  }
+
+  async download(): Promise<void> {
+    const list = this.targets();
+    if (!list.length || this.progress()) return;
+    if (list.length === 1) return this.downloadOne(list[0]);
+
+    const ctrl = new AbortController();
+    this.abort = ctrl;
+    this.progress.set({ done: 0, total: list.length });
+    const base = this.zipName();
+    let batch: ZipEntry[] = [];
+    let size = 0;
+    let part = 1;
+    const flush = async () => {
+      if (!batch.length) return;
+      const zip = await makeZip(batch);
+      if (ctrl.signal.aborted) return;
+      saveBlob(zip, part === 1 ? `${base}.zip` : `${base} (${part}).zip`);
+      part++;
+      batch = [];
+      size = 0;
+    };
+    try {
+      let done = 0;
+      // tải 3 file cùng lúc, giữ đúng thứ tự tên
+      for (let i = 0; i < list.length; i += 3) {
+        const chunk = list.slice(i, i + 3);
+        const blobs = await Promise.all(
+          chunk.map(async (f) => {
+            const res = await fetch(driveFileUrl(f.id), { signal: ctrl.signal });
+            if (!res.ok) throw new Error(String(res.status));
+            const blob = await res.blob();
+            this.progress.set({ done: ++done, total: list.length });
+            return blob;
+          }),
+        );
+        for (let k = 0; k < chunk.length; k++) {
+          if (size + blobs[k].size > ZIP_PART_BYTES) await flush();
+          batch.push({ name: chunk[k].name, blob: blobs[k] });
+          size += blobs[k].size;
+        }
+      }
+      await flush();
+    } catch {
+      if (!ctrl.signal.aborted) this.say(this.g().downloadError);
+    } finally {
+      if (this.abort === ctrl) this.abort = null;
+      this.progress.set(null);
+    }
+  }
+
+  cancelDownload(): void {
+    this.abort?.abort();
+    this.abort = null;
+    this.progress.set(null);
+  }
+
+  /** Tên file zip: tên khách (+ thư mục đang mở), bỏ ký tự không hợp lệ trong tên file. */
+  private zipName(): string {
+    const parts = [this.gallery()?.name || this.gallery()?.code || 'anh', ...this.trail().map((t) => t.name)];
+    return parts.join(' - ').replace(/[\\/:*?"<>|]+/g, ' ').replace(/\*\*|__|\*/g, '').trim().slice(0, 120) || 'anh';
+  }
+
+  // ---------------- Gắn cờ ----------------
+
+  private async loadFlags(code: string): Promise<void> {
+    this.flags.set(new Map());
+    if (!code) return;
+    try {
+      const res = await fetch(`/api/flags?code=${encodeURIComponent(code)}`, { signal: AbortSignal.timeout(20000) });
+      if (!res.ok || code !== this.gallery()?.code) return;
+      this.setFlags((await res.json())?.flags);
+    } catch {
+      /* chưa tải được thì coi như chưa có cờ */
+    }
+  }
+
+  private setFlags(rows: unknown): void {
+    const map = new Map<string, Flag>();
+    for (const r of Array.isArray(rows) ? rows : []) {
+      if (r && typeof r.id === 'string') map.set(r.id, { id: r.id, name: String(r.name ?? ''), kind: r.kind === 'video' ? 'video' : 'image', folder: String(r.folder ?? ''), note: String(r.note ?? '') });
+    }
+    this.flags.set(map);
+  }
+
+  private async postFlags(body: Record<string, unknown>): Promise<boolean> {
+    const code = this.gallery()?.code;
+    if (!code) return false;
+    this.flagBusy.set(true);
+    try {
+      const res = await fetch('/api/flags', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ code, ...body }),
+        signal: AbortSignal.timeout(20000),
+      });
+      if (!res.ok) throw new Error(String(res.status));
+      this.setFlags((await res.json())?.flags);
+      return true;
+    } catch {
+      this.say(this.g().flagError);
+      return false;
+    } finally {
+      this.flagBusy.set(false);
+    }
+  }
+
+  /** Gắn cờ các file đang chọn; nếu tất cả đã gắn cờ thì bỏ cờ. */
+  async toggleFlags(): Promise<void> {
+    const list = this.targets();
+    if (!list.length) return;
+    if (this.allFlagged()) {
+      await this.removeFlags(list.map((f) => f.id));
+      return;
+    }
+    const folder = [this.gallery()?.name ?? '', ...this.trail().map((t) => t.name)].filter(Boolean).join(' / ');
+    const items = list.filter((f) => !this.flags().has(f.id)).map((f) => ({ id: f.id, name: f.name, kind: f.kind ?? 'image', folder }));
+    await this.postFlags({ action: 'add', items });
+  }
+
+  async removeFlags(ids: string[]): Promise<void> {
+    if (ids.length) await this.postFlags({ action: 'remove', ids });
+  }
+
+  async saveNote(f: Flag, e: Event): Promise<void> {
+    const note = (e.target as HTMLTextAreaElement).value.trim();
+    if (note === f.note) return;
+    await this.postFlags({ action: 'note', id: f.id, note });
+  }
+
+  openPanel(): void {
+    this.panelOpen.set(true);
+    this.animatePanel();
+  }
+
+  private say(text: string): void {
+    this.notice.set(text);
+    clearTimeout(this.noticeTimer);
+    this.noticeTimer = setTimeout(() => this.notice.set(''), 5000);
+  }
+
+  // ---------------- Hiệu ứng (GSAP, chỉ transform + opacity) ----------------
+
+  /** Ảnh trong lưới hiện lần lượt. */
   private async animateTiles(): Promise<void> {
     if (prefersReducedMotion()) return;
     const { gsap } = await loadGsap();
@@ -427,7 +980,27 @@ export class GalleryPageComponent {
     if (tiles.length) this.motion.add(gsap.fromTo(tiles, { opacity: 0, y: 16 }, { opacity: 1, y: 0, duration: 0.45, stagger: { each: 0.03, amount: 0.8 }, ease: 'power2.out', clearProps: 'transform,opacity' }));
   }
 
-  /** Ảnh phóng to mở / đóng / chuyển ảnh (GSAP). */
+  private async animateBar(): Promise<void> {
+    if (prefersReducedMotion()) return;
+    const { gsap } = await loadGsap();
+    await new Promise(requestAnimationFrame);
+    const bar = this.host.nativeElement.querySelector('.bar');
+    if (!bar || this.motion.destroyed) return;
+    this.motion.add(gsap.fromTo(bar, { opacity: 0, y: 40, xPercent: -50 }, { opacity: 1, y: 0, xPercent: -50, duration: 0.6, ease: 'power3.out', clearProps: 'opacity' }));
+  }
+
+  private async animatePanel(): Promise<void> {
+    if (prefersReducedMotion()) return;
+    const { gsap } = await loadGsap();
+    await new Promise(requestAnimationFrame);
+    const wrap = this.host.nativeElement.querySelector('.panel-wrap');
+    const panel = this.host.nativeElement.querySelector('.panel');
+    if (!wrap || !panel) return;
+    gsap.fromTo(wrap, { opacity: 0 }, { opacity: 1, duration: 0.25, ease: 'power2.out' });
+    gsap.fromTo(panel, { opacity: 0, y: 24 }, { opacity: 1, y: 0, duration: 0.45, ease: 'power3.out', clearProps: 'transform' });
+  }
+
+  /** Ảnh phóng to mở / đóng / chuyển ảnh. */
   private async animate(kind: 'open' | 'close' | 'next' | 'prev'): Promise<void> {
     if (prefersReducedMotion()) return;
     const { gsap } = await loadGsap();

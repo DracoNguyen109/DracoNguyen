@@ -7,6 +7,8 @@ export interface DriveImage {
   /** Kích thước gốc (0 nếu Drive không có thông tin) → giữ chỗ trước khi ảnh tải xong. */
   w: number;
   h: number;
+  /** Ảnh hay video (album công khai chỉ có ảnh). */
+  kind?: 'image' | 'video';
 }
 
 /** Lấy mã thư mục từ link Drive (…/folders/ID, …?id=ID) hoặc chính mã. */
@@ -20,6 +22,14 @@ export function driveFolderId(link: string | null | undefined): string {
 /** Link ảnh Drive rộng tối đa `width` px. */
 export function driveImageUrl(id: string, width: number): string {
   return `https://lh3.googleusercontent.com/d/${encodeURIComponent(id)}=w${width}`;
+}
+
+/**
+ * File gốc trên Drive (ảnh full size / video). Có CORS nên tải được bằng fetch để gom zip; Drive tự gửi kèm
+ * "Content-Disposition: attachment" nên mở link là tải về. confirm=t: bỏ trang cảnh báo quét virus với file lớn.
+ */
+export function driveFileUrl(id: string): string {
+  return `https://drive.usercontent.google.com/download?id=${encodeURIComponent(id)}&export=download&confirm=t`;
 }
 
 /** Ảnh Drive (link do driveImageUrl tạo) → bản lớn hơn để xem phóng to. Ảnh khác giữ nguyên. */

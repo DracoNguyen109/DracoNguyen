@@ -26,6 +26,7 @@ export interface Project {
 export interface ClientGallery {
   code: string;
   name: string;
+  /** Không còn hiện trên trang (giữ lại để không mất dữ liệu cũ). */
   note: string;
   driveFolder: string;
 }
@@ -199,17 +200,35 @@ export interface PortfolioData {
     codePlaceholder: string;
     submitLabel: string;
     emptyError: string;
-    resultTitle: string;
-    resultMessage: string;
     backLabel: string;
     loading: string;
     notFound: string;
     emptyFolder: string;
     driveError: string;
-    openDriveLabel: string;
     upLabel: string;
     photosLabel: string;
+    videosLabel: string;
     closeLabel: string;
+    /** Thanh thao tác dưới cùng kho ảnh. */
+    selectHint: string;
+    selectedLabel: string;
+    selectAllLabel: string;
+    clearLabel: string;
+    downloadLabel: string;
+    zippingLabel: string;
+    cancelLabel: string;
+    downloadError: string;
+    flagLabel: string;
+    unflagLabel: string;
+    flaggedLabel: string;
+    flaggedTitle: string;
+    flaggedEmpty: string;
+    notePlaceholder: string;
+    removeFlagLabel: string;
+    flagError: string;
+    videoError: string;
+    playLabel: string;
+    pauseLabel: string;
   };
   /** Mã khách hàng + kho ảnh của từng khách. RIÊNG TƯ: khách chỉ lấy được kho của mình qua /api/gallery?code=... */
   clients: { items: ClientGallery[] };
@@ -459,17 +478,34 @@ export const DEFAULT_DATA: PortfolioData = {
     codePlaceholder: 'Ví dụ: DN2026-001',
     submitLabel: 'Xem ảnh',
     emptyError: 'Bạn chưa nhập mã khách hàng.',
-    resultTitle: 'Kho ảnh của {name}',
-    resultMessage: 'Chọn 1 dự án để xem ảnh. Bấm vào ảnh để xem phóng to.',
     backLabel: 'Nhập mã khác',
     loading: 'Đang tải...',
     notFound: 'Không tìm thấy mã khách hàng này. Bạn kiểm tra lại mã hoặc liên hệ Draco nhé.',
     emptyFolder: 'Thư mục này chưa có ảnh.',
     driveError: 'Chưa tải được ảnh, bạn thử tải lại trang sau ít phút nhé.',
-    openDriveLabel: 'Mở trên Google Drive',
     upLabel: 'Quay lại',
     photosLabel: 'ảnh',
+    videosLabel: 'video',
     closeLabel: 'Đóng',
+    selectHint: 'Bấm để chọn, bấm đúp để xem. Giữ Ctrl / Shift để chọn nhiều.',
+    selectedLabel: 'đã chọn',
+    selectAllLabel: 'Chọn tất cả',
+    clearLabel: 'Bỏ chọn',
+    downloadLabel: 'Tải về',
+    zippingLabel: 'Đang tải {done}/{total}...',
+    cancelLabel: 'Huỷ',
+    downloadError: 'Chưa tải được, bạn thử lại sau nhé.',
+    flagLabel: 'Gắn cờ',
+    unflagLabel: 'Bỏ cờ',
+    flaggedLabel: 'Đã gắn cờ',
+    flaggedTitle: 'Ảnh đã gắn cờ',
+    flaggedEmpty: 'Bạn chưa gắn cờ ảnh nào. Chọn ảnh rồi bấm "Gắn cờ" để Draco biết ảnh bạn muốn hậu kỳ.',
+    notePlaceholder: 'Ghi chú cho Draco (không bắt buộc)',
+    removeFlagLabel: 'Gỡ cờ',
+    flagError: 'Chưa lưu được, bạn thử lại nhé.',
+    videoError: 'Trình duyệt không phát được video này, bạn bấm "Tải về" để xem nhé.',
+    playLabel: 'Phát',
+    pauseLabel: 'Dừng',
   },
   clients: { items: [] },
   footer: {

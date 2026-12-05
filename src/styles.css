@@ -279,3 +279,9 @@ app-site-layout .btn:not(.keep-pill):disabled {
   opacity: 0.4;
   cursor: not-allowed;
 }
+
+/* Kho ảnh khách có thanh thao tác cố định dưới cùng → nhấc nút mở chatbot lên trên thanh. */
+body:has(app-gallery-page .bar) app-chatbot .launcher { bottom: calc(var(--chat-gap) + 84px); }
+@media (max-width: 720px) {
+  body:has(app-gallery-page .bar) app-chatbot .launcher { bottom: calc(var(--chat-gap) + 120px); }
+}

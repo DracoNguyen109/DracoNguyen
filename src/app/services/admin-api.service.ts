@@ -38,6 +38,17 @@ export interface ChatConversation {
   bot_paused: boolean;
 }
 
+/** 1 ảnh / video khách gắn cờ (bảng client_flags). */
+export interface ClientFlag {
+  code: string;
+  id: string;
+  name: string;
+  kind: 'image' | 'video';
+  folder: string;
+  note: string;
+  created_at: string;
+}
+
 export interface ChatMessageRow {
   id: number;
   role: 'user' | 'model' | 'owner';
@@ -178,6 +189,17 @@ export class AdminApiService {
 
   async deleteDeployment(id: string): Promise<void> {
     await this.request(`/api/usage?deployment=${encodeURIComponent(id)}`, 'DELETE');
+  }
+
+  /** Ảnh khách đã gắn cờ trong kho ảnh (theo mã khách). */
+  async listFlags(code: string): Promise<ClientFlag[]> {
+    const res = await this.request<{ flags: ClientFlag[] }>(`/api/flags?code=${encodeURIComponent(code)}`, 'GET');
+    return res.flags ?? [];
+  }
+
+  async removeFlags(code: string, ids: string[]): Promise<ClientFlag[]> {
+    const res = await this.request<{ flags: ClientFlag[] }>('/api/flags', 'POST', { code, action: 'remove', ids });
+    return res.flags ?? [];
   }
 
   private async request<T = unknown>(url: string, method: string, body?: unknown, auth?: Record<string, string>): Promise<T> {

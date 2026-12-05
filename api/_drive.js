@@ -1,7 +1,7 @@
 // Đọc ảnh trong thư mục Google Drive. CHỈ chạy trên server: GOOGLE_API_KEY chỉ đọc ở đây.
 //  - Có GOOGLE_API_KEY: dùng Drive API v3 (chính thức, có kích thước ảnh).
 //  - Không có key: đọc trang xem thư mục công khai của Drive (embeddedfolderview), không cần cài đặt gì thêm.
-// Thư mục phải để "Bất kỳ ai có đường liên kết đều xem được". Mỗi lần đọc 1 cấp: thư mục con + ảnh nằm ngay trong thư mục.
+// Thư mục phải để "Bất kỳ ai có đường liên kết đều xem được". Mỗi lần đọc 1 cấp: thư mục con + ảnh + video nằm ngay trong thư mục.
 const { HttpError } = require('./_lib');
 
 /** Lấy mã thư mục từ link Drive (…/folders/ID, …?id=ID) hoặc chính mã. */
@@ -21,7 +21,7 @@ function refreshMinutes(data) {
 }
 
 /**
- * Nội dung 1 thư mục: { folders: [{ id, name }], files: [{ id, name, w, h }] }, xếp theo tên.
+ * Nội dung 1 thư mục: { folders: [{ id, name }], files: [{ id, name, w, h, kind: 'image' | 'video' }] }, xếp theo tên (như Drive).
  * Lưu tạm `minutes` phút trong bộ nhớ máy chủ.
  */
 async function listDriveFolder(folderId, minutes = 5) {
@@ -66,7 +66,8 @@ async function listPublicFolder(folderId) {
     const title = /class="flip-entry-title">([^<]*)</.exec(chunk);
     const name = decodeHtml(title ? title[1] : '');
     if (chunk.includes('/drive/folders/')) folders.push({ id: id[1], name });
-    else if (chunk.includes('/file/d/') && /type\/image\//.test(chunk)) files.push({ id: id[1], name, w: 0, h: 0 }); // bỏ video, file khác
+    else if (chunk.includes('/file/d/') && /type\/image\//.test(chunk)) files.push({ id: id[1], name, w: 0, h: 0, kind: 'image' });
+    else if (chunk.includes('/file/d/') && /type\/video\//.test(chunk)) files.push({ id: id[1], name, w: 0, h: 0, kind: 'video' }); // bỏ file khác
   }
   return { folders, files };
 }
@@ -90,8 +91,8 @@ async function listWithApi(folderId, key) {
   let pageToken = '';
   for (let page = 0; page < 20; page++) {
     const params = new URLSearchParams({
-      q: `'${folderId}' in parents and trashed = false and (mimeType = '${FOLDER}' or mimeType contains 'image/')`,
-      fields: 'nextPageToken,files(id,name,mimeType,imageMediaMetadata(width,height,rotation))',
+      q: `'${folderId}' in parents and trashed = false and (mimeType = '${FOLDER}' or mimeType contains 'image/' or mimeType contains 'video/')`,
+      fields: 'nextPageToken,files(id,name,mimeType,imageMediaMetadata(width,height,rotation),videoMediaMetadata(width,height))',
       orderBy: 'name_natural',
       pageSize: '1000',
       supportsAllDrives: 'true',
@@ -107,9 +108,14 @@ async function listWithApi(folderId, key) {
         folders.push({ id: f.id, name: f.name });
         continue;
       }
+      if (String(f.mimeType).startsWith('video/')) {
+        const v = f.videoMediaMetadata || {};
+        files.push({ id: f.id, name: f.name, w: v.width || 0, h: v.height || 0, kind: 'video' });
+        continue;
+      }
       const meta = f.imageMediaMetadata || {};
       const turned = meta.rotation === 1 || meta.rotation === 3;
-      files.push({ id: f.id, name: f.name, w: (turned ? meta.height : meta.width) || 0, h: (turned ? meta.width : meta.height) || 0 });
+      files.push({ id: f.id, name: f.name, w: (turned ? meta.height : meta.width) || 0, h: (turned ? meta.width : meta.height) || 0, kind: 'image' });
     }
     pageToken = body.nextPageToken || '';
     if (!pageToken) break;

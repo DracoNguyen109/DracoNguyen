@@ -2,7 +2,7 @@
 // GET /api/drive?code=MÃ&path=ID1.ID2      : kho ảnh của khách có mã này. Bắt đầu từ thư mục Drive gốc của khách,
 //                                            đi xuống từng thư mục con trong path (mỗi bước phải là thư mục con thật của bước trước).
 // Chỉ đọc thư mục ĐÃ ĐƯỢC KHAI BÁO trong nội dung portfolio (hoặc thư mục con của nó) — không cho dùng ké để đọc Drive bất kỳ.
-// Trả về { folders: [{ id, name }], files: [{ id, name, w, h }], trail: [{ id, name }] }.
+// Trả về { folders: [{ id, name }], files: [{ id, name, w, h, kind }] (album công khai: chỉ ảnh), trail: [{ id, name }] }.
 const { handle, readPortfolio, HttpError, rateLimit, clientIp, requireSameOrigin } = require('./_lib');
 const { driveFolderId, listDriveFolder, refreshMinutes, findClient } = require('./_drive');
 
@@ -52,5 +52,5 @@ module.exports = handle(async (req, res) => {
   const listing = await listDriveFolder(folder, minutes);
   // Lưu tạm theo số phút admin chọn; thêm/xoá ảnh trên Drive thì sau chừng đó phút web tự cập nhật.
   res.setHeader('Cache-Control', `public, max-age=0, s-maxage=${sec}, stale-while-revalidate=${sec * 4}`);
-  return res.status(200).json({ folder, folders: [], files: listing.files, trail: [] });
+  return res.status(200).json({ folder, folders: [], files: listing.files.filter((f) => f.kind !== 'video'), trail: [] });
 });

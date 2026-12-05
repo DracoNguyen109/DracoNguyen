@@ -14,6 +14,7 @@ export type FieldType =
   | 'paragraphs' // cách nhau bằng dòng trống
   | 'email'
   | 'url'
+  | 'flags' // (chỉ xem) ảnh khách đã gắn cờ trong kho ảnh, đọc từ /api/flags theo mã khách
   | 'schedule'; // lịch chụp: bấm buổi Sáng / Chiều để bật / tắt "bận" (mảng "YYYY-MM-DD:am|pm")
 
 export interface FieldDef {
@@ -343,17 +344,34 @@ export const SECTIONS: SectionDef[] = [
       { key: 'codePlaceholder', label: 'Chữ gợi ý trong ô nhập mã', type: 'text' },
       { key: 'submitLabel', label: 'Chữ nút xem ảnh', type: 'text' },
       { key: 'emptyError', label: 'Báo lỗi khi chưa nhập mã', type: 'text' },
-      { key: 'resultTitle', label: 'Tiêu đề kho ảnh', type: 'text', hint: '{name} = tên khách, {code} = mã khách hàng.' },
-      { key: 'resultMessage', label: 'Lời hướng dẫn trong kho ảnh', type: 'textarea', hint: 'Hiện dưới tiêu đề khi khách không có lời nhắn riêng. Mã khách hàng + thư mục ảnh sửa ở Cài đặt khác → Khách hàng.' },
-      { key: 'backLabel', label: 'Chữ nút "Nhập mã khác"', type: 'text' },
+      { key: 'backLabel', label: 'Chữ nút "Nhập mã khác"', type: 'text', hint: 'Chỉ hiện khi sai mã / lỗi (không hiện trong kho ảnh). Tiêu đề kho ảnh là tên khách (sửa ở Cài đặt khác → Khách hàng).' },
       { key: 'loading', label: 'Chữ khi đang tải', type: 'text', hint: 'Dùng cả ở cửa sổ album khi đang lấy ảnh từ Google Drive.' },
       { key: 'notFound', label: 'Báo sai mã khách hàng', type: 'textarea' },
       { key: 'emptyFolder', label: 'Thư mục chưa có ảnh', type: 'text' },
       { key: 'driveError', label: 'Báo lỗi khi không tải được ảnh', type: 'textarea' },
-      { key: 'openDriveLabel', label: 'Chữ link "Mở trên Google Drive"', type: 'text', hint: 'Khách bấm để mở thư mục gốc trên Drive (tải ảnh gốc). Để trống sẽ ẩn.' },
       { key: 'upLabel', label: 'Chữ nút quay lại thư mục trên', type: 'text' },
       { key: 'photosLabel', label: 'Đơn vị ảnh (vd: ảnh)', type: 'text' },
-      { key: 'closeLabel', label: 'Chữ nút đóng ảnh phóng to (cho trình đọc màn hình)', type: 'text' },
+      { key: 'videosLabel', label: 'Đơn vị video (vd: video)', type: 'text' },
+      { key: 'closeLabel', label: 'Chữ nút đóng ảnh phóng to / video (cho trình đọc màn hình)', type: 'text' },
+      { key: 'selectHint', label: 'Thanh dưới cùng: hướng dẫn khi chưa chọn ảnh', type: 'text' },
+      { key: 'selectedLabel', label: 'Thanh dưới cùng: chữ sau số ảnh đã chọn (vd: đã chọn)', type: 'text' },
+      { key: 'selectAllLabel', label: 'Chữ nút "Chọn tất cả"', type: 'text' },
+      { key: 'clearLabel', label: 'Chữ nút "Bỏ chọn"', type: 'text' },
+      { key: 'downloadLabel', label: 'Chữ nút tải về', type: 'text', hint: 'Tải ảnh / video gốc (full size) từ Drive. Nhiều file thì gom thành 1 file .zip.' },
+      { key: 'zippingLabel', label: 'Chữ khi đang tải nhiều file', type: 'text', hint: '{done} = số file đã tải, {total} = tổng số file.' },
+      { key: 'cancelLabel', label: 'Chữ nút huỷ tải', type: 'text' },
+      { key: 'downloadError', label: 'Báo lỗi khi tải về không được', type: 'text' },
+      { key: 'flagLabel', label: 'Chữ nút gắn cờ', type: 'text', hint: 'Khách gắn cờ ảnh muốn hậu kỳ / ghi chú. Xem ở Cài đặt khác → Khách hàng → từng khách.' },
+      { key: 'unflagLabel', label: 'Chữ nút bỏ cờ (khi mọi ảnh đang chọn đều đã gắn cờ)', type: 'text' },
+      { key: 'flaggedLabel', label: 'Chữ nút xem ảnh đã gắn cờ', type: 'text' },
+      { key: 'flaggedTitle', label: 'Tiêu đề khung ảnh đã gắn cờ', type: 'text' },
+      { key: 'flaggedEmpty', label: 'Khi chưa gắn cờ ảnh nào', type: 'textarea' },
+      { key: 'notePlaceholder', label: 'Chữ gợi ý ô ghi chú', type: 'text' },
+      { key: 'removeFlagLabel', label: 'Chữ nút gỡ cờ', type: 'text' },
+      { key: 'flagError', label: 'Báo lỗi khi gắn cờ không được', type: 'text' },
+      { key: 'videoError', label: 'Báo lỗi khi không phát được video', type: 'textarea' },
+      { key: 'playLabel', label: 'Nút phát video (cho trình đọc màn hình)', type: 'text' },
+      { key: 'pauseLabel', label: 'Nút dừng video (cho trình đọc màn hình)', type: 'text' },
     ],
   },
 
@@ -417,7 +435,7 @@ export const SECTIONS: SectionDef[] = [
         titleKey: 'name',
         collapsible: true,
         accordion: true,
-        searchKeys: ['code', 'name', 'note'],
+        searchKeys: ['code', 'name'],
         summary: (c) => `${c.code || '(chưa có mã)'}${c.driveFolder?.trim() ? '' : ' · chưa có link Drive'}`,
         fields: [
           {
@@ -426,14 +444,14 @@ export const SECTIONS: SectionDef[] = [
             type: 'text',
             hint: 'Tự tạo mã ngẫu nhiên khi thêm khách; bạn sửa lại tuỳ ý (mỗi khách 1 mã KHÁC NHAU, không phân biệt hoa thường). Gửi cho khách mã này hoặc link /anh-cua-ban/MÃ. Danh sách mã là riêng tư, khách không xem được mã của người khác.',
           },
-          { key: 'name', label: 'Tên khách', type: 'text', hint: 'Hiện ở tiêu đề kho ảnh ({name}).' },
-          { key: 'note', label: 'Lời nhắn cho khách', type: 'textarea', hint: 'Hiện dưới tiêu đề kho ảnh. Để trống sẽ dùng lời hướng dẫn chung của trang "Ảnh của bạn".' },
+          { key: 'name', label: 'Tên khách', type: 'text', hint: 'Hiện làm tiêu đề kho ảnh.' },
           {
             key: 'driveFolder',
             label: 'Link thư mục Google Drive',
             type: 'url',
-            hint: 'Dán link thư mục Drive của khách (chia sẻ "Bất kỳ ai có đường liên kết đều xem được"). Thư mục con bên trong tự hiện thành thư mục trên web (bấm vào để xem tiếp), ảnh hiện thành lưới ảnh, xếp theo tên. Thêm / xoá trên Drive thì web tự cập nhật sau vài phút. Nhớ Lưu.',
+            hint: 'Dán link thư mục Drive của khách (chia sẻ "Bất kỳ ai có đường liên kết đều xem được"). Thư mục con bên trong tự hiện thành thư mục trên web (bấm vào để xem tiếp), ảnh + video hiện thành lưới, xếp theo tên như Drive. Thêm / xoá trên Drive thì web tự cập nhật sau vài phút. Nhớ Lưu.',
           },
+          { key: 'flags', label: 'Ảnh khách đã gắn cờ', type: 'flags', hint: 'Ảnh / video khách gắn cờ trong kho ảnh (muốn hậu kỳ hoặc có ghi chú). Chỉ xem và gỡ ở đây, không cần Lưu.' },
         ],
         create: newClient,
       },

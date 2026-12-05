@@ -1,4 +1,4 @@
-// GET /api/gallery?code=MÃ : kho ảnh của khách có mã này (tên khách, lời nhắn, mã thư mục Drive gốc).
+// GET /api/gallery?code=MÃ : kho ảnh của khách có mã này (tên khách, mã thư mục Drive gốc).
 // Nội dung thư mục (thư mục con + ảnh) lấy ở /api/drive?code=MÃ&path=...
 // Danh sách mã là RIÊNG TƯ (/api/portfolio không trả về): chỉ ai biết đúng mã mới xem được kho đó.
 // Giới hạn số lần thử để không dò mã được.
@@ -21,7 +21,6 @@ module.exports = handle(async (req, res) => {
   return res.status(200).json({
     code: String(client.code || '').trim(),
     name: String(client.name || ''),
-    note: String(client.note || ''),
     folder: driveFolderId(client.driveFolder),
   });
 });

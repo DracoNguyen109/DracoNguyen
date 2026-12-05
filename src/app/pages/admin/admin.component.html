@@ -378,6 +378,9 @@
       @case ('lines') {
         <textarea rows="5" [value]="joinLines(obj[f.key])" (change)="update(obj, f.key, splitLines(valueOf($event)))"></textarea>
       }
+      @case ('flags') {
+        <app-client-flags [code]="obj.code" [ask]="askFn" />
+      }
       @case ('schedule') {
         <div class="schedule-field">
           <app-booking-calendar [labels]="obj" [busy]="obj[f.key]" mode="admin" [minOffset]="-12" [maxOffset]="24" (slot)="toggleBusy(obj, f.key, $event.key)" />
