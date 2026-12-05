@@ -252,6 +252,7 @@ interface Flag {
                           @if (item.kind === 'video') {
                             <span class="play" aria-hidden="true">▶︎</span>
                           }
+                          <span class="cap">{{ item.name }}</span>
                         </button>
                         @if (flags().has(item.id)) {
                           <!-- đã gắn cờ: bấm để gỡ; rê chuột lên cờ hiện thêm dấu X -->
@@ -465,7 +466,7 @@ interface Flag {
     .jrow { display: flex; gap: 10px; overflow: hidden; }
     /* Ô ảnh kiểu Lightroom: ảnh nằm trong 1 ô nền, nền sáng dần theo trạng thái
        - chưa chọn, chưa tick: nền tối nhất
-       - đã tick: nền sáng hơn + ô tick + viền quanh ảnh
+       - đã tick: nền sáng hơn + ô tick + viền tím quanh ảnh
        - đang chọn: nền sáng hơn nữa (không viền nếu chưa tick)
        - ảnh bấm cuối cùng: nền sáng nhất */
     .tile { position: relative; flex: none; height: 100%; border-radius: 10px; background: var(--cell); transition: background-color 0.12s; }
@@ -476,20 +477,39 @@ interface Flag {
       display: block;
       width: 100%;
       height: 100%;
-      padding: 7px;
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      padding: 12px 12px 0;
       border: 0;
       border-radius: 10px;
       background: none;
+      font: inherit;
       cursor: pointer;
       -webkit-touch-callout: none;
     }
-    .hit img { display: block; width: 100%; height: 100%; object-fit: cover; border-radius: 5px; background: var(--surface); }
-    .tile.ticked .hit img { outline: 2px solid var(--text); outline-offset: -1px; }
+    .hit img { display: block; width: 100%; flex: 1; min-height: 0; object-fit: cover; border-radius: 5px; background: var(--surface); }
+    /* tên ảnh dưới ảnh, trong ô nền (cao 34px = 46 - 12 trong justify) */
+    .cap {
+      flex: none;
+      height: 34px;
+      line-height: 34px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      text-align: center;
+      color: var(--muted);
+      font-size: 0.78rem;
+    }
+    .tile.selected .cap,
+    .tile.ticked .cap { color: var(--action); }
+    .tile.active .cap { color: var(--text); font-weight: 600; }
+    .tile.ticked .hit img { outline: 3px solid var(--primary); outline-offset: 0; box-shadow: var(--glow); }
     .hit:focus-visible { outline: 2px solid var(--primary-light); outline-offset: 2px; }
     .play {
       position: absolute;
       left: 50%;
-      top: 50%;
+      top: calc(50% - 11px);
       width: 52px;
       height: 52px;
       margin: -26px 0 0 -26px;
@@ -506,8 +526,8 @@ interface Flag {
     /* ảnh đã gắn cờ: cờ tím góc trên phải */
     .flag-mark {
       position: absolute;
-      top: 13px;
-      right: 13px;
+      top: 18px;
+      right: 18px;
       display: grid;
       place-items: center;
       width: 32px;
@@ -554,8 +574,8 @@ interface Flag {
     /* ô tick góc dưới trái: hiện khi rê chuột, luôn hiện khi đã tick (điện thoại: luôn hiện) */
     .tick {
       position: absolute;
-      left: 13px;
-      bottom: 13px;
+      left: 18px;
+      bottom: 40px;
       display: grid;
       place-items: center;
       width: 32px;
@@ -766,9 +786,10 @@ interface Flag {
       .jrow { gap: 6px; }
       .folders { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
       .folder-name { font-size: 0.98rem; }
-      .hit { padding: 4px; }
-      .tick { left: 7px; bottom: 7px; width: 28px; height: 28px; }
-      .flag-mark { top: 7px; right: 7px; }
+      .hit { padding: 7px 7px 0; }
+      .cap { height: 25px; line-height: 25px; font-size: 0.68rem; }
+      .tick { left: 10px; bottom: 35px; width: 28px; height: 28px; }
+      .flag-mark { top: 10px; right: 10px; }
       .play { width: 40px; height: 40px; margin: -20px 0 0 -20px; font-size: 0.95rem; }
       .bar { padding: 8px 14px; gap: 4px 14px; }
       .actions { gap: 4px 16px; }
@@ -885,7 +906,9 @@ export class GalleryPageComponent {
   readonly rows = computed(() => {
     const list = this.items();
     const w = this.width();
-    return justify(list, list.map((f) => this.ratioOf(f.id, f.w, f.h)), w, this.layoutOptions(w));
+    // ô ảnh có khoảng đệm quanh ảnh + dòng tên ảnh bên dưới (khớp CSS .hit / .cap)
+    const pad = w < 600 ? { padX: 14, padY: 32 } : { padX: 24, padY: 46 };
+    return justify(list, list.map((f) => this.ratioOf(f.id, f.w, f.h)), w, { ...this.layoutOptions(w), ...pad });
   });
   readonly flagRows = computed(() => {
     const list = this.flagList();
@@ -1096,14 +1119,15 @@ export class GalleryPageComponent {
   }
 
   /**
-   * Tick: file đang chọn → tick cả nhóm đang chọn; file chưa chọn → chỉ file đó.
-   * Bỏ tick: chỉ bỏ đúng file đó (bỏ hết thì bấm "Bỏ chọn").
+   * Ô tick trên ảnh: ảnh đang chọn → tick / bỏ tick CẢ NHÓM đang chọn; ảnh chưa chọn → chỉ ảnh đó.
    */
   tickChange(item: DriveImage, e: Event): void {
     const on = (e.target as HTMLInputElement).checked;
     const next = new Set(this.ticked());
-    if (on) for (const id of this.selected().has(item.id) ? this.selected() : [item.id]) next.add(id);
-    else next.delete(item.id);
+    for (const id of this.selected().has(item.id) ? this.selected() : [item.id]) {
+      if (on) next.add(id);
+      else next.delete(id);
+    }
     this.ticked.set(next);
   }
 

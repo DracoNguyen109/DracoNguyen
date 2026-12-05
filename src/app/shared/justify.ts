@@ -21,6 +21,9 @@ export interface JustifyOptions {
   gap: number;
   /** Số ảnh tối đa 1 hàng. */
   max: number;
+  /** Phần thêm quanh ảnh trong mỗi ô (khoảng đệm, dòng tên ảnh): ngang / dọc (px). Ảnh vẫn giữ đúng tỉ lệ. */
+  padX?: number;
+  padY?: number;
 }
 
 /**
@@ -30,13 +33,17 @@ export interface JustifyOptions {
 export function justify<T>(items: readonly T[], ratios: readonly number[], width: number, o: JustifyOptions): JustifiedRow<T>[] {
   const rows: JustifiedRow<T>[] = [];
   if (!items.length || width <= 0) return rows;
+  const padX = o.padX ?? 0;
+  const padY = o.padY ?? 0;
+  // chiều cao Ô (gồm phần đệm) để hàng start..end vừa khít chiều ngang
   const heightFor = (start: number, end: number) => {
     let sum = 0;
     for (let i = start; i < end; i++) sum += ratios[i];
-    return (width - o.gap * (end - start - 1)) / sum;
+    const n = end - start;
+    return (width - o.gap * (n - 1) - padX * n) / sum + padY;
   };
   const push = (start: number, end: number, h: number) =>
-    rows.push({ h, cells: items.slice(start, end).map((item, k) => ({ item, index: start + k, w: ratios[start + k] * h })) });
+    rows.push({ h, cells: items.slice(start, end).map((item, k) => ({ item, index: start + k, w: ratios[start + k] * (h - padY) + padX })) });
 
   let start = 0;
   while (start < items.length) {
