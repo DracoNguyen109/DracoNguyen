@@ -68,17 +68,35 @@ interface Flag {
             <div class="title-row">
               <h1 class="section-title" appReveal><span [innerHTML]="gal.name | rich"></span></h1>
               <span class="title-actions">
-                <!-- vào "thư mục" ảnh đã gắn cờ ngay trong trang (?co=1); số chỉ hiện khi có ít nhất 1 ảnh -->
-                <button type="button" class="btn btn-outline flagged-btn" (click)="openFlagged()">
-                  <span [innerHTML]="g().flaggedLabel | rich"></span>
-                  @if (flags().size) {
-                    <span class="flag-count">{{ flags().size }}</span>
-                  }
-                </button>
                 @if (g().backLabel) {
                   <a routerLink="/anh-cua-ban" class="btn btn-outline" (click)="memory.forget()"><span [innerHTML]="g().backLabel | rich"></span></a>
                 }
               </span>
+            </div>
+
+            <!-- Hàng giữa tên khách và thanh công cụ: tên thư mục đang vào + nút Đã gắn cờ (trái), Quay lại (phải) -->
+            <div class="nav-row">
+              <span class="nav-left">
+                @if (flagView()) {
+                  <span class="folder-now"><span [innerHTML]="g().flaggedTitle | rich"></span></span>
+                } @else if (trail().length) {
+                  <span class="folder-now">{{ trail()[trail().length - 1].name }}</span>
+                }
+                @if (!flagView()) {
+                  <!-- vào "thư mục" ảnh đã gắn cờ ngay trong trang (?co=1); số chỉ hiện khi có ít nhất 1 ảnh -->
+                  <button type="button" class="tool flagged-btn" (click)="openFlagged()">
+                    <span [innerHTML]="g().flaggedLabel | rich"></span>
+                    @if (flags().size) {
+                      <span class="flag-count">{{ flags().size }}</span>
+                    }
+                  </button>
+                }
+              </span>
+              @if (flagView()) {
+                <button type="button" class="tool" (click)="closeFlagged()">‹ <span [innerHTML]="g().upLabel | rich"></span></button>
+              } @else if (path().length) {
+                <button type="button" class="tool" (click)="go(path().slice(0, -1))">‹ <span [innerHTML]="g().upLabel | rich"></span></button>
+              }
             </div>
 
             @if (flagView()) {
@@ -88,14 +106,8 @@ interface Flag {
                   <span class="actions">
                     <button type="button" class="tool" [disabled]="!flags().size || confirmAll()" (click)="confirmAll.set(true)"><span [innerHTML]="g().removeAllLabel | rich"></span></button>
                   </span>
-                  <span class="count">
-                    <button type="button" class="tool" (click)="closeFlagged()">‹ <span [innerHTML]="g().upLabel | rich"></span></button>
-                  </span>
                 </div>
               </div>
-              <p class="folder-line">
-                <span class="folder-now"><span [innerHTML]="g().flaggedTitle | rich"></span></span>
-              </p>
               @if (confirmAll()) {
                 <!-- hỏi xác nhận trước khi gỡ toàn bộ cờ -->
                 <div class="confirm-all" role="alertdialog">
@@ -173,21 +185,13 @@ interface Flag {
                       <span>· <strong>{{ ticked().size }}</strong>&nbsp;<span [innerHTML]="g().tickedLabel | rich"></span></span>
                     }
                   }
-                  @if (path().length) {
-                    <button type="button" class="tool" (click)="go(path().slice(0, -1))">‹ <span [innerHTML]="g().upLabel | rich"></span></button>
-                  }
                 </span>
               </div>
             </div>
 
-            <p class="folder-line">
-              @if (trail().length) {
-                <span class="folder-now">{{ trail()[trail().length - 1].name }}</span>
-              }
-              @if (g().selectHint) {
-                <span class="hint"><span [innerHTML]="g().selectHint | rich"></span></span>
-              }
-            </p>
+            @if (g().selectHint) {
+              <p class="hint-line"><span class="hint"><span [innerHTML]="g().selectHint | rich"></span></span></p>
+            }
 
             @if (children().length) {
               <div class="folders" appReveal="stagger">
@@ -348,7 +352,7 @@ interface Flag {
     .page { padding-top: calc(72px + 40px); min-height: 80vh; min-height: 80svh; }
     .narrow { max-width: 620px; }
     /* tên khách bên trái, nút "Nhập mã khác" bên phải cùng hàng */
-    .title-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px 24px; flex-wrap: wrap; margin-bottom: 20px; }
+    .title-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px 24px; flex-wrap: wrap; margin-bottom: 12px; }
     .title-row .section-title { margin: 0; min-width: 0; overflow-wrap: anywhere; }
     .title-actions { flex: none; display: flex; align-items: center; gap: 8px 24px; flex-wrap: wrap; margin-top: 0.6em; }
     .intro { color: var(--muted); margin-top: -16px; }
@@ -380,8 +384,11 @@ interface Flag {
     textarea:focus { outline: none; border-color: var(--border-strong); box-shadow: 0 0 0 3px var(--primary-soft), var(--hover-glow); }
     .error { margin: -8px 0 0; color: var(--danger); font-size: 0.9rem; }
 
-    .folder-line { display: flex; align-items: baseline; justify-content: space-between; gap: 6px 24px; flex-wrap: wrap; min-height: 1.4em; margin: -4px 0 22px; }
-    .folder-now { color: var(--text); font-weight: 700; font-size: 1.05rem; }
+    .nav-row { display: flex; align-items: center; justify-content: space-between; gap: 8px 24px; flex-wrap: wrap; min-height: 2.2em; margin: 0 0 4px; }
+    .nav-left { display: flex; align-items: center; gap: 8px 24px; flex-wrap: wrap; min-width: 0; }
+    .hint-line { display: flex; margin: -4px 0 22px; }
+    /* tên thư mục đang vào: chữ lớn, IN HOA */
+    .folder-now { color: var(--text); font-weight: 800; font-size: clamp(1.3rem, 2.6vw, 1.75rem); letter-spacing: 0.02em; text-transform: uppercase; overflow-wrap: anywhere; }
     .hint { margin-left: auto; color: var(--muted); font-size: 0.85rem; text-align: right; }
     .folders { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 16px; margin: 8px 0 32px; }
     .folder {
@@ -395,7 +402,8 @@ interface Flag {
       transition: border-color 0.2s, box-shadow 0.2s;
     }
     .folder:hover { border-color: var(--border-strong); box-shadow: var(--glass-shadow), var(--glow); }
-    .folder-name { font-weight: 700; font-size: 1.08rem; overflow-wrap: anywhere; }
+    /* tên thư mục luôn IN HOA */
+    .folder-name { font-weight: 700; font-size: 1.08rem; overflow-wrap: anywhere; text-transform: uppercase; letter-spacing: 0.04em; }
 
 
     .photos-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 16px; }
@@ -627,7 +635,7 @@ interface Flag {
       .tick { left: 4px; bottom: 4px; width: 28px; height: 28px; }
       .play { width: 40px; height: 40px; margin: -20px 0 0 -20px; font-size: 0.95rem; }
       .bar { padding: 8px 14px; gap: 4px 14px; }
-      .hint { display: none; }
+      .hint-line { display: none; }
       .actions { gap: 4px 16px; }
       .tool { font-size: 0.9rem; }
       .vsep { display: none; }
