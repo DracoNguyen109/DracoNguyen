@@ -306,7 +306,7 @@ export class AboutComponent implements AfterViewInit {
 
     // Bố cục quỹ đạo: mỗi khung hình đặt vị trí tiêu đề + thẻ, rồi các mảnh tự bay vào / bị hút (GSAP ticker).
     const swallows = [new Swallow(head, SplitText), new Swallow(card, SplitText)];
-    for (const s of swallows) s.dust = { extra: 0 }; // chỉ ~nửa vòng rồi khuất sau quả cầu
+    for (const s of swallows) s.dust = { extra: 0, outside: true }; // nhập đĩa ở vòng ngoài, ~nửa vòng xoáy vào rồi khuất sau quả cầu
     const onResize = () => swallows.forEach((s) => s.invalidate());
     addEventListener('resize', onResize, { passive: true });
     let wasOrbit = false;

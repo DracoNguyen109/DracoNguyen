@@ -33,7 +33,7 @@ interface Layer {
 
 /**
  * Kiểu bị hút của 1 phần: extra = số vòng THÊM (ngoài lần đi từ chỗ hạt tới phía sau hố đen); -1 = tự tính theo khoảng cách
- * (xa hố nhiều vòng hơn). outside = bắt đầu xoay từ NGOÀI cả đĩa sáng rồi xoáy dần vào (vd Lịch chụp, hố ở rất xa).
+ * (xa hố nhiều vòng hơn). outside = bắt đầu xoay từ vòng NGOÀI CÙNG của đĩa sáng rồi xoáy dần vào (MỌI phần đều dùng).
  */
 export interface DustOpts {
   extra: number;
@@ -553,8 +553,12 @@ const DISK: [number, number, number][] = [
 ];
 
 /** Chặng màu (0 = màu thành phần, 1 = nửa thành phần nửa tím đĩa, 2.. = màu đĩa) theo tiến độ bị hút. */
-function outStage(q: number): number {
-  return q < 0.06 ? 0 : q < 0.16 ? 1 : q < 0.3 ? 2 : q < 0.5 ? 3 : q < 0.72 ? 4 : 5;
+function outStage(q: number, joinEnd: number): number {
+  const f = q / joinEnd; // tiến độ nhập đĩa (≥ 1 = đã nằm trên đĩa)
+  if (f < 0.35) return 0;
+  if (f < 0.8) return 1;
+  // trên đĩa: vòng ngoài tím trầm → vào trong sáng dần (bán kính co theo q)
+  return q < 0.45 ? 2 : q < 0.68 ? 3 : q < 0.86 ? 4 : 5;
 }
 /** Xuất hiện: ngược lại — bay tới với màu đĩa, về gần chỗ thì đổi dần sang màu thành phần. */
 function inStage(q: number): number {
@@ -621,7 +625,10 @@ function drawJob(c: CanvasRenderingContext2D, j: Job, W: number, H: number): voi
   const { cloud, cx, cy, p: exit, seed, hole } = j;
   const cos = Math.cos(j.rot);
   const sin = Math.sin(j.rot);
-  const k = Math.max(0.1, Math.sin(holeCam().tilt));
+  const cam = holeCam();
+  const k = Math.max(0.1, Math.sin(cam.tilt));
+  // nền hố đen bị phủ tối (--dim) ở từng phần → dây sáng tối theo cùng mức để cùng màu với đĩa đang thấy
+  const dimK = 1 - 0.6 * cam.dim;
   // hình bụi hiện lên đúng chỗ ngay lúc mảnh thật mờ đi (mép trái của mảnh sắp bong)
   const st0 = sweepAt(cx + cloud.minX, W);
   const show = smooth(st0 - 0.07, st0, exit);
@@ -666,12 +673,13 @@ function drawJob(c: CanvasRenderingContext2D, j: Job, W: number, H: number): voi
         P0[0] = P1[0];
         P0[1] = P1[1];
       }
-      a *= smooth(0, 0.08, q) * (1 - smooth(0.88, 1, q));
+      a *= smooth(0, 0.08, q) * (1 - smooth(0.88, 1, q)) * (q > (joinEnd || 0.16) * 0.8 ? dimK : 1);
       if (a < 0.03) continue;
       const hx = P2[0];
       const hy = P2[1];
       if ((hx < -40 && P0[0] < -40) || (hx > W + 40 && P0[0] > W + 40) || (hy < -40 && P0[1] < -40) || (hy > H + 40 && P0[1] > H + 40)) continue;
-      const b = lines[outStage(q) * LEVELS + level(a)];
+      // màu: giữ màu thành phần lúc rời chỗ → chuyển sang màu ĐĨA đúng lúc nhập vào đĩa → càng vào trong càng sáng (như đĩa)
+      const b = lines[outStage(q, joinEnd || 0.16) * LEVELS + level(a)];
       b.moveTo(P0[0], P0[1]);
       b.quadraticCurveTo(2 * P1[0] - (P0[0] + hx) / 2, 2 * P1[1] - (P0[1] + hy) / 2, hx, hy);
     }

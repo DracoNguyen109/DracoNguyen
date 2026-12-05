@@ -239,7 +239,7 @@ export class HeroComponent implements AfterViewInit {
     }
 
     const sw = new Swallow(content, SplitText);
-    sw.dust = { extra: 0 }; // gần hố: chỉ ~nửa vòng rồi khuất sau quả cầu
+    sw.dust = { extra: 0, outside: true }; // nhập đĩa ở vòng ngoài, ~nửa vòng xoáy vào rồi khuất sau quả cầu
     const onResize = () => sw.invalidate();
     addEventListener('resize', onResize, { passive: true });
     const tick = () => {

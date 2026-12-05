@@ -243,7 +243,7 @@ export class Swallow {
   private dirty = true;
   private count = -1;
   /** kiểu bị hút của phần này (số vòng quanh hố, bắt đầu từ ngoài đĩa…) — mặc định tự tính theo khoảng cách */
-  dust: DustOpts = { extra: -1 };
+  dust: DustOpts = { extra: -1, outside: true };
 
   constructor(
     private readonly root: HTMLElement,

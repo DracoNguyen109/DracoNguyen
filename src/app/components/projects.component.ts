@@ -13,6 +13,8 @@ import { Cloud, drawDust, dustActive, dustKeep, sampleCloud, warmImages } from '
 /** Thẻ album không biến dạng (tan / ghép bụi chỉ đổi độ đậm của thẻ thật). */
 /** Album trôi vào: đà đẩy giảm theo hàm mũ với hằng số thời gian này (giây) → ~3 giây là vào chỗ. */
 const BOOST_TAU = 0.9;
+/** Album bị hút: nhập đĩa ở vòng ngoài rồi xoáy dần vào (số vòng tự tính theo khoảng cách). */
+const DUST = { extra: -1, outside: true };
 const REST_W = { dx: 0, dy: 0, phi: 0, a: 1, b: 1, twist: 0, op: 1, blur: 0 };
 
 interface Roll {
@@ -741,7 +743,7 @@ export class ProjectsComponent implements AfterViewInit, OnDestroy {
           let op: number;
           if (exit > 0) {
             // bị hút: album tan thành bụi tại chỗ trên quỹ đạo (trái trước), hạt xoáy vào vùng đen
-            if (!off && dustActive(left, right, exit, W)) drawDust(cloud(), x, top + y, exit, seed, hole, rot * 0.5);
+            if (!off && dustActive(left, right, exit, W)) drawDust(cloud(), x, top + y, exit, seed, hole, rot * 0.5, DUST);
             op = dustKeep(left, exit, W);
           } else {
             // xuất hiện: album tự trôi vào từ ngoài mép phải theo quỹ đạo (đà đẩy ở trên), không cần ghép bụi
