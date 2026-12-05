@@ -22,18 +22,28 @@ import { Swallow, holeNow } from '../shared/spaghetti';
   imports: [RichPipe, PlainPipe, CountUpDirective, EditTargetDirective],
   host: { '[class.orbit]': 'orbit()' },
   template: `
-    <section id="about" class="scene" [class.section]="!orbit()" #scene appEdit="about|profile:bio,equipment,location,email,phone" appEditLabel="mục Giới thiệu">
+    <section id="about" class="scene" [class.section]="!orbit()" #scene appEdit="about|profile:name,role,bio,equipment,location,email,phone" appEditLabel="mục Giới thiệu">
       <div class="pin" #pin>
         <header class="o-item head" #head>
-          @if (p().name) {
-            <p class="caption"><span data-suck="chars" [innerHTML]="(p().name | plain) + ' · ' + (p().role | plain)"></span></p>
-          }
           <h2 class="title"><span data-suck="chars" [innerHTML]="d().about.title | rich"></span></h2>
         </header>
 
         <!-- Bố cục: Tiểu sử | Thiết bị → Lĩnh vực (các ô số xếp ngang) → Địa điểm / email / điện thoại -->
         <div class="o-item about-card" #card>
           <div class="card-bg glass" data-suck="whole" data-suck-late></div>
+
+          <!-- Tên + vai trò bên trái tiểu sử (sửa ở Thông tin cá nhân) -->
+          @if (p().name || p().role) {
+            <div class="ident" appEdit="profile:name,role" appEditLabel="tên / vai trò">
+              @if (p().name) {
+                <p class="ident-name"><span data-suck="chars" [innerHTML]="p().name | rich"></span></p>
+              }
+              @if (p().role) {
+                <p class="ident-role"><span data-suck="chars" [innerHTML]="p().role | rich"></span></p>
+              }
+              <span class="ident-rule" data-suck="whole"></span>
+            </div>
+          }
 
           @if (p().bio.length) {
             <section class="bio" [class.solo]="!equipment().length">
@@ -126,7 +136,6 @@ import { Swallow, holeNow } from '../shared/spaghetti';
     :host(.orbit) .about-card { width: min(1240px, 100vw - 180px); } /* chừa 2 mép cho mũi tên trái / phải */
 
     /* ----- Đầu mục ----- */
-    .caption { margin: 0 0 14px; font-size: 11px; letter-spacing: 0.18em; text-transform: uppercase; color: var(--label); }
     .title {
       margin: 0;
       font-family: var(--font-display);
@@ -144,7 +153,8 @@ import { Swallow, holeNow } from '../shared/spaghetti';
       position: relative;
       isolation: isolate;
       display: grid;
-      grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+      /* Tên · vai trò | Tiểu sử | Thiết bị */
+      grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.25fr) minmax(0, 1fr);
       gap: clamp(18px, 2vw, 28px) clamp(24px, 3vw, 48px);
       padding: clamp(20px, 2.2vw, 32px);
     }
@@ -157,9 +167,32 @@ import { Swallow, holeNow } from '../shared/spaghetti';
       backdrop-filter: blur(10px) saturate(150%);
       -webkit-backdrop-filter: blur(10px) saturate(150%);
     }
-    .solo,
     .xp,
     .contact { grid-column: 1 / -1; }
+    .solo { grid-column: 2 / -1; }
+    /* Tên + vai trò: cột trái, chữ thương hiệu như phần mở đầu, ngăn với tiểu sử bằng vạch mảnh */
+    .ident { position: relative; min-width: 0; padding-right: clamp(12px, 1.6vw, 24px); }
+    /* vạch ngăn là 1 mảnh riêng (bị hút cùng nội dung) */
+    .ident-rule { position: absolute; top: 0; bottom: 0; right: 0; width: 1px; background: var(--border); }
+    .ident-name {
+      margin: 0;
+      font-family: var(--font-brand);
+      font-size: clamp(1.15rem, 1.9vw, 1.9rem);
+      line-height: 1.15;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--text);
+      overflow-wrap: anywhere;
+    }
+    .ident-role {
+      margin: 10px 0 0;
+      font-family: var(--font-display);
+      font-size: 0.78rem;
+      font-weight: 400;
+      letter-spacing: 0.32em;
+      text-transform: uppercase;
+      color: var(--primary-light);
+    }
     .bio,
     .gear { min-width: 0; }
     .block-title {
@@ -174,8 +207,9 @@ import { Swallow, holeNow } from '../shared/spaghetti';
       color: var(--label);
     }
     .tick { display: block; width: 24px; height: 1px; background: var(--primary); box-shadow: var(--glow); flex: none; }
-    .lead { margin: 0 0 8px; font-size: 0.9rem; line-height: 1.55; color: var(--muted); }
-    .lead:first-of-type { font-size: clamp(1rem, 1.15vw, 1.15rem); line-height: 1.45; color: var(--text); }
+    /* tiểu sử gọn: chữ nhỏ, dòng sát hơn */
+    .lead { margin: 0 0 6px; font-size: 0.85rem; line-height: 1.5; color: var(--muted); }
+    .lead:first-of-type { font-size: 0.95rem; line-height: 1.5; color: var(--text); }
 
     .rows { list-style: none; margin: 0; padding: 0; display: grid; }
     .rows li { position: relative; display: grid; gap: 2px; padding: 9px 0; font-size: 0.95rem; }
@@ -217,6 +251,9 @@ import { Swallow, holeNow } from '../shared/spaghetti';
 
     @media (max-width: 900px) {
       .about-card { grid-template-columns: minmax(0, 1fr); }
+      .ident { padding: 0 0 14px; }
+      .ident-rule { top: auto; left: 0; width: auto; height: 1px; }
+      .solo { grid-column: 1 / -1; }
       .bio,
       .gear { grid-column: 1 / -1; }
       .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -269,6 +306,7 @@ export class AboutComponent implements AfterViewInit {
 
     // Bố cục quỹ đạo: mỗi khung hình đặt vị trí tiêu đề + thẻ, rồi các mảnh tự bay vào / bị hút (GSAP ticker).
     const swallows = [new Swallow(head, SplitText), new Swallow(card, SplitText)];
+    for (const s of swallows) s.dust = { extra: 0 }; // chỉ ~nửa vòng rồi khuất sau quả cầu
     const onResize = () => swallows.forEach((s) => s.invalidate());
     addEventListener('resize', onResize, { passive: true });
     let wasOrbit = false;

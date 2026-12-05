@@ -1,6 +1,6 @@
 import { holeCam, holeScreen } from './hole-camera';
 import { clamp01 } from './orbit';
-import { Cloud, assembleActive, assembleShow, drawAssemble, drawDust, dustActive, dustKeep, dustTick, sampleCloud } from './dust';
+import { Cloud, DustOpts, assembleActive, assembleShow, drawAssemble, drawDust, dustActive, dustKeep, dustTick, sampleCloud } from './dust';
 
 /**
  * Hiệu ứng "mì ống" (spaghettification): rời phần thì bị hố đen hút vào (suck), vào phần thì bay vào từ bên phải (arrive);
@@ -242,6 +242,8 @@ export class Swallow {
   private moving = false;
   private dirty = true;
   private count = -1;
+  /** kiểu bị hút của phần này (số vòng quanh hố, bắt đầu từ ngoài đĩa…) — mặc định tự tính theo khoảng cách */
+  dust: DustOpts = { extra: -1 };
 
   constructor(
     private readonly root: HTMLElement,
@@ -317,7 +319,7 @@ export class Swallow {
         // tan thành bụi, lần lượt từ trái sang phải; mảnh thật tắt khi hình bụi đã thế chỗ (shared/dust.ts)
         if (dustActive(left, right, exit, W)) {
           p.cloud ??= sampleCloud(p.el);
-          drawDust(p.cloud, bx, by, exit, p.seed, hole);
+          drawDust(p.cloud, bx, by, exit, p.seed, hole, 0, this.dust);
         }
         w = { ...REST, op: dustKeep(left, exit, W) };
       } else if (mode === 'appear') {

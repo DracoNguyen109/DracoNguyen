@@ -31,6 +31,16 @@ interface Layer {
   stages?: string[];
 }
 
+/**
+ * Kiểu bị hút của 1 phần: extra = số vòng THÊM (ngoài lần đi từ chỗ hạt tới phía sau hố đen); -1 = tự tính theo khoảng cách
+ * (xa hố nhiều vòng hơn). outside = bắt đầu xoay từ NGOÀI cả đĩa sáng rồi xoáy dần vào (vd Lịch chụp, hố ở rất xa).
+ */
+export interface DustOpts {
+  extra: number;
+  outside?: boolean;
+}
+const AUTO: DustOpts = { extra: -1 };
+
 export interface Cloud {
   layers: Layer[];
   /** bán kính mảnh */
@@ -349,6 +359,7 @@ interface Job {
   p: number;
   seed: Seed;
   hole: Hole;
+  opt: DustOpts;
 }
 
 /** Hạt ở toạ độ x (màn hình) bắt đầu bong ra khi tiến độ hút chung = sweepAt(x): trái trước, phải sau. */
@@ -396,11 +407,11 @@ export function dustActive(left: number, right: number, exit: number, W: number)
  * Xếp 1 mảnh đang tan vào lượt vẽ của khung hình này. exit = tiến độ hút CHUNG của cả phần (0..1);
  * mỗi hạt tự tính lúc bong ra theo vị trí ngang trên màn hình (trái → phải). rot: độ.
  */
-export function drawDust(cloud: Cloud, cx: number, cy: number, exit: number, seed: Seed, hole: Hole, rot = 0): void {
+export function drawDust(cloud: Cloud, cx: number, cy: number, exit: number, seed: Seed, hole: Hole, rot = 0, opt: DustOpts = AUTO): void {
   if (exit <= 0 || !cloud.layers.length) return;
   const W = innerWidth;
   if (!dustActive(cx + cloud.minX, cx + cloud.maxX, exit, W)) return;
-  jobs.push({ cloud, cx, cy, rot: (rot * Math.PI) / 180, mode: 'out', p: exit, seed, hole });
+  jobs.push({ cloud, cx, cy, rot: (rot * Math.PI) / 180, mode: 'out', p: exit, seed, hole, opt });
   if (!scheduled) {
     scheduled = true;
     // vẽ 1 lần sau khi mọi hiệu ứng của khung hình này đã chạy xong
@@ -448,7 +459,7 @@ export function drawAssemble(cloud: Cloud, cx: number, cy: number, enter: number
   if (enter <= 0 || enter >= 1 || !cloud.layers.length) return;
   const W = innerWidth;
   if (!assembleActive(cx + cloud.minX, cx + cloud.maxX, enter, W)) return;
-  jobs.push({ cloud, cx, cy, rot: (rot * Math.PI) / 180, mode: 'in', p: enter, seed, hole: { x: 0, y: 0, r: 0 } });
+  jobs.push({ cloud, cx, cy, rot: (rot * Math.PI) / 180, mode: 'in', p: enter, seed, hole: { x: 0, y: 0, r: 0 }, opt: AUTO });
   if (!scheduled) {
     scheduled = true;
     queueMicrotask(flush);
@@ -581,24 +592,30 @@ function flushBuckets(c: CanvasRenderingContext2D, L: Layer, lines: Path2D[], wi
  * (nửa sau đĩa hiện thành vòm sáng phía trên vùng đen, giống ảnh bị bẻ cong trong shader) → bán kính co dần rồi tắt.
  * k = độ dẹt của đĩa trên màn hình (sin góc nghiêng máy quay).
  */
-function orbitPath(out: Float32Array, q: number, bx: number, by: number, hole: Hole, k: number, R0: number, th0: number, sweep: number, join: boolean): void {
+/**
+ * Đường bay của 1 hạt bị hút (q: 0..1) trên MẶT PHẲNG ĐĨA (hố đen là quả cầu đen):
+ * bắt đầu là vòng tròn quanh hố đi qua chỗ hạt → dẹt dần thành elip của đĩa (k = sin góc nghiêng máy quay);
+ * góc tăng = phía TRƯỚC chạy sang trái, phía SAU chạy sang phải; bán kính co dần tới sát quả cầu.
+ * out[2] = 1 nếu điểm đang ở nửa SAU và nằm trong bóng quả cầu (bị che).
+ */
+function orbitPath(out: Float32Array, q: number, bx: number, by: number, hole: Hole, k: number, R0: number, th0: number, sweep: number, joinEnd: number): void {
   const th = th0 + sweep * q ** 1.3; // càng vào trong càng quay nhanh
-  // bán kính co DẦN qua cả 2–3 vòng (không lao thẳng vào)
-  const R = R0 + (hole.r * 1.08 - R0) * q ** 1.35;
-  // lúc đầu là vòng tròn quanh hố (đi qua đúng chỗ của hạt) → dẹt dần thành mặt phẳng đĩa
-  const kk = 1 + (k - 1) * smooth(0, 0.55, q);
+  const R = R0 + (hole.r * 0.92 - R0) * q ** 1.25; // co dần, cuối cùng nằm hẳn sau quả cầu
+  const kk = 1 + (k - 1) * smooth(0, 0.5, q);
   const sn = Math.sin(th);
   const ox = hole.x + R * Math.cos(th);
-  // nửa trước: đĩa; nửa sau: vòm phía trên vùng đen (không thấp hơn ~1.12 bán kính vùng đen)
-  const oy = hole.y + (sn >= 0 ? sn * R * kk : sn * Math.max(R * kk, hole.r * 1.12 * Math.min(1, R / (hole.r * 1.2))));
-  const jn = join ? smooth(0, 0.16, q) : 1;
-  out[0] = bx + (ox - bx) * jn;
-  out[1] = by + (oy - by) * jn;
+  const oy = hole.y + sn * R * kk;
+  const jn = joinEnd > 0 ? smooth(0, joinEnd, q) : 1;
+  const x = bx + (ox - bx) * jn;
+  const y = by + (oy - by) * jn;
+  out[0] = x;
+  out[1] = y;
+  out[2] = jn > 0.5 && sn < 0 && Math.hypot(x - hole.x, y - hole.y) < hole.r * 0.98 ? 1 : 0;
 }
 
-const P0 = new Float32Array(2);
-const P1 = new Float32Array(2);
-const P2 = new Float32Array(2);
+const P0 = new Float32Array(3);
+const P1 = new Float32Array(3);
+const P2 = new Float32Array(3);
 
 function drawJob(c: CanvasRenderingContext2D, j: Job, W: number, H: number): void {
   const { cloud, cx, cy, p: exit, seed, hole } = j;
@@ -623,24 +640,33 @@ function drawJob(c: CanvasRenderingContext2D, j: Job, W: number, H: number): voi
       // chỉ ~1/4 số điểm thành luồng sáng (ít, mờ); không vẽ đốm
       if (q <= 0 || L.r3[i] > STREAK_SHARE) continue;
       let a = L.a[i] * show;
-      // mỗi hạt 1 quỹ đạo riêng trên đĩa: bán kính nhập đĩa, góc nhập (đầu phải), số vòng (≥ nửa vòng phía trước + vòng ra sau)
-      // quỹ đạo bắt đầu ĐÚNG CHỖ của hạt: vòng tròn quanh hố đi qua hạt (bán kính = khoảng cách tới tâm hố).
-      // Hạt ở phía trên tâm hố → lấy điểm đối xứng xuống nửa TRƯỚC (rơi xuống đĩa trước) để không chạy sang phải trước.
+      // Quỹ đạo bắt đầu ĐÚNG CHỖ của hạt (vòng tròn quanh hố đi qua hạt). Hạt phía trên tâm hố → điểm đối xứng xuống
+      // nửa TRƯỚC (rơi xuống đĩa trước) để không bao giờ chạy sang phải trước.
       const dx = bx - hole.x;
       const dy = by - hole.y;
       const dist = Math.hypot(dx, dy);
-      const R0 = Math.max(dist, hole.r * (1.4 + 0.5 * L.r2[i]));
-      const th0 = Math.atan2(Math.abs(dy), dx); // ∈ [0, π]: nửa trước, góc tăng = chạy sang TRÁI
-      const join = dy < 0 || R0 > dist + 1;
-      // số vòng: ở xa hố → 2–3 vòng rồi mới bị hút vào dần; ở gần → ~1.2–2 vòng
+      const out = !!j.opt.outside;
+      // outside: vòng đầu nằm NGOÀI cả đĩa sáng (đĩa ~4 lần bán kính quả cầu)
+      const R0 = Math.max(dist, hole.r * (out ? 4.6 + 1.2 * L.r2[i] : 1.4 + 0.5 * L.r2[i]));
+      const th0 = Math.atan2(Math.abs(dy), dx); // ∈ [0, π]: nửa trước
+      const joinEnd = R0 > dist + 1 ? (out ? 0.24 : 0.16) : dy < 0 ? 0.16 : 0;
+      // luôn kết thúc ở PHÍA SAU quả cầu (góc 1.5π = giữa phía sau) → bị che hẳn rồi mới tắt; cộng thêm số vòng
       const far = Math.min(1, Math.max(0, (R0 / hole.r - 1.5) / 3));
-      const sweep = 2 * Math.PI * Math.min(3, 1.2 + 1.5 * far + 0.5 * L.r1[i]);
+      const extra = j.opt.extra >= 0 ? j.opt.extra + (out ? Math.round(L.r1[i]) : 0) : Math.round(1.5 * far + 0.5 * L.r1[i]);
+      const sweep = 1.5 * Math.PI - th0 + 2 * Math.PI * extra;
       // vệt "mì ống": đuôi kéo dài dần theo tiến độ
       const tail = Math.max(0, q - (0.03 + 0.05 * q));
-      orbitPath(P2, q, bx, by, hole, k, R0, th0, sweep, join);
-      orbitPath(P1, (q + tail) / 2, bx, by, hole, k, R0, th0, sweep, join);
-      orbitPath(P0, tail, bx, by, hole, k, R0, th0, sweep, join);
-      a *= smooth(0, 0.08, q) * (1 - smooth(0.8, 1, q));
+      orbitPath(P2, q, bx, by, hole, k, R0, th0, sweep, joinEnd);
+      // đầu vệt đang khuất sau quả cầu → không vẽ (hiện lại ở mép bên kia khi ra khỏi bóng)
+      if (P2[2]) continue;
+      orbitPath(P1, (q + tail) / 2, bx, by, hole, k, R0, th0, sweep, joinEnd);
+      orbitPath(P0, tail, bx, by, hole, k, R0, th0, sweep, joinEnd);
+      if (P1[2]) {
+        // đoạn giữa bị che: chỉ vẽ phần từ mép bóng ra tới đầu vệt
+        P0[0] = P1[0];
+        P0[1] = P1[1];
+      }
+      a *= smooth(0, 0.08, q) * (1 - smooth(0.88, 1, q));
       if (a < 0.03) continue;
       const hx = P2[0];
       const hy = P2[1];

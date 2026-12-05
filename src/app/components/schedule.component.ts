@@ -92,6 +92,7 @@ export class ScheduleComponent implements AfterViewInit {
 
     // Trang dạng slide: bay vào / bị hút theo trạng thái của phần cuối (phần thứ 4).
     const sw = new Swallow(root, SplitText);
+    sw.dust = { extra: 2, outside: true }; // hố ở xa: xoay từ ngoài cả đĩa sáng, 2–3 vòng rồi mới vào
     const onResize = () => sw.invalidate();
     addEventListener('resize', onResize, { passive: true });
     let was = false;
