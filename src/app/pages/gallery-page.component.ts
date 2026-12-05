@@ -149,32 +149,14 @@ interface Flag {
                  Các cụm cách nhau bằng gạch dọc. Tick / Bỏ tick cần ảnh đang chọn; Gắn cờ / Bỏ cờ / Tải về áp dụng cho ảnh ĐÃ TICK. -->
             <div class="bar-wrap">
               <div class="bar glass" role="toolbar">
-                <!-- Cụm 1: chọn ảnh -->
+                <!-- Cụm 1: tick tất cả ảnh trong thư mục / bỏ tick tất cả -->
                 <span class="group">
-                  <button type="button" class="tool" [disabled]="!items().length || allSelected()" (click)="selectAll()"><span [innerHTML]="g().selectAllLabel | rich"></span></button>
-                  <button type="button" class="tool" [disabled]="!selected().size" (click)="deselectAll()"><span [innerHTML]="g().clearLabel | rich"></span></button>
+                  <button type="button" class="tool" [disabled]="!items().length || allTicked()" (click)="tickAll(true)"><span [innerHTML]="g().tickLabel | rich"></span></button>
+                  <button type="button" class="tool" [disabled]="!ticked().size" (click)="tickAll(false)"><span [innerHTML]="g().untickLabel | rich"></span></button>
                 </span>
                 <span class="vsep" aria-hidden="true"></span>
-                <!-- Cụm 2: tick các ảnh đang chọn -->
+                <!-- Cụm 2: tải về các ảnh ĐÃ TICK (số tím = số ảnh sẽ tải). Gắn cờ làm riêng từng ảnh bằng icon cờ trên ảnh. -->
                 <span class="group">
-                  <button type="button" class="tool" [disabled]="!selected().size" (click)="tickSelected(true)"><span [innerHTML]="g().tickLabel | rich"></span></button>
-                  <button type="button" class="tool" [disabled]="!selected().size" (click)="tickSelected(false)"><span [innerHTML]="g().untickLabel | rich"></span></button>
-                </span>
-                <span class="vsep" aria-hidden="true"></span>
-                <!-- Cụm 3: thao tác trên ảnh ĐÃ TICK (số tím = số ảnh sẽ áp dụng) -->
-                <span class="group">
-                  <button type="button" class="tool" [disabled]="!canFlag()" (click)="flagTicked()">
-                    <span [innerHTML]="g().flagLabel | rich"></span>
-                    @if (canFlag()) {
-                      <span class="n">{{ flagCount() }}</span>
-                    }
-                  </button>
-                  <button type="button" class="tool" [disabled]="!canUnflag()" (click)="unflagTicked()">
-                    <span [innerHTML]="g().unflagLabel | rich"></span>
-                    @if (canUnflag()) {
-                      <span class="n">{{ unflagCount() }}</span>
-                    }
-                  </button>
                   @if (progress(); as pr) {
                     <span class="progress">{{ zipText(pr.done, pr.total) }}</span>
                     <button type="button" class="tool" (click)="cancelDownload()"><span [innerHTML]="g().cancelLabel | rich"></span></button>
@@ -249,7 +231,7 @@ interface Flag {
                       @let item = c.item;
                       @let sel = selected().has(item.id);
                       @let tick = ticked().has(item.id);
-                      <div class="tile" [style.width.px]="c.w" [class.selected]="sel" [class.ticked]="tick" [class.video]="item.kind === 'video'">
+                      <div class="tile" [style.width.px]="c.w" [class.selected]="sel" [class.ticked]="tick" [class.active]="active() === item.id" [class.video]="item.kind === 'video'">
                         <button
                           type="button"
                           class="hit"
@@ -481,24 +463,29 @@ interface Flag {
     /* Lưới ảnh đủ tỉ lệ: mỗi hàng là 1 dải ngang, chiều rộng từng ảnh tính sẵn (shared/justify.ts) */
     .jgrid { display: grid; gap: 10px; user-select: none; -webkit-user-select: none; }
     .jrow { display: flex; gap: 10px; overflow: hidden; }
-    .tile { position: relative; flex: none; height: 100%; border-radius: 10px; }
+    /* Ô ảnh kiểu Lightroom: ảnh nằm trong 1 ô nền, nền sáng dần theo trạng thái
+       - chưa chọn, chưa tick: nền tối nhất
+       - đã tick: nền sáng hơn + ô tick + viền quanh ảnh
+       - đang chọn: nền sáng hơn nữa (không viền nếu chưa tick)
+       - ảnh bấm cuối cùng: nền sáng nhất */
+    .tile { position: relative; flex: none; height: 100%; border-radius: 10px; background: var(--cell); transition: background-color 0.12s; }
+    .tile.ticked { background: var(--cell-ticked); }
+    .tile.selected { background: var(--cell-selected); }
+    .tile.active { background: var(--cell-active); }
     .hit {
       display: block;
       width: 100%;
       height: 100%;
-      padding: 0;
+      padding: 7px;
       border: 0;
       border-radius: 10px;
-      overflow: hidden;
-      background: var(--surface);
+      background: none;
       cursor: pointer;
       -webkit-touch-callout: none;
     }
-    .hit img { display: block; width: 100%; height: 100%; object-fit: cover; }
+    .hit img { display: block; width: 100%; height: 100%; object-fit: cover; border-radius: 5px; background: var(--surface); }
+    .tile.ticked .hit img { outline: 2px solid var(--text); outline-offset: -1px; }
     .hit:focus-visible { outline: 2px solid var(--primary-light); outline-offset: 2px; }
-    /* đang chọn: khung tím */
-    .tile.selected .hit { box-shadow: 0 0 0 3px var(--primary), var(--glow); }
-    .tile.selected .hit img { opacity: 0.88; }
     .play {
       position: absolute;
       left: 50%;
@@ -519,8 +506,8 @@ interface Flag {
     /* ảnh đã gắn cờ: cờ tím góc trên phải */
     .flag-mark {
       position: absolute;
-      top: 8px;
-      right: 8px;
+      top: 13px;
+      right: 13px;
       display: grid;
       place-items: center;
       width: 32px;
@@ -537,24 +524,23 @@ interface Flag {
       transition: border-color 0.15s;
     }
     .flag-mark img { width: 18px; height: 18px; display: block; }
-    /* đã gắn: rê chuột lên cờ → hiện thêm dấu X nhỏ ở góc cờ (cờ vẫn hiện) */
+    /* đã gắn: rê chuột lên cờ → dấu X to đè lên giữa cờ (cờ mờ đi phía dưới) */
+    .flag-mark .f { transition: opacity 0.15s; }
     .flag-mark .x {
       position: absolute;
-      top: -6px;
-      right: -6px;
+      inset: 0;
       display: none;
       place-items: center;
-      width: 18px;
-      height: 18px;
-      border-radius: 50%;
-      background: var(--text);
-      color: var(--bg);
-      font-size: 0.65rem;
+      color: var(--text);
+      font-size: 1.15rem;
       font-weight: 800;
-      text-shadow: none;
+      line-height: 1;
+      text-shadow: 0 0 6px var(--bg);
     }
     .flag-mark.on:hover .x,
     .flag-mark.on:focus-visible .x { display: grid; }
+    .flag-mark.on:hover .f,
+    .flag-mark.on:focus-visible .f { opacity: 0.4; }
     .flag-mark:hover,
     .flag-mark:focus-visible { border-color: var(--border-strong); }
     /* chưa gắn: cờ mờ, chỉ hiện khi rê chuột lên ảnh; rê lên cờ thì rõ hơn */
@@ -568,8 +554,8 @@ interface Flag {
     /* ô tick góc dưới trái: hiện khi rê chuột, luôn hiện khi đã tick (điện thoại: luôn hiện) */
     .tick {
       position: absolute;
-      left: 8px;
-      bottom: 8px;
+      left: 13px;
+      bottom: 13px;
       display: grid;
       place-items: center;
       width: 32px;
@@ -780,7 +766,9 @@ interface Flag {
       .jrow { gap: 6px; }
       .folders { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
       .folder-name { font-size: 0.98rem; }
-      .tick { left: 4px; bottom: 4px; width: 28px; height: 28px; }
+      .hit { padding: 4px; }
+      .tick { left: 7px; bottom: 7px; width: 28px; height: 28px; }
+      .flag-mark { top: 7px; right: 7px; }
       .play { width: 40px; height: 40px; margin: -20px 0 0 -20px; font-size: 0.95rem; }
       .bar { padding: 8px 14px; gap: 4px 14px; }
       .actions { gap: 4px 16px; }
@@ -856,6 +844,8 @@ export class GalleryPageComponent {
   // ---- Chọn (khung tím) + tick ----
   readonly selected = signal<ReadonlySet<string>>(new Set());
   readonly ticked = signal<ReadonlySet<string>>(new Set());
+  /** Ảnh bấm cuối cùng (nền sáng nhất). */
+  readonly active = signal<string | null>(null);
   private anchor = -1;
   private lastClick = { id: '', at: 0 };
   /** File được tải về / gắn cờ: các file ĐÃ TICK. */
@@ -863,7 +853,7 @@ export class GalleryPageComponent {
     const ids = this.ticked();
     return ids.size ? this.items().filter((f) => ids.has(f.id)) : [];
   });
-  readonly allSelected = computed(() => this.items().length > 0 && this.selected().size >= this.items().length);
+  readonly allTicked = computed(() => this.items().length > 0 && this.items().every((f) => this.ticked().has(f.id)));
 
   // ---- Gắn cờ ----
   readonly flags = signal<ReadonlyMap<string, Flag>>(new Map());
@@ -875,11 +865,6 @@ export class GalleryPageComponent {
     const t = this.targets();
     return t.length > 0 && t.every((f) => this.flags().has(f.id));
   });
-  /** Trong các ảnh đã tick: còn ảnh chưa gắn cờ / có ảnh đã gắn cờ. */
-  readonly canFlag = computed(() => this.targets().some((f) => !this.flags().has(f.id)));
-  readonly canUnflag = computed(() => this.targets().some((f) => this.flags().has(f.id)));
-  readonly flagCount = computed(() => this.targets().filter((f) => !this.flags().has(f.id)).length);
-  readonly unflagCount = computed(() => this.targets().filter((f) => this.flags().has(f.id)).length);
 
   // ---- Xếp ảnh đủ tỉ lệ ----
   private readonly jgrid = viewChild<ElementRef<HTMLElement>>('jgrid');
@@ -991,6 +976,7 @@ export class GalleryPageComponent {
     this.listing.set(null);
     this.selected.set(new Set());
     this.ticked.set(new Set());
+    this.active.set(null);
     this.anchor = -1;
     if (!g?.folder) return this.listState.set('idle');
     const key = path.join('.');
@@ -1058,12 +1044,16 @@ export class GalleryPageComponent {
 
   // ---------------- Chọn như File Explorer ----------------
 
+  /**
+   * Chọn kiểu Lightroom:
+   * - bấm ảnh chưa chọn → chỉ chọn ảnh đó; bấm ảnh ĐANG chọn → giữ nguyên nhóm, ảnh đó thành ảnh bấm cuối (sáng nhất)
+   * - Ctrl + bấm: thêm / bỏ 1 ảnh; Shift + bấm: thêm / bỏ cả dải; bấm đúp: xem ảnh / phát video
+   */
   tileClick(i: number, e: MouseEvent): void {
     const list = this.items();
     const item = list[i];
     if (!item) return;
     const multi = e.ctrlKey || e.metaKey;
-    if (multi || e.shiftKey) clearTimeout(this.collapseTimer);
     if (e.shiftKey && this.anchor >= 0) {
       const [a, b] = this.anchor < i ? [this.anchor, i] : [i, this.anchor];
       const range = list.slice(a, b + 1).map((f) => f.id);
@@ -1075,36 +1065,35 @@ export class GalleryPageComponent {
         else next.add(id);
       }
       this.selected.set(next);
+      this.active.set(remove ? null : item.id);
       this.anchor = i; // lần Shift sau tính từ ảnh vừa bấm
       return;
     }
     if (multi) {
       const next = new Set(this.selected());
-      if (next.has(item.id)) next.delete(item.id);
-      else next.add(item.id);
+      if (next.has(item.id)) {
+        next.delete(item.id);
+        if (this.active() === item.id) this.active.set(null);
+      } else {
+        next.add(item.id);
+        this.active.set(item.id);
+      }
       this.selected.set(next);
       this.anchor = i;
       return;
     }
-    // bấm đúp (chuột hoặc chạm 2 lần) → xem ảnh / phát video
+    // bấm đúp (chuột hoặc chạm 2 lần) → xem ảnh / phát video, giữ nguyên các ảnh đang chọn
     const now = performance.now();
-    clearTimeout(this.collapseTimer);
     if (this.lastClick.id === item.id && now - this.lastClick.at < 450) {
       this.lastClick = { id: '', at: 0 };
-      this.open(item); // giữ nguyên các ảnh đang chọn
+      this.open(item);
       return;
     }
     this.lastClick = { id: item.id, at: now };
     this.anchor = i;
-    // Bấm vào ảnh nằm trong nhóm đang chọn: đợi xem có bấm đúp không rồi mới thu về chỉ chọn ảnh đó
-    // (bấm đúp để xem thì nhóm đang chọn không bị huỷ, giống File Explorer).
-    if (this.selected().has(item.id) && this.selected().size > 1) {
-      this.collapseTimer = setTimeout(() => this.selected.set(new Set([item.id])), 450);
-      return;
-    }
-    this.selected.set(new Set([item.id]));
+    this.active.set(item.id);
+    if (!this.selected().has(item.id)) this.selected.set(new Set([item.id]));
   }
-  private collapseTimer: ReturnType<typeof setTimeout> | undefined;
 
   /**
    * Tick: file đang chọn → tick cả nhóm đang chọn; file chưa chọn → chỉ file đó.
@@ -1122,24 +1111,14 @@ export class GalleryPageComponent {
     this.selected.set(new Set(this.items().map((f) => f.id)));
   }
 
-  /** Bỏ chọn mọi ảnh (giữ tick). */
-  deselectAll(): void {
-    this.selected.set(new Set());
-    this.anchor = -1;
-  }
-
-  /** Tick / bỏ tick các ảnh đang chọn. */
-  tickSelected(on: boolean): void {
-    const next = new Set(this.ticked());
-    for (const id of this.selected()) {
-      if (on) next.add(id);
-      else next.delete(id);
-    }
-    this.ticked.set(next);
+  /** Tick tất cả ảnh trong thư mục đang xem / bỏ tick tất cả. */
+  tickAll(on: boolean): void {
+    this.ticked.set(on ? new Set(this.items().map((f) => f.id)) : new Set());
   }
 
   clearAll(): void {
     this.selected.set(new Set());
+    this.active.set(null);
     this.ticked.set(new Set());
     this.anchor = -1;
   }
@@ -1150,6 +1129,7 @@ export class GalleryPageComponent {
     const t = e.target as HTMLElement;
     if (t.closest('.tile, .bar, button, a, input, textarea, label')) return;
     this.selected.set(new Set());
+    this.active.set(null);
   }
 
   open(item: DriveImage): void {
@@ -1210,15 +1190,16 @@ export class GalleryPageComponent {
 
   // ---------------- Tải về ----------------
 
-  /** Mở link tải file gốc của Drive (Drive tự tải về thư mục Tải xuống, không cần CORS). */
+  /**
+   * Tải file gốc của Drive qua 1 khung ẩn (iframe): Drive trả "Content-Disposition: attachment" nên trình duyệt tự tải về,
+   * đúng tên file gốc. KHÔNG dùng mở link (<a>.click) vì mở link mới sẽ huỷ lượt tải trước → nhiều file chỉ tải được 1.
+   */
   downloadOne(f: DriveImage): void {
-    const a = document.createElement('a');
-    a.href = driveFileUrl(f.id);
-    a.download = f.name;
-    a.rel = 'noopener';
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
+    const frame = document.createElement('iframe');
+    frame.style.display = 'none';
+    frame.src = driveFileUrl(f.id);
+    document.body.appendChild(frame);
+    setTimeout(() => frame.remove(), 120_000); // dọn khung sau khi đã bắt đầu tải
   }
 
   /** Tải lần lượt từng file gốc (Drive tự lưu vào thư mục Tải xuống của khách). */
@@ -1315,29 +1296,13 @@ export class GalleryPageComponent {
     if (add.length) this.popFlags(add.map((f) => f.id));
   }
 
-  /** Gắn cờ các ảnh đã tick (bỏ qua ảnh đã có cờ). */
-  async flagTicked(): Promise<void> {
-    const folder = [this.gallery()?.name ?? '', ...this.trail().map((t) => t.name)].filter(Boolean).join(' / ');
-    const items = this.targets()
-      .filter((f) => !this.flags().has(f.id))
-      .map((f) => ({ id: f.id, name: f.name, kind: (f.kind ?? 'image') as Flag['kind'], folder }));
-    if (!items.length) return;
-    this.applyFlags(items.map((x) => ({ ...x, note: '' })), []);
-    await this.postFlags({ action: 'add', items });
-  }
-
-  /** Gắn cờ 1 ảnh (bấm cờ mờ trên ảnh). */
+  /** Gắn cờ đúng 1 ảnh (bấm cờ mờ trên ảnh) — không ảnh hưởng các ảnh đang chọn / đã tick. */
   async flagOne(f: DriveImage): Promise<void> {
     if (this.flags().has(f.id)) return;
     const folder = [this.gallery()?.name ?? '', ...this.trail().map((t) => t.name)].filter(Boolean).join(' / ');
     const item = { id: f.id, name: f.name, kind: (f.kind ?? 'image') as Flag['kind'], folder };
     this.applyFlags([{ ...item, note: '' }], []);
     await this.postFlags({ action: 'add', items: [item] });
-  }
-
-  /** Bỏ cờ các ảnh đã tick đang có cờ. */
-  async unflagTicked(): Promise<void> {
-    await this.removeFlags(this.targets().filter((f) => this.flags().has(f.id)).map((f) => f.id));
   }
 
   /** Ảnh tải xong → ghi lại tỉ lệ thật (chỉ khi khác tỉ lệ đang dùng) để xếp lại cho đúng. */

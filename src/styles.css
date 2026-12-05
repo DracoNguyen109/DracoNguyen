@@ -24,6 +24,11 @@
   /* Chữ */
   --text: #f5f3fa;
   --muted: #a6a0b8;
+  /* ô ảnh trong kho ảnh khách (kiểu Lightroom): nền sáng dần theo trạng thái */
+  --cell: rgba(167, 139, 250, 0.03);
+  --cell-ticked: rgba(167, 139, 250, 0.13);
+  --cell-selected: rgba(167, 139, 250, 0.24);
+  --cell-active: rgba(167, 139, 250, 0.42);
   --action: #d4cfe2; /* chữ nút trên trang khách (cùng 1 màu cho mọi nút) */
   --faint: rgba(166, 160, 184, 0.32); /* ngày đã qua / ngày ngoài tháng trong lịch chụp */
 

@@ -504,7 +504,7 @@ export const DEFAULT_DATA: PortfolioData = {
     selectedLabel: 'đã chọn',
     selectAllLabel: 'Chọn tất cả',
     clearLabel: 'Bỏ chọn',
-    tickLabel: 'Tick',
+    tickLabel: 'Tick tất cả',
     untickLabel: 'Bỏ tick',
     resetLabel: 'Huỷ',
     tickedLabel: 'đã tick',
