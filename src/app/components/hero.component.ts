@@ -157,10 +157,10 @@ import { EditTargetDirective } from '../shared/edit-target.directive';
     /* dòng vai trò nhỏ (trắng, không tô màu) */
     .role {
       margin: clamp(10px, 1.4vw, 20px) 0 0;
-      font-family: var(--font-display); /* chữ công nghệ (Lexend Exa) */
+      font-family: var(--font-display); /* chữ công nghệ (Unbounded) */
       font-size: clamp(1.4rem, 2.7vw, 2.7rem);
       font-weight: 300;
-      letter-spacing: 0.04em;
+      letter-spacing: 0.06em;
       line-height: 1.3;
       color: var(--text);
     }

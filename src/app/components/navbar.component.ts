@@ -106,9 +106,10 @@ import { EditTargetDirective } from '../shared/edit-target.directive';
       padding: 7px 18px;
       border-radius: 999px;
       color: var(--muted);
-      font-family: var(--font-display); /* chữ công nghệ (Lexend Exa) */
+      font-family: var(--font-display); /* chữ công nghệ (Unbounded) */
       font-size: 0.8rem;
       font-weight: 400;
+      letter-spacing: 0.04em;
       white-space: nowrap;
       transition: color var(--ease-ui), background-color var(--ease-ui);
     }
