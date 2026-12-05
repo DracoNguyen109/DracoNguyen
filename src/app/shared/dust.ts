@@ -38,6 +38,8 @@ interface Layer {
 export interface DustOpts {
   extra: number;
   outside?: boolean;
+  /** xoáy từ ĐÚNG CHỖ của mảnh (vòng sát mép quả cầu), không bay ra vòng ngoài đĩa */
+  local?: boolean;
 }
 const AUTO: DustOpts = { extra: -1 };
 
@@ -654,9 +656,10 @@ function drawJob(c: CanvasRenderingContext2D, j: Job, W: number, H: number): voi
       const dist = Math.hypot(dx, dy);
       const out = !!j.opt.outside;
       // outside: vòng đầu nằm NGOÀI cả đĩa sáng (đĩa ~4 lần bán kính quả cầu)
-      const R0 = Math.max(dist, hole.r * (out ? 4.6 + 1.2 * L.r2[i] : 1.4 + 0.5 * L.r2[i]));
+      const loc = !out && !!j.opt.local;
+      const R0 = Math.max(dist, hole.r * (out ? 4.6 + 1.2 * L.r2[i] : loc ? 1.03 + 0.15 * L.r2[i] : 1.4 + 0.5 * L.r2[i]));
       const th0 = Math.atan2(Math.abs(dy), dx); // ∈ [0, π]: nửa trước
-      const joinEnd = R0 > dist + 1 ? (out ? 0.24 : 0.16) : dy < 0 ? 0.16 : 0;
+      const joinEnd = R0 > dist + 1 ? (out ? 0.24 : loc ? 0.12 : 0.16) : dy < 0 ? (loc ? 0.12 : 0.16) : 0;
       // luôn kết thúc ở PHÍA SAU quả cầu (góc 1.5π = giữa phía sau) → bị che hẳn rồi mới tắt; cộng thêm số vòng
       const far = Math.min(1, Math.max(0, (R0 / hole.r - 1.5) / 3));
       const extra = j.opt.extra >= 0 ? j.opt.extra + (out ? Math.round(L.r1[i]) : 0) : Math.round(1.5 * far + 0.5 * L.r1[i]);
@@ -666,12 +669,25 @@ function drawJob(c: CanvasRenderingContext2D, j: Job, W: number, H: number): voi
       orbitPath(P2, q, bx, by, hole, k, R0, th0, sweep, joinEnd);
       // đầu vệt đang khuất sau quả cầu → không vẽ (hiện lại ở mép bên kia khi ra khỏi bóng)
       if (P2[2]) continue;
-      orbitPath(P1, (q + tail) / 2, bx, by, hole, k, R0, th0, sweep, joinEnd);
-      orbitPath(P0, tail, bx, by, hole, k, R0, th0, sweep, joinEnd);
+      // đuôi vệt nằm trong bóng quả cầu (phía sau) → cắt đuôi tại đúng mép bóng, không vẽ phần bị che
+      let qs = tail;
+      orbitPath(P0, qs, bx, by, hole, k, R0, th0, sweep, joinEnd);
+      if (P0[2]) {
+        let lo = tail;
+        let hi = q;
+        for (let it = 0; it < 7; it++) {
+          const m = (lo + hi) / 2;
+          orbitPath(P1, m, bx, by, hole, k, R0, th0, sweep, joinEnd);
+          if (P1[2]) lo = m;
+          else hi = m;
+        }
+        qs = hi;
+        orbitPath(P0, qs, bx, by, hole, k, R0, th0, sweep, joinEnd);
+      }
+      orbitPath(P1, (q + qs) / 2, bx, by, hole, k, R0, th0, sweep, joinEnd);
       if (P1[2]) {
-        // đoạn giữa bị che: chỉ vẽ phần từ mép bóng ra tới đầu vệt
-        P0[0] = P1[0];
-        P0[1] = P1[1];
+        P1[0] = (P0[0] + P2[0]) / 2;
+        P1[1] = (P0[1] + P2[1]) / 2;
       }
       a *= smooth(0, 0.08, q) * (1 - smooth(0.88, 1, q)) * (q > (joinEnd || 0.16) * 0.8 ? dimK : 1);
       if (a < 0.03) continue;
