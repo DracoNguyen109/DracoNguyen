@@ -8,9 +8,11 @@ import { tickHoleCam } from '../shared/hole-camera';
 import { unplace, useOrbitMode } from '../shared/orbit';
 import { deckTransition, slideState } from '../shared/deck';
 import { Swallow, applyWarp, holeNow, makeSeed, warpCss } from '../shared/spaghetti';
-import { Cloud, assembleActive, assembleShow, drawAssemble, drawDust, dustActive, dustKeep, sampleCloud, warmImages } from '../shared/dust';
+import { Cloud, drawDust, dustActive, dustKeep, sampleCloud, warmImages } from '../shared/dust';
 
 /** Thẻ album không biến dạng (tan / ghép bụi chỉ đổi độ đậm của thẻ thật). */
+/** Album trôi vào: đà đẩy giảm theo hàm mũ với hằng số thời gian này (giây) → ~3 giây là vào chỗ. */
+const BOOST_TAU = 0.9;
 const REST_W = { dx: 0, dy: 0, phi: 0, a: 1, b: 1, twist: 0, op: 1, blur: 0 };
 
 interface Roll {
@@ -525,7 +527,7 @@ export class ProjectsComponent implements AfterViewInit, OnDestroy {
   /** Rê chuột vào 1 album → vòng quỹ đạo (thể loại con) đó ngừng quay. Vị trí = thứ tự trong rolls(). */
   ringPaused: boolean[] = [];
   /** Bố cục quỹ đạo: góc pha + tốc độ quay của từng vòng; độ hiện của album khi đổi thể loại. */
-  private readonly spin = { phase: [] as number[], speed: [] as number[], appear: 1, fresh: true };
+  private readonly spin = { phase: [] as number[], speed: [] as number[], boost: [] as number[], appear: 1, fresh: true };
   private readonly seeds = new WeakMap<HTMLElement, ReturnType<typeof makeSeed>>();
   /** hình hạt bụi của từng album (lấy mẫu lần đầu bị hút; đổi cỡ thẻ thì lấy lại) */
   private readonly clouds = new WeakMap<HTMLElement, { cloud: Cloud; cw: number }>();
@@ -635,6 +637,7 @@ export class ProjectsComponent implements AfterViewInit, OnDestroy {
       scene.style.visibility = on ? 'visible' : 'hidden';
       if (!on) {
         roll.y = roll.target = 0; // vào lại phần Dự án thì bắt đầu từ vòng đầu
+        this.spin.fresh = true; // và album lại trôi vào từ ngoài mép phải
         return;
       }
       tickHoleCam();
@@ -688,12 +691,21 @@ export class ProjectsComponent implements AfterViewInit, OnDestroy {
         }
         const spacing = Math.min(TAU / N, (VISIBLE * (cw + 36)) / Math.max(1, arc));
         if (this.spin.phase[k] === undefined) {
-          // lần đầu / vừa đổi thể loại: đoàn album nằm giữa cung nhìn thấy
-          this.spin.phase[k] = VISIBLE * 0.5 + (spacing * (N - 1)) / 2;
+          // lần đầu / vào lại phần / đổi thể loại: đoàn album bắt đầu NGOÀI mép phải (phần khuất của quỹ đạo),
+          // được đẩy nhanh lúc đầu rồi chậm dần, dừng ở giữa cung nhìn thấy (đà đẩy giảm dần theo hàm mũ)
+          this.spin.phase[k] = -0.04;
           this.spin.speed[k] = 0;
+          this.spin.boost[k] = (VISIBLE * 0.5 + (spacing * (N - 1)) / 2 + 0.04) / BOOST_TAU;
         }
         const target = this.ringPaused[k] || exit > 0 ? 0 : TAU / (52 + k * 10);
         this.spin.speed[k] += (target - this.spin.speed[k]) * Math.min(1, dt * 4);
+        // đà trôi vào chỉ chạy khi phần Dự án đã bắt đầu hiện (không chạy lúc đang bị hút)
+        const b = exit > 0 ? 0 : this.spin.boost[k] ?? 0;
+        if (b) {
+          const decay = Math.exp(-dt / BOOST_TAU);
+          this.spin.phase[k] += b * BOOST_TAU * (1 - decay);
+          this.spin.boost[k] = b * decay < 1e-4 ? 0 : b * decay;
+        }
         this.spin.phase[k] += this.spin.speed[k] * dt;
         list.forEach((el, i) => {
           const u = (((this.spin.phase[k] - i * spacing) % TAU) + TAU) % TAU;
@@ -732,10 +744,8 @@ export class ProjectsComponent implements AfterViewInit, OnDestroy {
             if (!off && dustActive(left, right, exit, W)) drawDust(cloud(), x, top + y, exit, seed, hole, rot * 0.5);
             op = dustKeep(left, exit, W);
           } else {
-            // xuất hiện: hạt bay vào từ phải ghép thành album, rồi album thật hiện thế chỗ
-            const e = Math.min(enter, this.spin.appear);
-            if (!off && assembleActive(left, right, e, W)) drawAssemble(cloud(), x, top + y, e, seed, rot * 0.5);
-            op = assembleShow(right, e, W);
+            // xuất hiện: album tự trôi vào từ ngoài mép phải theo quỹ đạo (đà đẩy ở trên), không cần ghép bụi
+            op = 1;
           }
           applyWarp(el, { ...REST_W, op }, base, off);
         });

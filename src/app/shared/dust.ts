@@ -1,5 +1,5 @@
 import type { Hole, Seed } from './spaghetti';
-import { suckTarget } from './spaghetti';
+import { holeCam } from './hole-camera';
 
 /**
  * BỤI: mọi thành phần trên trang Home "được tạo từ nhiều đốm nhỏ" — khi bị hố đen hút, mỗi mảnh (từ, nút, ô số, album...)
@@ -454,14 +454,25 @@ export function drawAssemble(cloud: Cloud, cx: number, cy: number, enter: number
   }
 }
 
+function inPath(out: Float32Array, q: number, bx: number, by: number, sx: number, sy: number, kx: number, ky: number): void {
+  const e = 1 - (1 - q) ** 3;
+  const u = 1 - e;
+  out[0] = u * u * sx + 2 * u * e * kx + e * e * bx;
+  out[1] = u * u * sy + 2 * u * e * ky + e * e * by;
+}
+
 function drawIn(c: CanvasRenderingContext2D, j: Job, W: number, H: number): void {
   const { cloud, cx, cy, p: enter } = j;
   const cos = Math.cos(j.rot);
   const sin = Math.sin(j.rot);
-  // hạt mờ dần khi mảnh thật hiện lên thế chỗ
+  // vệt mờ dần khi mảnh thật hiện lên thế chỗ
   const fade = 1 - assembleShow(cx + cloud.maxX, enter, W);
+  c.lineCap = 'round';
   for (const L of cloud.layers) {
     c.fillStyle = L.color;
+    c.strokeStyle = L.color;
+    const lines = buckets();
+    const dots = buckets();
     const sz = L.size;
     for (let i = 0; i < L.n; i++) {
       const ox = L.x[i] * cos - L.y[i] * sin;
@@ -471,21 +482,26 @@ function drawIn(c: CanvasRenderingContext2D, j: Job, W: number, H: number): void
       const d = inStart(bx, W) + JITTER * L.r1[i];
       const q = Math.min(1, Math.max(0, (enter - d) / IN_WINDOW));
       if (q <= 0) continue;
-      // đường cong riêng: từ ngoài mép phải, lượn rồi đáp đúng chỗ (chậm dần)
-      const e = 1 - (1 - q) ** 3;
+      const a = L.a[i] * Math.min(1, q * 4) * fade * (0.5 + 0.5 * q);
+      if (a < 0.03) continue;
+      if (q >= 0.995) {
+        dots[level(a)].rect(bx - sz / 2, by - sz / 2, sz, sz);
+        continue;
+      }
+      // đường cong riêng: từ ngoài mép phải, lượn rồi đáp đúng chỗ; vệt dài khi bay nhanh, co lại khi đáp
       const sx = W + 30 + L.r2[i] * W * 0.35;
       const sy = by + (L.r3[i] - 0.5) * H * 0.7;
       const kx = (sx + bx) / 2;
       const ky = (sy + by) / 2 - (L.r1[i] - 0.5) * 260;
-      const u = 1 - e;
-      const x = u * u * sx + 2 * u * e * kx + e * e * bx;
-      const y = u * u * sy + 2 * u * e * ky + e * e * by;
-      const a = L.a[i] * Math.min(1, q * 4) * fade;
-      if (a < 0.02 || x < -4 || y < -4 || x > W + 4 || y > H + 4) continue;
-      c.globalAlpha = a;
-      const z = sz * (0.6 + 0.4 * q);
-      c.fillRect(x - z / 2, y - z / 2, z, z);
+      const tail = Math.max(0, q - 0.035 * (1 - q));
+      inPath(P2, q, bx, by, sx, sy, kx, ky);
+      inPath(P0, tail, bx, by, sx, sy, kx, ky);
+      if (P2[0] > W + 40 && P0[0] > W + 40) continue;
+      const b = lines[level(a)];
+      b.moveTo(P0[0], P0[1]);
+      b.lineTo(P2[0], P2[1]);
     }
+    flushBuckets(c, lines, dots, Math.min(1.5, Math.max(0.8, sz * 0.55)));
   }
 }
 
@@ -509,15 +525,59 @@ function flush(): void {
   jobs = [];
 }
 
+/** Gom nét vẽ theo độ đậm (5 mức) để mỗi lớp màu chỉ stroke / fill vài lần mỗi khung hình. */
+const LEVELS = 5;
+function buckets(): Path2D[] {
+  return Array.from({ length: LEVELS }, () => new Path2D());
+}
+function level(a: number): number {
+  return Math.min(LEVELS - 1, Math.floor(a * LEVELS));
+}
+function flushBuckets(c: CanvasRenderingContext2D, lines: Path2D[], dots: Path2D[], width: number): void {
+  c.lineWidth = width;
+  for (let k = 0; k < LEVELS; k++) {
+    c.globalAlpha = (k + 0.75) / LEVELS;
+    c.stroke(lines[k]);
+    c.fill(dots[k]);
+  }
+}
+
+/**
+ * Đường bay của 1 hạt bị hút (q: 0..1), theo ĐĨA BỒI TỤ:
+ * rời chỗ → nhập vào đĩa ở đầu PHẢI → chạy dọc phía TRƯỚC đĩa sang trái (nửa vòng) → vòng lên phía SAU hố đen
+ * (nửa sau đĩa hiện thành vòm sáng phía trên vùng đen, giống ảnh bị bẻ cong trong shader) → bán kính co dần rồi tắt.
+ * k = độ dẹt của đĩa trên màn hình (sin góc nghiêng máy quay).
+ */
+function orbitPath(out: Float32Array, q: number, bx: number, by: number, hole: Hole, k: number, R0: number, th0: number, sweep: number): void {
+  const th = th0 + sweep * q ** 1.25; // càng vào trong càng nhanh
+  const R = R0 + (hole.r * 1.08 - R0) * q ** 1.6;
+  const sn = Math.sin(th);
+  const ox = hole.x + R * Math.cos(th);
+  // nửa trước: đĩa dẹt; nửa sau: vòm phía trên vùng đen (không thấp hơn ~1.12 bán kính vùng đen)
+  const oy = hole.y + (sn >= 0 ? sn * R * k : sn * Math.max(R * k, hole.r * 1.12 * Math.min(1, R / (hole.r * 1.2))));
+  const j = smooth(0, 0.32, q); // nhập vào đĩa
+  out[0] = bx + (ox - bx) * j;
+  out[1] = by + (oy - by) * j;
+}
+
+const P0 = new Float32Array(2);
+const P1 = new Float32Array(2);
+const P2 = new Float32Array(2);
+
 function drawJob(c: CanvasRenderingContext2D, j: Job, W: number, H: number): void {
   const { cloud, cx, cy, p: exit, seed, hole } = j;
   const cos = Math.cos(j.rot);
   const sin = Math.sin(j.rot);
+  const k = Math.max(0.1, Math.sin(holeCam().tilt));
   // hình bụi hiện lên đúng chỗ ngay lúc mảnh thật mờ đi (mép trái của mảnh sắp bong)
   const st0 = sweepAt(cx + cloud.minX, W);
   const show = smooth(st0 - 0.07, st0, exit);
+  c.lineCap = 'round';
   for (const L of cloud.layers) {
     c.fillStyle = L.color;
+    c.strokeStyle = L.color;
+    const lines = buckets();
+    const dots = buckets();
     const sz = L.size;
     for (let i = 0; i < L.n; i++) {
       const ox = L.x[i] * cos - L.y[i] * sin;
@@ -527,37 +587,35 @@ function drawJob(c: CanvasRenderingContext2D, j: Job, W: number, H: number): voi
       // trái → phải: hạt bên trái màn hình bong ra trước
       const d = sweepAt(bx, W) + JITTER * L.r1[i];
       const q = Math.min(1, Math.max(0, (exit - d) / WINDOW));
-      let x = bx;
-      let y = by;
       let a = L.a[i] * show;
-      if (q > 0) {
-        // mỗi hạt 1 điểm rơi riêng quanh điểm rơi của mảnh, trong vùng đen
-        const [tx, ty] = suckTarget(seed, hole, W, H, (L.r2[i] - 0.5) * hole.r * 0.5, (L.r3[i] - 0.5) * hole.r * 0.5);
-        const vx = bx - tx;
-        const vy = by - ty;
-        const r0 = Math.hypot(vx, vy);
-        const a0 = Math.atan2(vy, vx);
-        const spin = (vy < 0 ? -1 : 1) * (0.7 + 1.3 * L.r2[i]);
-        const k = q ** 1.7;
-        const rad = r0 * (1 - k);
-        const ang = a0 + spin * k;
-        // nhiễu loạn nhẹ lúc mới bong ra (bụi tản ra rồi mới cuốn vào)
-        const wob = (1 - k) * q * 26 * (L.r3[i] - 0.5);
-        x = tx + Math.cos(ang) * rad + Math.cos(a0 + 1.57) * wob;
-        y = ty + Math.sin(ang) * rad + Math.sin(a0 + 1.57) * wob;
-        a *= 1 - smooth(0.7, 1, q);
-        const dh = Math.hypot(x - hole.x, y - hole.y);
-        if (dh < hole.r) a *= 0.25 + 0.75 * (dh / hole.r);
-      } else {
-        // sắp bong: rung nhẹ
+      if (q <= 0) {
+        // sắp bong: rung nhẹ, vẫn là đốm đúng chỗ
         const near = Math.max(0, 1 - (d - exit) / 0.1);
-        x += (L.r2[i] - 0.5) * 3 * near;
-        y += (L.r3[i] - 0.5) * 3 * near;
+        const x = bx + (L.r2[i] - 0.5) * 3 * near;
+        const y = by + (L.r3[i] - 0.5) * 3 * near;
+        if (a >= 0.03) dots[level(a)].rect(x - sz / 2, y - sz / 2, sz, sz);
+        continue;
       }
-      if (a < 0.02 || x < -4 || y < -4 || x > W + 4 || y > H + 4) continue;
-      c.globalAlpha = a;
-      const z = q > 0 ? sz * (1 - 0.5 * q) : sz;
-      c.fillRect(x - z / 2, y - z / 2, z, z);
+      // mỗi hạt 1 quỹ đạo riêng trên đĩa: bán kính nhập đĩa, góc nhập (đầu phải), số vòng (≥ nửa vòng phía trước + vòng ra sau)
+      const R0 = hole.r * (1.55 + 1.3 * L.r2[i]) * (0.9 + 0.2 * seed.r4);
+      const th0 = -0.35 + 0.6 * L.r3[i];
+      const sweep = Math.PI * (1.4 + 0.45 * L.r1[i]);
+      // vệt "mì ống": đuôi kéo dài dần theo tiến độ
+      const tail = Math.max(0, q - (0.04 + 0.13 * q));
+      orbitPath(P2, q, bx, by, hole, k, R0, th0, sweep);
+      orbitPath(P1, (q + tail) / 2, bx, by, hole, k, R0, th0, sweep);
+      orbitPath(P0, tail, bx, by, hole, k, R0, th0, sweep);
+      a *= (1 - smooth(0.82, 1, q)) * 0.62;
+      // chỉ ~45% hạt thành vệt dài tới cuối; số còn lại tắt sớm sau khi bong ra (đỡ rối, đỡ chói)
+      if (L.r3[i] > 0.45) a *= 1 - smooth(0.08, 0.22, q);
+      if (a < 0.03) continue;
+      const hx = P2[0];
+      const hy = P2[1];
+      if ((hx < -40 && P0[0] < -40) || (hx > W + 40 && P0[0] > W + 40) || (hy < -40 && P0[1] < -40) || (hy > H + 40 && P0[1] > H + 40)) continue;
+      const b = lines[level(a)];
+      b.moveTo(P0[0], P0[1]);
+      b.quadraticCurveTo(2 * P1[0] - (P0[0] + hx) / 2, 2 * P1[1] - (P0[1] + hy) / 2, hx, hy);
     }
+    flushBuckets(c, lines, dots, Math.min(1.5, Math.max(0.8, sz * 0.55)));
   }
 }

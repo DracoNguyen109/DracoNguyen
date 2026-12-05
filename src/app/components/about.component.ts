@@ -71,9 +71,6 @@ import { Swallow, holeNow } from '../shared/spaghetti';
               @if (xpTitle()) {
                 <h3 class="block-title"><span class="tick" data-suck="whole"></span><span data-suck="chars" [innerHTML]="xpTitle() | rich"></span></h3>
               }
-              @if (e().intro) {
-                <p class="xp-intro"><span data-suck="chars" [innerHTML]="e().intro | rich"></span></p>
-              }
             </div>
             <div class="stats" [style.--n]="statCount()">
               <div class="stat main" data-suck="whole">
@@ -190,7 +187,6 @@ import { Swallow, holeNow } from '../shared/spaghetti';
     /* Lĩnh vực: tiêu đề + lời dẫn 1 hàng, các ô số xếp ngang */
     .xp-head { display: flex; align-items: baseline; justify-content: space-between; gap: 6px 24px; flex-wrap: wrap; margin-bottom: 12px; }
     .xp-head .block-title { margin: 0; }
-    .xp-intro { margin: 0; color: var(--muted); font-size: 0.86rem; line-height: 1.5; }
     .stats { display: grid; grid-template-columns: repeat(var(--n, 4), minmax(0, 1fr)); gap: 8px; }
     .stat { display: grid; gap: 6px; align-content: start; padding: 14px 16px; border-radius: 14px; border: 1px solid var(--border); background: var(--orbit-cell); }
     .value {
@@ -206,14 +202,17 @@ import { Swallow, holeNow } from '../shared/spaghetti';
     /* Địa điểm / email / điện thoại: 1 hàng ngang ở đáy thẻ */
     .contact {
       position: relative;
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
-      gap: 10px 24px;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 10px 32px;
       padding-top: 14px;
     }
     .contact-rule { position: absolute; left: 0; right: 0; top: 0; height: 1px; background: var(--border); }
-    .item { display: grid; gap: 2px; font-size: 0.95rem; min-width: 0; }
-    .item a { color: var(--text); overflow-wrap: anywhere; transition: color var(--ease-ui); }
+    /* mỗi mục 1 dòng: nhãn + thông tin cạnh nhau, không xuống dòng */
+    .item { display: flex; align-items: baseline; gap: 10px; font-size: 0.95rem; min-width: 0; white-space: nowrap; }
+    .item .eyebrow { flex: none; }
+    .item a { color: var(--text); transition: color var(--ease-ui); }
     .item a:hover { color: var(--primary-light); }
 
     @media (max-width: 900px) {

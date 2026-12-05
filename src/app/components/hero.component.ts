@@ -4,7 +4,7 @@ import { RichPipe, stripRich } from '../shared/rich-text';
 import { loadGsap, loadSplitText, prefersReducedMotion, useMotion } from '../animations/motion';
 import { introPending, onHoleReady, setHoleForm, takeIntro, tickHoleCam } from '../shared/hole-camera';
 import { clamp01, useOrbitMode } from '../shared/orbit';
-import { slideState } from '../shared/deck';
+import { deckGo, slideState } from '../shared/deck';
 import { Swallow, holeNow } from '../shared/spaghetti';
 
 import { EditedImgComponent } from '../shared/edited-img.component';
@@ -40,6 +40,12 @@ import { EditTargetDirective } from '../shared/edit-target.directive';
           <!-- đường sáng mảnh giữa tên và vai trò: làm tên nổi lên mà không phát sáng chữ -->
           <span class="line" data-suck="whole" aria-hidden="true"></span>
           <p class="role"><span data-suck="chars" [innerHTML]="d().profile.role | rich"></span></p>
+          @if (d().hero.exploreLabel) {
+            <!-- "Khám phá": sang phần kế (slide) / cuộn tới Giới thiệu (điện thoại) -->
+            <button type="button" class="explore" appEdit="hero:exploreLabel" appEditLabel="chữ Khám phá" (click)="explore()">
+              <span data-suck="chars" [innerHTML]="d().hero.exploreLabel | rich"></span>
+            </button>
+          }
         </div>
       </div>
     </section>
@@ -73,15 +79,34 @@ import { EditTargetDirective } from '../shared/edit-target.directive';
       box-shadow: 0 0 10px var(--primary), 0 0 2px var(--halo-core);
       opacity: 0.9;
     }
-    :host(.deck) .line { position: absolute; left: 50%; top: calc(53.6vh + 26px); width: min(44vw, 620px); margin: 0; translate: -50% -50%; }
+    :host(.deck) .line { position: absolute; left: 50%; top: calc(52.6vh + 26px); width: min(44vw, 620px); margin: 0; translate: -50% -50%; }
     /* Trang dạng slide (máy tính): phần mở đầu là 1 lớp cố định chiếm trọn màn hình */
     :host(.deck) { position: fixed; inset: 0; z-index: 1; }
     :host(.deck) .hero { height: 100%; }
     :host(.deck) .stage { min-height: 0; height: 100%; padding: 0; }
     /* Khối chữ (tên + "Photographer") canh giữa theo chiều dọc phần màn hình dưới thanh menu, trùng tâm hố đen (56%, HERO trong home.component.ts). */
     :host(.deck) .content { position: absolute; inset: 0; padding: 0; display: block; }
-    :host(.deck) h1 { position: absolute; left: 50%; top: calc(48vh + 26px); translate: -50% -50%; }
-    :host(.deck) .role { position: absolute; left: 50%; top: calc(57.5vh + 26px); translate: -50% -50%; margin: 0; white-space: nowrap; }
+    :host(.deck) h1 { position: absolute; left: 50%; top: calc(46vh + 26px); translate: -50% -50%; }
+    :host(.deck) .role { position: absolute; left: 50%; top: calc(58.5vh + 26px); translate: -50% -50%; margin: 0; white-space: nowrap; }
+    :host(.deck) .explore { position: absolute; left: 50%; top: calc(67vh + 26px); translate: -50% -50%; margin: 0; }
+    /* "Khám phá": chữ nhỏ in hoa giãn rộng, xám → sáng khi rê chuột (không nền, không viền) */
+    .explore {
+      display: block;
+      margin: clamp(18px, 2.4vw, 30px) auto 0;
+      padding: 8px 14px;
+      border: 0;
+      background: transparent;
+      color: var(--muted);
+      font-family: var(--font-body);
+      font-size: 0.8rem;
+      font-weight: 500;
+      letter-spacing: 0.34em;
+      text-transform: uppercase;
+      cursor: pointer;
+      transition: color var(--ease-ui), text-shadow var(--ease-ui);
+    }
+    .explore:hover { color: var(--text); text-shadow: 0 0 12px var(--primary); }
+    .explore:focus-visible { outline: 2px solid var(--text); outline-offset: 3px; border-radius: 8px; }
     /* chờ intro (hố đen đang hình thành): chữ mờ còn 4% — JS tự bỏ khi bắt đầu cho từng từ hiện ra */
     .intro-wait { opacity: 0.04; filter: blur(8px); }
     .bg-wrap { position: absolute; inset: 0; z-index: -5; overflow: hidden; border-radius: inherit; }
@@ -115,7 +140,7 @@ import { EditTargetDirective } from '../shared/edit-target.directive';
     .role {
       margin: clamp(10px, 1.4vw, 20px) 0 0;
       font-family: var(--font-body);
-      font-size: clamp(1.15rem, 2vw, 2rem);
+      font-size: clamp(1.6rem, 3.2vw, 3.2rem);
       font-weight: 500;
       letter-spacing: 0.01em;
       line-height: 1.3;
@@ -130,6 +155,11 @@ import { EditTargetDirective } from '../shared/edit-target.directive';
   `,
 })
 export class HeroComponent implements AfterViewInit {
+  /** "Khám phá": máy tính (slide) → sang phần Giới thiệu; điện thoại → cuộn tới Giới thiệu. */
+  explore(): void {
+    if (!deckGo(1)) document.getElementById('about')?.scrollIntoView({ behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
+  }
+
   readonly d = inject(PortfolioService).data;
   /** Số ký tự của tên / của từ dài nhất → CSS tự co cỡ chữ cho vừa bề ngang. */
   readonly nameChars = computed(() => Math.max(4, stripRich(this.d().profile.name).trim().length));

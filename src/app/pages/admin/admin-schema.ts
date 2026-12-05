@@ -204,7 +204,6 @@ export const SECTIONS: SectionDef[] = [
     label: 'Kinh nghiệm',
     fields: [
       { key: 'title', label: 'Tiêu đề mục', type: 'text' },
-      { key: 'intro', label: 'Lời giới thiệu', type: 'textarea' },
       { key: 'years', label: 'Số năm kinh nghiệm', type: 'number', min: 0, max: 100, hint: 'Bấm − / + để giảm / tăng.' },
       { key: 'yearsLabel', label: 'Chữ đi kèm số năm', type: 'text' },
     ],
@@ -301,6 +300,7 @@ export const SECTIONS: SectionDef[] = [
       { key: 'backgroundImage', label: 'Ảnh nền', type: 'image', hint: 'Nên dùng ảnh ngang, đẹp nhất của bạn. Tên và chức danh sửa ở "Thông tin cá nhân".' },
       { key: 'nextLabel', label: 'Nhãn mũi tên phải (sang phần kế, trang Home)', type: 'text', hint: 'Mũi tên ở mép phải màn hình (máy tính) chỉ là icon; chữ này hiện khi rê chuột và đọc cho trình đọc màn hình.' },
       { key: 'prevLabel', label: 'Nhãn mũi tên trái (về phần trước)', type: 'text', hint: 'Mũi tên ở mép trái màn hình. Hiện khi rê chuột và đọc cho trình đọc màn hình.' },
+      { key: 'exploreLabel', label: 'Chữ "Khám phá" dưới Photographer', type: 'text', hint: 'Bấm vào thì sang phần kế (Giới thiệu). Để trống sẽ ẩn.' },
     ],
   },
   {

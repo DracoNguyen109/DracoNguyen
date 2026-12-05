@@ -151,6 +151,8 @@ export interface PortfolioData {
     /** Trang Home dạng slide (máy tính): chữ nút sang phần kế / nhãn nút quay lại phần trước. */
     nextLabel: string;
     prevLabel: string;
+    /** Chữ "Khám phá" dưới Photographer: bấm để sang phần kế. Trống = ẩn. */
+    exploreLabel: string;
   };
   about: {
     title: string;
@@ -326,7 +328,7 @@ export const DEFAULT_DATA: PortfolioData = {
   },
   experience: {
     title: 'Kinh nghiệm',
-    intro: 'Những con số nói lên hành trình của mình với máy ảnh.',
+    intro: '',
     years: 5,
     yearsLabel: 'năm kinh nghiệm',
     highlights: [
@@ -441,6 +443,7 @@ export const DEFAULT_DATA: PortfolioData = {
     backgroundImage: '',
     nextLabel: 'Tiếp',
     prevLabel: 'Quay lại',
+    exploreLabel: 'Khám phá',
   },
   about: {
     title: 'Giới thiệu',
