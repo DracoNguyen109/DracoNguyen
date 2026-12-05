@@ -1,5 +1,5 @@
 // Mô tả các ô nhập ở trang /admin. Mỗi trường hiển thị trên portfolio phải có mặt ở đây.
-import { PortfolioData, newCategory, newGroup, newHighlight, newPlan, newProject, newSocial } from '../../data/portfolio.data';
+import { MAX_FOLDER_DEPTH, PortfolioData, newCategory, newClient, newFolder, newGroup, newHighlight, newPlan, newProject, newSocial } from '../../data/portfolio.data';
 
 export type FieldType =
   | 'text'
@@ -98,9 +98,36 @@ export function buildMenu(): MenuGroup[] {
   return [
     { label: 'Cài đặt trang', items: [offsite('site', 'Tab trình duyệt, intro, thông báo'), offsite('contact', 'Nhận lời nhắn liên hệ'), offsite('booking', 'Đặt lịch: Zalo, Messenger, tin nhắn')] },
     { label: 'Chatbot AI', items: [{ id: CHATS_TAB, label: 'Lịch sử trò chuyện' }, whole('chatbot'), whole('chatbotRules'), whole('chatbotKnowledge')] },
+    { label: 'Khách hàng', items: [whole('clients', 'Mã khách hàng & kho ảnh')] },
     { label: 'Hình ảnh', items: [{ id: LIBRARY_TAB, label: 'Thư viện ảnh' }] },
     { label: 'Hệ thống', items: [{ id: STORAGE_TAB, label: 'Lưu trữ & dung lượng' }] },
   ];
+}
+
+/** Hướng dẫn dán link thư mục Google Drive. */
+const DRIVE_HINT =
+  'Dán link thư mục Drive (dạng https://drive.google.com/drive/folders/...). Thư mục phải chia sẻ "Bất kỳ ai có đường liên kết đều xem được". Chỉ lấy ảnh nằm NGAY trong thư mục (không lấy thư mục con), xếp theo tên file. Thêm / xoá ảnh trên Drive thì vài phút sau web tự cập nhật. Nhớ Lưu thì ảnh mới hiện.';
+
+/** Thư mục trong kho ảnh của khách: tự lồng nhau tới MAX_FOLDER_DEPTH cấp. */
+function folderList(depth: number): ListDef {
+  return {
+    key: depth === 0 ? 'folders' : 'children',
+    label: depth === 0 ? 'Dự án con' : 'Thư mục con',
+    itemName: depth === 0 ? 'dự án con' : 'thư mục con',
+    titleKey: 'name',
+    collapsible: true,
+    summary: (f) => [driveSummary(f.driveFolder), f.children.length ? `${f.children.length} thư mục con` : ''].filter(Boolean).join(' · '),
+    fields: [
+      { key: 'name', label: depth === 0 ? 'Tên dự án con' : 'Tên thư mục', type: 'text', hint: 'Khách thấy tên này trên thẻ thư mục.' },
+      { key: 'driveFolder', label: 'Link thư mục Google Drive', type: 'url', hint: DRIVE_HINT + ' Để trống nếu thư mục này chỉ chứa thư mục con.' },
+    ],
+    create: newFolder,
+    lists: depth + 1 < MAX_FOLDER_DEPTH ? [folderList(depth + 1)] : undefined,
+  };
+}
+
+function driveSummary(link: string): string {
+  return link?.trim() ? 'có link Drive' : '';
 }
 
 export const SECTIONS: SectionDef[] = [
@@ -180,6 +207,7 @@ export const SECTIONS: SectionDef[] = [
                   { key: 'description', label: 'Mô tả', type: 'textarea', hint: 'Hiện trong cửa sổ xem ảnh. Để trống sẽ ẩn.' },
                   { key: 'cover', label: 'Ảnh bìa', type: 'image', aspect: '3:2', hint: 'Để trống sẽ dùng ảnh đầu tiên trong album.' },
                   { key: 'images', label: 'Ảnh trong album', type: 'images', hint: 'Khách bấm vào album sẽ thấy các ảnh này, bấm 1 ảnh để xem phóng to.' },
+                  { key: 'driveFolder', label: 'Link thư mục Google Drive', type: 'url', hint: DRIVE_HINT + ' Ảnh Drive hiện sau các ảnh ở trên. Nên chọn ảnh bìa (ảnh bìa không lấy từ Drive).' },
                 ],
                 create: newProject,
               },
@@ -333,9 +361,18 @@ export const SECTIONS: SectionDef[] = [
       { key: 'codePlaceholder', label: 'Chữ gợi ý trong ô nhập mã', type: 'text' },
       { key: 'submitLabel', label: 'Chữ nút xem ảnh', type: 'text' },
       { key: 'emptyError', label: 'Báo lỗi khi chưa nhập mã', type: 'text' },
-      { key: 'resultTitle', label: 'Tiêu đề kho ảnh', type: 'text', hint: '{code} sẽ tự thay bằng mã khách nhập.' },
-      { key: 'resultMessage', label: 'Thông báo trong kho ảnh', type: 'textarea', hint: 'Tạm thời hiện câu này cho mọi mã (kho ảnh sẽ làm kỹ hơn sau).' },
+      { key: 'resultTitle', label: 'Tiêu đề kho ảnh', type: 'text', hint: '{name} = tên khách, {code} = mã khách hàng.' },
+      { key: 'resultMessage', label: 'Lời hướng dẫn trong kho ảnh', type: 'textarea', hint: 'Hiện dưới tiêu đề khi khách không có lời nhắn riêng. Mã khách hàng + thư mục ảnh sửa ở Cài đặt khác → Khách hàng.' },
       { key: 'backLabel', label: 'Chữ nút "Nhập mã khác"', type: 'text' },
+      { key: 'loading', label: 'Chữ khi đang tải', type: 'text', hint: 'Dùng cả ở cửa sổ album khi đang lấy ảnh từ Google Drive.' },
+      { key: 'notFound', label: 'Báo sai mã khách hàng', type: 'textarea' },
+      { key: 'emptyFolder', label: 'Thư mục chưa có ảnh', type: 'text' },
+      { key: 'driveError', label: 'Báo lỗi khi không tải được ảnh', type: 'textarea' },
+      { key: 'openDriveLabel', label: 'Chữ link "Mở trên Google Drive"', type: 'text', hint: 'Khách bấm để mở thư mục gốc trên Drive (tải ảnh gốc). Để trống sẽ ẩn.' },
+      { key: 'upLabel', label: 'Chữ nút quay lại thư mục trên', type: 'text' },
+      { key: 'photosLabel', label: 'Đơn vị ảnh (vd: ảnh)', type: 'text' },
+      { key: 'foldersLabel', label: 'Đơn vị thư mục (vd: thư mục)', type: 'text' },
+      { key: 'closeLabel', label: 'Chữ nút đóng ảnh phóng to (cho trình đọc màn hình)', type: 'text' },
     ],
   },
 
@@ -381,6 +418,35 @@ export const SECTIONS: SectionDef[] = [
           { key: 'icon', label: 'Icon', type: 'image', noEdit: true, hint: 'Lấy icon từ flaticon.com. Để trống sẽ hiện tên.' },
         ],
         create: newSocial,
+      },
+    ],
+  },
+
+  // ---------------- Khách hàng (riêng tư) ----------------
+  {
+    id: 'clients',
+    label: 'Mã khách hàng & kho ảnh',
+    fields: [],
+    lists: [
+      {
+        key: 'items',
+        label: 'Khách hàng',
+        itemName: 'khách hàng',
+        titleKey: 'name',
+        collapsible: true,
+        summary: (c) => `${c.code || '(chưa có mã)'} · ${c.folders.length} dự án con`,
+        fields: [
+          {
+            key: 'code',
+            label: 'Mã khách hàng',
+            type: 'text',
+            hint: 'Tự tạo mã ngẫu nhiên khi thêm khách; bạn sửa lại tuỳ ý (mỗi khách 1 mã KHÁC NHAU, không phân biệt hoa thường). Gửi cho khách mã này hoặc link /anh-cua-ban/MÃ. Danh sách mã là riêng tư, khách không xem được mã của người khác.',
+          },
+          { key: 'name', label: 'Tên khách', type: 'text', hint: 'Hiện ở tiêu đề kho ảnh ({name}).' },
+          { key: 'note', label: 'Lời nhắn cho khách', type: 'textarea', hint: 'Hiện dưới tiêu đề kho ảnh. Để trống sẽ dùng lời hướng dẫn chung của trang "Ảnh của bạn".' },
+        ],
+        create: newClient,
+        lists: [folderList(0)],
       },
     ],
   },

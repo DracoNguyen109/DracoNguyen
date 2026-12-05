@@ -32,7 +32,7 @@ import { EditTargetDirective } from '../shared/edit-target.directive';
         <nav [class.open]="open()">
           @for (link of links(); track link.id) {
             <a
-              class="pill"
+              class="tab"
               [routerLink]="link.path"
               routerLinkActive="active"
               ariaCurrentWhenActive="page"
@@ -97,30 +97,38 @@ import { EditTargetDirective } from '../shared/edit-target.directive';
       letter-spacing: -0.01em;
       color: var(--text);
     }
+    /* Menu dạng tab chữ: chữ xám, trang đang xem chữ trắng đậm + gạch chân ở mép dưới thanh menu */
     nav {
       display: flex;
-      gap: 8px;
+      align-self: stretch;
+      gap: 6px;
     }
-    .pill {
-      padding: 8px 18px;
-      border-radius: 999px;
-      border: 1px solid var(--border);
-      background: rgba(255, 255, 255, 0.025);
-      color: var(--text);
-      font-size: 0.92rem;
-      font-weight: 600;
-      transition: border-color 0.2s, box-shadow 0.2s;
+    .tab {
+      position: relative;
+      display: flex;
+      align-items: center;
+      padding: 0 14px;
+      color: var(--muted);
+      font-size: 0.95rem;
+      font-weight: 500;
+      white-space: nowrap;
+      transition: color 0.2s;
     }
-    .pill:hover {
-      border-color: var(--border-strong);
-      box-shadow: var(--hover-glow);
+    .tab:hover { color: var(--text); }
+    .tab::after {
+      content: '';
+      position: absolute;
+      left: 14px;
+      right: 14px;
+      bottom: 0;
+      height: 3px;
+      border-radius: 3px 3px 0 0;
+      background: var(--text);
+      opacity: 0;
+      transition: opacity 0.2s;
     }
-    /* Nút của trang đang xem: tím gradient phát sáng */
-    .pill.active {
-      border-color: transparent;
-      background: linear-gradient(135deg, var(--primary-deep), var(--primary-light));
-      box-shadow: var(--glow);
-    }
+    .tab.active { color: var(--text); font-weight: 700; }
+    .tab.active::after { opacity: 1; }
     .toggle {
       display: none;
       width: 44px;
@@ -153,7 +161,8 @@ import { EditTargetDirective } from '../shared/edit-target.directive';
         border-bottom: 1px solid var(--border);
       }
       nav.open { display: flex; }
-      .pill { text-align: center; padding: 12px 18px; }
+      .tab { justify-content: center; padding: 12px 18px; }
+      .tab::after { left: 50%; right: auto; width: 28px; margin-left: -14px; bottom: 4px; border-radius: 3px; }
     }
   `,
 })

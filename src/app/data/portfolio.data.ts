@@ -15,6 +15,23 @@ export interface Project {
   description: string;
   cover: string;
   images: string[];
+  /** Link thư mục Google Drive: ảnh nằm ngay trong thư mục (cấp 1) được hiện thêm sau các ảnh ở trên. */
+  driveFolder: string;
+}
+
+/** 1 thư mục trong kho ảnh của khách: ảnh lấy từ link Google Drive (cấp 1) + các thư mục con (admin tự tạo, nhiều cấp). */
+export interface ClientFolder {
+  name: string;
+  driveFolder: string;
+  children: ClientFolder[];
+}
+
+/** Kho ảnh của 1 khách hàng: khách nhập đúng mã ở trang "Ảnh của bạn" thì xem được các dự án con. */
+export interface ClientGallery {
+  code: string;
+  name: string;
+  note: string;
+  folders: ClientFolder[];
 }
 
 /** Thể loại con (vd: Lễ tốt nghiệp, Pre-graduation): hiện thành 1 cuộn phim ngang. */
@@ -187,7 +204,18 @@ export interface PortfolioData {
     resultTitle: string;
     resultMessage: string;
     backLabel: string;
+    loading: string;
+    notFound: string;
+    emptyFolder: string;
+    driveError: string;
+    openDriveLabel: string;
+    upLabel: string;
+    photosLabel: string;
+    foldersLabel: string;
+    closeLabel: string;
   };
+  /** Mã khách hàng + kho ảnh của từng khách. RIÊNG TƯ: khách chỉ lấy được kho của mình qua /api/gallery?code=... */
+  clients: { items: ClientGallery[] };
   footer: { text: string; socials: SocialLink[] };
   // ----- Chatbot AI (Gemini) -----
   chatbot: {
@@ -214,7 +242,7 @@ export interface PortfolioData {
 }
 
 /** Các mục chỉ admin + server được đọc (không gửi cho khách xem trang). */
-export const PRIVATE_KEYS = ['chatbotRules', 'chatbotKnowledge'] as const;
+export const PRIVATE_KEYS = ['chatbotRules', 'chatbotKnowledge', 'clients'] as const;
 
 export const newHighlight = (): Highlight => ({ value: '0', label: 'Thành tích mới' });
 
@@ -225,7 +253,20 @@ export const newProject = (): Project => ({
   description: '',
   cover: '',
   images: [],
+  driveFolder: '',
 });
+
+export const newFolder = (): ClientFolder => ({ name: 'Thư mục mới', driveFolder: '', children: [] });
+
+/** Mã khách hàng ngẫu nhiên (không có ký tự dễ nhầm như 0/O, 1/I/L). */
+export function randomClientCode(): string {
+  const chars = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+  const bytes = new Uint8Array(8);
+  crypto.getRandomValues(bytes);
+  return `DN-${Array.from(bytes, (b) => chars[b % chars.length]).join('')}`;
+}
+
+export const newClient = (): ClientGallery => ({ code: randomClientCode(), name: 'Khách hàng mới', note: '', folders: [] });
 
 export const newGroup = (): ProjectGroup => ({ name: 'Thể loại con mới', albums: [] });
 
@@ -287,15 +328,15 @@ export const DEFAULT_DATA: PortfolioData = {
           {
             name: 'Lễ tốt nghiệp',
             albums: [
-              { title: 'UMP', date: '11-05-2025', location: '', description: '', cover: '', images: [] },
-              { title: 'UEH', date: '20-06-2025', location: '', description: '', cover: '', images: [] },
+              { title: 'UMP', date: '11-05-2025', location: '', description: '', cover: '', images: [], driveFolder: '' },
+              { title: 'UEH', date: '20-06-2025', location: '', description: '', cover: '', images: [], driveFolder: '' },
             ],
           },
-          { name: 'Pre-graduation', albums: [{ title: 'HCMUS', date: '02-04-2025', location: '', description: '', cover: '', images: [] }] },
+          { name: 'Pre-graduation', albums: [{ title: 'HCMUS', date: '02-04-2025', location: '', description: '', cover: '', images: [], driveFolder: '' }] },
         ],
       },
-      { name: 'Concept', groups: [{ name: 'Chân dung', albums: [{ title: 'Hoàng hôn', date: '2025', location: '', description: '', cover: '', images: [] }] }] },
-      { name: 'Sự kiện', groups: [{ name: 'Doanh nghiệp', albums: [{ title: 'Year End Party', date: '2025', location: '', description: '', cover: '', images: [] }] }] },
+      { name: 'Concept', groups: [{ name: 'Chân dung', albums: [{ title: 'Hoàng hôn', date: '2025', location: '', description: '', cover: '', images: [], driveFolder: '' }] }] },
+      { name: 'Sự kiện', groups: [{ name: 'Doanh nghiệp', albums: [{ title: 'Year End Party', date: '2025', location: '', description: '', cover: '', images: [], driveFolder: '' }] }] },
     ],
   },
   pricing: {
@@ -422,10 +463,20 @@ export const DEFAULT_DATA: PortfolioData = {
     codePlaceholder: 'Ví dụ: DN2026-001',
     submitLabel: 'Xem ảnh',
     emptyError: 'Bạn chưa nhập mã khách hàng.',
-    resultTitle: 'Kho ảnh {code}',
-    resultMessage: 'Kho ảnh của bạn đang được chuẩn bị. Bạn quay lại sau nhé!',
+    resultTitle: 'Kho ảnh của {name}',
+    resultMessage: 'Chọn 1 dự án để xem ảnh. Bấm vào ảnh để xem phóng to.',
     backLabel: 'Nhập mã khác',
+    loading: 'Đang tải...',
+    notFound: 'Không tìm thấy mã khách hàng này. Bạn kiểm tra lại mã hoặc liên hệ Draco nhé.',
+    emptyFolder: 'Thư mục này chưa có ảnh.',
+    driveError: 'Chưa tải được ảnh, bạn thử tải lại trang sau ít phút nhé.',
+    openDriveLabel: 'Mở trên Google Drive',
+    upLabel: 'Quay lại',
+    photosLabel: 'ảnh',
+    foldersLabel: 'thư mục',
+    closeLabel: 'Đóng',
   },
+  clients: { items: [] },
   footer: {
     text: '© {year} Draco Nguyen Photography',
     socials: [
@@ -484,7 +535,7 @@ export function mergeWithDefaults(saved: unknown): PortfolioData {
     groups: objectArray(c.groups).map((g: any) => ({
       ...newGroup(),
       ...g,
-      albums: objectArray(g.albums).map((a: any) => ({ ...newProject(), ...a, images: stringArray(a.images) })),
+      albums: objectArray(g.albums).map((a: any) => ({ ...newProject(), ...a, images: stringArray(a.images), driveFolder: typeof a.driveFolder === 'string' ? a.driveFolder : '' })),
     })),
   }));
   merged.pricing.items = merged.pricing.items.map((p) => ({ ...newPlan(), ...p, features: stringArray(p.features) }));
@@ -494,6 +545,7 @@ export function mergeWithDefaults(saved: unknown): PortfolioData {
   merged.profile.fields = stringArray(merged.profile.fields);
   merged.chatbot.suggestions = stringArray(merged.chatbot.suggestions);
   merged.booking.busy = stringArray(merged.booking.busy);
+  merged.clients.items = objectArray(merged.clients.items).map((c: any) => ({ ...newClient(), ...c, code: String(c.code ?? ''), folders: folderArray(c.folders, 0) }));
   merged.booking.weekdays = stringArray(merged.booking.weekdays);
   return merged;
 }
@@ -531,6 +583,19 @@ function migrateLegacy(saved: unknown): unknown {
   }
   return s;
 }
+
+/** Thư mục kho ảnh (lồng nhau tối đa MAX_FOLDER_DEPTH cấp). */
+function folderArray(value: unknown, depth: number): ClientFolder[] {
+  if (depth >= MAX_FOLDER_DEPTH) return [];
+  return objectArray(value).map((f: any) => ({
+    name: typeof f.name === 'string' ? f.name : '',
+    driveFolder: typeof f.driveFolder === 'string' ? f.driveFolder : '',
+    children: folderArray(f.children, depth + 1),
+  }));
+}
+
+/** Số cấp thư mục tối đa trong kho ảnh của khách. */
+export const MAX_FOLDER_DEPTH = 6;
 
 function objectArray(value: unknown): any[] {
   return Array.isArray(value) ? value.filter((v) => v && typeof v === 'object' && !Array.isArray(v)) : [];

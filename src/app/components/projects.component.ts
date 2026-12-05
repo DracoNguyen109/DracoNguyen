@@ -1,3 +1,4 @@
+import { DriveImage, driveFolderId, driveImageUrl, largeImageUrl, listDriveFolder } from '../shared/drive';
 import { Component, ElementRef, HostListener, OnDestroy, computed, inject, signal, viewChild } from '@angular/core';
 import { Project } from '../data/portfolio.data';
 import { PortfolioService } from '../services/portfolio.service';
@@ -150,11 +151,14 @@ import { EditTargetDirective } from '../shared/edit-target.directive';
             @if (photos().length) {
               <div class="masonry">
                 @for (url of photos(); track url; let i = $index) {
+                  @let size = driveSizes().get(url);
                   <button type="button" class="tile" (click)="openViewer(i)">
-                    <app-img [src]="url" [alt]="(a.title | plain) + ' ' + (i + 1)" fit="natural" loading="lazy" />
+                    <app-img [src]="url" [alt]="(a.title | plain) + ' ' + (i + 1)" fit="natural" loading="lazy" [width]="size?.w || null" [height]="size?.h || null" />
                   </button>
                 }
               </div>
+            } @else if (driveLoading()) {
+              <p class="empty"><span [innerHTML]="d().gallery.loading | rich"></span></p>
             } @else {
               <p class="empty"><span [innerHTML]="d().projects.emptyAlbum | rich"></span></p>
             }
@@ -172,7 +176,7 @@ import { EditTargetDirective } from '../shared/edit-target.directive';
           <button type="button" class="round lb-nav prev" (click)="step(-1, $event)" aria-label="Ảnh trước">‹</button>
           <button type="button" class="round lb-nav next" (click)="step(1, $event)" aria-label="Ảnh sau">›</button>
         }
-        <app-img class="lb-img" [src]="photos()[viewer() ?? 0]" [alt]="album()?.title ?? '' | plain" fit="natural" (click)="$event.stopPropagation()" />
+        <app-img class="lb-img" [src]="large(photos()[viewer() ?? 0])" [alt]="album()?.title ?? '' | plain" fit="natural" (click)="$event.stopPropagation()" />
       </div>
     }
   `,
@@ -472,9 +476,17 @@ export class ProjectsComponent implements OnDestroy {
     return this.d().projects.categories.findIndex((c) => c.name.trim() === name);
   }
 
+  /** Ảnh lấy từ thư mục Google Drive của album đang mở (tải khi mở album). */
+  private readonly driveImgs = signal<DriveImage[]>([]);
+  readonly driveLoading = signal(false);
+  private readonly driveUrls = computed(() => this.driveImgs().map((f) => driveImageUrl(f.id, 1200)));
+  /** Kích thước ảnh Drive (giữ chỗ trong lưới trước khi ảnh tải xong). */
+  readonly driveSizes = computed(() => new Map(this.driveImgs().map((f) => [driveImageUrl(f.id, 1200), { w: f.w, h: f.h }])));
+  readonly large = largeImageUrl;
+
   readonly photos = computed(() => {
     const a = this.album();
-    return a ? this.photosOf(a) : [];
+    return a ? [...this.photosOf(a), ...this.driveUrls()] : [];
   });
 
   /** Ảnh của album: ảnh bìa + các ảnh trong album (không trùng). */
@@ -514,8 +526,26 @@ export class ProjectsComponent implements OnDestroy {
 
   openAlbum(ref: AlbumRef): void {
     this.albumRef.set(ref);
+    this.loadDrive(ref);
     document.body.style.overflow = 'hidden';
     this.animate('album-open');
+  }
+
+  /** Tải danh sách ảnh trong thư mục Drive của album (nếu có). Lỗi thì chỉ hiện các ảnh đã upload. */
+  private async loadDrive(ref: AlbumRef): Promise<void> {
+    this.driveImgs.set([]);
+    this.driveLoading.set(false);
+    const folder = driveFolderId(this.album()?.driveFolder);
+    if (!folder) return;
+    this.driveLoading.set(true);
+    try {
+      const files = await listDriveFolder(folder);
+      if (this.albumRef() === ref) this.driveImgs.set(files);
+    } catch {
+      /* thư mục sai / chưa lưu / thiếu GOOGLE_API_KEY */
+    } finally {
+      if (this.albumRef() === ref) this.driveLoading.set(false);
+    }
   }
 
   async closeAlbum(): Promise<void> {

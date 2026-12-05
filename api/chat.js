@@ -52,6 +52,7 @@ function visibleContent(data) {
   delete copy.chatbot;
   delete copy.chatbotRules;
   delete copy.chatbotKnowledge;
+  delete copy.clients; // mã khách hàng + kho ảnh: riêng tư
   if (copy.site) {
     delete copy.site.introEnabled;
     delete copy.site.introSignature;
