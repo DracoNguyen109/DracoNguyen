@@ -7,7 +7,7 @@ import { ScheduleComponent } from '../components/schedule.component';
 import { DeckNavComponent } from '../components/deck-nav.component';
 import { HoleCam, holeForm, mixCam, setHoleDriver } from '../shared/hole-camera';
 import { useOrbitMode } from '../shared/orbit';
-import { CAM_START, DECK_DURATION, SLIDE_COUNT, deckBusy, deckIndex, deckTransition, setDeckRequester, setDeckTransition } from '../shared/deck';
+import { CAM_END, CAM_START, DECK_DURATION, SLIDE_COUNT, deckBusy, deckIndex, deckTransition, setDeckRequester, setDeckTransition } from '../shared/deck';
 import { loadGsap, prefersReducedMotion } from '../animations/motion';
 
 /** Góc máy của hố đen ở từng phần của trang Home (hx, hy = vị trí tâm hố đen trên màn hình). */
@@ -134,8 +134,8 @@ export class HomeComponent implements AfterViewInit, OnDestroy {
     if (this.deck()) {
       const { from, to, t } = deckTransition();
       if (from === to || t >= 1) c = POSES[to];
-      else if (t < CAM_START) c = POSES[from]; // hố đen đứng yên trong lúc phần cũ bị hút
-      else c = mixCam(POSES[from], POSES[to], (t - CAM_START) / (1 - CAM_START));
+      else if (t < CAM_START) c = POSES[from]; // hố đen đứng yên trong lúc phần cũ mờ đi
+      else c = mixCam(POSES[from], POSES[to], Math.min(1, (t - CAM_START) / (CAM_END - CAM_START)));
     } else {
       c = this.camAt(scrollY);
     }

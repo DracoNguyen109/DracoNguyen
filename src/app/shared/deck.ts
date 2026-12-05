@@ -6,17 +6,19 @@ import { clamp01 } from './orbit';
  * chiếm trọn 1 màn hình, chỉ chuyển phần bằng nút ˄ / ˅ (components/deck-nav.component.ts).
  *
  * 1 lần chuyển từ phần A sang phần B (t: 0 → 1):
- *  - 0 → EXIT_END: nội dung A mờ dần (hố đen đứng yên ở góc của A);
- *  - CAM_START → 1: máy quay chuyển sang góc của B;
- *  - ENTER_START → 1: nội dung B rõ dần tại chỗ.
+ * 3 bước nối tiếp, KHÔNG chồng lên nhau:
+ *  - 0 → EXIT_END: nội dung A mờ hết (hố đen đứng yên ở góc của A);
+ *  - CAM_START → CAM_END: rồi máy quay mới chuyển sang góc của B (nội dung trống);
+ *  - ENTER_START → 1: hố đen đã dừng hẳn (chừa thời gian cho độ trễ làm mượt của máy quay) → nội dung B rõ dần.
  * Lùi về phần trước cũng vậy.
  */
 export const SLIDE_COUNT = 4;
-export const EXIT_END = 0.5;
-export const ENTER_START = 0.4;
-export const CAM_START = 0.42;
+export const EXIT_END = 0.25;
+export const CAM_START = 0.25;
+export const CAM_END = 0.62;
+export const ENTER_START = 0.74;
 /** Thời gian 1 lần chuyển phần (giây). */
-export const DECK_DURATION = 2.8;
+export const DECK_DURATION = 3.6;
 
 export interface SlideState {
   /** 0..1: đang bay vào / hiện ra */

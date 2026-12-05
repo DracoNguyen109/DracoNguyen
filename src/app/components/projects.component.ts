@@ -226,7 +226,7 @@ import { EditTargetDirective } from '../shared/edit-target.directive';
       -webkit-mask-image: linear-gradient(180deg, transparent calc(var(--band, 300px) - 70px), #000 var(--band, 300px));
       mask-image: linear-gradient(180deg, transparent calc(var(--band, 300px) - 70px), #000 var(--band, 300px));
     }
-    :host(.orbit) .head-wrap { position: absolute; left: 0; top: 0; margin: 0; width: min(100vw - 48px, var(--max-width)); }
+    :host(.orbit) .head-wrap { position: absolute; left: 0; top: 0; margin: 0; width: min(100vw - 180px, var(--max-width)); } /* chừa mép cho mũi tên */
     :host(.orbit) .rings,
     :host(.orbit) .ring,
     :host(.orbit) .film { position: absolute; inset: 0; margin: 0; display: block; pointer-events: none; }

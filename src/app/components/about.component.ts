@@ -126,7 +126,7 @@ import { Swallow, holeNow } from '../shared/spaghetti';
     :host(.orbit) .pin { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; overflow: hidden; }
     :host(.orbit) .o-item { position: absolute; left: 0; top: 0; margin: 0; }
     :host(.orbit) .head { text-align: center; width: min(92vw, 1200px); }
-    :host(.orbit) .about-card { width: min(1240px, 100vw - 64px); }
+    :host(.orbit) .about-card { width: min(1240px, 100vw - 180px); } /* chừa 2 mép cho mũi tên trái / phải */
 
     /* ----- Đầu mục ----- */
     .caption { margin: 0 0 14px; font-size: 11px; letter-spacing: 0.18em; text-transform: uppercase; color: var(--label); }

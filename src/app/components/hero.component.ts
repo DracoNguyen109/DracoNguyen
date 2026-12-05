@@ -68,10 +68,10 @@ import { EditTargetDirective } from '../shared/edit-target.directive';
     :host(.deck) { position: fixed; inset: 0; z-index: 1; }
     :host(.deck) .hero { height: 100%; }
     :host(.deck) .stage { min-height: 0; height: 100%; padding: 0; }
-    /* Vị trí theo mẫu: tên nằm ngang mép TRÊN của bóng tối hố đen (vắt qua vòng sáng phía trên, ~35% chiều cao),
+    /* Vị trí theo mẫu: tên nằm ngay trên mép TRÊN của bóng tối hố đen, đè lên vòng sáng phía trên (~41% chiều cao),
        "Photographer" nằm TRONG vùng đen, ngay trên dải đĩa (~51%). Tâm hố đen ở 56% (HERO trong home.component.ts). */
     :host(.deck) .content { position: absolute; inset: 0; padding: 0; display: block; }
-    :host(.deck) h1 { position: absolute; left: 50%; top: calc(35.5vh - 8px); translate: -50% -50%; }
+    :host(.deck) h1 { position: absolute; left: 50%; top: calc(41vh - 8px); translate: -50% -50%; }
     :host(.deck) .greet { position: absolute; left: 0.08em; bottom: 100%; margin: 0 0 0.9rem; white-space: nowrap; }
     :host(.deck) .role { position: absolute; left: 50%; top: calc(51.5vh - 8px); translate: -50% -50%; margin: 0; white-space: nowrap; }
     /* chờ intro (hố đen đang hình thành): chữ mờ còn 4% — JS tự bỏ khi bắt đầu cho từng từ hiện ra */
@@ -147,7 +147,7 @@ export class HeroComponent implements AfterViewInit {
   /**
    * Hiệu ứng hero (GSAP):
    * - Intro (1 lần mỗi lần mở web): đợi nền hố đen vẽ được khung đầu → luồng ánh sáng từ bên phải xoáy vào tạo thành vành (~4.6 giây)
-   *   → từ giây ~3 toàn bộ chữ hiện ra ĐỒNG LOẠT tại chỗ (mờ nhoè → rõ).
+   *   → hố đen xong + máy quay dừng (~4.7 giây) mới hiện toàn bộ chữ ĐỒNG LOẠT tại chỗ (mờ nhoè → rõ).
    *   Vào lại Home từ trang khác: chỉ hiện ra nhanh (~1.3 giây).
    * - Rời phần mở đầu (bấm mũi tên xuống / cuộn xuống trên điện thoại): chữ mờ dần + nhoè, đồng loạt.
    */
@@ -183,7 +183,7 @@ export class HeroComponent implements AfterViewInit {
         const tl = gsap.timeline();
         // luồng ánh sáng từ bên phải xoáy vào (~0–2.6s) → vành bồi đầy, vòng photon bừng lên (tới 4.6s)
         tl.to(form, { f: 1, duration: 4.6, ease: 'sine.inOut', onUpdate: () => setHoleForm(form.f) }, 0);
-        tl.to(show, { v: 1, duration: 1.4, ease: 'none' }, 3.0);
+        tl.to(show, { v: 1, duration: 1.2, ease: 'none' }, 4.7); // chỉ hiện khi hố đen đã thành hình + máy quay đã dừng
         this.motion.add(tl);
       };
       onHoleReady(start);
