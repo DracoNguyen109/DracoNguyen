@@ -152,6 +152,9 @@ export interface PortfolioData {
     secondaryButton: string;
     contactButton: string;
     backgroundImage: string;
+    /** Trang Home dạng slide (máy tính): chữ nút sang phần kế / nhãn nút quay lại phần trước. */
+    nextLabel: string;
+    prevLabel: string;
   };
   about: {
     title: string;
@@ -444,6 +447,8 @@ export const DEFAULT_DATA: PortfolioData = {
     secondaryButton: 'Bảng giá',
     contactButton: 'Liên hệ',
     backgroundImage: '',
+    nextLabel: 'Tiếp',
+    prevLabel: 'Quay lại',
   },
   about: {
     title: 'Giới thiệu',

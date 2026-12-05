@@ -427,6 +427,11 @@ app-site-layout .btn:not(.keep-pill):disabled { opacity: 0.4; cursor: not-allowe
 /* Nội dung trang khách: cắt phần bay ra ngoài 2 mép (chữ bay vào từ bên phải, mảnh bị hút) để điện thoại không bị
    nới rộng trang. "clip" không tạo khung cuộn nên position: sticky của các cảnh ghim vẫn chạy. */
 app-site-layout main { overflow-x: clip; }
+/* Trang Home dạng slide (máy tính, home.component.ts): cả trang không cuộn, chỉ chuyển phần bằng nút ˄ / ˅;
+   chân trang chung ẩn đi vì đã có chân trang gọn trong phần Lịch chụp. */
+html.deck-mode,
+html.deck-mode body { overflow: hidden; }
+html.deck-mode app-site-layout > app-footer { display: none; }
 
 /* Ô nhập trên trang khách: kính, bo 12px, focus viền indigo + vòng mờ */
 app-site-layout :is(input, textarea, select):not([type='checkbox']):not([type='radio']) {

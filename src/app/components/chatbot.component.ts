@@ -119,7 +119,8 @@ import { EditTargetDirective } from '../shared/edit-target.directive';
     :host {
       --chat-gap: 24px;
     }
-    .launcher,
+    /* .launcher.btn: thắng quy tắc nút trong suốt chung (app-site-layout .btn có position: relative) */
+    .launcher.btn,
     .panel {
       position: fixed;
       right: var(--chat-gap);

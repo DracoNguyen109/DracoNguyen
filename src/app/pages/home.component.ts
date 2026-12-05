@@ -1,193 +1,174 @@
-import { AfterViewInit, Component, ElementRef, OnDestroy, inject } from '@angular/core';
+import { AfterViewInit, Component, DestroyRef, ElementRef, OnDestroy, effect, inject } from '@angular/core';
+import { ActivatedRoute } from '@angular/router';
 import { HeroComponent } from '../components/hero.component';
 import { AboutComponent } from '../components/about.component';
 import { ProjectsComponent } from '../components/projects.component';
 import { ScheduleComponent } from '../components/schedule.component';
-import { HoleCam, mixCam, setHoleDriver } from '../shared/hole-camera';
-import { SCENE_STOP, orbitActive } from '../shared/orbit';
+import { DeckNavComponent } from '../components/deck-nav.component';
+import { HoleCam, holeForm, mixCam, setHoleDriver } from '../shared/hole-camera';
+import { useOrbitMode } from '../shared/orbit';
+import { CAM_START, DECK_DURATION, SLIDE_COUNT, deckBusy, deckIndex, deckTransition, setDeckRequester, setDeckTransition } from '../shared/deck';
 import { loadGsap, prefersReducedMotion } from '../animations/motion';
 
-/** Góc máy của hố đen ở từng chặng của trang Home (hx, hy = vị trí tâm hố đen trên màn hình). */
+/** Góc máy của hố đen ở từng phần của trang Home (hx, hy = vị trí tâm hố đen trên màn hình). */
 const HERO: HoleCam = { dist: 15, tilt: 0.13, yaw: 0, hx: 0.5, hy: 0.56, dim: 0 };
 /** Giới thiệu: lao vào nửa trên — tâm hố đen nằm ngay dưới mép màn hình, vòm sáng phủ kín. */
 const ABOUT: HoleCam = { dist: 8.5, tilt: 0.16, yaw: -0.3, hx: 0.5, hy: 1.04, dim: 0.3 };
 /** Dự án: chúi xuống nửa dưới — tâm hố đen ở mép trên, vành vật chất trải ngang phía dưới. */
 const PROJECTS: HoleCam = { dist: 8.5, tilt: 0.42, yaw: 0.35, hx: 0.5, hy: -0.02, dim: 0.46 };
-/** Lịch chụp trở đi: bay ra khỏi hố đen, hố đen lùi xa thành 1 đốm nhỏ. */
+/** Lịch chụp: bay ra khỏi hố đen, hố đen lùi xa thành 1 đốm nhỏ. */
 const OUTSIDE: HoleCam = { dist: 40, tilt: 0.28, yaw: 0.9, hx: 0.5, hy: 0.32, dim: 0.5 };
+/** Intro: máy quay ở xa, nghiêng hơn, tiến dần về góc quen thuộc trong lúc vành vật chất hình thành. */
+const INTRO: HoleCam = { dist: 26, tilt: 0.42, yaw: -0.7, hx: 0.5, hy: 0.56, dim: 0 };
+const POSES = [HERO, ABOUT, PROJECTS, OUTSIDE];
+/** Dấu # trên địa chỉ → phần tương ứng (vd nút "Dự án", link từ trang khác). */
+const FRAGMENTS: Record<string, number> = { home: 0, about: 1, experience: 1, projects: 2, schedule: 3 };
 
 /**
  * Trang chủ (/): Mở đầu → Giới thiệu → Dự án → Lịch chụp. Bảng giá + Liên hệ ở trang /bang-gia.
- * Máy tính (bố cục quỹ đạo): CUỘN THEO BƯỚC — mỗi lần lăn chuột / bấm phím xuống, trang tự cuộn chậm (~2–3.5 giây)
- * sang hẳn phần kế (3 lần là hết trang); trong lúc chạy và thêm 0.45 giây sau đó không nhận lệnh cuộn mới,
- * và phải có 1 quãng ngừng lăn (≥ 160ms) mới nhận lệnh tiếp → lăn nhanh / quán tính bàn di chuột không bị nhảy cóc.
- * Từ Lịch chụp cuộn xuống tiếp thì cuộn tự do tới chân trang.
- * Trang này điều khiển máy quay của nền hố đen theo vị trí cuộn: mở đầu nhìn thẳng → zoom nửa trên (Giới thiệu)
- * → zoom nửa dưới (Dự án) → bay ra ngoài (Lịch chụp). Các mục tự lo việc thẻ bay vào / bị hút vào hố đen.
+ *
+ * Máy tính (màn ≥ 1100×660, có chuột, không giảm chuyển động): TRANG DẠNG SLIDE (shared/deck.ts) — trang không cuộn,
+ * mỗi phần chiếm trọn màn hình, chỉ chuyển phần bằng nút ˄ / ˅ ở đáy (deck-nav). 1 lần chuyển ~3.4 giây:
+ * phần cũ bị hút vào hố đen (hố đứng yên) → máy quay đổi góc → phần mới bay vào từ bên phải (Mở đầu: hiện ra tại chỗ).
+ * Phần Dự án vẫn lăn chuột được nếu có nhiều thể loại con, nhưng chỉ để xem thêm các vòng album.
+ *
+ * Điện thoại / màn nhỏ: cuộn bình thường; góc máy đổi theo vị trí cuộn.
  */
 @Component({
   selector: 'app-home',
-  imports: [HeroComponent, AboutComponent, ProjectsComponent, ScheduleComponent],
+  imports: [HeroComponent, AboutComponent, ProjectsComponent, ScheduleComponent, DeckNavComponent],
   template: `
     <app-hero />
     <app-about />
     <app-projects />
     <app-schedule />
+    @if (deck()) {
+      <app-deck-nav />
+    }
   `,
 })
 export class HomeComponent implements AfterViewInit, OnDestroy {
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
-  /** [vị trí cuộn, góc máy] tăng dần; giữa 2 mốc thì nội suy. */
+  readonly deck = useOrbitMode();
+  /** Điện thoại: [vị trí cuộn, góc máy] tăng dần; giữa 2 mốc thì nội suy. */
   private keys: [number, HoleCam][] = [[0, HERO]];
   private dirty = true;
   private ro?: ResizeObserver;
   private readonly onResize = () => (this.dirty = true);
-  /** Các điểm dừng của cuộn theo bước: Mở đầu, Giới thiệu, Dự án, Lịch chụp. */
-  private stops: number[] = [0];
-  private animating = false;
-  private lockUntil = 0;
-  private lastWheel = 0;
-  /** lần lăn trước đã được để trình duyệt cuộn tự do (đang cuộn liền mạch xuống chân trang) */
-  private nativeFlow = false;
   private tween?: { kill(): unknown };
+  /** Phần xin chuyển tới trong lúc intro chưa xong (vd mở thẳng /#projects). */
+  private pending: number | null = null;
+
+  constructor() {
+    // Bật / tắt chế độ slide theo kích thước màn hình: khoá cuộn cả trang, ẩn chân trang chung (đã nằm trong phần cuối).
+    effect(() => {
+      const on = this.deck();
+      document.documentElement.classList.toggle('deck-mode', on);
+      if (on) {
+        window.scrollTo({ top: 0, behavior: 'instant' });
+        setDeckRequester((i) => this.go(i));
+      } else {
+        this.tween?.kill();
+        setDeckRequester(null);
+      }
+    });
+    const sub = inject(ActivatedRoute).fragment.subscribe((f) => {
+      const i = f ? FRAGMENTS[f] : undefined;
+      if (i !== undefined && this.deck()) this.go(i);
+    });
+    inject(DestroyRef).onDestroy(() => sub.unsubscribe());
+  }
 
   ngAfterViewInit(): void {
     this.ro = new ResizeObserver(this.onResize);
     this.ro.observe(this.host.nativeElement);
     addEventListener('resize', this.onResize, { passive: true });
-    setHoleDriver(() => this.camAt(scrollY));
-    if (prefersReducedMotion()) return;
-    addEventListener('wheel', this.onWheel, { passive: false });
-    addEventListener('keydown', this.onKey);
+    setHoleDriver(() => this.cam());
   }
 
   ngOnDestroy(): void {
     setHoleDriver(null);
+    setDeckRequester(null);
+    document.documentElement.classList.remove('deck-mode');
     this.ro?.disconnect();
     removeEventListener('resize', this.onResize);
-    removeEventListener('wheel', this.onWheel);
-    removeEventListener('keydown', this.onKey);
     this.tween?.kill();
   }
 
-  /** Đang mở album / ảnh phóng to / khung chat → để nơi đó tự cuộn. */
-  private blocked(target: EventTarget | null): boolean {
-    if (document.body.style.overflow === 'hidden') return true;
-    return target instanceof Element && !!target.closest('.album-backdrop, .lightbox, app-chatbot, input, textarea, select, [contenteditable]');
-  }
-
-  private readonly onWheel = (e: WheelEvent): void => {
-    if (e.ctrlKey || !orbitActive() || this.blocked(e.target)) return;
-    const now = performance.now();
-    const gap = now - this.lastWheel;
-    this.lastWheel = now;
-    const dir = Math.sign(e.deltaY);
-    if (!dir) return;
-    const ready = !this.animating && now >= this.lockUntil;
-    if (!this.step(dir, true)) {
-      // cuộn tự do (Lịch chụp → chân trang): không cho quán tính của lần cuộn trước trượt tiếp ngay khi vừa tới nơi
-      const last = this.stops[this.stops.length - 1];
-      if (scrollY <= last + 4 && !(ready && (gap >= 160 || this.nativeFlow))) {
-        e.preventDefault();
-        this.nativeFlow = false;
-        return;
-      }
-      this.nativeFlow = true;
+  /** Chuyển sang phần i: phần đang xem bị hút → máy quay đổi góc → phần i bay vào. Đang chuyển thì bỏ qua. */
+  private async go(i: number): Promise<void> {
+    const from = deckIndex();
+    if (i < 0 || i >= SLIDE_COUNT || i === from || deckBusy()) return;
+    // intro chưa xong (chữ phần mở đầu chưa hiện hết) → chờ rồi mới chuyển
+    if (holeForm() < 1) {
+      this.pending = i;
       return;
     }
-    this.nativeFlow = false;
-    e.preventDefault();
-    // lệnh mới chỉ nhận khi: không đang chạy, hết thời gian khoá, và người dùng đã ngừng lăn 1 chút
-    if (ready && gap >= 160) this.step(dir, false);
-  };
-
-  private readonly onKey = (e: KeyboardEvent): void => {
-    if (e.ctrlKey || e.altKey || e.metaKey || !orbitActive() || this.blocked(e.target)) return;
-    const down = e.key === 'ArrowDown' || e.key === 'PageDown' || (e.key === ' ' && !e.shiftKey && !(e.target instanceof HTMLButtonElement || e.target instanceof HTMLAnchorElement));
-    const up = e.key === 'ArrowUp' || e.key === 'PageUp' || (e.key === ' ' && e.shiftKey);
-    if (!down && !up) return;
-    const dir = down ? 1 : -1;
-    if (!this.step(dir, true)) return;
-    e.preventDefault();
-    if (!this.animating && performance.now() >= this.lockUntil && !e.repeat) this.step(dir, false);
-  };
-
-  /**
-   * Tìm điểm dừng kế theo hướng dir. check = true: chỉ trả lời "cuộn theo bước có xử lý lệnh này không"
-   * (false = để trình duyệt cuộn bình thường, vd từ Lịch chụp xuống chân trang). check = false: chạy tới đó.
-   */
-  private step(dir: number, check: boolean): boolean {
-    if (this.dirty) this.measure();
-    const y = scrollY;
-    const last = this.stops[this.stops.length - 1];
-    if (y > last + 4) return false; // đang ở vùng chân trang: cuộn tự do (cuộn lên tới Lịch chụp thì lại theo bước)
-    const target = dir > 0 ? this.stops.find((s) => s > y + 4) : [...this.stops].reverse().find((s) => s < y - 4);
-    if (target === undefined) return dir < 0 ? false : this.animating;
-    if (check) return true;
-    void this.go(target);
-    return true;
-  }
-
-  /** Cuộn chậm tới điểm dừng (GSAP), hiệu ứng hút / bay vào chạy theo vị trí cuộn trong lúc đó. */
-  private async go(target: number): Promise<void> {
-    this.animating = true;
+    // đang mở album / ảnh phóng to → đóng trước (không chuyển phần sau lưng cửa sổ)
+    if (document.body.style.overflow === 'hidden') return;
+    deckBusy.set(true);
+    deckIndex.set(i);
+    if (prefersReducedMotion()) {
+      setDeckTransition(i, i, 1);
+      deckBusy.set(false);
+      return;
+    }
     const { gsap } = await loadGsap();
-    const from = scrollY;
-    const proxy = { y: from };
-    const dist = Math.abs(target - from);
+    const p = { t: 0 };
     this.tween?.kill();
-    this.tween = gsap.to(proxy, {
-      y: target,
-      duration: Math.min(3.6, 1.2 + dist / 900),
-      ease: 'sine.inOut',
-      onUpdate: () => window.scrollTo({ top: proxy.y, behavior: 'instant' }),
+    this.tween = gsap.to(p, {
+      t: 1,
+      duration: DECK_DURATION,
+      ease: 'none', // nhịp hút / bay vào đã có đường cong riêng cho từng mảnh
+      onUpdate: () => setDeckTransition(from, i, p.t),
       onComplete: () => {
-        this.animating = false;
-        this.lockUntil = performance.now() + 450;
+        setDeckTransition(i, i, 1);
+        deckBusy.set(false);
       },
     });
   }
 
-  /** Đo vị trí các mục (chỉ khi kích thước trang đổi). Cảnh ghim: bay vào 0–42%, dừng ở 50%, bị hút 58–100%. */
+  /** Góc máy mong muốn lúc này (nền hố đen làm mượt dần về đó). */
+  private cam(): HoleCam {
+    let c: HoleCam;
+    if (this.deck()) {
+      const { from, to, t } = deckTransition();
+      if (from === to || t >= 1) c = POSES[to];
+      else if (t < CAM_START) c = POSES[from]; // hố đen đứng yên trong lúc phần cũ bị hút
+      else c = mixCam(POSES[from], POSES[to], (t - CAM_START) / (1 - CAM_START));
+    } else {
+      c = this.camAt(scrollY);
+    }
+    const f = holeForm();
+    if (f < 1) {
+      c = mixCam(INTRO, c, f);
+    } else if (this.pending !== null) {
+      const i = this.pending;
+      this.pending = null;
+      queueMicrotask(() => this.go(i));
+    }
+    return c;
+  }
+
+  /** Điện thoại: đo vị trí các mục (chỉ khi kích thước trang đổi). */
   private measure(): void {
     this.dirty = false;
     const vh = innerHeight || 1;
-    const box = (id: string) => {
+    const top = (id: string) => {
       const el = document.getElementById(id);
-      if (!el) return null;
-      const top = el.getBoundingClientRect().top + scrollY;
-      return { top, span: Math.max(0, el.offsetHeight - vh) };
+      return el ? el.getBoundingClientRect().top + scrollY : null;
     };
-    const about = box('about');
-    const projects = box('projects-scene');
-    const schedule = box('schedule');
     const hero = document.getElementById('home')?.offsetHeight ?? vh;
-    // Hố đen ĐỨNG YÊN ở góc của chặng suốt lúc nội dung bị hút; chỉ chuyển sang góc của chặng kế trong lúc
-    // nội dung mới bay vào. Mở đầu: chữ bị hút ở 6% → 86% chiều cao phần mở đầu.
     const keys: [number, HoleCam][] = [
       [0, HERO],
       [hero * 0.86, HERO],
     ];
-    // Cảnh ghim (máy tính): bay vào 0–42% (máy quay chuyển về góc của chặng), giữ tới hết pha bị hút (58–100%).
-    // Điện thoại (không ghim): chỉ đổi góc theo mục.
-    const pinned = orbitActive();
-    if (about) {
-      if (pinned) keys.push([about.top + about.span * 0.4, ABOUT], [about.top + about.span, ABOUT]);
-      else keys.push([about.top, ABOUT], [about.top + about.span, ABOUT]);
-    }
-    if (projects) {
-      if (pinned) keys.push([projects.top + projects.span * 0.4, PROJECTS], [projects.top + projects.span, PROJECTS]);
-      else keys.push([projects.top + projects.span * 0.16, PROJECTS], [projects.top + projects.span, PROJECTS]);
-    }
-    if (schedule) keys.push([schedule.top - vh * 0.15, OUTSIDE]);
-    // điểm dừng của cuộn theo bước
-    const maxY = document.documentElement.scrollHeight - vh;
-    this.stops = [0];
-    if (about) this.stops.push(about.top + about.span * SCENE_STOP);
-    if (projects) this.stops.push(projects.top + projects.span * SCENE_STOP);
-    if (schedule) this.stops.push(Math.min(schedule.top, maxY));
-    this.stops = this.stops.map(Math.round);
-    // mốc luôn tăng dần (phòng khi mục bị ẩn / quá ngắn)
+    const about = top('about');
+    const projects = top('projects-scene');
+    const schedule = top('schedule');
+    if (about !== null) keys.push([about, ABOUT]);
+    if (projects !== null) keys.push([projects, PROJECTS]);
+    if (schedule !== null) keys.push([schedule - vh * 0.15, OUTSIDE]);
     for (let i = 1; i < keys.length; i++) keys[i][0] = Math.max(keys[i][0], keys[i - 1][0] + 1);
     this.keys = keys;
   }

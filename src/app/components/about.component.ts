@@ -5,14 +5,15 @@ import { CountUpDirective } from '../animations/count-up.directive';
 import { loadGsap, loadSplitText, prefersReducedMotion, useMotion } from '../animations/motion';
 import { EditTargetDirective } from '../shared/edit-target.directive';
 import { tickHoleCam } from '../shared/hole-camera';
-import { phases, sceneProgress, unplace, useOrbitMode } from '../shared/orbit';
+import { unplace, useOrbitMode } from '../shared/orbit';
+import { slideState } from '../shared/deck';
 import { Swallow, holeNow } from '../shared/spaghetti';
 
 /**
  * Giới thiệu — "zoom vào nửa trên hố đen": tiêu đề + 1 THẺ DUY NHẤT trôi trước vòm sáng:
  * Tiểu sử | Thiết bị → Lĩnh vực (các ô số của Kinh nghiệm, xếp ngang) → Địa điểm / email / điện thoại.
- * Máy tính (màn đủ lớn): cảnh ghim cao 320vh; từng từ / ô số bay vào từ bên phải,
- * cuối cảnh bị hố đen hút từng mảnh (kéo dài kiểu "mì ống", xoáy vào vùng đen bên trái) — xem shared/spaghetti.ts.
+ * Máy tính (màn đủ lớn): trang dạng slide (shared/deck.ts) — phần này là 1 lớp cố định trọn màn hình;
+ * vào phần thì từng từ / ô số bay vào từ bên phải, rời phần thì bị hố đen hút từng mảnh ("mì ống", shared/spaghetti.ts).
  * Điện thoại / màn nhỏ / giảm chuyển động: thẻ hiện bình thường, các cột xếp xuống dòng.
  * Phần trống thì ẩn. Mọi chữ sửa ở /admin.
  */
@@ -120,9 +121,9 @@ import { Swallow, holeNow } from '../shared/spaghetti';
     .pin { width: min(100% - 48px, var(--max-width)); margin-inline: auto; }
     .head { margin-bottom: clamp(24px, 4vw, 40px); }
 
-    /* ----- Bố cục quỹ đạo (máy tính): cảnh ghim; tiêu đề + thẻ đặt bằng transform ----- */
-    :host(.orbit) .scene { height: 320vh; position: relative; }
-    :host(.orbit) .pin { position: sticky; top: 0; width: 100%; height: 100vh; margin: 0; overflow: hidden; }
+    /* ----- Trang dạng slide (máy tính): lớp cố định trọn màn hình; tiêu đề + thẻ đặt bằng transform ----- */
+    :host(.orbit) .scene { position: fixed; inset: 0; z-index: 1; visibility: hidden; }
+    :host(.orbit) .pin { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; overflow: hidden; }
     :host(.orbit) .o-item { position: absolute; left: 0; top: 0; margin: 0; }
     :host(.orbit) .head { text-align: center; width: min(92vw, 1200px); }
     :host(.orbit) .about-card { width: min(1240px, 100vw - 64px); }
@@ -246,7 +247,6 @@ export class AboutComponent implements AfterViewInit {
   );
 
   private readonly scene = viewChild.required<ElementRef<HTMLElement>>('scene');
-  private readonly pin = viewChild.required<ElementRef<HTMLElement>>('pin');
   private readonly headRef = viewChild.required<ElementRef<HTMLElement>>('head');
   private readonly cardRef = viewChild.required<ElementRef<HTMLElement>>('card');
   private readonly motion = useMotion();
@@ -256,7 +256,6 @@ export class AboutComponent implements AfterViewInit {
     const [{ gsap }, SplitText] = await Promise.all([loadGsap(), loadSplitText()]);
     if (this.motion.destroyed) return;
     const scene = this.scene().nativeElement;
-    const pin = this.pin().nativeElement;
     const head = this.headRef().nativeElement;
     const card = this.cardRef().nativeElement;
 
@@ -273,8 +272,8 @@ export class AboutComponent implements AfterViewInit {
     const swallows = [new Swallow(head, SplitText), new Swallow(card, SplitText)];
     const onResize = () => swallows.forEach((s) => s.invalidate());
     addEventListener('resize', onResize, { passive: true });
-    let smooth = 0;
     let wasOrbit = false;
+    let lastScale = 1;
     const start = performance.now();
     const tick = () => {
       const items = [head, card];
@@ -282,38 +281,40 @@ export class AboutComponent implements AfterViewInit {
         if (wasOrbit) {
           swallows.forEach((s) => s.destroy());
           unplace(items);
+          scene.style.visibility = '';
         }
         wasOrbit = false;
         return;
       }
       wasOrbit = true;
-      const raw = sceneProgress(scene);
-      if (raw === null) {
-        items.forEach((el) => (el.style.visibility = 'hidden'));
-        return;
-      }
-      items.forEach((el) => (el.style.visibility = ''));
-      smooth += (raw - smooth) * (Math.abs(raw - smooth) > 0.6 ? 1 : 0.2);
-      const { enter, exit } = phases(smooth);
+      const { enter, exit, on } = slideState(1);
+      scene.style.visibility = on ? 'visible' : 'hidden';
+      if (!on) return;
       tickHoleCam();
       const hole = holeNow();
       const W = innerWidth;
       const H = innerHeight;
       const t = (performance.now() - start) / 1000;
-      // tiêu đề trên cùng; thẻ nằm giữa khoảng còn lại, trôi nhẹ như đang bay trên quỹ đạo
+      // tiêu đề trên cùng; thẻ nằm giữa khoảng còn lại (chừa đáy cho nút chuyển phần), trôi nhẹ như đang bay trên quỹ đạo
       const hx = (W - head.offsetWidth) / 2;
       const hy = Math.max(88, H * 0.09);
       const headBottom = hy + head.offsetHeight;
-      const cw = card.offsetWidth;
-      const ch = card.offsetHeight;
+      // màn thấp: thu nhỏ thẻ cho vừa (trang không cuộn), chừa đáy 84px cho nút chuyển phần
+      const avail = H - 84 - headBottom - 16;
+      const sc = card.offsetHeight > avail ? Math.max(0.66, avail / card.offsetHeight) : 1;
+      if (Math.abs(sc - lastScale) > 0.002) {
+        lastScale = sc;
+        swallows[1].invalidate();
+      }
+      const cw = card.offsetWidth * sc;
+      const ch = card.offsetHeight * sc;
       const cx = (W - cw) / 2 + Math.sin(t * 0.35) * 8;
-      const cy = Math.max(headBottom + 20, headBottom + (H - headBottom - ch) / 2) + Math.sin(t * 0.5 + 1) * 6;
+      const cy = headBottom + 16 + Math.max(0, (avail - ch) / 2) + Math.sin(t * 0.5 + 1) * 6;
       head.style.transform = `translate3d(${hx.toFixed(1)}px, ${hy.toFixed(1)}px, 0)`;
-      card.style.transform = `translate3d(${cx.toFixed(1)}px, ${cy.toFixed(1)}px, 0)`;
-      // khung ghim chưa chạm / đã rời đỉnh màn hình → cộng phần lệch để mảnh tính đúng chỗ trên màn hình
-      const top = pin.getBoundingClientRect().top;
-      swallows[0].frame(hx, top + hy, enter, exit, hole, W, H);
-      swallows[1].frame(cx, top + cy, enter, exit, hole, W, H);
+      card.style.transformOrigin = '0 0';
+      card.style.transform = `translate3d(${cx.toFixed(1)}px, ${cy.toFixed(1)}px, 0)` + (sc < 1 ? ` scale(${sc.toFixed(3)})` : '');
+      swallows[0].frame(hx, hy, enter, exit, hole, W, H);
+      swallows[1].frame(cx, cy, enter, exit, hole, W, H);
     };
     gsap.ticker.add(tick);
     this.motion.add({

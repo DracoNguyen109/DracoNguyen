@@ -75,6 +75,9 @@ import { EditTargetDirective } from '../shared/edit-target.directive';
     .social:hover { color: var(--text); border-color: var(--border-ghost); }
     .social img { display: block; }
     .copy { font-size: 0.82rem; letter-spacing: 0.02em; }
+    /* Gọn (nằm trong phần Lịch chụp của trang Home dạng slide): không chừa chỗ chatbot, không vệt sáng đáy */
+    :host(.compact) footer { padding: 14px 0 0; }
+    :host(.compact) footer::after { display: none; }
     /* (phong cách 1 dòng: tên cỡ lớn mờ dần được ẩn đi) */
     .wordmark { display: none; }
     @media (max-width: 767px) {

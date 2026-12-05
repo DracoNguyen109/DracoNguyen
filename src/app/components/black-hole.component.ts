@@ -1,6 +1,6 @@
 import { AfterViewInit, Component, ElementRef, OnDestroy, inject, viewChild } from '@angular/core';
 import { loadGsap, prefersReducedMotion, useMotion } from '../animations/motion';
-import { holeZoom, tickHoleCam } from '../shared/hole-camera';
+import { holeForm, holeZoom, markHoleReady, tickHoleCam } from '../shared/hole-camera';
 
 /**
  * Hố đen 3D — NỀN CỐ ĐỊNH CHUNG của mọi trang khách (gắn 1 lần trong site-layout), WebGL thuần, KHÔNG dùng thư viện: dò tia sáng theo phương trình quỹ đạo photon quanh hố đen
@@ -11,12 +11,12 @@ import { holeZoom, tickHoleCam } from '../shared/hole-camera';
  *  - Chỉ khởi động khi trình duyệt rảnh, sau khi trang đã hiện; canvas hiện dần lên trên lớp nền CSS dự phòng.
  *  - Vẽ ở độ phân giải thấp hơn màn hình (quầng sáng vốn mờ), tự hạ độ phân giải nếu máy chạy chậm.
  *  - Dừng vẽ khi cuộn khỏi tầm nhìn hoặc chuyển tab. "Giảm chuyển động": chỉ vẽ 1 khung hình đứng yên.
- *  - Không có WebGL → giữ nguyên lớp nền CSS dự phòng.
+ *  - Không có WebGL → chỉ còn nền tối (không có vòng sáng dự phòng).
+ *  - uForm (hole-camera: holeForm) = hố đen đang hình thành: vật chất xoáy từ ngoài vào tạo thành vành sáng (intro trang Home).
  */
 @Component({
   selector: 'app-black-hole',
   template: `
-    <div class="fallback" aria-hidden="true"><span class="ring"></span></div>
     <canvas #canvas aria-hidden="true"></canvas>
     <div class="dim" aria-hidden="true"></div>
   `,
@@ -24,25 +24,8 @@ import { holeZoom, tickHoleCam } from '../shared/hole-camera';
     /* Nền cố định phía sau toàn bộ trang khách (Home, Bảng giá, Ảnh của bạn) */
     :host { position: fixed; inset: 0; z-index: -1; display: block; overflow: hidden; pointer-events: none; background: var(--hero-bg); }
     canvas { position: absolute; inset: 0; display: block; width: 100%; height: 100%; opacity: 0; }
-    /* Dự phòng (hiện ngay, và khi không có WebGL): vòng sáng tím CSS */
-    .fallback { position: absolute; inset: 0; }
-    .ring {
-      position: absolute;
-      left: 50%;
-      top: 62%;
-      width: max(140vw, 1100px);
-      aspect-ratio: 1;
-      translate: -50% -50%;
-      border-radius: 50%;
-      background: radial-gradient(circle, transparent 38%, var(--ring-hot) 39.5%, var(--ring-core) 43%, var(--ring-bloom) 50%, transparent 62%);
-      filter: blur(22px);
-      opacity: 0.55;
-    }
     /* Lớp làm tối: tăng dần khi cuộn qua phần mở đầu để chữ các mục bên dưới dễ đọc */
     .dim { position: absolute; inset: 0; background: var(--bg); opacity: var(--dim, 0); }
-    @media (max-width: 767px) {
-      .ring { top: 55%; width: max(190vw, 680px); }
-    }
   `,
 })
 export class BlackHoleComponent implements AfterViewInit, OnDestroy {
@@ -68,7 +51,7 @@ export class BlackHoleComponent implements AfterViewInit, OnDestroy {
   private cleanups: (() => void)[] = [];
 
   ngAfterViewInit(): void {
-    // Lớp tối theo góc máy chạy ngay cả khi chưa có WebGL (vòng sáng dự phòng cũng được làm tối).
+    // Lớp tối theo góc máy chạy ngay cả khi chưa có WebGL.
     this.applyDim(tickHoleCam(performance.now(), true).dim);
     const begin = () => !this.destroyed && this.init();
     const idle = (window as Window & { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number }).requestIdleCallback;
@@ -96,6 +79,7 @@ export class BlackHoleComponent implements AfterViewInit, OnDestroy {
     if (!gl) return this.fallbackLoop();
     const program = buildProgram(gl, VERT, frag(this.mobile ? 90 : 140));
     if (!program) return this.fallbackLoop();
+    // vẽ khung đầu ngay (đã qua lúc rảnh) rồi mới báo "sẵn sàng" để intro bắt đầu đúng lúc canvas hiện
     this.gl = gl;
     this.program = program;
     gl.useProgram(program);
@@ -106,7 +90,7 @@ export class BlackHoleComponent implements AfterViewInit, OnDestroy {
     const loc = gl.getAttribLocation(program, 'p');
     gl.enableVertexAttribArray(loc);
     gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
-    for (const name of ['uRes', 'uTime', 'uLook', 'uDist', 'uTilt', 'uYaw', 'uZoom', 'uCenter']) this.u[name] = gl.getUniformLocation(program, name);
+    for (const name of ['uRes', 'uTime', 'uLook', 'uDist', 'uTilt', 'uYaw', 'uZoom', 'uCenter', 'uForm']) this.u[name] = gl.getUniformLocation(program, name);
 
     this.scale = Math.min(window.devicePixelRatio || 1, 1.5);
     const host = this.host.nativeElement;
@@ -133,16 +117,21 @@ export class BlackHoleComponent implements AfterViewInit, OnDestroy {
     if (this.reduced) {
       this.draw(20, true);
       canvas.style.opacity = '1';
+      markHoleReady();
       return;
     }
+    this.draw((performance.now() - this.start) / 1000);
     this.loop();
     loadGsap().then(({ gsap }) => {
-      if (!this.destroyed) this.motion.add(gsap.to(canvas, { opacity: 1, duration: 1.8, ease: 'power2.out' }));
+      if (this.destroyed) return;
+      this.motion.add(gsap.to(canvas, { opacity: 1, duration: 0.6, ease: 'power2.out' }));
+      markHoleReady();
     });
   }
 
-  /** Không có WebGL: vẫn cập nhật lớp tối theo góc máy (vòng sáng CSS dự phòng). */
+  /** Không có WebGL: vẫn cập nhật lớp tối theo góc máy. */
   private fallbackLoop(): void {
+    markHoleReady();
     const tick = () => {
       if (this.destroyed) return;
       this.applyDim(tickHoleCam(performance.now(), this.reduced).dim);
@@ -202,6 +191,7 @@ export class BlackHoleComponent implements AfterViewInit, OnDestroy {
     gl.uniform1f(this.u['uTilt'], cam.tilt);
     gl.uniform1f(this.u['uYaw'], cam.yaw);
     gl.uniform1f(this.u['uZoom'], zoom);
+    gl.uniform1f(this.u['uForm'], holeForm());
     // tâm hố đen đặt đúng chỗ hx, hy trên màn hình (các thẻ HTML dùng cùng công thức trong holeScreen)
     gl.uniform2f(this.u['uCenter'], ((cam.hx - 0.5) * w * zoom) / h, (0.5 - cam.hy) * zoom);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
@@ -222,6 +212,7 @@ uniform float uTilt;
 uniform float uYaw;
 uniform float uZoom;
 uniform vec2 uCenter;
+uniform float uForm;
 
 float hash(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
 float noise(vec2 p) {
@@ -265,6 +256,10 @@ void main() {
   vec3 col = vec3(0.0);
   float a = 0.0;
   float minR = 100.0;
+  /* hố đen hình thành: vật chất từ xa xoáy vào (mép trước sáng rực), vùng bên trong mép trước chưa có gì */
+  float fe = uForm * uForm * (3.0 - 2.0 * uForm);
+  float front = mix(16.0, 1.6, fe);
+  float outerLim = 10.0 + 12.0 * (1.0 - fe);
   for (int i = 0; i < ${steps}; i++) {
     float r = length(pos);
     minR = min(minR, r);
@@ -281,12 +276,20 @@ void main() {
     if (prev.y * pos.y < 0.0) {
       vec3 hit = mix(prev, pos, prev.y / (prev.y - pos.y));
       float hr = length(hit.xz);
-      if (hr > 2.4 && hr < 10.0) {
-        vec2 q = rot(uTime * 1.5 / pow(hr, 1.5)) * hit.xz; /* trong nhanh, ngoài chậm */
+      if (hr > 2.4 && hr < outerLim) {
+        vec2 q = rot(uTime * 1.5 / pow(hr, 1.5) + (1.0 - fe) * 4.0 / hr) * hit.xz; /* trong nhanh, ngoài chậm */
         float n = fbm(q * 1.1 + vec2(0.0, uTime * 0.05));
         float n2 = fbm(q * 3.2 - 4.0);
         float bands = mix(1.0, 0.5 + 0.5 * sin(hr * 5.0 + n * 6.0), 0.35); /* vân xoáy nhẹ, không sọc đều */
         float dens = smoothstep(2.4, 3.1, hr) * smoothstep(10.0, 4.0, hr) * (0.2 + 1.15 * n * bands * (0.6 + 0.6 * n2));
+        if (uForm < 0.999) {
+          /* các nhánh vật chất xoắn ốc đang rơi vào + mép trước sáng; vành thật hiện dần */
+          float arms = pow(0.5 + 0.5 * sin(3.0 * atan(hit.z, hit.x) + 5.0 * log(hr) - uTime * 2.4), 4.0);
+          float infall = (1.0 - fe) * arms * smoothstep(outerLim, outerLim - 7.0, hr) * (0.3 + 0.9 * n);
+          float edge = exp(-abs(hr - front) * 1.6) * (1.0 - fe) * 1.3 * (0.4 + n);
+          float reach = mix(smoothstep(front - 0.4, front + 1.2, hr), 1.0, smoothstep(0.96, 1.0, uForm));
+          dens = (dens * smoothstep(0.05, 0.6, uForm) + infall + edge) * reach;
+        }
         vec3 vel = normalize(vec3(-hit.z, 0.0, hit.x));
         float dop = clamp(1.0 + 0.6 * dot(vel, -normalize(dir)), 0.35, 1.9);
         float heat = clamp(1.25 - (hr - 2.4) / 5.5, 0.0, 1.0);
@@ -303,9 +306,10 @@ void main() {
   if (a < 1.0) {
     col += (1.0 - a) * sky(normalize(dir));
     /* vòng photon: tia lướt sát bán kính 1.5 sáng rực */
-    col += (1.0 - a) * vec3(0.62, 0.44, 1.0) * 0.6 * exp(-max(minR - 1.5, 0.0) * 5.0);
+    float ringOn = smoothstep(0.55, 1.0, uForm);
+    col += (1.0 - a) * vec3(0.62, 0.44, 1.0) * 0.6 * ringOn * exp(-max(minR - 1.5, 0.0) * 5.0);
     /* quầng tím loang rộng quanh hố đen */
-    col += (1.0 - a) * vec3(0.42, 0.16, 0.95) * 0.22 * exp(-max(minR - 2.6, 0.0) * 0.32);
+    col += (1.0 - a) * vec3(0.42, 0.16, 0.95) * 0.22 * (0.25 + 0.75 * ringOn) * exp(-max(minR - 2.6, 0.0) * 0.32);
   }
   col = 1.0 - exp(-col * 1.35);
   vec2 v = gl_FragCoord.xy / uRes - 0.5;

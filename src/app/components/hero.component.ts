@@ -1,10 +1,11 @@
-import { AfterViewInit, Component, ElementRef, computed, inject, viewChild } from '@angular/core';
+import { AfterViewInit, Component, ElementRef, computed, inject, signal, viewChild } from '@angular/core';
 import { PortfolioService } from '../services/portfolio.service';
 import { RouterLink } from '@angular/router';
 import { RichPipe, stripRich } from '../shared/rich-text';
 import { loadGsap, loadSplitText, prefersReducedMotion, useMotion } from '../animations/motion';
-import { tickHoleCam } from '../shared/hole-camera';
-import { clamp01 } from '../shared/orbit';
+import { introPending, onHoleReady, setHoleForm, takeIntro, tickHoleCam } from '../shared/hole-camera';
+import { clamp01, useOrbitMode } from '../shared/orbit';
+import { deckGo, slideState } from '../shared/deck';
 import { Swallow, holeNow } from '../shared/spaghetti';
 
 import { EditedImgComponent } from '../shared/edited-img.component';
@@ -12,13 +13,15 @@ import { EditTargetDirective } from '../shared/edit-target.directive';
 
 /**
  * Phần mở đầu: khung bo lớn trong suốt nhìn xuống NỀN HỐ ĐEN 3D dùng chung của cả trang (góc nhìn quen thuộc,
- * hố đen ở giữa); cuộn xuống thì chữ bị hút xoáy vào hố đen, máy quay lao vào nửa trên hố đen (mục Giới thiệu).
- * tên thương hiệu in hoa cỡ khổng lồ (Michroma), dòng vai trò nhỏ, các nút dạng viên.
- * Hố đen / vòng sáng chỉ là trang trí, chữ hiện ngay từ đầu → không làm chậm LCP.
+ * hố đen ở giữa). Tên thương hiệu in hoa cỡ khổng lồ (Michroma), dòng vai trò nhỏ, các nút dạng viên.
+ * INTRO (mới mở web): hố đen hình thành — vật chất xoáy từ ngoài vào tạo thành vành sáng — rồi từng từ / nút HIỆN RA
+ * tại chỗ (phần duy nhất "hiện ra" thay vì bay vào từ bên phải). Chữ chỉ mờ còn 4% chứ không ẩn hẳn (LCP).
+ * Máy tính (slide): bấm nút ˅ thì chữ bị hút vào hố đen; quay lại thì hiện ra lại. Điện thoại: cuộn xuống thì bị hút.
  */
 @Component({
   selector: 'app-hero',
   imports: [EditTargetDirective, RichPipe, RouterLink, EditedImgComponent],
+  host: { '[class.deck]': 'deck()' },
   template: `
     <section id="home" class="hero" #hero appEdit="hero|profile:name,role" appEditLabel="phần mở đầu">
       <div class="stage">
@@ -31,7 +34,7 @@ import { EditTargetDirective } from '../shared/edit-target.directive';
         }
         <!-- phía sau là nền hố đen 3D dùng chung của cả trang (app-black-hole trong site-layout) -->
 
-        <div class="content" #content>
+        <div class="content" #content [class.intro-wait]="waiting()">
           <h1 [style.--chars]="nameChars()" [style.--word]="nameWord()">
             @if (d().hero.greeting) {
               <span class="greet"><span data-suck="chars" [innerHTML]="d().hero.greeting | rich"></span></span>
@@ -42,7 +45,12 @@ import { EditTargetDirective } from '../shared/edit-target.directive';
           @if (d().hero.primaryButton || d().hero.secondaryButton || d().hero.contactButton) {
             <div class="actions">
               @if (d().hero.primaryButton) {
-                <a routerLink="/" fragment="projects" class="btn btn-primary" data-suck="whole"><span [innerHTML]="d().hero.primaryButton | rich"></span></a>
+                @if (deck()) {
+                  <!-- trang dạng slide: chuyển thẳng tới phần Dự án -->
+                  <button type="button" class="btn btn-primary" data-suck="whole" (click)="toProjects()"><span [innerHTML]="d().hero.primaryButton | rich"></span></button>
+                } @else {
+                  <a routerLink="/" fragment="projects" class="btn btn-primary" data-suck="whole"><span [innerHTML]="d().hero.primaryButton | rich"></span></a>
+                }
               }
               @if (d().hero.secondaryButton) {
                 <a routerLink="/bang-gia" class="btn btn-light" data-suck="whole"><span [innerHTML]="d().hero.secondaryButton | rich"></span></a>
@@ -75,6 +83,12 @@ import { EditTargetDirective } from '../shared/edit-target.directive';
       border: 1px solid var(--border-lit);
       background: transparent; /* nhìn xuyên xuống nền hố đen */
     }
+    /* Trang dạng slide (máy tính): phần mở đầu là 1 lớp cố định chiếm trọn màn hình */
+    :host(.deck) { position: fixed; inset: 0; z-index: 1; }
+    :host(.deck) .hero { height: 100%; }
+    :host(.deck) .stage { min-height: 0; height: 100%; padding: 84px 0 88px; }
+    /* chờ intro (hố đen đang hình thành): chữ mờ còn 4% — JS tự bỏ khi bắt đầu cho từng từ hiện ra */
+    .intro-wait { opacity: 0.04; filter: blur(8px); }
     .bg-wrap { position: absolute; inset: 0; z-index: -5; overflow: hidden; border-radius: inherit; }
     .bg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
     .overlay { position: absolute; inset: 0; background: linear-gradient(180deg, var(--overlay), var(--hero-bg)); }
@@ -147,84 +161,94 @@ export class HeroComponent implements AfterViewInit {
   readonly nameWord = computed(() => Math.max(4, ...stripRich(this.d().profile.name).trim().split(/\s+/).map((w) => w.length)));
   private readonly hero = viewChild.required<ElementRef<HTMLElement>>('hero');
   private readonly content = viewChild.required<ElementRef<HTMLElement>>('content');
-  private readonly name = viewChild.required<ElementRef<HTMLElement>>('name');
   private readonly motion = useMotion();
+  readonly deck = useOrbitMode();
+  /** Intro đang chờ: chữ mờ hẳn ngay từ khung hình đầu (không nháy chữ rõ rồi mới mờ). */
+  readonly waiting = signal(introPending() && !prefersReducedMotion());
+
+  toProjects(): void {
+    deckGo(2);
+  }
 
   /**
-   * Hiệu ứng hero (GSAP). KHÔNG ẩn tên lúc tải trang (giữ LCP): tên chỉ mờ nhẹ rồi rõ dần.
-   * - Vào trang: tên rõ dần + khoảng cách chữ co từ .3em về .12em (900ms, chỉ dùng transform từng chữ → không gây CLS).
-   * - Quầng sáng "thở" (opacity .85 ↔ 1, chu kỳ 8 giây), lớp ánh trắng xoay 80 giây/vòng.
-   * - Khi cuộn xuống: từng từ / nút bị hố đen hút riêng kiểu "mì ống" (shared/spaghetti.ts).
+   * Hiệu ứng hero (GSAP):
+   * - Intro (1 lần mỗi lần mở web): đợi nền hố đen vẽ được khung đầu → vành vật chất hình thành (~3.4 giây)
+   *   → từ giây ~1.7 từng từ / nút hiện ra tại chỗ, mỗi mảnh 1 nhịp riêng.
+   *   Vào lại Home từ trang khác: chỉ hiện ra nhanh (~1.3 giây).
+   * - Rời phần mở đầu (bấm ˅ / cuộn xuống trên điện thoại): từng từ, từng nút bị hố đen hút riêng ("mì ống").
    */
   async ngAfterViewInit(): Promise<void> {
     if (prefersReducedMotion()) return;
+    const intro = takeIntro();
+    // phòng khi thư viện hiệu ứng không tải được: không để chữ mờ mãi
+    const unwait = setTimeout(() => this.waiting.set(false), 8000);
+    this.motion.add({ kill: () => clearTimeout(unwait) });
     const [{ gsap }, SplitText] = await Promise.all([loadGsap(), loadSplitText()]);
-    if (this.motion.destroyed) return;
-
+    if (this.motion.destroyed) {
+      if (intro) setHoleForm(1);
+      return;
+    }
     const hero = this.hero().nativeElement;
     const content = this.content().nativeElement;
 
     this.motion.add(
       gsap.context(() => {
-
-        const scroll = { trigger: hero, start: 'top top', end: 'bottom top', scrub: true };
+        // ảnh nền (nếu có) trôi chậm khi cuộn (điện thoại)
         const bg = hero.querySelector('.bg');
-        if (bg) gsap.to(bg, { yPercent: 12, scale: 1.08, ease: 'none', scrollTrigger: { ...scroll } });
+        if (bg) gsap.to(bg, { yPercent: 12, scale: 1.08, ease: 'none', scrollTrigger: { trigger: hero, start: 'top top', end: 'bottom top', scrub: true } });
       }, hero),
     );
 
-    // Cuộn xuống: từng chữ, từng nút bị hố đen hút riêng (kéo dài kiểu "mì ống", xoáy vào vùng đen bên trái).
-    // Chỉ bắt đầu sau khi hiệu ứng tên chạy xong (cùng tách chữ tên).
-    const startSwallow = () => {
-      if (this.motion.destroyed) return;
-      const sw = new Swallow(content, SplitText);
-      const onResize = () => sw.invalidate();
-      addEventListener('resize', onResize, { passive: true });
-      const tick = () => {
-        const h = hero.offsetHeight || 1;
-        const y = scrollY;
-        if (y > h * 1.6) return; // đã cuộn qua xa, mọi mảnh đã mất hẳn
-        const exit = clamp01((y / h - 0.06) / 0.8);
-        tickHoleCam();
-        const r = content.getBoundingClientRect();
-        sw.frame(r.left, r.top, 1, exit, holeNow(), innerWidth, innerHeight);
+    const show = { v: 0 };
+    if (intro) {
+      const form = { f: 0 };
+      let started = false;
+      const start = () => {
+        if (started || this.motion.destroyed) return;
+        started = true;
+        const tl = gsap.timeline();
+        tl.to(form, { f: 1, duration: 3.4, ease: 'power1.inOut', onUpdate: () => setHoleForm(form.f) }, 0);
+        tl.to(show, { v: 1, duration: 1.9, ease: 'none' }, 1.7);
+        this.motion.add(tl);
       };
-      gsap.ticker.add(tick);
-      this.motion.add({
-        kill: () => {
-          gsap.ticker.remove(tick);
-          removeEventListener('resize', onResize);
-          sw.destroy();
-        },
-      });
-    };
+      onHoleReady(start);
+      const safety = setTimeout(start, 4500); // nền chậm / lỗi: vẫn hiện nội dung
+      this.motion.add({ kill: () => (clearTimeout(safety), setHoleForm(1)) });
+    } else {
+      this.motion.add(gsap.to(show, { v: 1, duration: 1.3, ease: 'none' }));
+    }
 
-    // Tên: các chữ khép lại từ xa về đúng khoảng cách.
-    const playName = () => {
-      if (this.motion.destroyed) return;
-      const el = this.name().nativeElement;
-      const split = new SplitText(el, { type: 'chars' });
-      const n = split.chars.length;
-      const mid = (n - 1) / 2;
-      this.motion.add(
-        gsap.context(() => {
-          gsap.fromTo(
-            split.chars,
-            { opacity: 0.25, x: (i: number) => `${(i - mid) * 0.18}em` },
-            {
-              opacity: 1,
-              x: 0,
-              duration: 0.9,
-              ease: 'power3.out',
-              onComplete: () => {
-                split.revert();
-                startSwallow();
-              },
-            },
-          );
-        }, el),
-      );
+    const sw = new Swallow(content, SplitText);
+    const onResize = () => sw.invalidate();
+    addEventListener('resize', onResize, { passive: true });
+    const tick = () => {
+      let enter = show.v;
+      let exit = 0;
+      if (this.deck()) {
+        const st = slideState(0);
+        hero.style.visibility = st.on ? '' : 'hidden';
+        if (!st.on) return;
+        enter = Math.min(enter, st.enter);
+        exit = st.exit;
+      } else {
+        hero.style.visibility = '';
+        const h = hero.offsetHeight || 1;
+        if (scrollY > h * 1.6) return; // đã cuộn qua xa, mọi mảnh đã mất hẳn
+        exit = clamp01((scrollY / h - 0.06) / 0.8);
+      }
+      tickHoleCam();
+      const r = content.getBoundingClientRect();
+      sw.frame(r.left, r.top, enter, exit, holeNow(), innerWidth, innerHeight, 'appear');
+      // từng mảnh đã tự giữ độ mờ của nó → bỏ lớp mờ chung
+      if (this.waiting()) this.waiting.set(false);
     };
-    playName();
+    gsap.ticker.add(tick);
+    this.motion.add({
+      kill: () => {
+        gsap.ticker.remove(tick);
+        removeEventListener('resize', onResize);
+        sw.destroy();
+      },
+    });
   }
 }

@@ -153,6 +153,29 @@ export function arrive(bx: number, by: number, enter: number, sd: Seed, W: numbe
   };
 }
 
+/**
+ * Hiện ra tại chỗ (chỉ phần Mở đầu): enter 0 → 1. Mỗi mảnh 1 nhịp riêng: từ mờ nhoè, hơi phóng to, trôi nhẹ → rõ nét.
+ * Không về hẳn 0 (giữ 4% độ đậm) để chữ lớn đầu trang vẫn được tính là đã vẽ (LCP).
+ */
+export function appear(enter: number, sd: Seed): Warp {
+  const delay = sd.late ? 0 : 0.45 * sd.r1;
+  const e = clamp01((enter - delay) / Math.max(0.2, 0.55 - 0.1 * sd.r2));
+  if (e >= 1) return REST;
+  const q = 1 - (1 - e) ** 3;
+  const k = 1 - q;
+  const sc = 1 + 0.35 * k;
+  return {
+    dx: (sd.r3 - 0.5) * 30 * k,
+    dy: (sd.r4 - 0.5) * 24 * k,
+    phi: 0,
+    a: sc,
+    b: sc,
+    twist: (sd.r5 - 0.5) * 10 * k,
+    op: 0.04 + 0.96 * smooth(0, 0.85, e),
+    blur: 9 * k,
+  };
+}
+
 /** Ghi biến dạng lên 1 mảnh (transform + opacity + nhoè). Nhoè chỉ đặt cho mảnh nhỏ (mảnh lớn nhoè rất nặng). */
 export function applyWarp(el: HTMLElement, w: Warp, css: string, hidden = false): void {
   const st = el.style;
@@ -204,6 +227,11 @@ export class Swallow {
     private readonly SplitText: SplitTextCtor,
   ) {}
 
+  /** Mảnh đang bị biến dạng (chưa về trạng thái nghỉ). */
+  get busy(): boolean {
+    return this.moving;
+  }
+
   /** Kích thước trang đổi → đo lại độ lệch ở khung hình kế tiếp. */
   invalidate(): void {
     this.dirty = true;
@@ -244,8 +272,9 @@ export class Swallow {
   /**
    * Vẽ 1 khung hình. rootX/rootY: góc trên trái root trên màn hình (lúc nghỉ). enter / exit: 0..1.
    * enter = 1 và exit = 0 → trạng thái nghỉ: xoá hết biến dạng (1 lần).
+   * mode: 'fly' = bay vào từ bên phải, 'appear' = hiện ra tại chỗ (phần Mở đầu).
    */
-  frame(rootX: number, rootY: number, enter: number, exit: number, hole: Hole, W: number, H: number): void {
+  frame(rootX: number, rootY: number, enter: number, exit: number, hole: Hole, W: number, H: number, mode: 'fly' | 'appear' = 'fly'): void {
     if (enter >= 1 && exit <= 0) {
       if (this.moving) this.clear();
       return;
@@ -257,7 +286,7 @@ export class Swallow {
     for (const p of this.pieces) {
       const bx = rootX + p.ox;
       const by = rootY + p.oy;
-      const w = exit > 0 ? suck(bx, by, exit, p.seed, hole, W, H, p.size) : arrive(bx, by, enter, p.seed, W, H);
+      const w = exit > 0 ? suck(bx, by, exit, p.seed, hole, W, H, p.size) : mode === 'appear' ? appear(enter, p.seed) : arrive(bx, by, enter, p.seed, W, H);
       const st = p.el.style;
       if (w === REST) {
         if (st.transform) {

@@ -74,3 +74,52 @@ export function mixCam(a: HoleCam, b: HoleCam, t: number): HoleCam {
   for (const key of HOLE_KEYS) out[key] = a[key] + (b[key] - a[key]) * e;
   return out;
 }
+
+/* ---------------- Hố đen hình thành (intro khi mới vào web) ---------------- */
+
+/**
+ * Có chạy intro không: mới mở web ở trang Home, không bật giảm chuyển động, không phải khung xem trước của /admin.
+ * Quyết định ngay khi tải trang để khung hình đầu của nền đã là "chưa có vành vật chất" (không nháy).
+ */
+const INTRO_PENDING =
+  typeof window !== 'undefined' &&
+  location.pathname === '/' &&
+  !new URLSearchParams(location.search).has('edit') &&
+  window.parent === window &&
+  !matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/** 0 = chưa có vành vật chất (vật chất đang bay vào), 1 = hố đen đầy đủ. Nền đọc giá trị này mỗi khung hình. */
+let form = INTRO_PENDING ? 0 : 1;
+let ready = false;
+const readyCbs: (() => void)[] = [];
+let introDone = !INTRO_PENDING;
+
+export function holeForm(): number {
+  return form;
+}
+export function setHoleForm(v: number): void {
+  form = v < 0 ? 0 : v > 1 ? 1 : v;
+}
+
+/** Nền báo đã vẽ được khung hình đầu (hoặc không có WebGL) → intro mới bắt đầu. */
+export function markHoleReady(): void {
+  if (ready) return;
+  ready = true;
+  readyCbs.splice(0).forEach((f) => f());
+}
+export function onHoleReady(cb: () => void): void {
+  if (ready) cb();
+  else readyCbs.push(cb);
+}
+
+/** Intro chỉ chạy 1 lần mỗi lần tải trang (quay lại Home từ trang khác thì không chạy lại). */
+export function takeIntro(): boolean {
+  if (introDone) return false;
+  introDone = true;
+  return true;
+}
+
+/** Intro còn chờ chạy (chưa ai nhận). */
+export function introPending(): boolean {
+  return !introDone;
+}

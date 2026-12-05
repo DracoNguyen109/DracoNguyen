@@ -5,7 +5,8 @@ import { PortfolioService } from '../services/portfolio.service';
 import { RichPipe, PlainPipe } from '../shared/rich-text';
 import { loadGsap, loadSplitText, prefersReducedMotion, useMotion } from '../animations/motion';
 import { tickHoleCam } from '../shared/hole-camera';
-import { phases, sceneProgress, unplace, useOrbitMode } from '../shared/orbit';
+import { unplace, useOrbitMode } from '../shared/orbit';
+import { deckTransition, slideState } from '../shared/deck';
 import { Swallow, applyWarp, arrive, holeNow, makeSeed, suck, warpCss } from '../shared/spaghetti';
 
 interface Roll {
@@ -25,9 +26,10 @@ interface AlbumRef {
 
 /**
  * Dự án — "zoom xuống nửa dưới hố đen": tiêu đề + các nút thể loại (Tốt nghiệp · Concept · Sự kiện...).
- * Mặc định chọn thể loại đầu tiên. Máy tính: cảnh ghim 300vh, mỗi thể loại con (vd: Lễ tốt nghiệp, Pre-graduation)
+ * Mặc định chọn thể loại đầu tiên. Máy tính (trang dạng slide, shared/deck.ts): lớp cố định trọn màn hình, mỗi thể loại con (vd: Lễ tốt nghiệp, Pre-graduation)
  * là 1 vòng quỹ đạo quanh vành hố đen; album tự quay vòng ra khỏi màn hình rồi quay lại, rê chuột vào album thì
- * vòng đó dừng. Bay vào từ bên phải, cuối cảnh bị hút từng từ / nút / album vào vùng đen (shared/spaghetti.ts).
+ * vòng đó dừng. Nhiều thể loại con quá thì lăn chuột để xem thêm các vòng (chỉ cuộn các vòng, không chuyển phần).
+ * Vào phần: bay vào từ bên phải; rời phần: bị hút từng từ / nút / album vào vùng đen (shared/spaghetti.ts).
  * Điện thoại / màn nhỏ / giảm chuyển động: mỗi thể loại con là 1 hàng album cuộn ngang.
  * Bấm 1 album → cửa sổ xem ảnh (lưới ảnh), bấm 1 ảnh → xem phóng to toàn màn hình.
  */
@@ -40,7 +42,7 @@ import { EditTargetDirective } from '../shared/edit-target.directive';
   host: { '[class.orbit]': 'orbit()' },
   template: `
     <section id="projects-scene" class="scene" [class.section]="!orbit()" [class.section-alt]="!orbit()" #scene>
-      <!-- đích của nút "Dự án" ở phần mở đầu: rơi đúng lúc các album đã bay vào -->
+      <!-- đích của nút "Dự án" ở phần mở đầu (điện thoại) -->
       <span id="projects" class="anchor" aria-hidden="true"></span>
       <div class="pin" #pin>
         <div class="o-item head-wrap" #head appEdit="projects:title,intro,viewLabel,photosLabel,chooseHint,emptyCategory,emptyAlbum,closeLabel" appEditLabel="mục Dự án" appEditAdd="projects/categories" appEditAddLabel="Thêm thể loại">
@@ -216,11 +218,14 @@ import { EditTargetDirective } from '../shared/edit-target.directive';
     .film { position: relative; }
     .empty-wrap { width: min(100% - 48px, var(--max-width)); margin-inline: auto; }
 
-    /* ----- Bố cục quỹ đạo (máy tính): mỗi thể loại con là 1 vòng quỹ đạo quanh vành hố đen ----- */
-    :host(.orbit) .scene { height: 300vh; }
-    /* đúng điểm dừng của cảnh (50% quãng ghim): album đã bay vào xong */
-    :host(.orbit) .anchor { top: calc((100% - 100vh) * 0.5); }
-    :host(.orbit) .pin { position: sticky; top: 0; height: 100vh; overflow: hidden; }
+    /* ----- Trang dạng slide (máy tính): mỗi thể loại con là 1 vòng quỹ đạo quanh vành hố đen ----- */
+    :host(.orbit) .scene { position: fixed; inset: 0; z-index: 1; visibility: hidden; }
+    :host(.orbit) .pin { position: absolute; inset: 0; overflow: hidden; }
+    /* nhiều vòng quá → cuộn được: vòng trôi lên dưới tiêu đề thì mờ dần (--band = mép trên dải vòng) */
+    :host(.orbit) .rings.scrolls {
+      -webkit-mask-image: linear-gradient(180deg, transparent calc(var(--band, 300px) - 70px), #000 var(--band, 300px));
+      mask-image: linear-gradient(180deg, transparent calc(var(--band, 300px) - 70px), #000 var(--band, 300px));
+    }
     :host(.orbit) .head-wrap { position: absolute; left: 0; top: 0; margin: 0; width: min(100vw - 48px, var(--max-width)); }
     :host(.orbit) .rings,
     :host(.orbit) .ring,
@@ -590,9 +595,18 @@ export class ProjectsComponent implements AfterViewInit, OnDestroy {
     addEventListener('resize', onResize, { passive: true });
     const TAU = Math.PI * 2;
     const VISIBLE = 0.62 * TAU; // phần vòng quay dành cho cung nhìn thấy (chạy chậm ở đây)
-    let smooth = 0;
     let wasOrbit = false;
     let last = performance.now();
+    // cuộn các vòng khi có nhiều thể loại con (lăn chuột trên phần Dự án)
+    const roll = { y: 0, target: 0, max: 0 };
+    const onWheel = (e: WheelEvent) => {
+      if (!this.orbit() || this.albumRef() || roll.max <= 0 || e.ctrlKey) return;
+      const { from, to, t } = deckTransition();
+      if (to !== 2 || from !== to || t < 1) return;
+      const unit = e.deltaMode === 1 ? 32 : e.deltaMode === 2 ? innerHeight : 1;
+      roll.target = Math.max(0, Math.min(roll.max, roll.target + e.deltaY * unit));
+    };
+    addEventListener('wheel', onWheel, { passive: true });
     const tick = () => {
       const now = performance.now();
       const dt = Math.min(0.1, (now - last) / 1000);
@@ -603,24 +617,23 @@ export class ProjectsComponent implements AfterViewInit, OnDestroy {
           headSw.destroy();
           unplace([head, ...cards]);
           pin.style.removeProperty('--cw');
+          scene.style.visibility = '';
         }
         wasOrbit = false;
         return;
       }
       wasOrbit = true;
-      const raw = sceneProgress(scene);
-      if (raw === null) {
-        [head, ...cards].forEach((el) => (el.style.visibility = 'hidden'));
+      const { enter, exit, on } = slideState(2);
+      scene.style.visibility = on ? 'visible' : 'hidden';
+      if (!on) {
+        roll.y = roll.target = 0; // vào lại phần Dự án thì bắt đầu từ vòng đầu
         return;
       }
-      head.style.visibility = '';
-      smooth += (raw - smooth) * (Math.abs(raw - smooth) > 0.6 ? 1 : 0.2);
-      const { enter, exit } = phases(smooth);
       tickHoleCam();
       const hole = holeNow();
       const W = innerWidth;
       const H = innerHeight;
-      const top = pin.getBoundingClientRect().top;
+      const top = 0;
 
       const hx = (W - head.offsetWidth) / 2;
       const hy = 88;
@@ -634,7 +647,18 @@ export class ProjectsComponent implements AfterViewInit, OnDestroy {
       const cx = W * 0.5;
       const cy = -0.02 * H;
       const bandTop = Math.max(hy + head.offsetHeight + 40, H * 0.4);
-      const slot = (H - 16 - bandTop) / n;
+      // chừa đáy cho nút chuyển phần; mỗi vòng cao tối thiểu 150px (album 120px), không đủ chỗ thì cho cuộn
+      const room = H - 84 - bandTop;
+      const slot = Math.max(150, room / n);
+      roll.max = Math.max(0, slot * n - room);
+      roll.target = Math.min(roll.target, roll.max);
+      roll.y += (roll.target - roll.y) * Math.min(1, dt * 8);
+      const shift = roll.y;
+      const ringsEl = pin.querySelector<HTMLElement>('.rings');
+      if (ringsEl) {
+        ringsEl.classList.toggle('scrolls', roll.max > 0);
+        ringsEl.style.setProperty('--band', `${bandTop.toFixed(0)}px`);
+      }
       const ch = Math.max(96, Math.min(210, slot * 0.8));
       const cw = ch * 1.5;
       pin.style.setProperty('--cw', `${cw.toFixed(0)}px`);
@@ -667,8 +691,8 @@ export class ProjectsComponent implements AfterViewInit, OnDestroy {
           const u = (((this.spin.phase[k] - i * spacing) % TAU) + TAU) % TAU;
           const th = warp(u);
           const x = cx + rx * Math.cos(th);
-          const y = cy + ry * Math.sin(th);
-          const off = x < -cw || x > W + cw || y < -ch;
+          const y = cy + ry * Math.sin(th) - shift;
+          const off = x < -cw || x > W + cw || y < -ch || y > H + ch;
           let seed = this.seeds.get(el);
           if (!seed) this.seeds.set(el, (seed = makeSeed()));
           const rot = (Math.atan((ry * Math.cos(th)) / (-rx * Math.sin(th) || -1e-6)) * 180) / Math.PI;
@@ -683,6 +707,7 @@ export class ProjectsComponent implements AfterViewInit, OnDestroy {
       kill: () => {
         gsap.ticker.remove(tick);
         removeEventListener('resize', onResize);
+        removeEventListener('wheel', onWheel);
         headSw.destroy();
       },
     });
