@@ -61,6 +61,8 @@ export interface PricingPlan {
   unit: string;
   description: string;
   features: PlanFeature[];
+  /** Chú thích nhỏ dưới danh sách quyền lợi (chữ nhỏ, nét mỏng, canh giữa). Trống = ẩn. */
+  footnote: string;
   highlighted: boolean;
   badge: string;
   buttonLabel: string;
@@ -319,6 +321,7 @@ export const newPlan = (): PricingPlan => ({
   unit: '/buổi',
   description: '',
   features: [],
+  footnote: '',
   highlighted: false,
   badge: '',
   buttonLabel: 'Chọn gói',
@@ -392,6 +395,7 @@ export const DEFAULT_DATA: PortfolioData = {
             unit: '/buổi',
             description: 'Phù hợp chụp chân dung, cá nhân.',
             features: [{ text: '2 giờ chụp', bright: false }, { text: '1 địa điểm', bright: false }, { text: '30 ảnh chỉnh sửa', bright: false }, { text: 'Gửi ảnh online', bright: false }],
+            footnote: '',
             highlighted: false,
                       badge: '',
             buttonLabel: 'Chọn gói',
@@ -407,6 +411,7 @@ export const DEFAULT_DATA: PortfolioData = {
             unit: '/buổi',
             description: 'Phù hợp chụp couple, gia đình, kỷ yếu.',
             features: [{ text: '4 giờ chụp', bright: false }, { text: '2 địa điểm', bright: false }, { text: '80 ảnh chỉnh sửa', bright: false }, { text: 'Gửi ảnh online', bright: false }, { text: 'Hỗ trợ tạo dáng', bright: false }],
+            footnote: '',
             highlighted: true,
                       badge: 'Phổ biến',
             buttonLabel: 'Chọn gói',
@@ -422,6 +427,7 @@ export const DEFAULT_DATA: PortfolioData = {
             unit: '/ngày',
             description: 'Phù hợp chụp cưới, sự kiện cả ngày.',
             features: [{ text: 'Cả ngày chụp', bright: false }, { text: 'Không giới hạn địa điểm', bright: false }, { text: '200 ảnh chỉnh sửa', bright: false }, { text: 'Album in 30x30', bright: false }, { text: 'Video highlight 1 phút', bright: false }],
+            footnote: '',
             highlighted: false,
                       badge: '',
             buttonLabel: 'Chọn gói',

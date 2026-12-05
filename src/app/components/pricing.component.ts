@@ -56,6 +56,9 @@ const GAP = 28;
                       <li [class.bright]="f.bright"><span [innerHTML]="f.text | rich"></span></li>
                     }
                   </ul>
+                  @if (plan.footnote) {
+                    <p class="footnote"><span [innerHTML]="plan.footnote | rich"></span></p>
+                  }
                   <button type="button" class="btn" [class.btn-primary]="plan.highlighted || isChosen(plan)" [class.btn-light]="!plan.highlighted && !isChosen(plan)" (click)="choose(plan)">
                     <span [innerHTML]="plan.buttonLabel | rich"></span>
                   </button>
@@ -169,6 +172,8 @@ const GAP = 28;
       font-weight: 600;
     }
     .plan li.bright::before { color: var(--tick-bright); text-shadow: var(--tick-bright-glow); }
+    /* chú thích nhỏ dưới quyền lợi: chữ nhỏ, nét mỏng, canh giữa */
+    .footnote { margin: -14px 0 22px; text-align: center; font-size: 0.78rem; font-weight: 300; line-height: 1.5; color: var(--muted); white-space: pre-line; }
     .btn { text-align: center; }
     .note { color: var(--muted); font-size: 0.9rem; margin-top: 32px; text-align: center; }
     @media (max-width: 760px) {
