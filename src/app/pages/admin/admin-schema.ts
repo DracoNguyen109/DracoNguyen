@@ -298,8 +298,7 @@ export const SECTIONS: SectionDef[] = [
     id: 'hero',
     label: 'Phần mở đầu',
     fields: [
-      { key: 'greeting', label: 'Chữ đứng trước tên (vd: Mình là)', type: 'text', hint: 'Tên và chức danh (màu tím) sửa ở "Thông tin cá nhân".' },
-      { key: 'backgroundImage', label: 'Ảnh nền', type: 'image', hint: 'Nên dùng ảnh ngang, đẹp nhất của bạn.' },
+      { key: 'backgroundImage', label: 'Ảnh nền', type: 'image', hint: 'Nên dùng ảnh ngang, đẹp nhất của bạn. Tên và chức danh sửa ở "Thông tin cá nhân".' },
       { key: 'nextLabel', label: 'Nhãn mũi tên phải (sang phần kế, trang Home)', type: 'text', hint: 'Mũi tên ở mép phải màn hình (máy tính) chỉ là icon; chữ này hiện khi rê chuột và đọc cho trình đọc màn hình.' },
       { key: 'prevLabel', label: 'Nhãn mũi tên trái (về phần trước)', type: 'text', hint: 'Mũi tên ở mép trái màn hình. Hiện khi rê chuột và đọc cho trình đọc màn hình.' },
     ],

@@ -147,7 +147,6 @@ export interface PortfolioData {
   };
   // ----- Các phần trên trang -----
   hero: {
-    greeting: string;
     backgroundImage: string;
     /** Trang Home dạng slide (máy tính): chữ nút sang phần kế / nhãn nút quay lại phần trước. */
     nextLabel: string;
@@ -439,7 +438,6 @@ export const DEFAULT_DATA: PortfolioData = {
     messageTemplate: ['Xin chào Draco, mình muốn đặt lịch chụp:', '- Tên: {name}', '- Dịch vụ: {service}', '- Thời gian: {start} → {end}'].join(String.fromCharCode(10)),
   },
   hero: {
-    greeting: 'Mình là',
     backgroundImage: '',
     nextLabel: 'Tiếp',
     prevLabel: 'Quay lại',

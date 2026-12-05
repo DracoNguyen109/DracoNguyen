@@ -13,7 +13,7 @@ import { Swallow, holeNow } from '../shared/spaghetti';
  * Giới thiệu — "zoom vào nửa trên hố đen": tiêu đề + 1 THẺ DUY NHẤT trôi trước vòm sáng:
  * Tiểu sử | Thiết bị → Lĩnh vực (các ô số của Kinh nghiệm, xếp ngang) → Địa điểm / email / điện thoại.
  * Máy tính (màn đủ lớn): trang dạng slide (shared/deck.ts) — phần này là 1 lớp cố định trọn màn hình;
- * vào phần thì rõ dần tại chỗ, rời phần thì mờ dần (đồng loạt, shared/spaghetti.ts: appear / vanish).
+ * vào phần thì từng từ / ô số bay vào từ bên phải, rời phần thì bị hố đen hút từng mảnh ("mì ống", shared/spaghetti.ts).
  * Điện thoại / màn nhỏ / giảm chuyển động: thẻ hiện bình thường, các cột xếp xuống dòng.
  * Phần trống thì ẩn. Mọi chữ sửa ở /admin.
  */
@@ -263,7 +263,7 @@ export class AboutComponent implements AfterViewInit {
     const mm = gsap.matchMedia();
     mm.add('(max-width: 1099px), (max-height: 659px), (hover: none), (pointer: coarse)', () => {
       [head, card].forEach((el) =>
-        gsap.from(el, { opacity: 0, filter: 'blur(8px)', duration: 0.9, ease: 'power2.out', clearProps: 'filter', scrollTrigger: { trigger: el, start: 'top 90%', once: true } }),
+        gsap.from(el, { opacity: 0, x: () => innerWidth * 0.5, rotate: 4, duration: 0.9, ease: 'power3.out', scrollTrigger: { trigger: el, start: 'top 90%', once: true } }),
       );
     });
     this.motion.add(mm);

@@ -2,8 +2,8 @@ import { holeCam, holeScreen } from './hole-camera';
 import { clamp01 } from './orbit';
 
 /**
- * HIỆN TẠI: các phần chỉ rõ dần khi hiện (appear) và mờ dần khi biến mất (vanish), đồng loạt, tại chỗ.
- * Bên dưới vẫn giữ hiệu ứng cũ "mì ống" (suck / arrive: bị hố đen hút vào, bay vào từ bên phải) nhưng không dùng.
+ * Hiệu ứng "mì ống" (spaghettification): rời phần thì bị hố đen hút vào (suck), vào phần thì bay vào từ bên phải (arrive);
+ * riêng phần Mở đầu hiện ra tại chỗ, đồng loạt (appear). vanish() (chỉ mờ dần) còn giữ nhưng không dùng.
  *
  * - Mỗi TỪ (tách bằng GSAP SplitText), mỗi nút / ô số / nền thẻ là 1 "mảnh" độc lập,
  *   có bộ số ngẫu nhiên riêng: lúc bắt đầu, độ xoáy, độ kéo dài, điểm rơi trong vùng đen.
@@ -273,10 +273,9 @@ export class Swallow {
   /**
    * Vẽ 1 khung hình. rootX/rootY: góc trên trái root trên màn hình (lúc nghỉ). enter / exit: 0..1.
    * enter = 1 và exit = 0 → trạng thái nghỉ: xoá hết biến dạng (1 lần).
-   * Hiện ra = rõ dần tại chỗ (appear), biến mất = mờ dần tại chỗ (vanish); mọi mảnh cùng 1 nhịp.
-   * (hole, W, H giữ lại cho chữ ký cũ; hiệu ứng hút "mì ống" suck()/arrive() hiện không dùng.)
+   * Rời phần: bị hút vào vùng đen (suck). Vào phần: mode 'fly' = bay vào từ bên phải (arrive), 'appear' = hiện ra tại chỗ, đồng loạt.
    */
-  frame(_rootX: number, _rootY: number, enter: number, exit: number, _hole?: Hole, _W?: number, _H?: number): void {
+  frame(rootX: number, rootY: number, enter: number, exit: number, hole: Hole, W: number, H: number, mode: 'fly' | 'appear' = 'fly'): void {
     if (enter >= 1 && exit <= 0) {
       if (this.moving) this.clear();
       return;
@@ -286,7 +285,9 @@ export class Swallow {
     if (this.dirty || !this.moving) this.measure();
     this.moving = true;
     for (const p of this.pieces) {
-      let w = exit > 0 ? vanish(exit) : appear(enter);
+      const bx = rootX + p.ox;
+      const by = rootY + p.oy;
+      let w = exit > 0 ? suck(bx, by, exit, p.seed, hole, W, H, p.size) : mode === 'appear' ? appear(enter) : arrive(bx, by, enter, p.seed, W, H);
       const st = p.el.style;
       if (w === REST) {
         if (st.transform) {

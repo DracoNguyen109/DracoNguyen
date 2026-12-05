@@ -7,7 +7,7 @@ import { loadGsap, loadSplitText, prefersReducedMotion, useMotion } from '../ani
 import { tickHoleCam } from '../shared/hole-camera';
 import { unplace, useOrbitMode } from '../shared/orbit';
 import { deckTransition, slideState } from '../shared/deck';
-import { Swallow, appear, applyWarp, holeNow, vanish, warpCss } from '../shared/spaghetti';
+import { Swallow, applyWarp, arrive, holeNow, makeSeed, suck, warpCss } from '../shared/spaghetti';
 
 interface Roll {
   name: string;
@@ -29,7 +29,7 @@ interface AlbumRef {
  * Mặc định chọn thể loại đầu tiên. Máy tính (trang dạng slide, shared/deck.ts): lớp cố định trọn màn hình, mỗi thể loại con (vd: Lễ tốt nghiệp, Pre-graduation)
  * là 1 vòng quỹ đạo quanh vành hố đen; album tự quay vòng ra khỏi màn hình rồi quay lại, rê chuột vào album thì
  * vòng đó dừng. Nhiều thể loại con quá thì lăn chuột để xem thêm các vòng (chỉ cuộn các vòng, không chuyển phần).
- * Vào phần: rõ dần tại chỗ; rời phần: mờ dần (shared/spaghetti.ts: appear / vanish).
+ * Vào phần: bay vào từ bên phải; rời phần: bị hút từng từ / nút / album vào vùng đen (shared/spaghetti.ts).
  * Điện thoại / màn nhỏ / giảm chuyển động: mỗi thể loại con là 1 hàng album cuộn ngang.
  * Bấm 1 album → cửa sổ xem ảnh (lưới ảnh), bấm 1 ảnh → xem phóng to toàn màn hình.
  */
@@ -522,6 +522,7 @@ export class ProjectsComponent implements AfterViewInit, OnDestroy {
   ringPaused: boolean[] = [];
   /** Bố cục quỹ đạo: góc pha + tốc độ quay của từng vòng; độ hiện của album khi đổi thể loại. */
   private readonly spin = { phase: [] as number[], speed: [] as number[], appear: 1, fresh: true };
+  private readonly seeds = new WeakMap<HTMLElement, ReturnType<typeof makeSeed>>();
   readonly albumRef = signal<AlbumRef | null>(null);
   readonly album = computed<Project | null>(() => {
     const r = this.albumRef();
@@ -693,7 +694,9 @@ export class ProjectsComponent implements AfterViewInit, OnDestroy {
           const y = cy + ry * Math.sin(th) - shift;
           const off = x < -cw || x > W + cw || y < -ch || y > H + ch;
           const rot = (Math.atan((ry * Math.cos(th)) / (-rx * Math.sin(th) || -1e-6)) * 180) / Math.PI;
-          const w = exit > 0 ? vanish(exit) : appear(Math.min(enter, this.spin.appear));
+          let seed = this.seeds.get(el);
+          if (!seed) this.seeds.set(el, (seed = makeSeed()));
+          const w = exit > 0 ? suck(x, top + y, exit, seed, hole, W, H, cw) : arrive(x, top + y, Math.min(enter, this.spin.appear), seed, W, H);
           applyWarp(el, { ...w, blur: 0 }, warpCss(w, x - cw / 2, y - ch / 2, rot * 0.5), off);
         });
       });
@@ -806,7 +809,7 @@ export class ProjectsComponent implements AfterViewInit, OnDestroy {
     if (!root || this.motion.destroyed) return;
     const cards = root.querySelectorAll('.card');
     gsap.killTweensOf(cards);
-    gsap.fromTo(cards, { opacity: 0 }, { opacity: 1, duration: 0.6, ease: 'power2.out', clearProps: 'opacity' });
+    gsap.fromTo(cards, { opacity: 0, x: 40 }, { opacity: 1, x: 0, duration: 0.6, stagger: 0.04, ease: 'power3.out', clearProps: 'transform,opacity' });
   }
 
   /** Cửa sổ album mở/đóng, ảnh phóng to mở/đóng/chuyển ảnh (GSAP). */

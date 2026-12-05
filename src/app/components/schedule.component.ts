@@ -13,9 +13,9 @@ import { BookingCalendarComponent } from './booking-calendar.component';
 
 /**
  * Mục "Lịch chụp" ở trang chủ (đã bay ra khỏi hố đen): lịch tháng này + tháng sau (chỉ xem), nút Đặt lịch → trang Bảng giá.
- * Máy tính (trang dạng slide): phần cuối, lớp cố định trọn màn hình, có luôn chân trang gọn ở đáy; vào phần thì rõ dần,
- * lùi lên phần trước thì mờ dần (shared/spaghetti.ts: appear / vanish).
- * Điện thoại: các khối rõ dần khi cuộn tới (GSAP).
+ * Máy tính (trang dạng slide): phần cuối, lớp cố định trọn màn hình, có luôn chân trang gọn ở đáy; vào phần thì từng từ /
+ * khối bay vào từ bên phải, lùi về phần trước thì bị hút vào hố đen (shared/spaghetti.ts).
+ * Điện thoại: các khối bay vào từ bên phải khi cuộn tới (GSAP, chỉ transform + opacity).
  */
 @Component({
   selector: 'app-schedule',
@@ -135,9 +135,9 @@ export class ScheduleComponent implements AfterViewInit {
     mm.add('(max-width: 1099px), (max-height: 659px), (hover: none), (pointer: coarse)', () => {
         root.querySelectorAll('[data-in]').forEach((el, i) =>
           gsap.from(el, {
+            x: () => innerWidth * 0.55,
+            rotate: 3,
             opacity: 0,
-            filter: 'blur(8px)',
-            clearProps: 'filter',
             duration: 1,
             delay: i * 0.08,
             ease: 'power3.out',

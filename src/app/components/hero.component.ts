@@ -15,7 +15,7 @@ import { EditTargetDirective } from '../shared/edit-target.directive';
  * hố đen ở giữa). Tên thương hiệu in hoa cỡ khổng lồ (Michroma), dòng vai trò nhỏ. KHÔNG có nút (đã bỏ 3 nút Dự án / Bảng giá / Liên hệ).
  * INTRO (mới mở web): hố đen hình thành — vật chất xoáy từ ngoài vào tạo thành vành sáng — rồi từng từ / nút HIỆN RA
  * tại chỗ (phần duy nhất "hiện ra" thay vì bay vào từ bên phải). Chữ chỉ mờ còn 4% chứ không ẩn hẳn (LCP).
- * Máy tính (slide): bấm mũi tên xuống thì chữ mờ dần; quay lại thì rõ dần. Điện thoại: cuộn xuống thì mờ dần.
+ * Máy tính (slide): bấm mũi tên phải thì chữ bị hút vào hố đen; quay lại thì hiện ra lại tại chỗ. Điện thoại: cuộn xuống thì bị hút.
  */
 @Component({
   selector: 'app-hero',
@@ -35,9 +35,6 @@ import { EditTargetDirective } from '../shared/edit-target.directive';
 
         <div class="content" #content [class.intro-wait]="waiting()">
           <h1 [style.--chars]="nameChars()" [style.--word]="nameWord()">
-            @if (d().hero.greeting) {
-              <span class="greet"><span data-suck="chars" [innerHTML]="d().hero.greeting | rich"></span></span>
-            }
             <span class="name" #name><span data-suck="chars" [innerHTML]="d().profile.name | rich"></span></span>
           </h1>
           <p class="role"><span data-suck="chars" [innerHTML]="d().profile.role | rich"></span></p>
@@ -72,7 +69,6 @@ import { EditTargetDirective } from '../shared/edit-target.directive';
        "Photographer" nằm TRONG vùng đen, ngay trên dải đĩa (~51%). Tâm hố đen ở 56% (HERO trong home.component.ts). */
     :host(.deck) .content { position: absolute; inset: 0; padding: 0; display: block; }
     :host(.deck) h1 { position: absolute; left: 50%; top: calc(41vh - 8px); translate: -50% -50%; }
-    :host(.deck) .greet { position: absolute; left: 0.08em; bottom: 100%; margin: 0 0 0.9rem; white-space: nowrap; }
     :host(.deck) .role { position: absolute; left: 50%; top: calc(51.5vh - 8px); translate: -50% -50%; margin: 0; white-space: nowrap; }
     /* chờ intro (hố đen đang hình thành): chữ mờ còn 4% — JS tự bỏ khi bắt đầu cho từng từ hiện ra */
     .intro-wait { opacity: 0.04; filter: blur(8px); }
@@ -99,21 +95,10 @@ import { EditTargetDirective } from '../shared/edit-target.directive';
       letter-spacing: 0.12em;
       line-height: 1.05;
       text-transform: uppercase;
-      text-align: left;
+      text-align: center;
       text-shadow: 0 0 40px rgba(0, 0, 0, 0.7); /* tách chữ khỏi vòng sáng phía sau */
     }
-    .greet {
-      display: block;
-      margin: 0 0 1.4rem 0.08em;
-      font-family: var(--font-body);
-      font-size: 11px;
-      font-weight: 500;
-      letter-spacing: 0.18em;
-      line-height: 1.4;
-      text-transform: uppercase;
-      color: var(--label);
-    }
-    .name { display: block; white-space: nowrap; margin-right: -0.12em; }
+    .name { display: block; white-space: nowrap; margin-right: -0.12em; } /* bù khoảng giãn chữ sau ký tự cuối → tên canh giữa đúng */
     /* dòng vai trò nhỏ (trắng, không tô màu) */
     .role {
       margin: clamp(10px, 1.4vw, 20px) 0 0;
@@ -149,7 +134,7 @@ export class HeroComponent implements AfterViewInit {
    * - Intro (1 lần mỗi lần mở web): đợi nền hố đen vẽ được khung đầu → luồng ánh sáng từ bên phải xoáy vào tạo thành vành (~4.6 giây)
    *   → hố đen xong + máy quay dừng (~4.7 giây) mới hiện toàn bộ chữ ĐỒNG LOẠT tại chỗ (mờ nhoè → rõ).
    *   Vào lại Home từ trang khác: chỉ hiện ra nhanh (~1.3 giây).
-   * - Rời phần mở đầu (bấm mũi tên xuống / cuộn xuống trên điện thoại): chữ mờ dần + nhoè, đồng loạt.
+   * - Rời phần mở đầu (bấm mũi tên phải / cuộn xuống trên điện thoại): từng từ bị hố đen hút riêng ("mì ống").
    */
   async ngAfterViewInit(): Promise<void> {
     if (prefersReducedMotion()) return;
@@ -213,7 +198,7 @@ export class HeroComponent implements AfterViewInit {
       }
       tickHoleCam();
       const r = content.getBoundingClientRect();
-      sw.frame(r.left, r.top, enter, exit, holeNow(), innerWidth, innerHeight);
+      sw.frame(r.left, r.top, enter, exit, holeNow(), innerWidth, innerHeight, 'appear');
       // từng mảnh đã tự giữ độ mờ của nó → bỏ lớp mờ chung
       if (this.waiting()) this.waiting.set(false);
     };
