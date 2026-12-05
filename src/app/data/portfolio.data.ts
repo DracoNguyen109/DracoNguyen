@@ -230,6 +230,10 @@ export interface PortfolioData {
     flaggedTitle: string;
     flaggedEmpty: string;
     notePlaceholder: string;
+    noteButtonLabel: string;
+    saveNoteLabel: string;
+    noteIcon: string;
+    noteIconFilled: string;
     removeFlagLabel: string;
     removeAllLabel: string;
     removeAllQuestion: string;
@@ -516,6 +520,10 @@ export const DEFAULT_DATA: PortfolioData = {
     flaggedTitle: 'Ảnh đã gắn cờ',
     flaggedEmpty: 'Bạn chưa gắn cờ ảnh nào. Chọn ảnh rồi bấm "Gắn cờ" để Draco biết ảnh bạn muốn hậu kỳ.',
     notePlaceholder: 'Ghi chú cho Draco (không bắt buộc)',
+    noteButtonLabel: 'Ghi chú',
+    saveNoteLabel: 'Lưu',
+    noteIcon: '',
+    noteIconFilled: '',
     removeFlagLabel: 'Gỡ cờ',
     removeAllLabel: 'Gỡ toàn bộ cờ',
     removeAllQuestion: 'Gỡ cờ cả **{count}** ảnh? Ghi chú của các ảnh này cũng sẽ bị xoá.',

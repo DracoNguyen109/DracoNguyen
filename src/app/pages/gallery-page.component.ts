@@ -115,26 +115,29 @@ interface Flag {
                       @for (c of row.cells; track c.item.id) {
                         @let f = c.item;
                         <div class="fcell" [style.width.px]="c.w">
-                          <!-- ảnh đủ tỉ lệ, tên file ở 1/3 dưới ảnh, nút gỡ cờ góc trên phải -->
+                          <!-- ảnh đủ tỉ lệ, tên file ở 1/3 dưới ảnh; góc trên trái: nút ghi chú (viền = chưa có, tô đặc = đã có); góc trên phải: gỡ cờ -->
                           <div class="fphoto" [style.height.px]="row.h">
                             <img [src]="driveThumb(f.id, 800)" [alt]="f.name" loading="lazy" decoding="async" (load)="measure(f.id, $event)" />
                             @if (f.kind === 'video') {
                               <span class="play" aria-hidden="true">▶︎</span>
                             }
+                            <button
+                              type="button"
+                              class="note-btn"
+                              [class.has-note]="!!f.note"
+                              [attr.title]="(f.note || g().noteButtonLabel) | plain"
+                              [attr.aria-label]="g().noteButtonLabel | plain"
+                              (click)="openNote(f)"
+                            >
+                              @if (f.note ? g().noteIconFilled : g().noteIcon) {
+                                <img [src]="f.note ? g().noteIconFilled : g().noteIcon" alt="" width="18" height="18" />
+                              } @else {
+                                <span class="bubble" aria-hidden="true"></span>
+                              }
+                            </button>
                             <button type="button" class="unflag" (click)="removeFlags([f.id])"><span [innerHTML]="g().removeFlagLabel | rich"></span></button>
                             <div class="flag-caption"><strong>{{ f.name }}</strong></div>
                           </div>
-                          <label class="flag-note">
-                            <textarea
-                              #note
-                              [maxLength]="noteMax"
-                              [value]="f.note"
-                              [placeholder]="g().notePlaceholder | plain"
-                              (input)="noteTyping()"
-                              (change)="saveNote(f, $event)"
-                            ></textarea>
-                            <span class="note-count">{{ pad2(note.value.length) }}/{{ noteMax }}</span>
-                          </label>
                         </div>
                       }
                     </div>
@@ -146,45 +149,78 @@ interface Flag {
                  Các cụm cách nhau bằng gạch dọc. Tick / Bỏ tick cần ảnh đang chọn; Gắn cờ / Bỏ cờ / Tải về áp dụng cho ảnh ĐÃ TICK. -->
             <div class="bar-wrap">
               <div class="bar glass" role="toolbar">
-                <span class="actions">
+                <!-- Cụm 1: chọn ảnh -->
+                <span class="group">
                   <button type="button" class="tool" [disabled]="!items().length || allSelected()" (click)="selectAll()"><span [innerHTML]="g().selectAllLabel | rich"></span></button>
                   <button type="button" class="tool" [disabled]="!selected().size" (click)="deselectAll()"><span [innerHTML]="g().clearLabel | rich"></span></button>
-                  <span class="vsep" aria-hidden="true"></span>
+                </span>
+                <span class="vsep" aria-hidden="true"></span>
+                <!-- Cụm 2: tick các ảnh đang chọn -->
+                <span class="group">
                   <button type="button" class="tool" [disabled]="!selected().size" (click)="tickSelected(true)"><span [innerHTML]="g().tickLabel | rich"></span></button>
                   <button type="button" class="tool" [disabled]="!selected().size" (click)="tickSelected(false)"><span [innerHTML]="g().untickLabel | rich"></span></button>
-                  <span class="vsep" aria-hidden="true"></span>
-                  <button type="button" class="tool" [disabled]="!canFlag()" (click)="flagTicked()"><span [innerHTML]="g().flagLabel | rich"></span></button>
-                  <button type="button" class="tool" [disabled]="!canUnflag()" (click)="unflagTicked()"><span [innerHTML]="g().unflagLabel | rich"></span></button>
-                  <span class="vsep" aria-hidden="true"></span>
+                </span>
+                <span class="vsep" aria-hidden="true"></span>
+                <!-- Cụm 3: thao tác trên ảnh ĐÃ TICK (số tím = số ảnh sẽ áp dụng) -->
+                <span class="group">
+                  <button type="button" class="tool" [disabled]="!canFlag()" (click)="flagTicked()">
+                    <span [innerHTML]="g().flagLabel | rich"></span>
+                    @if (canFlag()) {
+                      <span class="n">{{ flagCount() }}</span>
+                    }
+                  </button>
+                  <button type="button" class="tool" [disabled]="!canUnflag()" (click)="unflagTicked()">
+                    <span [innerHTML]="g().unflagLabel | rich"></span>
+                    @if (canUnflag()) {
+                      <span class="n">{{ unflagCount() }}</span>
+                    }
+                  </button>
                   @if (progress(); as pr) {
                     <span class="progress">{{ zipText(pr.done, pr.total) }}</span>
                     <button type="button" class="tool" (click)="cancelDownload()"><span [innerHTML]="g().cancelLabel | rich"></span></button>
                   } @else {
-                    <button type="button" class="tool" [disabled]="!targets().length" (click)="download()"><span [innerHTML]="g().downloadLabel | rich"></span></button>
+                    <button type="button" class="tool" [disabled]="!targets().length" (click)="download()">
+                      <span [innerHTML]="g().downloadLabel | rich"></span>
+                      @if (targets().length) {
+                        <span class="n">{{ targets().length }}</span>
+                      }
+                    </button>
                   }
-                  <span class="vsep" aria-hidden="true"></span>
-                  <button type="button" class="tool" [disabled]="!selected().size && !ticked().size" (click)="clearAll()"><span [innerHTML]="g().resetLabel | rich"></span></button>
                 </span>
-                <!-- bên phải: số ảnh đã chọn / đã tick + nút Quay lại (chỉ khi đang ở thư mục con) -->
-                <span class="count">
+                <!-- Bên phải: tình trạng chọn / tick + Huỷ -->
+                <span class="status">
                   @if (selected().size || ticked().size) {
-                    <span><strong>{{ selected().size }}</strong>&nbsp;<span [innerHTML]="g().selectedLabel | rich"></span></span>
-                    @if (ticked().size) {
-                      <span>· <strong>{{ ticked().size }}</strong>&nbsp;<span [innerHTML]="g().tickedLabel | rich"></span></span>
-                    }
+                    <span class="count">
+                      <span><strong>{{ selected().size }}</strong>&nbsp;<span [innerHTML]="g().selectedLabel | rich"></span></span>
+                      <span><strong>{{ ticked().size }}</strong>&nbsp;<span [innerHTML]="g().tickedLabel | rich"></span></span>
+                    </span>
                   }
+                  <button type="button" class="tool" [disabled]="!selected().size && !ticked().size" (click)="clearAll()"><span [innerHTML]="g().resetLabel | rich"></span></button>
                 </span>
               </div>
             </div>
 
             <!-- dưới thanh công cụ: tên thư mục đang vào + nút Quay lại kế bên (trái), hướng dẫn chọn ảnh (phải) -->
-            <div class="folder-line">
+            <!-- dưới thanh công cụ: tên thư mục đang vào + Quay lại kế bên; số ảnh / video ngay dưới -->
+            <div class="folder-block">
               @if (trail().length) {
-                <span class="folder-now">{{ trail()[trail().length - 1].name }}</span>
-                <button type="button" class="tool" (click)="go(path().slice(0, -1))">‹ <span [innerHTML]="g().upLabel | rich"></span></button>
+                <div class="folder-line">
+                  <span class="folder-now">{{ trail()[trail().length - 1].name }}</span>
+                  <button type="button" class="tool" (click)="go(path().slice(0, -1))">‹ <span [innerHTML]="g().upLabel | rich"></span></button>
+                </div>
               }
-              @if (g().selectHint) {
-                <span class="hint"><span [innerHTML]="g().selectHint | rich"></span></span>
+              @if (items().length) {
+                <span class="eyebrow">
+                  @if (imageCount()) {
+                    {{ imageCount() }}&nbsp;<span [innerHTML]="g().photosLabel | rich"></span>
+                  }
+                  @if (imageCount() && videoCount()) {
+                    ·
+                  }
+                  @if (videoCount()) {
+                    {{ videoCount() }}&nbsp;<span [innerHTML]="g().videosLabel | rich"></span>
+                  }
+                </span>
               }
             </div>
 
@@ -205,19 +241,6 @@ interface Flag {
             } @else if (!items().length && !children().length) {
               <p class="message"><span [innerHTML]="g().emptyFolder | rich"></span></p>
             } @else if (items().length) {
-              <div class="photos-head">
-                <span class="eyebrow">
-                  @if (imageCount()) {
-                    {{ imageCount() }}&nbsp;<span [innerHTML]="g().photosLabel | rich"></span>
-                  }
-                  @if (imageCount() && videoCount()) {
-                    ·
-                  }
-                  @if (videoCount()) {
-                    {{ videoCount() }}&nbsp;<span [innerHTML]="g().videosLabel | rich"></span>
-                  }
-                </span>
-              </div>
               <!-- Ảnh đủ tỉ lệ, xếp theo tên từ trái sang phải, mỗi hàng phủ kín chiều ngang (như ứng dụng xem ảnh) -->
               <div class="jgrid" #jgrid role="listbox" aria-multiselectable="true">
                 @for (row of rows(); track $index) {
@@ -249,8 +272,8 @@ interface Flag {
                           }
                         </button>
                         @if (flags().has(item.id)) {
-                          <!-- bấm cờ để gỡ cờ nhanh; rê chuột lên hiện dấu X -->
-                          <button type="button" class="flag-mark" [attr.title]="g().removeFlagLabel | plain" [attr.aria-label]="g().removeFlagLabel | plain" [attr.data-flag]="item.id" (click)="$event.stopPropagation(); removeFlags([item.id])">
+                          <!-- đã gắn cờ: bấm để gỡ; rê chuột lên cờ hiện thêm dấu X -->
+                          <button type="button" class="flag-mark on" [attr.title]="g().removeFlagLabel | plain" [attr.aria-label]="g().removeFlagLabel | plain" [attr.data-flag]="item.id" (click)="$event.stopPropagation(); removeFlags([item.id])">
                             <span class="f">
                               @if (g().flagIcon) {
                                 <img [src]="g().flagIcon" alt="" width="18" height="18" />
@@ -259,6 +282,17 @@ interface Flag {
                               }
                             </span>
                             <span class="x" aria-hidden="true">✕</span>
+                          </button>
+                        } @else {
+                          <!-- chưa gắn cờ: rê chuột lên ảnh hiện cờ mờ, bấm để gắn cờ ngay ảnh này -->
+                          <button type="button" class="flag-mark ghost" [attr.title]="g().flagLabel | plain" [attr.aria-label]="g().flagLabel | plain" (click)="$event.stopPropagation(); flagOne(item)">
+                            <span class="f">
+                              @if (g().flagIcon) {
+                                <img [src]="g().flagIcon" alt="" width="18" height="18" />
+                              } @else {
+                                ⚑
+                              }
+                            </span>
                           </button>
                         }
                         <label class="tick" (click)="$event.stopPropagation()">
@@ -337,6 +371,33 @@ interface Flag {
       </div>
     }
 
+    @if (noteFor(); as nf) {
+      <div class="note-wrap" (click)="closeNote()">
+        <div class="note-dialog glass" role="dialog" aria-modal="true" (click)="$event.stopPropagation()">
+          <div class="note-photo">
+            <app-img [src]="driveThumb(nf.id, 1600)" [alt]="nf.name" fit="natural" />
+          </div>
+          <div class="note-side">
+            <strong class="note-name">{{ nf.name }}</strong>
+            <label class="note-field">
+              <textarea
+                #noteBox
+                [maxLength]="noteMax"
+                [value]="noteDraft()"
+                [placeholder]="g().notePlaceholder | plain"
+                (input)="noteDraft.set(noteBox.value)"
+              ></textarea>
+              <span class="note-count">{{ pad2(noteDraft().length) }}/{{ noteMax }}</span>
+            </label>
+            <span class="note-actions">
+              <button type="button" class="tool" (click)="closeNote()"><span [innerHTML]="g().cancelLabel | rich"></span></button>
+              <button type="button" class="tool save" (click)="saveNote()"><span [innerHTML]="g().saveNoteLabel | rich"></span></button>
+            </span>
+          </div>
+        </div>
+      </div>
+    }
+
     @if (playing(); as v) {
       <app-video-player [src]="fileUrl(v)" [fallback]="playingPreview()" [title]="v.name" [labels]="g()" (close)="playing.set(null)" (download)="downloadOne(v)" />
     }
@@ -396,10 +457,10 @@ interface Flag {
     .vtab:hover { color: var(--text); text-shadow: var(--text-glow); }
     .vtab.active { color: var(--text); font-weight: 700; }
     .vtab.active::after { content: ''; position: absolute; left: 0; right: 0; bottom: -1px; height: 3px; border-radius: 3px 3px 0 0; background: var(--text); }
-    .folder-line { display: flex; align-items: center; gap: 6px 20px; flex-wrap: wrap; min-height: 1.6em; margin: -2px 0 22px; }
+    .folder-block { display: grid; gap: 6px; margin: 2px 0 20px; }
+    .folder-line { display: flex; align-items: center; gap: 6px 20px; flex-wrap: wrap; }
     /* tên thư mục đang vào: chữ lớn, IN HOA */
     .folder-now { color: var(--text); font-weight: 800; font-size: clamp(1.3rem, 2.6vw, 1.75rem); letter-spacing: 0.02em; text-transform: uppercase; overflow-wrap: anywhere; }
-    .hint { margin-left: auto; color: var(--muted); font-size: 0.85rem; text-align: right; }
     .folders { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 16px; margin: 8px 0 32px; }
     .folder {
       display: grid;
@@ -416,7 +477,6 @@ interface Flag {
     .folder-name { font-weight: 700; font-size: 1.08rem; overflow-wrap: anywhere; text-transform: uppercase; letter-spacing: 0.04em; }
 
 
-    .photos-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 16px; }
 
     /* Lưới ảnh đủ tỉ lệ: mỗi hàng là 1 dải ngang, chiều rộng từng ảnh tính sẵn (shared/justify.ts) */
     .jgrid { display: grid; gap: 10px; user-select: none; -webkit-user-select: none; }
@@ -477,13 +537,34 @@ interface Flag {
       transition: border-color 0.15s;
     }
     .flag-mark img { width: 18px; height: 18px; display: block; }
-    .flag-mark .x { display: none; color: var(--text); font-size: 0.95rem; text-shadow: none; }
+    /* đã gắn: rê chuột lên cờ → hiện thêm dấu X nhỏ ở góc cờ (cờ vẫn hiện) */
+    .flag-mark .x {
+      position: absolute;
+      top: -6px;
+      right: -6px;
+      display: none;
+      place-items: center;
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: var(--text);
+      color: var(--bg);
+      font-size: 0.65rem;
+      font-weight: 800;
+      text-shadow: none;
+    }
+    .flag-mark.on:hover .x,
+    .flag-mark.on:focus-visible .x { display: grid; }
     .flag-mark:hover,
     .flag-mark:focus-visible { border-color: var(--border-strong); }
-    .flag-mark:hover .f,
-    .flag-mark:focus-visible .f { display: none; }
-    .flag-mark:hover .x,
-    .flag-mark:focus-visible .x { display: block; }
+    /* chưa gắn: cờ mờ, chỉ hiện khi rê chuột lên ảnh; rê lên cờ thì rõ hơn */
+    .flag-mark.ghost { opacity: 0; color: var(--text); text-shadow: none; transition: opacity 0.15s, border-color 0.15s; }
+    .tile:hover .flag-mark.ghost,
+    .flag-mark.ghost:focus-visible { opacity: 0.45; }
+    .tile .flag-mark.ghost:hover { opacity: 1; color: var(--primary-light); text-shadow: var(--text-glow); }
+    @media (hover: none) {
+      .flag-mark.ghost { display: none; }
+    }
     /* ô tick góc dưới trái: hiện khi rê chuột, luôn hiện khi đã tick (điện thoại: luôn hiện) */
     .tick {
       position: absolute;
@@ -514,9 +595,8 @@ interface Flag {
       min-height: 56px;
       display: flex;
       align-items: center;
-      justify-content: space-between;
       flex-wrap: wrap;
-      gap: 8px 20px;
+      gap: 8px 18px;
       padding: 10px 22px;
       border-color: var(--border-strong);
       background: var(--nav-bg-solid);
@@ -536,7 +616,7 @@ interface Flag {
     .tool:hover:not(:disabled) { color: var(--text); text-shadow: var(--text-glow); }
     .tool:disabled { color: var(--faint); cursor: default; }
     .vsep { width: 1px; height: 18px; background: var(--border-strong); }
-    .count { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 14px; color: var(--muted); font-size: 0.92rem; }
+    .count { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 14px; color: var(--muted); font-size: 0.88rem; }
     .toast {
       position: fixed;
       left: 50%;
@@ -550,7 +630,9 @@ interface Flag {
       background: var(--nav-bg-solid);
     }
     .count strong { color: var(--text); }
-    .actions { display: flex; align-items: center; gap: 4px 16px; flex-wrap: wrap; }
+    .group { display: flex; align-items: center; gap: 4px 16px; flex-wrap: wrap; }
+    .status { margin-left: auto; display: flex; align-items: center; gap: 6px 18px; flex-wrap: wrap; }
+    .tool .n { margin-left: 5px; color: var(--primary-light); font-weight: 800; }
     .progress { color: var(--primary-light); font-size: 0.9rem; font-variant-numeric: tabular-nums; }
     /* số ảnh đã gắn cờ: chữ tím, không có vòng tròn */
     .flag-count { margin-left: 6px; color: var(--primary-light); font-weight: 800; }
@@ -600,7 +682,7 @@ interface Flag {
 
     /* "Thư mục" ảnh đã gắn cờ */
     .confirm-all { margin-bottom: 18px; }
-    .fcell { flex: none; display: grid; gap: 8px; align-content: start; }
+    .fcell { flex: none; min-width: 0; }
     .fphoto { position: relative; border-radius: 10px; overflow: hidden; background: var(--surface); }
     .fphoto img { display: block; width: 100%; height: 100%; object-fit: cover; }
     .flag-caption {
@@ -631,9 +713,65 @@ interface Flag {
       transition: color 0.15s, border-color 0.15s;
     }
     .unflag:hover:not(:disabled) { color: var(--text); border-color: var(--border-strong); }
-    .flag-note { position: relative; display: flex; text-transform: none; letter-spacing: normal; font-weight: 400; }
-    .flag-note textarea { flex: 1; height: 96px; font-size: 0.88rem; padding: 10px 12px 26px; resize: none; }
-    .note-count { position: absolute; right: 10px; bottom: 7px; color: var(--muted); font-size: 0.75rem; font-variant-numeric: tabular-nums; }
+    /* nút ghi chú: hình đám mây ý kiến; viền = chưa có ghi chú, tô đặc tím = đã có */
+    .note-btn {
+      position: absolute;
+      top: 8px;
+      left: 8px;
+      display: grid;
+      place-items: center;
+      width: 34px;
+      height: 34px;
+      padding: 0;
+      border: 1px solid transparent;
+      border-radius: 8px;
+      background: var(--overlay);
+      cursor: pointer;
+      transition: border-color 0.15s;
+    }
+    .note-btn:hover { border-color: var(--border-strong); }
+    .note-btn img { width: 18px; height: 18px; display: block; }
+    .bubble {
+      position: relative;
+      width: 18px;
+      height: 13px;
+      margin-top: -3px;
+      border: 2px solid var(--text);
+      border-radius: 6px;
+    }
+    .bubble::after {
+      content: '';
+      position: absolute;
+      left: 3px;
+      bottom: -6px;
+      border-style: solid;
+      border-width: 5px 5px 0 0;
+      border-color: var(--text) transparent transparent transparent;
+    }
+    .note-btn.has-note .bubble { background: var(--primary-light); border-color: var(--primary-light); }
+    .note-btn.has-note .bubble::after { border-top-color: var(--primary-light); }
+
+    /* cửa sổ ghi chú */
+    .note-wrap {
+      position: fixed;
+      inset: 0;
+      z-index: 1120;
+      display: grid;
+      place-items: center;
+      padding: 24px;
+      background: var(--overlay);
+      backdrop-filter: blur(6px);
+    }
+    .note-dialog { width: min(1100px, 100%); max-height: calc(100vh - 48px); display: grid; grid-template-columns: minmax(0, 2fr) minmax(260px, 1fr); gap: 20px; padding: 18px; background: var(--nav-bg-solid); }
+    .note-photo { display: grid; place-items: center; min-height: 0; border-radius: 12px; overflow: hidden; background: var(--bg); }
+    .note-photo app-img { max-width: 100%; --img-w: auto; --img-max-h: calc(100vh - 96px); }
+    .note-side { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+    .note-name { overflow-wrap: anywhere; }
+    .note-field { position: relative; display: flex; flex: 1; text-transform: none; letter-spacing: normal; font-weight: 400; }
+    .note-field textarea { flex: 1; width: 100%; min-height: 200px; box-sizing: border-box; font-size: 0.95rem; padding: 12px 14px 30px; resize: none; }
+    .note-actions { display: flex; justify-content: flex-end; gap: 22px; }
+    .tool.save { color: var(--text); }
+    .note-count { position: absolute; right: 12px; bottom: 9px; color: var(--muted); font-size: 0.75rem; font-variant-numeric: tabular-nums; }
 
     @media (max-width: 720px) {
       .box { padding: 24px 20px; }
@@ -645,11 +783,14 @@ interface Flag {
       .tick { left: 4px; bottom: 4px; width: 28px; height: 28px; }
       .play { width: 40px; height: 40px; margin: -20px 0 0 -20px; font-size: 0.95rem; }
       .bar { padding: 8px 14px; gap: 4px 14px; }
-      .hint { display: none; }
       .actions { gap: 4px 16px; }
       .tool { font-size: 0.9rem; }
       .vsep { display: none; }
       .lightbox { padding: 56px 8px; }
+      .note-wrap { padding: 8px; }
+      .note-dialog { grid-template-columns: 1fr; overflow: auto; padding: 12px; }
+      .note-photo app-img { --img-max-h: 45vh; }
+      .note-field textarea { min-height: 120px; }
       .lb-nav { top: auto; bottom: 14px; margin: 0; }
     }
   `,
@@ -726,7 +867,10 @@ export class GalleryPageComponent {
 
   // ---- Gắn cờ ----
   readonly flags = signal<ReadonlyMap<string, Flag>>(new Map());
-  readonly flagList = computed(() => [...this.flags().values()]);
+  /** Ảnh đã gắn cờ, xếp theo tên như Drive. */
+  readonly flagList = computed(() =>
+    [...this.flags().values()].sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: 'base' })),
+  );
   readonly allFlagged = computed(() => {
     const t = this.targets();
     return t.length > 0 && t.every((f) => this.flags().has(f.id));
@@ -734,6 +878,8 @@ export class GalleryPageComponent {
   /** Trong các ảnh đã tick: còn ảnh chưa gắn cờ / có ảnh đã gắn cờ. */
   readonly canFlag = computed(() => this.targets().some((f) => !this.flags().has(f.id)));
   readonly canUnflag = computed(() => this.targets().some((f) => this.flags().has(f.id)));
+  readonly flagCount = computed(() => this.targets().filter((f) => !this.flags().has(f.id)).length);
+  readonly unflagCount = computed(() => this.targets().filter((f) => this.flags().has(f.id)).length);
 
   // ---- Xếp ảnh đủ tỉ lệ ----
   private readonly jgrid = viewChild<ElementRef<HTMLElement>>('jgrid');
@@ -1037,6 +1183,10 @@ export class GalleryPageComponent {
 
   @HostListener('document:keydown', ['$event'])
   onKey(e: KeyboardEvent): void {
+    if (this.noteFor()) {
+      if (e.key === 'Escape') this.closeNote();
+      return;
+    }
     if (this.playing()) {
       if (e.key === 'Escape') this.playing.set(null);
       return;
@@ -1176,6 +1326,15 @@ export class GalleryPageComponent {
     await this.postFlags({ action: 'add', items });
   }
 
+  /** Gắn cờ 1 ảnh (bấm cờ mờ trên ảnh). */
+  async flagOne(f: DriveImage): Promise<void> {
+    if (this.flags().has(f.id)) return;
+    const folder = [this.gallery()?.name ?? '', ...this.trail().map((t) => t.name)].filter(Boolean).join(' / ');
+    const item = { id: f.id, name: f.name, kind: (f.kind ?? 'image') as Flag['kind'], folder };
+    this.applyFlags([{ ...item, note: '' }], []);
+    await this.postFlags({ action: 'add', items: [item] });
+  }
+
   /** Bỏ cờ các ảnh đã tick đang có cờ. */
   async unflagTicked(): Promise<void> {
     await this.removeFlags(this.targets().filter((f) => this.flags().has(f.id)).map((f) => f.id));
@@ -1213,8 +1372,26 @@ export class GalleryPageComponent {
     await this.removeFlags([...this.flags().keys()]);
   }
 
-  async saveNote(f: Flag, e: Event): Promise<void> {
-    const note = (e.target as HTMLTextAreaElement).value.trim().slice(0, this.noteMax);
+  // ---- Cửa sổ ghi chú (tab Gắn cờ) ----
+  readonly noteFor = signal<Flag | null>(null);
+  readonly noteDraft = signal('');
+
+  openNote(f: Flag): void {
+    this.noteDraft.set(f.note);
+    this.noteFor.set(f);
+    this.animateNote();
+  }
+
+  closeNote(): void {
+    this.noteFor.set(null);
+  }
+
+  /** Lưu ghi chú: biểu tượng trên ảnh tô đặc ngay, lưu lên server chạy ngầm. */
+  async saveNote(): Promise<void> {
+    const f = this.noteFor();
+    if (!f) return;
+    const note = this.noteDraft().trim().slice(0, this.noteMax);
+    this.noteFor.set(null);
     if (note === f.note) return;
     this.applyFlags([{ ...f, note }], []);
     await this.postFlags({ action: 'note', id: f.id, note });
@@ -1222,9 +1399,6 @@ export class GalleryPageComponent {
 
   /** Ghi chú tối đa 1000 ký tự. */
   readonly noteMax = 1000;
-
-  /** Đang gõ ghi chú → cập nhật bộ đếm ký tự (sự kiện tự chạy lại giao diện). */
-  noteTyping(): void {}
 
   pad2(n: number): string {
     return String(n).padStart(2, '0');
@@ -1246,6 +1420,18 @@ export class GalleryPageComponent {
     if (this.motion.destroyed) return;
     const tiles = this.host.nativeElement.querySelectorAll('.tile');
     if (tiles.length) this.motion.add(gsap.fromTo(tiles, { opacity: 0, y: 16 }, { opacity: 1, y: 0, duration: 0.45, stagger: { each: 0.03, amount: 0.8 }, ease: 'power2.out', clearProps: 'transform,opacity' }));
+  }
+
+  /** Cửa sổ ghi chú hiện ra (GSAP). */
+  private async animateNote(): Promise<void> {
+    if (prefersReducedMotion()) return;
+    const { gsap } = await loadGsap();
+    await new Promise(requestAnimationFrame);
+    const wrap = this.host.nativeElement.querySelector('.note-wrap');
+    const box = this.host.nativeElement.querySelector('.note-dialog');
+    if (!wrap || !box) return;
+    gsap.fromTo(wrap, { opacity: 0 }, { opacity: 1, duration: 0.2, ease: 'power2.out' });
+    gsap.fromTo(box, { opacity: 0, scale: 0.96 }, { opacity: 1, scale: 1, duration: 0.35, ease: 'power3.out', clearProps: 'transform' });
   }
 
   /** Cờ vừa gắn bật lên nhanh (GSAP, chỉ transform + opacity). */
