@@ -31,10 +31,12 @@ export function serviceName(plan: { category: string; name: string }): string {
     @let b = d().booking;
     <section id="booking" class="section" appEdit="booking" appEditLabel="Lịch chụp & đặt lịch">
       <div class="container">
-        <h2 class="section-title" appReveal><span [innerHTML]="b.formTitle | rich"></span></h2>
-        @if (b.formIntro) {
-          <p class="intro" appReveal [revealDelay]="0.1"><span [innerHTML]="b.formIntro | rich"></span></p>
-        }
+        <header class="section-head">
+          <h2 class="section-title" appReveal><span [innerHTML]="b.formTitle | rich"></span></h2>
+          @if (b.formIntro) {
+            <p class="intro" appReveal [revealDelay]="0.1"><span [innerHTML]="b.formIntro | rich"></span></p>
+          }
+        </header>
         <div class="layout">
           <div class="glass box" appReveal="scale">
             <app-booking-calendar #cal [labels]="b" [busy]="b.busy" mode="pick" [selected]="selectedDay()" (slot)="pickSlot($event.date, $event.half)" />
@@ -116,7 +118,6 @@ export function serviceName(plan: { category: string; name: string }): string {
   `,
   styles: `
     #booking { scroll-margin-top: 72px; }
-    .intro { color: var(--muted); margin-top: -16px; }
     .layout { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: 24px; margin-top: 32px; align-items: start; }
     .box { padding: 24px; }
     .form { display: grid; gap: 18px; }

@@ -9,12 +9,13 @@ import { BookingFormComponent } from '../components/booking-form.component';
   imports: [PricingComponent, BookingFormComponent, ContactComponent],
   template: `
     <div class="page">
-      <app-pricing />
+      <!-- vòng cung sáng nhỏ ở đầu trang (giống phần mở đầu trang chủ) -->
+      <app-pricing class="arc-top" />
       <app-booking-form />
       <app-contact />
     </div>
   `,
   // chừa chỗ cho header cố định (72px)
-  styles: `.page { padding-top: 72px; }`,
+  styles: `.page { padding-top: 72px; } app-pricing { display: block; }`,
 })
 export class PricingPageComponent {}

@@ -298,6 +298,8 @@ import { EditTargetDirective } from '../shared/edit-target.directive';
     }
 
     /* Lĩnh vực: dải chữ chạy như cuộn phim */
+    /* mục Giới thiệu cắt phần tràn ngang (dải chữ chạy lúc chờ hiệu ứng trượt vào) */
+    #about { overflow-x: clip; }
     .marquee {
       overflow: hidden;
       -webkit-mask-image: linear-gradient(90deg, transparent, #000 8%, #000 92%, transparent);

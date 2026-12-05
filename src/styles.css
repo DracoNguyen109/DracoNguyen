@@ -69,7 +69,14 @@
   --card-shade: linear-gradient(180deg, rgba(7, 6, 12, 0.55) 0%, rgba(7, 6, 12, 0) 38%, rgba(7, 6, 12, 0) 55%, rgba(7, 6, 12, 0.82) 100%);
 
   --radius: 18px;
-  --max-width: 1120px;
+  --max-width: 1240px;
+
+  /* Trang trí kiểu landing page: lưới mờ, vòng cung sáng, hạt phim, vạch chia mục */
+  --grid-line: rgba(167, 139, 250, 0.07);
+  --arc-edge: rgba(196, 181, 253, 0.85);
+  --arc-glow: rgba(139, 92, 246, 0.55);
+  --grain: rgba(255, 255, 255, 0.9);
+  --divider: linear-gradient(90deg, transparent, rgba(167, 139, 250, 0.45), transparent);
 }
 
 *,
@@ -79,6 +86,8 @@
 }
 
 html {
+  /* không cho trang bị kéo ngang trên điện thoại khi có khối tràn mép (clip vẫn giữ được sticky) */
+  overflow-x: clip;
   scroll-behavior: smooth;
   scroll-padding-top: 80px;
   color-scheme: dark;
@@ -109,7 +118,56 @@ a {
 }
 
 .section {
-  padding: 96px 0;
+  position: relative;
+  padding: clamp(80px, 11vw, 140px) 0;
+}
+
+/* Vạch sáng mờ chia giữa các mục (kiểu landing page) */
+app-site-layout .section + .section::before,
+app-site-layout :is(app-about, app-projects, app-schedule, app-contact, app-booking-form) .section::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 50%;
+  width: min(880px, 80%);
+  height: 1px;
+  transform: translateX(-50%);
+  background: var(--divider);
+  pointer-events: none;
+}
+
+/* Đầu mục canh giữa: tiêu đề lớn + lời giới thiệu */
+.section-head {
+  max-width: 760px;
+  margin: 0 auto 56px;
+  text-align: center;
+}
+.section-head .section-title { margin-bottom: 18px; }
+.section-head .section-title::after { margin-left: auto; margin-right: auto; }
+.section-head .intro { margin: 0 auto; color: var(--muted); font-size: 1.08rem; }
+
+/* Vòng cung sáng nhỏ ở đầu các trang con (Bảng giá, Ảnh của bạn) */
+.arc-top {
+  position: relative;
+  isolation: isolate;
+  overflow: clip; /* clip (không phải hidden) để thanh công cụ sticky bên trong vẫn dính được */
+}
+.arc-top::after {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  top: 40px;
+  left: 50%;
+  width: min(1100px, 140vw);
+  aspect-ratio: 1;
+  transform: translateX(-50%);
+  border-radius: 50%;
+  border: 1px solid var(--arc-edge);
+  box-shadow: 0 0 40px 4px var(--arc-glow), inset 0 0 60px 6px var(--arc-glow);
+  opacity: 0.55;
+  -webkit-mask-image: linear-gradient(180deg, #000 0%, transparent 22%);
+  mask-image: linear-gradient(180deg, #000 0%, transparent 22%);
+  pointer-events: none;
 }
 
 .section-alt {
@@ -127,9 +185,9 @@ a {
 }
 
 .section-title {
-  font-size: clamp(1.9rem, 4vw, 2.7rem);
+  font-size: clamp(2.1rem, 5vw, 3.5rem);
   font-weight: 800;
-  letter-spacing: -0.02em;
+  letter-spacing: -0.03em;
   line-height: 1.15;
   margin: 0 0 40px;
 }
@@ -137,9 +195,9 @@ a {
 .section-title::after {
   content: '';
   display: block;
-  width: 48px;
+  width: 56px;
   height: 3px;
-  margin-top: 14px;
+  margin-top: 16px;
   border-radius: 2px;
   background: linear-gradient(90deg, var(--primary-light), var(--primary));
   box-shadow: var(--glow);

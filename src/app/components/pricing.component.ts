@@ -12,10 +12,12 @@ import { BookingState, serviceName } from './booking-form.component';
   template: `
     <section id="pricing" class="section" appEdit="pricing:title,intro,note" appEditLabel="mục Bảng giá" appEditAdd="pricing/items" appEditAddLabel="Thêm gói chụp">
       <div class="container">
-        <h2 class="section-title" appReveal><span [innerHTML]="pr().title | rich"></span></h2>
-        @if (pr().intro) {
-          <p class="intro" appReveal [revealDelay]="0.1"><span [innerHTML]="pr().intro | rich"></span></p>
-        }
+        <header class="section-head">
+          <h2 class="section-title" appReveal><span [innerHTML]="pr().title | rich"></span></h2>
+          @if (pr().intro) {
+            <p class="intro" appReveal [revealDelay]="0.1"><span [innerHTML]="pr().intro | rich"></span></p>
+          }
+        </header>
         @for (g of groups(); track $index) {
         @if (g.name) {
           <h3 class="cat" appReveal><span [innerHTML]="g.name | rich"></span></h3>
@@ -54,14 +56,17 @@ import { BookingState, serviceName } from './booking-form.component';
     </section>
   `,
   styles: `
-    .intro { color: var(--muted); margin: -16px 0 32px; }
+    /* các gói canh giữa, mỗi thẻ rộng 300–380px (ít gói thì không bị lệch trái) */
     .grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); /* loại hình chỉ có 1 gói thì thẻ không bị kéo dài */
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
       gap: 24px;
       align-items: stretch;
     }
     .plan {
+      flex: 1 1 300px;
+      max-width: 380px;
       position: relative;
       display: flex;
       flex-direction: column;
@@ -85,7 +90,8 @@ import { BookingState, serviceName } from './booking-form.component';
       box-shadow: var(--glow);
     }
     .cat {
-      margin: 40px 0 22px;
+      margin: 48px 0 22px;
+      text-align: center;
       font-size: 1.3rem;
       font-weight: 800;
       letter-spacing: -0.01em;

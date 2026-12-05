@@ -11,8 +11,10 @@ import { EditTargetDirective } from '../shared/edit-target.directive';
   template: `
     <section id="contact" class="section" appEdit="contact" appEditLabel="mục Liên hệ">
       <div class="container narrow">
-        <h2 class="section-title" appReveal><span [innerHTML]="d().contact.title | rich"></span></h2>
-        <p class="intro" appReveal [revealDelay]="0.1"><span [innerHTML]="d().contact.intro | rich"></span></p>
+        <header class="section-head">
+          <h2 class="section-title" appReveal><span [innerHTML]="d().contact.title | rich"></span></h2>
+          <p class="intro" appReveal [revealDelay]="0.1"><span [innerHTML]="d().contact.intro | rich"></span></p>
+        </header>
 
         <form class="glass" appReveal="scale" #f="ngForm" (ngSubmit)="send(f)">
           <label>
@@ -34,7 +36,6 @@ import { EditTargetDirective } from '../shared/edit-target.directive';
   `,
   styles: `
     .narrow { max-width: 680px; }
-    .intro { color: var(--muted); margin-top: -16px; }
     form { display: grid; gap: 20px; margin-top: 32px; padding: 32px; }
     label {
       display: grid;

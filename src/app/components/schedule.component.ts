@@ -13,10 +13,12 @@ import { BookingCalendarComponent } from './booking-calendar.component';
   template: `
     <section id="schedule" class="section" appEdit="booking" appEditLabel="Lịch chụp">
       <div class="container narrow">
-        <h2 class="section-title" appReveal><span [innerHTML]="b().title | rich"></span></h2>
-        @if (b().intro) {
-          <p class="intro" appReveal [revealDelay]="0.1"><span [innerHTML]="b().intro | rich"></span></p>
-        }
+        <header class="section-head">
+          <h2 class="section-title" appReveal><span [innerHTML]="b().title | rich"></span></h2>
+          @if (b().intro) {
+            <p class="intro" appReveal [revealDelay]="0.1"><span [innerHTML]="b().intro | rich"></span></p>
+          }
+        </header>
         <div class="glass box" appReveal="scale">
           <app-booking-calendar [labels]="b()" [busy]="b().busy" mode="view" />
         </div>
@@ -30,7 +32,6 @@ import { BookingCalendarComponent } from './booking-calendar.component';
   `,
   styles: `
     .narrow { max-width: 760px; }
-    .intro { color: var(--muted); margin-top: -16px; }
     .box { padding: 24px; margin-top: 28px; }
     .cta { display: flex; justify-content: center; margin-top: 28px; }
     @media (max-width: 720px) {

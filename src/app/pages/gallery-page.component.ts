@@ -59,10 +59,11 @@ interface Flag {
   selector: 'app-gallery-page',
   imports: [EditTargetDirective, FormsModule, RouterLink, RichPipe, PlainPipe, RevealDirective, EditedImgComponent, VideoPlayerComponent],
   template: `
-    <section class="section page" appEdit="gallery" appEditLabel="trang Ảnh của bạn" (click)="backgroundClick($event)">
+    <section class="section page arc-top" appEdit="gallery" appEditLabel="trang Ảnh của bạn" (click)="backgroundClick($event)">
       @if (code()) {
         @let st = state();
-        <div class="container">
+        <!-- kho ảnh: rộng gần hết màn hình (lề 2 bên co theo màn hình); trang sai mã / đang tải giữ khung thường -->
+        <div class="container" [class.wide]="st.status === 'ok'">
           @if (st.status === 'ok') {
             @let gal = st.gallery;
             <div class="title-row">
@@ -91,22 +92,19 @@ interface Flag {
             </nav>
 
             @if (flagView()) {
-              <!-- "Thư mục" ảnh đã gắn cờ: cùng trang, thanh công cụ chỉ có Gỡ toàn bộ cờ + Quay lại -->
-              <div class="bar-wrap">
-                <div class="bar glass" role="toolbar">
-                  <span class="actions">
-                    <button type="button" class="tool" [disabled]="!flags().size || confirmAll()" (click)="confirmAll.set(true)"><span [innerHTML]="g().removeAllLabel | rich"></span></button>
-                  </span>
-                </div>
-              </div>
-              @if (confirmAll()) {
-                <!-- hỏi xác nhận trước khi gỡ toàn bộ cờ -->
-                <div class="confirm-all" role="alertdialog">
-                  <span [innerHTML]="removeAllText() | rich"></span>
-                  <span class="confirm-actions">
-                    <button type="button" class="tool" (click)="confirmAll.set(false)"><span [innerHTML]="g().cancelLabel | rich"></span></button>
-                    <button type="button" class="tool" (click)="removeAllFlags()"><span [innerHTML]="g().removeAllConfirmLabel | rich"></span></button>
-                  </span>
+              <!-- Tab Gắn cờ: 1 hàng gọn — số ảnh (trái), Gỡ toàn bộ cờ (phải); bấm thì hỏi xác nhận ngay trên hàng này -->
+              @if (flags().size) {
+                <div class="flag-head">
+                  <span class="eyebrow">{{ flags().size }}&nbsp;<span [innerHTML]="g().photosLabel | rich"></span></span>
+                  @if (confirmAll()) {
+                    <span class="confirm-inline" role="alertdialog">
+                      <span class="confirm-q" [innerHTML]="removeAllText() | rich"></span>
+                      <button type="button" class="tool" (click)="confirmAll.set(false)"><span [innerHTML]="g().cancelLabel | rich"></span></button>
+                      <button type="button" class="tool danger" (click)="removeAllFlags()"><span [innerHTML]="g().removeAllConfirmLabel | rich"></span></button>
+                    </span>
+                  } @else {
+                    <button type="button" class="tool" (click)="confirmAll.set(true)"><span [innerHTML]="g().removeAllLabel | rich"></span></button>
+                  }
                 </div>
               }
               @if (!flagList().length) {
@@ -427,6 +425,8 @@ interface Flag {
     /* chừa chỗ cho header cố định (72px) và đủ cao để chân trang không nhảy lên giữa màn hình */
     .page { padding-top: calc(72px + 40px); min-height: 80vh; min-height: 80svh; }
     .narrow { max-width: 620px; }
+    /* kho ảnh rộng gần hết màn hình, lề co theo độ rộng cửa sổ */
+    .container.wide { max-width: none; padding-inline: clamp(16px, 3vw, 56px); }
     .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
     /* Trang nhập mã / sai mã: thẻ kính giữa màn hình */
@@ -490,7 +490,7 @@ interface Flag {
       background: none;
       color: var(--muted);
       font: inherit;
-      font-size: 1rem;
+      font-size: 1.1rem;
       font-weight: 600;
       cursor: pointer;
       transition: color 0.15s, text-shadow 0.15s;
@@ -594,15 +594,15 @@ interface Flag {
       right: 18px;
       display: grid;
       place-items: center;
-      width: 32px;
-      height: 32px;
+      width: 36px;
+      height: 36px;
       padding: 0;
       border: 1px solid transparent;
-      border-radius: 8px;
+      border-radius: 9px;
       background: var(--overlay);
       color: var(--primary-light);
       font: inherit;
-      font-size: 1.05rem;
+      font-size: 1.2rem;
       text-shadow: var(--text-glow);
       cursor: pointer;
       transition: border-color 0.15s;
@@ -629,15 +629,15 @@ interface Flag {
       bottom: 40px;
       display: grid;
       place-items: center;
-      width: 32px;
-      height: 32px;
-      border-radius: 8px;
+      width: 36px;
+      height: 36px;
+      border-radius: 9px;
       background: var(--overlay);
       opacity: 0;
       cursor: pointer;
       transition: opacity 0.15s;
     }
-    .tick input { width: 18px; height: 18px; margin: 0; accent-color: var(--primary); cursor: pointer; }
+    .tick input { width: 20px; height: 20px; margin: 0; accent-color: var(--primary); cursor: pointer; }
     .tile:hover .tick,
     .tile.ticked .tick,
     .tick:focus-within { opacity: 1; }
@@ -649,23 +649,23 @@ interface Flag {
        Lớp bọc có nền để ảnh cuộn bên dưới không lộ ra giữa menu và thanh công cụ. */
     .bar-wrap { position: sticky; top: 72px; z-index: 800; margin: 0 0 12px; padding: 8px 0; background: var(--bg); }
     .bar {
-      min-height: 56px;
+      min-height: 64px;
       display: flex;
       align-items: center;
       flex-wrap: wrap;
       gap: 8px 18px;
-      padding: 10px 22px;
+      padding: 10px 26px;
       border-color: var(--border-strong);
       background: var(--nav-bg-solid);
     }
     /* nút công cụ: chữ cùng 1 màu, không gạch chân; chưa dùng được thì xám; rê chuột thì sáng lên */
     .tool {
-      padding: 4px 0;
+      padding: 8px 2px;
       border: 0;
       background: none;
       color: var(--action);
       font: inherit;
-      font-size: 0.95rem;
+      font-size: 1.05rem;
       font-weight: 600;
       cursor: pointer;
       transition: color 0.15s, text-shadow 0.15s;
@@ -673,7 +673,7 @@ interface Flag {
     .tool:hover:not(:disabled) { color: var(--text); text-shadow: var(--text-glow); }
     .tool:disabled { color: var(--faint); cursor: default; }
     .vsep { width: 1px; height: 18px; background: var(--border-strong); }
-    .count { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 14px; color: var(--muted); font-size: 0.88rem; }
+    .count { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 16px; color: var(--muted); font-size: 0.98rem; }
     .toast {
       position: fixed;
       left: 50%;
@@ -695,19 +695,11 @@ interface Flag {
     .progress { color: var(--primary-light); font-size: 0.9rem; font-variant-numeric: tabular-nums; }
     /* số ảnh đã gắn cờ: chữ tím, không có vòng tròn */
     .flag-count { margin-left: 6px; color: var(--primary-light); font-weight: 800; }
-    .confirm-all {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      flex-wrap: wrap;
-      gap: 10px 16px;
-      padding: 12px 16px;
-      border: 1px solid var(--border-strong);
-      border-radius: 14px;
-      background: var(--primary-soft);
-      color: var(--text);
-    }
-    .confirm-actions { display: flex; gap: 10px; }
+    .flag-head { display: flex; align-items: center; justify-content: space-between; gap: 8px 20px; flex-wrap: wrap; min-height: 40px; margin: 6px 0 16px; }
+    .confirm-inline { display: flex; align-items: center; gap: 6px 20px; flex-wrap: wrap; }
+    .confirm-q { color: var(--muted); font-size: 0.9rem; }
+    .tool.danger { color: var(--primary-light); }
+    .tool.danger:hover { color: var(--text); }
 
     .lightbox {
       position: fixed;
@@ -732,16 +724,17 @@ interface Flag {
       padding: 10px 14px 10px 22px;
       background: linear-gradient(to bottom, var(--overlay), transparent);
     }
-    .lb-title { display: flex; align-items: baseline; gap: 12px; min-width: 0; color: var(--muted); font-size: 0.9rem; }
+    .lb-title { display: flex; align-items: baseline; gap: 12px; min-width: 0; color: var(--muted); font-size: 1rem; }
     .lb-title strong { color: var(--text); font-variant-numeric: tabular-nums; }
     .lb-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    .lb-actions { display: flex; align-items: center; gap: 22px; flex: none; }
+    .lb-actions { display: flex; align-items: center; gap: 28px; flex: none; }
+    .lb-actions .tool { font-size: 1.1rem; }
     .lb-flag.on { color: var(--primary-light); text-shadow: var(--text-glow); }
     .lb-actions .round { position: static; }
     .round {
       position: absolute;
-      width: 44px;
-      height: 44px;
+      width: 52px;
+      height: 52px;
       border-radius: 999px;
       border: 1px solid var(--border);
       background: var(--nav-bg-solid);
@@ -751,12 +744,11 @@ interface Flag {
       transition: border-color 0.2s, box-shadow 0.2s;
     }
     .round:hover { border-color: var(--border-strong); box-shadow: var(--hover-glow); }
-    .lb-nav { top: 50%; margin-top: -22px; }
+    .lb-nav { top: 50%; margin-top: -26px; }
     .lb-nav.prev { left: 14px; }
     .lb-nav.next { right: 14px; }
 
     /* "Thư mục" ảnh đã gắn cờ */
-    .confirm-all { margin-bottom: 18px; }
     .fcell { flex: none; min-width: 0; }
     .fphoto { position: relative; border-radius: 10px; overflow: hidden; background: var(--surface); }
     .fphoto img { display: block; width: 100%; height: 100%; object-fit: cover; }
@@ -885,7 +877,7 @@ interface Flag {
       .play { width: 40px; height: 40px; margin: -20px 0 0 -20px; font-size: 0.95rem; }
       .bar { padding: 8px 14px; gap: 4px 14px; }
       .actions { gap: 4px 16px; }
-      .tool { font-size: 0.9rem; }
+      .tool { font-size: 1rem; padding: 8px 0; }
       .vsep { display: none; }
       .lightbox { padding: 56px 8px; }
       .note-wrap { padding: 8px; }
@@ -991,11 +983,15 @@ export class GalleryPageComponent {
     if (m) return m;
     return w > 0 && h > 0 ? w / h : 1.5;
   }
+  /** Hàng ảnh theo độ rộng khung: màn hình càng rộng thì hàng cao hơn và nhiều ảnh hơn 1 hàng. */
   private layoutOptions(width: number) {
-    return width < 600 ? { target: 120, gap: 6, max: 3 } : { target: 230, gap: 10, max: 5 };
+    if (width < 600) return { target: 130, gap: 6, max: 3 };
+    if (width < 1000) return { target: 210, gap: 10, max: 4 };
+    if (width < 1500) return { target: 250, gap: 10, max: 5 };
+    return { target: 280, gap: 12, max: Math.min(8, Math.floor(width / 280)) };
   }
   private width(): number {
-    return this.gridWidth() || Math.min(1072, (typeof window === 'undefined' ? 1072 : window.innerWidth) - 48);
+    return this.gridWidth() || (typeof window === 'undefined' ? 1072 : window.innerWidth - 2 * Math.min(56, Math.max(16, window.innerWidth * 0.03)));
   }
   readonly rows = computed(() => {
     const list = this.items();
