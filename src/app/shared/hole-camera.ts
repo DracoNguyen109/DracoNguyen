@@ -94,6 +94,23 @@ let ready = false;
 const readyCbs: (() => void)[] = [];
 let introDone = !INTRO_PENDING;
 
+/** Menu trên cùng hiện CÙNG LÚC với chữ hero trong intro (0 = ẩn, 1 = hiện). Hero cập nhật theo timeline của mình. */
+let navShow = INTRO_PENDING ? 0 : 1;
+const navCbs = new Set<(v: number) => void>();
+export function introNavShow(): number {
+  return navShow;
+}
+export function setIntroNavShow(v: number): void {
+  v = v < 0 ? 0 : v > 1 ? 1 : v;
+  if (v === navShow) return;
+  navShow = v;
+  navCbs.forEach((f) => f(v));
+}
+export function onIntroNav(cb: (v: number) => void): () => void {
+  navCbs.add(cb);
+  return () => navCbs.delete(cb);
+}
+
 export function holeForm(): number {
   return form;
 }

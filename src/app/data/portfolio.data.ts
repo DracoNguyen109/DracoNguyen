@@ -49,15 +49,19 @@ export interface PricingCategory {
   plans: PricingPlan[];
 }
 
+/** 1 dòng quyền lợi của gói; bright = dấu ✓ đầu dòng sáng hơn (tím nhạt phát sáng). */
+export interface PlanFeature {
+  text: string;
+  bright: boolean;
+}
+
 export interface PricingPlan {
   name: string;
   price: string;
   unit: string;
   description: string;
-  features: string[];
+  features: PlanFeature[];
   highlighted: boolean;
-  /** Dấu tick đầu mỗi quyền lợi sáng hơn (tím nhạt phát sáng). */
-  brightTicks: boolean;
   badge: string;
   buttonLabel: string;
 }
@@ -307,6 +311,8 @@ export const newCategory = (): ProjectCategory => ({ name: 'Thể loại mới',
 
 export const newPricingCategory = (): PricingCategory => ({ name: 'Loại gói mới', plans: [] });
 
+export const newFeature = (): PlanFeature => ({ text: 'Quyền lợi mới', bright: false });
+
 export const newPlan = (): PricingPlan => ({
   name: 'Gói mới',
   price: '0đ',
@@ -314,7 +320,6 @@ export const newPlan = (): PricingPlan => ({
   description: '',
   features: [],
   highlighted: false,
-  brightTicks: false,
   badge: '',
   buttonLabel: 'Chọn gói',
 });
@@ -386,10 +391,9 @@ export const DEFAULT_DATA: PortfolioData = {
             price: '1.500.000đ',
             unit: '/buổi',
             description: 'Phù hợp chụp chân dung, cá nhân.',
-            features: ['2 giờ chụp', '1 địa điểm', '30 ảnh chỉnh sửa', 'Gửi ảnh online'],
+            features: [{ text: '2 giờ chụp', bright: false }, { text: '1 địa điểm', bright: false }, { text: '30 ảnh chỉnh sửa', bright: false }, { text: 'Gửi ảnh online', bright: false }],
             highlighted: false,
-            brightTicks: false,
-            badge: '',
+                      badge: '',
             buttonLabel: 'Chọn gói',
           },
         ],
@@ -402,10 +406,9 @@ export const DEFAULT_DATA: PortfolioData = {
             price: '3.000.000đ',
             unit: '/buổi',
             description: 'Phù hợp chụp couple, gia đình, kỷ yếu.',
-            features: ['4 giờ chụp', '2 địa điểm', '80 ảnh chỉnh sửa', 'Gửi ảnh online', 'Hỗ trợ tạo dáng'],
+            features: [{ text: '4 giờ chụp', bright: false }, { text: '2 địa điểm', bright: false }, { text: '80 ảnh chỉnh sửa', bright: false }, { text: 'Gửi ảnh online', bright: false }, { text: 'Hỗ trợ tạo dáng', bright: false }],
             highlighted: true,
-            brightTicks: false,
-            badge: 'Phổ biến',
+                      badge: 'Phổ biến',
             buttonLabel: 'Chọn gói',
           },
         ],
@@ -418,10 +421,9 @@ export const DEFAULT_DATA: PortfolioData = {
             price: '6.000.000đ',
             unit: '/ngày',
             description: 'Phù hợp chụp cưới, sự kiện cả ngày.',
-            features: ['Cả ngày chụp', 'Không giới hạn địa điểm', '200 ảnh chỉnh sửa', 'Album in 30x30', 'Video highlight 1 phút'],
+            features: [{ text: 'Cả ngày chụp', bright: false }, { text: 'Không giới hạn địa điểm', bright: false }, { text: '200 ảnh chỉnh sửa', bright: false }, { text: 'Album in 30x30', bright: false }, { text: 'Video highlight 1 phút', bright: false }],
             highlighted: false,
-            brightTicks: false,
-            badge: '',
+                      badge: '',
             buttonLabel: 'Chọn gói',
           },
         ],
@@ -619,8 +621,12 @@ export function mergeWithDefaults(saved: unknown): PortfolioData {
     ...newPricingCategory(),
     ...c,
     plans: objectArray(c.plans).map((p: any) => {
-      const { category, ...rest } = p;
-      return { ...newPlan(), ...rest, features: stringArray(p.features) };
+      const { category, brightTicks, ...rest } = p;
+      // bản trước: quyền lợi là chuỗi (+ ô brightTicks cho cả gói) → mỗi dòng 1 mục { text, bright }
+      const features = (Array.isArray(p.features) ? p.features : [])
+        .map((f: any) => (typeof f === 'string' ? { text: f, bright: !!brightTicks } : f && typeof f === 'object' ? { text: String(f.text ?? ''), bright: !!f.bright } : null))
+        .filter((f: PlanFeature | null): f is PlanFeature => !!f);
+      return { ...newPlan(), ...rest, features };
     }),
   }));
   merged.footer.socials = merged.footer.socials.map((s) => ({ ...newSocial(), ...s }));

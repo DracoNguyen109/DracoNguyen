@@ -82,23 +82,6 @@ import { EditTargetDirective } from '../shared/edit-target.directive';
               </div>
             }
           </div>
-          @if (rolls().length && orbit()) {
-            <!-- chú thích: mỗi thể loại con là 1 vòng quỹ đạo (vòng trong cùng ở trên) -->
-            <div class="legend">
-              @for (r of rolls(); track $index) {
-                <span
-                  class="ring-label"
-                  data-suck="whole"
-                  [appEdit]="'projects/categories/' + r.ci + '/groups/' + r.gi"
-                  appEditLabel="thể loại con"
-                  [appEditAdd]="'projects/categories/' + r.ci + '/groups/' + r.gi + '/albums'"
-                  appEditAddLabel="Thêm album"
-                >
-                  <span class="ring-no">{{ $index + 1 }}</span><span [innerHTML]="r.name | rich"></span>
-                </span>
-              }
-            </div>
-          }
           @if (d().projects.intro) {
             <p class="intro"><span data-suck="chars" [innerHTML]="d().projects.intro | rich"></span></p>
           }
@@ -116,6 +99,10 @@ import { EditTargetDirective } from '../shared/edit-target.directive';
               >
                 @if (r.name) {
                   <h3 class="roll-title"><span [innerHTML]="r.name | rich"></span></h3>
+                  @if (orbit()) {
+                    <!-- tên thể loại con chạy trên đường đi của album, dẫn đầu đoàn album -->
+                    <span class="ring-label"><span [innerHTML]="r.name | rich"></span></span>
+                  }
                 }
                 <div class="film">
                   <button type="button" class="arrow prev" (click)="scrollRoll($event, -1)" aria-label="Cuộn sang trái">‹</button>
@@ -244,29 +231,21 @@ import { EditTargetDirective } from '../shared/edit-target.directive';
     :host(.orbit) .card { position: absolute; left: 0; top: 0; width: var(--cw, 300px); pointer-events: auto; scroll-snap-align: none; }
     :host(.orbit) .empty-wrap { position: absolute; left: 0; right: 0; top: 60%; text-align: center; pointer-events: auto; }
 
-    .legend { display: flex; flex-wrap: wrap; gap: 8px 22px; margin-top: 20px; }
+    /* tên thể loại con nằm trên quỹ đạo, chạy trước đoàn album (vị trí đặt bằng JS) */
     .ring-label {
-      display: inline-flex;
-      align-items: center;
-      gap: 8px;
+      position: absolute;
+      left: 0;
+      top: 0;
+      white-space: nowrap;
+      pointer-events: auto;
       font-family: var(--font-display);
-      font-size: clamp(0.85rem, 1.2vw, 1rem);
-      letter-spacing: 0.08em;
+      font-size: clamp(0.85rem, 1.2vw, 1.05rem);
+      letter-spacing: 0.1em;
       text-transform: uppercase;
-      color: var(--muted);
+      color: var(--text);
+      text-shadow: var(--ring-label-glow);
     }
-    .ring-no {
-      display: inline-grid;
-      place-items: center;
-      width: 22px;
-      height: 22px;
-      border-radius: 50%;
-      border: 1px solid var(--border-lit);
-      font-family: var(--font-body);
-      font-size: 11px;
-      letter-spacing: 0;
-      color: var(--primary-light);
-    }
+    :host(:not(.orbit)) .ring-label { display: none; }
 
     /* ----- Tiêu đề + nút thể loại ----- */
     .head {
@@ -681,7 +660,8 @@ export class ProjectsComponent implements AfterViewInit, OnDestroy {
         const N = list.length;
         if (!N) return;
         const ry = bandTop + slot * (k + 0.5) - cy;
-        const rx = Math.max(W * 0.62, ry * 1.6) + k * W * 0.06;
+        // elip theo mặt đĩa: 2 đầu vòng cong lên trong màn hình (album đi lên phía sau hố thì xa dần, mờ dần)
+        const rx = Math.max(W * 0.44, ry * 1.5) + k * W * 0.05;
         const ta = Math.acos(Math.min(0.999, (W / 2 + cw * 0.6) / rx));
         const tb = Math.PI - ta;
         // u (0..2π, đều theo thời gian) → góc θ: cung nhìn thấy [ta, tb] chiếm 62% → chạy chậm khi trên màn hình
@@ -718,14 +698,19 @@ export class ProjectsComponent implements AfterViewInit, OnDestroy {
           const rot = (Math.atan((ry * Math.cos(th)) / (-rx * Math.sin(th) || -1e-6)) * 180) / Math.PI;
           let seed = this.seeds.get(el);
           if (!seed) this.seeds.set(el, (seed = makeSeed()));
-          const base = warpCss(REST_W, x - cw / 2, y - ch / 2, rot * 0.5);
+          // độ gần: phía trước (đáy vòng) = gần, rõ, to; vòng lên phía sau hố đen = xa, nhỏ, mờ dần
+          const near = Math.max(0, Math.sin(th));
+          const sc = 0.6 + 0.4 * near;
+          const fade = 0.08 + 0.92 * near ** 1.6;
+          const rest = { ...REST_W, a: sc, b: sc };
+          const base = warpCss(rest, x - cw / 2, y - ch / 2, rot * 0.5);
           if (exit <= 0 && enter >= 1) {
             // đang nghỉ: đọc sẵn màu ảnh album cho lần tan / ghép bụi sau
             if (!off && !this.warmed.has(el)) {
               this.warmed.add(el);
               warmImages(el);
             }
-            applyWarp(el, REST_W, base, off);
+            applyWarp(el, { ...rest, op: fade }, base, off);
             return;
           }
           const left = x - cw / 2;
@@ -749,8 +734,24 @@ export class ProjectsComponent implements AfterViewInit, OnDestroy {
             // xuất hiện: album tự trôi vào từ ngoài mép phải theo quỹ đạo (đà đẩy ở trên), không cần ghép bụi
             op = 1;
           }
-          applyWarp(el, { ...REST_W, op }, base, off);
+          applyWarp(el, { ...rest, op: op * fade }, base, off);
         });
+        // tên thể loại con: trên quỹ đạo, ngay trước album đầu tiên (cùng hướng chạy), mờ theo độ xa như album
+        const label = ring.querySelector<HTMLElement>('.ring-label');
+        if (label) {
+          const u = (((this.spin.phase[k] + (cw * 0.5 + label.offsetWidth * 0.5 + 24) / Math.max(1, arc / VISIBLE)) % TAU) + TAU) % TAU;
+          const th = warp(u);
+          const x = cx + rx * Math.cos(th);
+          const y = cy + ry * Math.sin(th) - shift;
+          const off = x < -label.offsetWidth || x > W + label.offsetWidth || y < -40 || y > H + 40;
+          const rot = (Math.atan((ry * Math.cos(th)) / (-rx * Math.sin(th) || -1e-6)) * 180) / Math.PI;
+          const near = Math.max(0, Math.sin(th));
+          const sc = 0.7 + 0.3 * near;
+          const lw = label.offsetWidth;
+          const lh = label.offsetHeight;
+          const op = (exit > 0 ? dustKeep(x - lw / 2, exit, W) : 1) * (0.08 + 0.92 * near ** 1.6);
+          applyWarp(label, { ...REST_W, a: sc, b: sc, op }, warpCss({ ...REST_W, a: sc, b: sc }, x - lw / 2, y - lh / 2, rot * 0.5), off);
+        }
       });
       this.spin.fresh = false;
     };

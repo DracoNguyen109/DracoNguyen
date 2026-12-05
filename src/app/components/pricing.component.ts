@@ -39,7 +39,7 @@ const GAP = 28;
             <div class="row" [class.dense]="row.length > 3">
               @for (i of row; track i) {
                 @let plan = current()!.plans[i];
-                <article class="plan glass" [class.highlighted]="plan.highlighted" [class.bright-ticks]="plan.brightTicks" [class.chosen]="isChosen(plan)" [appEdit]="'pricing/categories/' + active() + '/plans/' + i" appEditLabel="gói chụp">
+                <article class="plan glass" [class.highlighted]="plan.highlighted" [class.chosen]="isChosen(plan)" [appEdit]="'pricing/categories/' + active() + '/plans/' + i" appEditLabel="gói chụp">
                   @if (plan.badge) {
                     <span class="badge"><span [innerHTML]="plan.badge | rich"></span></span>
                   }
@@ -53,7 +53,7 @@ const GAP = 28;
                   }
                   <ul>
                     @for (f of plan.features; track $index) {
-                      <li><span [innerHTML]="f | rich"></span></li>
+                      <li [class.bright]="f.bright"><span [innerHTML]="f.text | rich"></span></li>
                     }
                   </ul>
                   <button type="button" class="btn" [class.btn-primary]="plan.highlighted || isChosen(plan)" [class.btn-light]="!plan.highlighted && !isChosen(plan)" (click)="choose(plan)">
@@ -168,7 +168,7 @@ const GAP = 28;
       color: var(--label);
       font-weight: 600;
     }
-    .plan.bright-ticks li::before { color: var(--tick-bright); text-shadow: var(--tick-bright-glow); }
+    .plan li.bright::before { color: var(--tick-bright); text-shadow: var(--tick-bright-glow); }
     .btn { text-align: center; }
     .note { color: var(--muted); font-size: 0.9rem; margin-top: 32px; text-align: center; }
     @media (max-width: 760px) {

@@ -1,4 +1,5 @@
-import { AfterViewInit, Component, computed, inject, signal } from '@angular/core';
+import { AfterViewInit, Component, ElementRef, computed, inject, signal } from '@angular/core';
+import { introNavShow, onIntroNav } from '../shared/hole-camera';
 import { NavigationEnd, Router, RouterLink, RouterLinkActive } from '@angular/router';
 import { PortfolioService } from '../services/portfolio.service';
 import { PlainPipe, RichPipe } from '../shared/rich-text';
@@ -10,7 +11,7 @@ import { EditTargetDirective } from '../shared/edit-target.directive';
   selector: 'app-navbar',
   imports: [EditTargetDirective, RichPipe, PlainPipe, RouterLink, RouterLinkActive, EditedImgComponent],
   template: `
-    <header class="navbar" appEdit="site:logo,logoText|nav" appEditLabel="menu & logo">
+    <header class="navbar" [style.opacity]="introHidden ? 0 : null" [style.visibility]="introHidden ? 'hidden' : null" appEdit="site:logo,logoText|nav" appEditLabel="menu & logo">
       <div class="container inner">
         <a routerLink="/" class="logo" [attr.aria-label]="d().site.logoText | plain">
           @if (d().site.logo) {
@@ -157,8 +158,25 @@ export class NavbarComponent implements AfterViewInit {
   readonly open = signal(false);
   private readonly motion = useMotion();
   private readonly router = inject(Router);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  /** Intro trang Home: menu ẩn từ đầu, hiện cùng lúc với chữ hero (không có sẵn trước). */
+  readonly introHidden = introNavShow() < 1;
 
   async ngAfterViewInit(): Promise<void> {
+    if (this.introHidden) {
+      const bar = this.host.nativeElement.querySelector<HTMLElement>('.navbar');
+      // hero đẩy tiến độ theo timeline GSAP của intro → menu mờ nhoè → rõ, trượt xuống nhẹ, đồng nhịp với chữ hero
+      const apply = (v: number) => {
+        if (!bar) return;
+        bar.style.opacity = v.toFixed(3);
+        bar.style.visibility = v < 0.01 ? 'hidden' : '';
+        bar.style.filter = v < 0.99 ? `blur(${((1 - v) * 10).toFixed(1)}px)` : '';
+        bar.style.transform = v < 0.99 ? `translate3d(0, ${((v - 1) * 14).toFixed(1)}px, 0)` : '';
+      };
+      const off = onIntroNav(apply);
+      this.motion.add({ cancel: () => off() });
+      apply(introNavShow());
+    }
     if (prefersReducedMotion()) return;
     const { ScrollTrigger } = await loadGsap();
     if (this.motion.destroyed) return;

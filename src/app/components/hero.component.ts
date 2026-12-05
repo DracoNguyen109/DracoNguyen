@@ -2,7 +2,7 @@ import { AfterViewInit, Component, ElementRef, computed, inject, signal, viewChi
 import { PortfolioService } from '../services/portfolio.service';
 import { RichPipe, stripRich } from '../shared/rich-text';
 import { loadGsap, loadSplitText, prefersReducedMotion, useMotion } from '../animations/motion';
-import { introPending, onHoleReady, setHoleForm, takeIntro, tickHoleCam } from '../shared/hole-camera';
+import { introPending, onHoleReady, setHoleForm, setIntroNavShow, takeIntro, tickHoleCam } from '../shared/hole-camera';
 import { clamp01, useOrbitMode } from '../shared/orbit';
 import { deckGo, slideState } from '../shared/deck';
 import { Swallow, holeNow } from '../shared/spaghetti';
@@ -200,11 +200,12 @@ export class HeroComponent implements AfterViewInit {
     if (prefersReducedMotion()) return;
     const intro = takeIntro();
     // phòng khi thư viện hiệu ứng không tải được: không để chữ mờ mãi
-    const unwait = setTimeout(() => this.waiting.set(false), 8000);
-    this.motion.add({ kill: () => clearTimeout(unwait) });
+    const unwait = setTimeout(() => (this.waiting.set(false), setIntroNavShow(1)), 8000);
+    this.motion.add({ kill: () => (clearTimeout(unwait), setIntroNavShow(1)) });
     const [{ gsap }, SplitText] = await Promise.all([loadGsap(), loadSplitText()]);
     if (this.motion.destroyed) {
       if (intro) setHoleForm(1);
+      setIntroNavShow(1);
       return;
     }
     const hero = this.hero().nativeElement;
@@ -228,7 +229,7 @@ export class HeroComponent implements AfterViewInit {
         const tl = gsap.timeline();
         // luồng ánh sáng từ bên phải xoáy vào (~0–2.6s) → vành bồi đầy, vòng photon bừng lên (tới 4.6s)
         tl.to(form, { f: 1, duration: 4.6, ease: 'sine.inOut', onUpdate: () => setHoleForm(form.f) }, 0);
-        tl.to(show, { v: 1, duration: 1.8, ease: 'none' }, 2.6); // hiện cùng lúc với lúc hố đen đang hình thành
+        tl.to(show, { v: 1, duration: 1.8, ease: 'none', onUpdate: () => setIntroNavShow(show.v) }, 2.6); // hiện cùng lúc với lúc hố đen đang hình thành; menu hiện cùng nhịp
         this.motion.add(tl);
       };
       onHoleReady(start);

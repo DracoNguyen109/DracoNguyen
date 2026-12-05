@@ -1,5 +1,5 @@
 // Mô tả các ô nhập ở trang /admin. Mỗi trường hiển thị trên portfolio phải có mặt ở đây.
-import { PortfolioData, newCategory, newClient, newGroup, newHighlight, newPlan,
+import { PortfolioData, newCategory, newClient, newGroup, newHighlight, newFeature, newPlan,
   newPricingCategory, newProject, newSocial } from '../../data/portfolio.data';
 
 export type FieldType =
@@ -254,13 +254,24 @@ export const SECTIONS: SectionDef[] = [
               { key: 'price', label: 'Giá', type: 'text', hint: 'Ghi tự do, vd: 1.500.000đ hoặc "Liên hệ".' },
               { key: 'unit', label: 'Đơn vị (vd: /buổi)', type: 'text' },
               { key: 'description', label: 'Mô tả ngắn', type: 'textarea' },
-              { key: 'features', label: 'Quyền lợi', type: 'lines', hint: 'Mỗi dòng 1 quyền lợi.' },
               { key: 'highlighted', label: 'Làm nổi bật gói này', type: 'checkbox', hint: 'Gói nổi bật có viền tím phát sáng.' },
-              { key: 'brightTicks', label: 'Dấu tick quyền lợi sáng hơn', type: 'checkbox', hint: 'Dấu ✓ đầu mỗi quyền lợi có màu tím nhạt phát sáng thay vì xám.' },
               { key: 'badge', label: 'Nhãn (vd: Phổ biến)', type: 'text', hint: 'Để trống sẽ ẩn.' },
               { key: 'buttonLabel', label: 'Chữ nút chọn gói', type: 'text', hint: 'Bấm nút: gói được điền vào form đặt lịch bên dưới và trang cuộn xuống lịch.' },
             ],
             create: newPlan,
+            lists: [
+              {
+                key: 'features',
+                label: 'Quyền lợi',
+                itemName: 'quyền lợi',
+                titleKey: 'text',
+                fields: [
+                  { key: 'text', label: 'Quyền lợi', type: 'text' },
+                  { key: 'bright', label: 'Dấu ✓ sáng hơn', type: 'checkbox', hint: 'Dấu ✓ đầu dòng này có màu tím nhạt phát sáng thay vì xám.' },
+                ],
+                create: newFeature,
+              },
+            ],
           },
         ],
       },
