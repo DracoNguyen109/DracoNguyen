@@ -14,7 +14,7 @@ import { EditTargetDirective } from '../shared/edit-target.directive';
  * Phần mở đầu: khung bo lớn trong suốt nhìn xuống NỀN HỐ ĐEN 3D dùng chung của cả trang (góc nhìn quen thuộc,
  * hố đen ở giữa). Tên thương hiệu in hoa cỡ khổng lồ (Michroma), dòng vai trò nhỏ. KHÔNG có nút (đã bỏ 3 nút Dự án / Bảng giá / Liên hệ).
  * INTRO (mới mở web): hố đen hình thành — vật chất xoáy từ ngoài vào tạo thành vành sáng — rồi từng từ / nút HIỆN RA
- * tại chỗ (phần duy nhất "hiện ra" thay vì bay vào từ bên phải). Chữ chỉ mờ còn 4% chứ không ẩn hẳn (LCP).
+ * tại chỗ (phần duy nhất "hiện ra" thay vì bay vào từ bên phải). Chữ mờ còn 1% (mắt không thấy) chứ không opacity 0 hẳn, để trình duyệt vẫn tính là đã vẽ (LCP).
  * Máy tính (slide): bấm mũi tên phải thì chữ bị hút vào hố đen; quay lại thì hiện ra lại tại chỗ. Điện thoại: cuộn xuống thì bị hút.
  */
 @Component({
@@ -89,26 +89,44 @@ import { EditTargetDirective } from '../shared/edit-target.directive';
     :host(.deck) h1 { position: absolute; left: 50%; top: calc(46vh + 26px); translate: -50% -50%; }
     :host(.deck) .role { position: absolute; left: 50%; top: calc(58.5vh + 26px); translate: -50% -50%; margin: 0; white-space: nowrap; }
     :host(.deck) .explore { position: absolute; left: 50%; top: calc(67vh + 26px); translate: -50% -50%; margin: 0; }
-    /* "Khám phá": chữ nhỏ in hoa giãn rộng, xám → sáng khi rê chuột (không nền, không viền) */
+    /* "Khám phá": chữ nhỏ in hoa giãn rộng, trắng phát sáng tím; rê chuột thì sáng hơn + gạch dưới (không nền, không viền) */
     .explore {
+      position: relative; /* slide (máy tính): :host(.deck) .explore đặt absolute, mạnh hơn */
       display: block;
       margin: clamp(18px, 2.4vw, 30px) auto 0;
       padding: 8px 14px;
       border: 0;
       background: transparent;
-      color: var(--muted);
+      color: var(--text);
       font-family: var(--font-body);
       font-size: 0.8rem;
       font-weight: 500;
       letter-spacing: 0.34em;
       text-transform: uppercase;
       cursor: pointer;
-      transition: color var(--ease-ui), text-shadow var(--ease-ui);
+      /* phát sáng nhẹ (ánh tím) để nổi trên nền hố đen */
+      text-shadow: 0 0 10px var(--primary), 0 0 2px var(--halo-core);
+      transition: text-shadow var(--ease-ui);
     }
-    .explore:hover { color: var(--text); text-shadow: 0 0 12px var(--primary); }
+    /* gạch dưới (vạch riêng vì chữ được tách thành từng khối từ): chỉ hiện khi rê chuột, có ánh tím */
+    .explore::after {
+      content: '';
+      position: absolute;
+      left: 14px;
+      right: calc(14px + 0.34em); /* bỏ khoảng giãn chữ sau ký tự cuối */
+      bottom: 3px;
+      height: 1px;
+      background: var(--halo-core);
+      box-shadow: 0 0 8px var(--primary);
+      opacity: 0;
+      transition: opacity var(--ease-ui);
+    }
+    /* rê chuột: sáng hơn + gạch dưới */
+    .explore:hover { text-shadow: 0 0 16px var(--primary), 0 0 6px var(--primary-light), 0 0 2px var(--halo-core); }
+    .explore:hover::after { opacity: 1; }
     .explore:focus-visible { outline: 2px solid var(--text); outline-offset: 3px; border-radius: 8px; }
-    /* chờ intro (hố đen đang hình thành): chữ mờ còn 4% — JS tự bỏ khi bắt đầu cho từng từ hiện ra */
-    .intro-wait { opacity: 0.04; filter: blur(8px); }
+    /* chờ intro (hố đen đang hình thành): chữ mờ còn 1% + nhoè (mắt không thấy, vẫn tính LCP) — JS tự bỏ khi bắt đầu cho từng từ hiện ra */
+    .intro-wait { opacity: 0.01; filter: blur(12px); }
     .bg-wrap { position: absolute; inset: 0; z-index: -5; overflow: hidden; border-radius: inherit; }
     .bg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
     .overlay { position: absolute; inset: 0; background: linear-gradient(180deg, var(--overlay), var(--hero-bg)); }

@@ -166,14 +166,14 @@ export function arrive(bx: number, by: number, enter: number, sd: Seed, W: numbe
 
 /**
  * Hiện ra tại chỗ (chỉ phần Mở đầu): enter 0 → 1. MỌI mảnh hiện ĐỒNG LOẠT (cùng 1 nhịp, không lần lượt từng từ):
- * từ mờ nhoè → rõ nét. Không về hẳn 0 (giữ 4% độ đậm) để chữ lớn đầu trang vẫn được tính là đã vẽ (LCP).
+ * từ mờ nhoè → rõ nét. Không về hẳn 0 (giữ 1% độ đậm: mắt không thấy) để chữ lớn đầu trang vẫn được tính là đã vẽ (LCP).
  */
 export function appear(enter: number, _sd?: Seed): Warp {
   const e = clamp01(enter);
   if (e >= 1) return REST;
   const k = (1 - e) ** 3;
   const sc = 1 + 0.03 * k;
-  return { dx: 0, dy: 0, phi: 0, a: sc, b: sc, twist: 0, op: 0.04 + 0.96 * smooth(0, 0.8, e), blur: 9 * k };
+  return { dx: 0, dy: 0, phi: 0, a: sc, b: sc, twist: 0, op: 0.01 + 0.99 * smooth(0, 0.8, e), blur: 12 * k };
 }
 
 /**

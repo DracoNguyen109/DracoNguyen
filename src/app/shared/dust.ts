@@ -524,7 +524,7 @@ function flush(): void {
 const LEVELS = 5;
 /** Tỉ lệ điểm được vẽ thành luồng sáng (còn lại bỏ) và độ đậm tối đa của luồng: ít + mờ, không chói. */
 const STREAK_SHARE = 0.22;
-const STREAK_ALPHA = 0.38;
+const STREAK_ALPHA = 0.2;
 function buckets(): Path2D[] {
   return Array.from({ length: LEVELS * (DISK.length + 2) }, () => new Path2D());
 }
