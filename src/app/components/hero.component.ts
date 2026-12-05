@@ -6,16 +6,15 @@ import { loadGsap, loadSplitText, prefersReducedMotion, useMotion } from '../ani
 
 import { EditedImgComponent } from '../shared/edited-img.component';
 import { EditTargetDirective } from '../shared/edit-target.directive';
-import { BlackHoleComponent } from './black-hole.component';
 
 /**
- * Phần mở đầu: thẻ đen bo lớn, HỐ ĐEN 3D (WebGL, ánh sáng bị bẻ cong, vành vật chất tím xoay) phía sau,
+ * Phần mở đầu: khung bo lớn trong suốt nhìn xuống NỀN HỐ ĐEN 3D dùng chung của cả trang,
  * tên thương hiệu in hoa cỡ khổng lồ (Michroma), dòng vai trò nhỏ, các nút dạng viên.
  * Hố đen / vòng sáng chỉ là trang trí, chữ hiện ngay từ đầu → không làm chậm LCP.
  */
 @Component({
   selector: 'app-hero',
-  imports: [EditTargetDirective, RichPipe, RouterLink, EditedImgComponent, BlackHoleComponent],
+  imports: [EditTargetDirective, RichPipe, RouterLink, EditedImgComponent],
   template: `
     <section id="home" class="hero" #hero appEdit="hero|profile:name,role" appEditLabel="phần mở đầu">
       <div class="stage">
@@ -24,12 +23,7 @@ import { BlackHoleComponent } from './black-hole.component';
           <app-img class="bg" [src]="d().hero.backgroundImage" fit="cover" [priority]="true" />
           <div class="overlay"></div>
         }
-        <!-- trang trí: vòng sáng CSS (dự phòng, hiện ngay) → hố đen 3D WebGL hiện dần đè lên khi trình duyệt rảnh -->
-        <div class="halo-wrap" aria-hidden="true">
-          <div class="halo"><span class="ring"></span></div>
-        </div>
-        <app-black-hole class="bh" />
-        <div class="vignette" aria-hidden="true"></div>
+        <!-- phía sau là nền hố đen 3D dùng chung của cả trang (app-black-hole trong site-layout) -->
 
         <div class="content" #content>
           <h1 [style.--chars]="nameChars()" [style.--word]="nameWord()">
@@ -74,32 +68,11 @@ import { BlackHoleComponent } from './black-hole.component';
       overflow: hidden;
       isolation: isolate;
       border-radius: clamp(20px, 2.6vw, 36px);
-      border: 1px solid var(--border);
-      background: var(--hero-bg);
+      border: 1px solid var(--border-lit);
+      background: transparent; /* nhìn xuyên xuống nền hố đen */
     }
     .bg { position: absolute; inset: 0; z-index: -5; width: 100%; height: 100%; object-fit: cover; }
     .overlay { position: absolute; inset: 0; z-index: -4; background: linear-gradient(180deg, var(--overlay), var(--hero-bg)); }
-
-    /* Quầng sáng: vòng tròn rất lớn (rộng ≥ 130% màn hình), đỉnh vòng sát mép trên → 2 vai sáng ở 2 bên */
-    .halo-wrap { position: absolute; inset: 0; z-index: -2; pointer-events: none; }
-    .halo {
-      position: absolute;
-      left: 50%;
-      top: 56%;
-      width: max(140vw, 1100px);
-      aspect-ratio: 1;
-      translate: -50% -50%;
-    }
-    .ring { position: absolute; inset: 0; border-radius: 50%; }
-    /* trong suốt 38% → lõi trắng tím 39.5% → tím điện 43% → tím sâu 50% → trong suốt 62% */
-    .ring {
-      background: radial-gradient(circle, transparent 38%, var(--ring-hot) 39.5%, var(--ring-core) 43%, var(--ring-bloom) 50%, transparent 62%);
-      filter: blur(22px);
-    }
-    /* hố đen 3D (canvas WebGL) nằm trên vòng sáng dự phòng */
-    .bh { z-index: -2; }
-    /* vignette đen ở nửa dưới */
-    .vignette { position: absolute; inset: 0; z-index: -1; background: var(--vignette); pointer-events: none; }
 
     .content {
       width: 100%;
@@ -154,8 +127,6 @@ import { BlackHoleComponent } from './black-hole.component';
     }
     @media (max-width: 767px) {
       .stage { padding: 104px 0 56px; }
-      .halo { top: 47%; width: max(190vw, 680px); }
-      .ring { filter: blur(14px); }
       /* điện thoại: tên 48–72px, được xuống dòng giữa 2 từ (không cắt giữa từ) */
       h1 { font-size: clamp(30px, calc(86vw / (var(--word, 6) * 1.18)), 72px); }
       .name { white-space: normal; }

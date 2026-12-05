@@ -1,8 +1,9 @@
 import { AfterViewInit, Component, ElementRef, OnDestroy, inject, viewChild } from '@angular/core';
+import { NavigationEnd, Router } from '@angular/router';
 import { loadGsap, prefersReducedMotion, useMotion } from '../animations/motion';
 
 /**
- * Hố đen 3D (WebGL thuần, KHÔNG dùng thư viện): dò tia sáng theo phương trình quỹ đạo photon quanh hố đen
+ * Hố đen 3D — NỀN CỐ ĐỊNH CHUNG của mọi trang khách (gắn 1 lần trong site-layout), WebGL thuần, KHÔNG dùng thư viện: dò tia sáng theo phương trình quỹ đạo photon quanh hố đen
  * Schwarzschild → ánh sáng bị bẻ cong (thấy cả mặt sau của vành vật chất vòng lên trên/dưới), vòng photon phát sáng,
  * vành vật chất tím xoay (trong nhanh, ngoài chậm), phía lao về người xem sáng hơn (Doppler), nền sao + tinh vân tím.
  *
@@ -14,14 +15,41 @@ import { loadGsap, prefersReducedMotion, useMotion } from '../animations/motion'
  */
 @Component({
   selector: 'app-black-hole',
-  template: `<canvas #canvas aria-hidden="true"></canvas>`,
+  template: `
+    <div class="fallback" aria-hidden="true"><span class="ring"></span></div>
+    <canvas #canvas aria-hidden="true"></canvas>
+    <div class="dim" aria-hidden="true"></div>
+  `,
   styles: `
-    :host { position: absolute; inset: 0; display: block; pointer-events: none; }
-    canvas { display: block; width: 100%; height: 100%; opacity: 0; }
+    /* Nền cố định phía sau toàn bộ trang khách (Home, Bảng giá, Ảnh của bạn) */
+    :host { position: fixed; inset: 0; z-index: -1; display: block; overflow: hidden; pointer-events: none; background: var(--hero-bg); }
+    canvas { position: absolute; inset: 0; display: block; width: 100%; height: 100%; opacity: 0; }
+    /* Dự phòng (hiện ngay, và khi không có WebGL): vòng sáng tím CSS */
+    .fallback { position: absolute; inset: 0; }
+    .ring {
+      position: absolute;
+      left: 50%;
+      top: 62%;
+      width: max(140vw, 1100px);
+      aspect-ratio: 1;
+      translate: -50% -50%;
+      border-radius: 50%;
+      background: radial-gradient(circle, transparent 38%, var(--ring-hot) 39.5%, var(--ring-core) 43%, var(--ring-bloom) 50%, transparent 62%);
+      filter: blur(22px);
+      opacity: 0.55;
+    }
+    /* Lớp làm tối: tăng dần khi cuộn qua phần mở đầu để chữ các mục bên dưới dễ đọc */
+    .dim { position: absolute; inset: 0; background: var(--bg); opacity: var(--dim, 0); }
+    @media (max-width: 767px) {
+      .ring { top: 55%; width: max(190vw, 680px); }
+    }
   `,
 })
 export class BlackHoleComponent implements AfterViewInit, OnDestroy {
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly router = inject(Router);
+  private page = 0;
+  private lastDraw = 0;
   private readonly canvasRef = viewChild.required<ElementRef<HTMLCanvasElement>>('canvas');
   private readonly motion = useMotion();
 
@@ -72,7 +100,7 @@ export class BlackHoleComponent implements AfterViewInit, OnDestroy {
     const loc = gl.getAttribLocation(program, 'p');
     gl.enableVertexAttribArray(loc);
     gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
-    for (const name of ['uRes', 'uTime', 'uLook', 'uScroll', 'uZoom', 'uCenter']) this.u[name] = gl.getUniformLocation(program, name);
+    for (const name of ['uRes', 'uTime', 'uLook', 'uScroll', 'uPage', 'uZoom', 'uCenter']) this.u[name] = gl.getUniformLocation(program, name);
 
     this.scale = Math.min(window.devicePixelRatio || 1, 1.5);
     const host = this.host.nativeElement;
@@ -84,8 +112,14 @@ export class BlackHoleComponent implements AfterViewInit, OnDestroy {
     });
     io.observe(host);
     const onScroll = () => {
-      const h = host.offsetHeight || 1;
-      this.scroll = Math.min(1, Math.max(0, window.scrollY / h));
+      const vh = innerHeight || 1;
+      const y = window.scrollY;
+      // màn hình đầu: máy quay tiến lại gần; cả trang: xoay chậm quanh hố đen
+      this.scroll = Math.min(1, Math.max(0, y / vh));
+      this.page = Math.min(1, Math.max(0, y / Math.max(1, document.documentElement.scrollHeight - vh)));
+      const home = this.router.url.split(/[?#]/)[0] === '/';
+      const dim = home ? Math.min(0.6, (y / vh) * 0.6) : 0.46;
+      host.style.setProperty('--dim', dim.toFixed(3));
       if (this.reduced) this.draw(20);
     };
     const onPointer = (e: PointerEvent) => {
@@ -93,6 +127,8 @@ export class BlackHoleComponent implements AfterViewInit, OnDestroy {
       this.look.ty = (e.clientY / innerHeight) * 2 - 1;
     };
     const onVis = () => !document.hidden && this.loop();
+    const nav = this.router.events.subscribe((e) => e instanceof NavigationEnd && requestAnimationFrame(onScroll));
+    this.cleanups.push(() => nav.unsubscribe());
     window.addEventListener('scroll', onScroll, { passive: true });
     if (!this.mobile && !this.reduced) window.addEventListener('pointermove', onPointer, { passive: true });
     document.addEventListener('visibilitychange', onVis);
@@ -123,7 +159,7 @@ export class BlackHoleComponent implements AfterViewInit, OnDestroy {
     const h = canvas.clientHeight;
     if (!w || !h) return;
     // Giới hạn số điểm ảnh phải tính (quầng sáng mờ nên vẽ thấp rồi phóng lên vẫn đẹp).
-    const budget = this.mobile ? 240_000 : 650_000;
+    const budget = this.mobile ? 200_000 : 650_000;
     const s = Math.min(this.scale, Math.sqrt(budget / (w * h)));
     canvas.width = Math.max(1, Math.round(w * s));
     canvas.height = Math.max(1, Math.round(h * s));
@@ -144,6 +180,9 @@ export class BlackHoleComponent implements AfterViewInit, OnDestroy {
         }
       } else this.slowFrames = Math.max(0, this.slowFrames - 1);
       this.last = now;
+      // điện thoại: tối đa ~30 khung hình/giây cho đỡ nóng máy
+      if (this.mobile && now - this.lastDraw < 31) return this.loop();
+      this.lastDraw = now;
       this.look.x += (this.look.tx - this.look.x) * 0.04;
       this.look.y += (this.look.ty - this.look.y) * 0.04;
       this.draw((now - this.start) / 1000);
@@ -160,6 +199,7 @@ export class BlackHoleComponent implements AfterViewInit, OnDestroy {
     gl.uniform1f(this.u['uTime'], time);
     gl.uniform2f(this.u['uLook'], this.look.x, this.look.y);
     gl.uniform1f(this.u['uScroll'], this.scroll);
+    gl.uniform1f(this.u['uPage'], this.page);
     // Màn hình dọc (điện thoại): lùi xa để vành vật chất vừa bề ngang.
     gl.uniform1f(this.u['uZoom'], aspect < 1.25 ? Math.sqrt(1.25 / aspect) : 1);
     gl.uniform2f(this.u['uCenter'], 0, aspect < 1 ? -0.16 : -0.13);
@@ -177,6 +217,7 @@ uniform vec2 uRes;
 uniform float uTime;
 uniform vec2 uLook;
 uniform float uScroll;
+uniform float uPage;
 uniform float uZoom;
 uniform vec2 uCenter;
 
@@ -209,9 +250,9 @@ void main() {
   uv = uv * uZoom - uCenter;
 
   /* Máy quay: hơi cao hơn mặt phẳng vành vật chất; cuộn trang thì tiến lại gần + nghiêng lên; rê chuột thì xoay nhẹ */
-  float dist = mix(15.0, 10.5, uScroll);
-  float tilt = 0.12 + uLook.y * 0.035 + uScroll * 0.14;
-  float yaw = uLook.x * 0.1;
+  float dist = mix(15.0, 13.0, uScroll);
+  float tilt = 0.12 + uLook.y * 0.035 + uScroll * 0.14 + uPage * 0.22;
+  float yaw = uLook.x * 0.1 + uPage * 0.9; /* cuộn hết trang: máy quay vòng dần quanh hố đen */
   vec3 ro = dist * vec3(sin(yaw) * cos(tilt), sin(tilt), -cos(yaw) * cos(tilt));
   vec3 ww = normalize(-ro);
   vec3 uu = normalize(cross(vec3(0.0, 1.0, 0.0), ww));

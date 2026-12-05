@@ -5,16 +5,19 @@ import { PortfolioService } from '../services/portfolio.service';
 import { NavbarComponent } from '../components/navbar.component';
 import { FooterComponent } from '../components/footer.component';
 import { ChatbotComponent } from '../components/chatbot.component';
+import { BlackHoleComponent } from '../components/black-hole.component';
 
 /**
  * Khung chung của các trang công khai (Home, Bảng giá, Ảnh của bạn):
- * menu + chân trang + chatbot. Chuyển trang chỉ đổi phần <router-outlet>,
+ * nền hố đen 3D + menu + chân trang + chatbot. Chuyển trang chỉ đổi phần <router-outlet>,
  * nên chatbot giữ nguyên cuộc trò chuyện.
  */
 @Component({
   selector: 'app-site-layout',
-  imports: [RouterOutlet, NavbarComponent, FooterComponent, ChatbotComponent],
+  imports: [RouterOutlet, NavbarComponent, FooterComponent, ChatbotComponent, BlackHoleComponent],
   template: `
+    <!-- Nền hố đen 3D cố định, dùng chung cho mọi trang (nằm ngoài @if để hiện vòng sáng dự phòng ngay từ đầu) -->
+    <app-black-hole />
     @if (portfolio.loaded()) {
       <app-navbar />
       <main>

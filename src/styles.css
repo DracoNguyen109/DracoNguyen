@@ -239,24 +239,7 @@ app-site-layout :is(app-about, app-projects, app-schedule, app-contact, app-book
   isolation: isolate;
   overflow: clip; /* clip (không phải hidden) để thanh công cụ sticky bên trong vẫn dính được */
 }
-.arc-top::after {
-  /* đường chân trời hành tinh: khối tròn tối khổng lồ, mép trên sáng tím, khí quyển tím loang lên trên */
-  content: '';
-  position: absolute;
-  z-index: -1;
-  top: 330px; /* mép sáng nằm dưới tiêu đề + lời giới thiệu, nội dung bên dưới "đứng" trên hành tinh */
-  left: 50%;
-  width: max(1400px, 160vw);
-  aspect-ratio: 1;
-  transform: translateX(-50%);
-  border-radius: 50%;
-  background: radial-gradient(closest-side, #07050d 96.2%, var(--ring-hot) 97.6%, var(--ring-core) 98.4%, rgba(124, 58, 237, 0) 100%);
-  box-shadow: 0 -30px 120px rgba(124, 58, 237, 0.55), 0 -10px 40px rgba(167, 139, 250, 0.45);
-  opacity: 0.9;
-  -webkit-mask-image: linear-gradient(180deg, #000 0%, #000 6%, transparent 22%);
-  mask-image: linear-gradient(180deg, #000 0%, #000 6%, transparent 22%);
-  pointer-events: none;
-}
+/* (đã bỏ đường chân trời hành tinh: mọi trang dùng chung nền hố đen 3D) */
 
 .section-alt {
   background: transparent;
