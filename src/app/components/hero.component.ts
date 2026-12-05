@@ -154,7 +154,7 @@ export class HeroComponent implements AfterViewInit {
    * Hiệu ứng hero (GSAP). KHÔNG ẩn tên lúc tải trang (giữ LCP): tên chỉ mờ nhẹ rồi rõ dần.
    * - Vào trang: tên rõ dần + khoảng cách chữ co từ .3em về .12em (900ms, chỉ dùng transform từng chữ → không gây CLS).
    * - Quầng sáng "thở" (opacity .85 ↔ 1, chu kỳ 8 giây), lớp ánh trắng xoay 80 giây/vòng.
-   * - Khi cuộn xuống: từng ký tự / nút bị hố đen hút riêng kiểu "mì ống" (shared/spaghetti.ts).
+   * - Khi cuộn xuống: từng từ / nút bị hố đen hút riêng kiểu "mì ống" (shared/spaghetti.ts).
    */
   async ngAfterViewInit(): Promise<void> {
     if (prefersReducedMotion()) return;

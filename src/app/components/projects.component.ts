@@ -6,7 +6,7 @@ import { RichPipe, PlainPipe } from '../shared/rich-text';
 import { loadGsap, loadSplitText, prefersReducedMotion, useMotion } from '../animations/motion';
 import { tickHoleCam } from '../shared/hole-camera';
 import { phases, sceneProgress, unplace, useOrbitMode } from '../shared/orbit';
-import { Swallow, arrive, holeNow, makeSeed, suck, warpCss } from '../shared/spaghetti';
+import { Swallow, applyWarp, arrive, holeNow, makeSeed, suck, warpCss } from '../shared/spaghetti';
 
 interface Roll {
   name: string;
@@ -27,7 +27,7 @@ interface AlbumRef {
  * Dự án — "zoom xuống nửa dưới hố đen": tiêu đề + các nút thể loại (Tốt nghiệp · Concept · Sự kiện...).
  * Mặc định chọn thể loại đầu tiên. Máy tính: cảnh ghim 300vh, mỗi thể loại con (vd: Lễ tốt nghiệp, Pre-graduation)
  * là 1 vòng quỹ đạo quanh vành hố đen; album tự quay vòng ra khỏi màn hình rồi quay lại, rê chuột vào album thì
- * vòng đó dừng. Bay vào từ bên phải, cuối cảnh bị hút từng mảnh vào vùng đen (shared/spaghetti.ts).
+ * vòng đó dừng. Bay vào từ bên phải, cuối cảnh bị hút từng từ / nút / album vào vùng đen (shared/spaghetti.ts).
  * Điện thoại / màn nhỏ / giảm chuyển động: mỗi thể loại con là 1 hàng album cuộn ngang.
  * Bấm 1 album → cửa sổ xem ảnh (lưới ảnh), bấm 1 ảnh → xem phóng to toàn màn hình.
  */
@@ -218,8 +218,8 @@ import { EditTargetDirective } from '../shared/edit-target.directive';
 
     /* ----- Bố cục quỹ đạo (máy tính): mỗi thể loại con là 1 vòng quỹ đạo quanh vành hố đen ----- */
     :host(.orbit) .scene { height: 300vh; }
-    /* rơi vào lúc các album vừa bay vào xong (18% quãng ghim) */
-    :host(.orbit) .anchor { top: calc((100% - 100vh) * 0.18); }
+    /* đúng điểm dừng của cảnh (50% quãng ghim): album đã bay vào xong */
+    :host(.orbit) .anchor { top: calc((100% - 100vh) * 0.5); }
     :host(.orbit) .pin { position: sticky; top: 0; height: 100vh; overflow: hidden; }
     :host(.orbit) .head-wrap { position: absolute; left: 0; top: 0; margin: 0; width: min(100vw - 48px, var(--max-width)); }
     :host(.orbit) .rings,
@@ -672,10 +672,8 @@ export class ProjectsComponent implements AfterViewInit, OnDestroy {
           let seed = this.seeds.get(el);
           if (!seed) this.seeds.set(el, (seed = makeSeed()));
           const rot = (Math.atan((ry * Math.cos(th)) / (-rx * Math.sin(th) || -1e-6)) * 180) / Math.PI;
-          const w = exit > 0 ? suck(x, top + y, exit, seed, hole, W, cw) : arrive(x, top + y, Math.min(enter, this.spin.appear), seed, W, H);
-          el.style.transform = warpCss(w, x - cw / 2, y - ch / 2, rot * 0.5);
-          el.style.opacity = w.op.toFixed(3);
-          el.style.visibility = off || w.op < 0.01 ? 'hidden' : '';
+          const w = exit > 0 ? suck(x, top + y, exit, seed, hole, W, H, cw) : arrive(x, top + y, Math.min(enter, this.spin.appear), seed, W, H);
+          applyWarp(el, { ...w, blur: 0 }, warpCss(w, x - cw / 2, y - ch / 2, rot * 0.5), off);
         });
       });
       this.spin.fresh = false;

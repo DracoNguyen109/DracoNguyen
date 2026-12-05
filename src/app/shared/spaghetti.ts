@@ -4,14 +4,15 @@ import { clamp01 } from './orbit';
 /**
  * Hiệu ứng "mì ống" (spaghettification) khi nội dung bị hố đen hút vào, và bay vào từ bên phải khi xuất hiện.
  *
- * - Mỗi ký tự (tách bằng GSAP SplitText), mỗi nút / viên chữ / ô số / nền thẻ là 1 "mảnh" độc lập,
+ * - Mỗi TỪ (tách bằng GSAP SplitText), mỗi nút / ô số / nền thẻ là 1 "mảnh" độc lập,
  *   có bộ số ngẫu nhiên riêng: lúc bắt đầu, độ xoáy, độ kéo dài, điểm rơi trong vùng đen.
- * - Bị hút: đi theo đường xoáy vào TÂM VÙNG ĐEN của hố đen, bị kéo dài theo hướng rơi và ép mỏng chiều ngang
- *   (lực thuỷ triều), nhỏ dần rồi mất hẳn trong vùng đen. Mảnh nằm gần hố (bên trái) bị hút trước.
+ * - Bị hút: hố đen đứng yên; mảnh vòng sang TRÁI rồi xoáy vào 1 điểm trong phần vùng đen đang thấy trên màn hình,
+ *   bị kéo dài theo hướng rơi và ép mỏng (lực thuỷ triều), nhỏ dần rồi mất hẳn. Mảnh gần hố bị hút trước.
  * - Xuất hiện: bay vào từ ngoài mép phải theo đường cong, hơi kéo dài lúc bay nhanh rồi về đúng hình dạng.
+ * - Đang bay (vào hay bị hút) thì mờ + nhoè; chỉ rõ nét khi đã nằm đúng chỗ.
  * - Chỉ dùng transform + opacity (không gây CLS). Trạng thái nghỉ thì xoá transform → chữ sắc nét, chọn/copy bình thường.
  *
- * Đánh dấu trong template: data-suck="chars" (tách từng ký tự) hoặc data-suck="whole" (cả phần tử là 1 mảnh).
+ * Đánh dấu trong template: data-suck="chars" (tách thành từng từ) hoặc data-suck="whole" (cả phần tử là 1 mảnh).
  * Thêm data-suck-late để mảnh bị hút sau cùng (vd: nền thẻ).
  */
 
@@ -54,40 +55,46 @@ export interface Warp {
   b: number;
   twist: number;
   op: number;
+  /** độ nhoè (px) — mảnh nhỏ đang bay */
+  blur: number;
 }
 
-const REST: Warp = { dx: 0, dy: 0, phi: 0, a: 1, b: 1, twist: 0, op: 1 };
+const REST: Warp = { dx: 0, dy: 0, phi: 0, a: 1, b: 1, twist: 0, op: 1, blur: 0 };
 const DEG = 180 / Math.PI;
 
 /**
  * Bị hút: exit 0 → 1 (tiến độ cuộn của pha biến mất). bx, by = tâm mảnh lúc nghỉ trên màn hình.
  * size = cạnh lớn của mảnh (px): mảnh lớn (nền thẻ, album) kéo dài ít hơn và co nhỏ nhanh hơn để không vắt ngang màn hình.
  */
-export function suck(bx: number, by: number, exit: number, sd: Seed, hole: Hole, W: number, size = 20): Warp {
-  const delay = sd.late ? 0.5 + 0.1 * sd.r1 : 0.4 * clamp01(bx / W) + 0.22 * sd.r1;
+export function suck(bx: number, by: number, exit: number, sd: Seed, hole: Hole, W: number, H: number, size = 20): Warp {
+  // mảnh gần hố bị hút trước
+  const near = clamp01(Math.hypot(bx - hole.x, by - hole.y) / Math.max(W, H));
+  const delay = sd.late ? 0.5 + 0.1 * sd.r1 : 0.34 * near + 0.24 * sd.r1;
   const len = Math.max(0.12, Math.min(0.32 + 0.22 * sd.r2, 1 - delay));
   const s = clamp01((exit - delay) / len);
   if (s <= 0) return REST;
-  const vx = bx - hole.x;
-  const vy = by - hole.y;
+  // điểm rơi ngẫu nhiên trong PHẦN VÙNG ĐEN ĐANG THẤY (tâm hố có thể nằm ngoài mép màn hình)
+  const ta = sd.r3 * Math.PI * 2;
+  let tx = Math.min(W - 30, Math.max(30, hole.x + Math.cos(ta) * hole.r * 0.5 * sd.r4));
+  let ty = Math.min(H - 30, Math.max(30, hole.y + Math.sin(ta) * hole.r * 0.5 * sd.r4));
+  const ox = tx - hole.x;
+  const oy = ty - hole.y;
+  const ol = Math.hypot(ox, oy);
+  if (ol > hole.r * 0.82) {
+    tx = hole.x + (ox / ol) * hole.r * 0.82;
+    ty = hole.y + (oy / ol) * hole.r * 0.82;
+  }
+  // xoáy quanh điểm rơi; chiều xoáy chọn sao cho mảnh vòng sang TRÁI trước rồi mới rơi vào
+  const vx = bx - tx;
+  const vy = by - ty;
   const r0 = Math.hypot(vx, vy);
   const a0 = Math.atan2(vy, vx);
-  const spin = 0.5 + 1.5 * sd.r5;
-  // điểm rơi ngẫu nhiên trong vùng đen
-  const ta = sd.r3 * Math.PI * 2;
-  const tr = hole.r * 0.32 * sd.r4;
-  const tx = hole.x + Math.cos(ta) * tr;
-  const ty = hole.y + Math.sin(ta) * tr;
+  const spin = (vy < 0 ? -1 : 1) * (0.5 + 1.2 * sd.r5);
   const at = (q: number): [number, number] => {
     const k = q ** 1.8; // càng gần càng rơi nhanh
     const rad = r0 * (1 - k);
     const ang = a0 + spin * k;
-    let x = hole.x + Math.cos(ang) * rad;
-    let y = hole.y + Math.sin(ang) * rad;
-    const m = k ** 3;
-    x += (tx - x) * m;
-    y += (ty - y) * m;
-    return [x, y];
+    return [tx + Math.cos(ang) * rad, ty + Math.sin(ang) * rad];
   };
   const [x, y] = at(s);
   const [x2, y2] = s < 0.98 ? at(s + 0.02) : at(s);
@@ -99,16 +106,18 @@ export function suck(bx: number, by: number, exit: number, sd: Seed, hole: Hole,
   const stretch = 1 + (3 + 7 * sd.r2) * k * big;
   const squeeze = 1 / (1 + 2.6 * k);
   const d = Math.hypot(x - hole.x, y - hole.y);
-  let op = (1 - smooth(0.72, 1, s)) * (1 - 0.7 * k * (1 - big)); // mảnh lớn mờ dần sớm hơn
-  if (d < hole.r) op *= 0.25 + 0.75 * (d / hole.r);
+  // vừa bị kéo đi là mờ hẳn xuống, rồi tắt dần khi rơi vào vùng đen
+  let op = (1 - smooth(0.7, 1, s)) * (1 - 0.6 * smooth(0, 0.18, s)) * (1 - 0.6 * k * (1 - big));
+  if (d < hole.r) op *= 0.3 + 0.7 * (d / hole.r);
   return {
     dx: x - bx,
     dy: y - by,
     phi: Math.atan2(y2 - y0, x2 - x0) * DEG,
     a: stretch * g,
     b: squeeze * g,
-    twist: (sd.r1 - 0.5) * 140 * k,
+    twist: (sd.r1 - 0.5) * 120 * k,
     op,
+    blur: big < 1 ? 0 : 5 * smooth(0, 0.25, s),
   };
 }
 
@@ -130,6 +139,8 @@ export function arrive(bx: number, by: number, enter: number, sd: Seed, W: numbe
   const [dx, dy] = bez(q);
   const [dx2, dy2] = bez(Math.min(1, q + 0.02));
   const k = 1 - q;
+  // mờ + nhoè suốt lúc bay, chỉ rõ nét khi đã về đúng chỗ
+  const land = smooth(0.82, 1, e);
   return {
     dx,
     dy,
@@ -137,8 +148,18 @@ export function arrive(bx: number, by: number, enter: number, sd: Seed, W: numbe
     a: 1 + 2.4 * k * k,
     b: 1 / (1 + 0.9 * k),
     twist: (sd.r1 - 0.5) * 80 * k,
-    op: clamp01(e * 3),
+    op: clamp01(e * 3) * (0.35 + 0.65 * land),
+    blur: 5 * (1 - land),
   };
+}
+
+/** Ghi biến dạng lên 1 mảnh (transform + opacity + nhoè). Nhoè chỉ đặt cho mảnh nhỏ (mảnh lớn nhoè rất nặng). */
+export function applyWarp(el: HTMLElement, w: Warp, css: string, hidden = false): void {
+  const st = el.style;
+  st.transform = css;
+  st.opacity = w.op.toFixed(3);
+  st.filter = w.blur > 0.3 ? `blur(${w.blur.toFixed(1)}px)` : '';
+  st.visibility = hidden || w.op < 0.01 ? 'hidden' : '';
 }
 
 /** Chuỗi transform cho 1 mảnh (thêm dời sẵn base nếu mảnh được đặt bằng transform, vd album trên quỹ đạo). */
@@ -197,9 +218,9 @@ export class Swallow {
     for (const el of marked) {
       const late = el.hasAttribute('data-suck-late');
       if (el.dataset['suck'] === 'chars') {
-        const split = new this.SplitText(el, { type: 'words,chars' });
+        const split = new this.SplitText(el, { type: 'words' });
         this.splits.push(split);
-        for (const c of split.chars as HTMLElement[]) this.pieces.push({ el: c, ox: 0, oy: 0, size: 20, seed: makeSeed(late) });
+        for (const c of split.words as HTMLElement[]) this.pieces.push({ el: c, ox: 0, oy: 0, size: 20, seed: makeSeed(late) });
       } else {
         this.pieces.push({ el, ox: 0, oy: 0, size: 20, seed: makeSeed(late) });
       }
@@ -229,39 +250,39 @@ export class Swallow {
       if (this.moving) this.clear();
       return;
     }
-    // nội dung bị Angular vẽ lại (vd đang sửa ở /admin) → tách chữ lại
+    // nội dung bị Angular vẽ lại (vd đang sửa ở /admin) → tách từ lại
     if (!this.pieces.length || this.pieces.some((p) => !p.el.isConnected) || this.root.querySelectorAll('[data-suck]').length !== this.count) this.prepare();
     if (this.dirty || !this.moving) this.measure();
     this.moving = true;
     for (const p of this.pieces) {
       const bx = rootX + p.ox;
       const by = rootY + p.oy;
-      const w = exit > 0 ? suck(bx, by, exit, p.seed, hole, W, p.size) : arrive(bx, by, enter, p.seed, W, H);
+      const w = exit > 0 ? suck(bx, by, exit, p.seed, hole, W, H, p.size) : arrive(bx, by, enter, p.seed, W, H);
       const st = p.el.style;
       if (w === REST) {
         if (st.transform) {
           st.transform = '';
           st.opacity = '';
+          st.filter = '';
           st.visibility = '';
         }
         continue;
       }
-      st.transform = warpCss(w);
-      st.opacity = w.op.toFixed(3);
-      st.visibility = w.op < 0.01 ? 'hidden' : '';
+      applyWarp(p.el, w, warpCss(w));
     }
   }
 
   clear(): void {
     for (const p of this.pieces) {
       p.el.style.transform = '';
+      p.el.style.filter = '';
       p.el.style.opacity = '';
       p.el.style.visibility = '';
     }
     this.moving = false;
   }
 
-  /** Gộp các ký tự lại như cũ (khi huỷ component / chuyển sang bố cục xếp chồng). */
+  /** Gộp các từ lại như cũ (khi huỷ component / chuyển sang bố cục xếp chồng). */
   destroy(): void {
     this.clear();
     this.splits.forEach((s) => s.revert());

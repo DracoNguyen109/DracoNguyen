@@ -9,9 +9,9 @@ import { phases, sceneProgress, unplace, useOrbitMode } from '../shared/orbit';
 import { Swallow, holeNow } from '../shared/spaghetti';
 
 /**
- * Giới thiệu — "zoom vào nửa trên hố đen": tiêu đề + 1 THẺ DUY NHẤT trôi trước vòm sáng, chia cột theo thứ tự
- * Tiểu sử → Lĩnh vực (kèm Kinh nghiệm) → Thiết bị → Liên hệ (địa điểm, email, điện thoại).
- * Máy tính (màn đủ lớn): cảnh ghim cao 320vh; từng ký tự / viên chữ / ô số bay vào từ bên phải,
+ * Giới thiệu — "zoom vào nửa trên hố đen": tiêu đề + 1 THẺ DUY NHẤT trôi trước vòm sáng:
+ * Tiểu sử | Thiết bị → Lĩnh vực (các ô số của Kinh nghiệm, xếp ngang) → Địa điểm / email / điện thoại.
+ * Máy tính (màn đủ lớn): cảnh ghim cao 320vh; từng từ / ô số bay vào từ bên phải,
  * cuối cảnh bị hố đen hút từng mảnh (kéo dài kiểu "mì ống", xoáy vào vùng đen bên trái) — xem shared/spaghetti.ts.
  * Điện thoại / màn nhỏ / giảm chuyển động: thẻ hiện bình thường, các cột xếp xuống dòng.
  * Phần trống thì ẩn. Mọi chữ sửa ở /admin.
@@ -21,7 +21,7 @@ import { Swallow, holeNow } from '../shared/spaghetti';
   imports: [RichPipe, PlainPipe, CountUpDirective, EditTargetDirective],
   host: { '[class.orbit]': 'orbit()' },
   template: `
-    <section id="about" class="scene" [class.section]="!orbit()" #scene appEdit="about|profile:bio,equipment,fields,location,email,phone" appEditLabel="mục Giới thiệu">
+    <section id="about" class="scene" [class.section]="!orbit()" #scene appEdit="about|profile:bio,equipment,location,email,phone" appEditLabel="mục Giới thiệu">
       <div class="pin" #pin>
         <header class="o-item head" #head>
           @if (p().name) {
@@ -30,11 +30,12 @@ import { Swallow, holeNow } from '../shared/spaghetti';
           <h2 class="title"><span data-suck="chars" [innerHTML]="d().about.title | rich"></span></h2>
         </header>
 
+        <!-- Bố cục: Tiểu sử | Thiết bị → Lĩnh vực (các ô số xếp ngang) → Địa điểm / email / điện thoại -->
         <div class="o-item about-card" #card>
           <div class="card-bg glass" data-suck="whole" data-suck-late></div>
 
           @if (p().bio.length) {
-            <section class="col bio">
+            <section class="bio" [class.solo]="!equipment().length">
               @if (d().about.bioTab) {
                 <h3 class="block-title"><span class="tick" data-suck="whole"></span><span data-suck="chars" [innerHTML]="d().about.bioTab | rich"></span></h3>
               }
@@ -44,41 +45,8 @@ import { Swallow, holeNow } from '../shared/spaghetti';
             </section>
           }
 
-          <section class="col">
-            @if (p().fields.length) {
-              @if (d().about.fieldsTab) {
-                <h3 class="block-title"><span class="tick" data-suck="whole"></span><span data-suck="chars" [innerHTML]="d().about.fieldsTab | rich"></span></h3>
-              }
-              <div class="fields">
-                @for (field of p().fields; track $index) {
-                  <span class="field" data-suck="whole"><span [innerHTML]="field | rich"></span></span>
-                }
-              </div>
-            }
-            <div class="xp" id="experience" appEdit="experience" appEditLabel="Kinh nghiệm" appEditAdd="experience/highlights" appEditAddLabel="Thêm thành tích">
-              @if (e().title) {
-                <h3 class="block-title"><span class="tick" data-suck="whole"></span><span data-suck="chars" [innerHTML]="e().title | rich"></span></h3>
-              }
-              @if (e().intro) {
-                <p class="xp-intro"><span data-suck="chars" [innerHTML]="e().intro | rich"></span></p>
-              }
-              <div class="stats">
-                <div class="stat main" data-suck="whole">
-                  <span class="value" [appCountUp]="e().years"></span>
-                  <span class="eyebrow"><span [innerHTML]="e().yearsLabel | rich"></span></span>
-                </div>
-                @for (h of e().highlights; track $index) {
-                  <div class="stat" data-suck="whole" [appEdit]="'experience/highlights/' + $index" appEditLabel="thành tích">
-                    <span class="value" [appCountUp]="h.value"></span>
-                    <span class="eyebrow"><span [innerHTML]="h.label | rich"></span></span>
-                  </div>
-                }
-              </div>
-            </div>
-          </section>
-
           @if (equipment().length) {
-            <section class="col">
+            <section class="gear" [class.solo]="!p().bio.length">
               @if (d().about.equipmentTab) {
                 <h3 class="block-title"><span class="tick" data-suck="whole"></span><span data-suck="chars" [innerHTML]="d().about.equipmentTab | rich"></span></h3>
               }
@@ -96,31 +64,51 @@ import { Swallow, holeNow } from '../shared/spaghetti';
             </section>
           }
 
+          <!-- Lĩnh vực: tiêu đề "Lĩnh vực" + lời dẫn + các ô số (dữ liệu Kinh nghiệm) xếp ngang -->
+          <section class="xp" id="experience" appEdit="experience" appEditLabel="Lĩnh vực / Kinh nghiệm" appEditAdd="experience/highlights" appEditAddLabel="Thêm ô số">
+            <div class="xp-head">
+              @if (xpTitle()) {
+                <h3 class="block-title"><span class="tick" data-suck="whole"></span><span data-suck="chars" [innerHTML]="xpTitle() | rich"></span></h3>
+              }
+              @if (e().intro) {
+                <p class="xp-intro"><span data-suck="chars" [innerHTML]="e().intro | rich"></span></p>
+              }
+            </div>
+            <div class="stats" [style.--n]="statCount()">
+              <div class="stat main" data-suck="whole">
+                <span class="value" [appCountUp]="e().years"></span>
+                <span class="eyebrow"><span [innerHTML]="e().yearsLabel | rich"></span></span>
+              </div>
+              @for (h of e().highlights; track $index) {
+                <div class="stat" data-suck="whole" [appEdit]="'experience/highlights/' + $index" appEditLabel="ô số">
+                  <span class="value" [appCountUp]="h.value"></span>
+                  <span class="eyebrow"><span [innerHTML]="h.label | rich"></span></span>
+                </div>
+              }
+            </div>
+          </section>
+
           @if (p().location || p().email || p().phone) {
-            <section class="col">
-              <ul class="rows">
-                @if (p().location) {
-                  <li>
-                    <span class="eyebrow"><span data-suck="chars" [innerHTML]="d().about.locationLabel | rich"></span></span>
-                    <span data-suck="chars" [innerHTML]="p().location | rich"></span>
-                    <span class="rule" data-suck="whole"></span>
-                  </li>
-                }
-                @if (p().email) {
-                  <li>
-                    <span class="eyebrow"><span data-suck="chars" [innerHTML]="d().about.emailLabel | rich"></span></span>
-                    <a [href]="'mailto:' + p().email"><span data-suck="chars" [textContent]="p().email | plain"></span></a>
-                    <span class="rule" data-suck="whole"></span>
-                  </li>
-                }
-                @if (p().phone) {
-                  <li>
-                    <span class="eyebrow"><span data-suck="chars" [innerHTML]="d().about.phoneLabel | rich"></span></span>
-                    <a [href]="tel()"><span data-suck="chars" [textContent]="p().phone | plain"></span></a>
-                    <span class="rule" data-suck="whole"></span>
-                  </li>
-                }
-              </ul>
+            <section class="contact">
+              @if (p().location) {
+                <div class="item">
+                  <span class="eyebrow"><span data-suck="chars" [innerHTML]="d().about.locationLabel | rich"></span></span>
+                  <span data-suck="chars" [innerHTML]="p().location | rich"></span>
+                </div>
+              }
+              @if (p().email) {
+                <div class="item">
+                  <span class="eyebrow"><span data-suck="chars" [innerHTML]="d().about.emailLabel | rich"></span></span>
+                  <a [href]="'mailto:' + p().email"><span data-suck="chars" [textContent]="p().email | plain"></span></a>
+                </div>
+              }
+              @if (p().phone) {
+                <div class="item">
+                  <span class="eyebrow"><span data-suck="chars" [innerHTML]="d().about.phoneLabel | rich"></span></span>
+                  <a [href]="tel()"><span data-suck="chars" [textContent]="p().phone | plain"></span></a>
+                </div>
+              }
+              <span class="contact-rule" data-suck="whole"></span>
             </section>
           }
         </div>
@@ -144,7 +132,7 @@ import { Swallow, holeNow } from '../shared/spaghetti';
     .title {
       margin: 0;
       font-family: var(--font-display);
-      font-size: clamp(2.6rem, 6.4vw, 6.5rem);
+      font-size: clamp(2.6rem, 5.4vw, 5.6rem);
       font-weight: 500;
       letter-spacing: 0.04em;
       line-height: 0.95;
@@ -153,14 +141,14 @@ import { Swallow, holeNow } from '../shared/spaghetti';
       text-shadow: 0 0 60px rgba(0, 0, 0, 0.6), 0 0 40px rgba(139, 92, 246, 0.35);
     }
 
-    /* ----- Thẻ duy nhất: nền kính là 1 lớp riêng (để bị hút như 1 mảnh), nội dung chia cột ----- */
+    /* ----- Thẻ duy nhất: nền kính là 1 lớp riêng (để bị hút như 1 mảnh) ----- */
     .about-card {
       position: relative;
       isolation: isolate;
-      display: flex;
-      flex-wrap: wrap;
-      gap: clamp(20px, 2.4vw, 40px);
-      padding: clamp(22px, 2.4vw, 36px);
+      display: grid;
+      grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+      gap: clamp(18px, 2vw, 28px) clamp(24px, 3vw, 48px);
+      padding: clamp(20px, 2.2vw, 32px);
     }
     .card-bg {
       position: absolute;
@@ -171,13 +159,16 @@ import { Swallow, holeNow } from '../shared/spaghetti';
       backdrop-filter: blur(10px) saturate(150%);
       -webkit-backdrop-filter: blur(10px) saturate(150%);
     }
-    .col { flex: 1 1 220px; min-width: 0; }
-    .bio { flex: 1.4 1 300px; }
+    .solo,
+    .xp,
+    .contact { grid-column: 1 / -1; }
+    .bio,
+    .gear { min-width: 0; }
     .block-title {
       display: flex;
       align-items: center;
       gap: 10px;
-      margin: 0 0 14px;
+      margin: 0 0 12px;
       font-size: 11px;
       font-weight: 500;
       letter-spacing: 0.18em;
@@ -185,27 +176,25 @@ import { Swallow, holeNow } from '../shared/spaghetti';
       color: var(--label);
     }
     .tick { display: block; width: 24px; height: 1px; background: var(--primary); box-shadow: var(--glow); flex: none; }
-    .lead { margin: 0 0 10px; font-size: 0.92rem; line-height: 1.6; color: var(--muted); }
-    .lead:first-of-type { font-size: clamp(1.02rem, 1.2vw, 1.2rem); line-height: 1.45; color: var(--text); }
+    .lead { margin: 0 0 8px; font-size: 0.9rem; line-height: 1.55; color: var(--muted); }
+    .lead:first-of-type { font-size: clamp(1rem, 1.15vw, 1.15rem); line-height: 1.45; color: var(--text); }
 
-    .fields { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 22px; }
-    .field {
-      display: inline-block;
-      padding: 6px 13px;
-      border-radius: 999px;
-      border: 1px solid var(--border-lit);
-      font-size: 0.8rem;
-      font-weight: 500;
-      letter-spacing: 0.04em;
-      text-transform: uppercase;
-    }
-    .xp-intro { margin: 0 0 12px; color: var(--muted); font-size: 0.86rem; line-height: 1.5; }
-    .stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
-    .stat { display: grid; gap: 5px; padding: 12px; border-radius: 12px; border: 1px solid var(--border); background: var(--orbit-cell); }
-    .stat:last-child:nth-child(odd) { grid-column: 1 / -1; }
+    .rows { list-style: none; margin: 0; padding: 0; display: grid; }
+    .rows li { position: relative; display: grid; gap: 2px; padding: 9px 0; font-size: 0.95rem; }
+    .rows li:first-child { padding-top: 0; }
+    .rule { position: absolute; left: 0; right: 0; bottom: 0; height: 1px; background: var(--border); }
+    .rows li:last-child .rule { display: none; }
+    .value-text { font-weight: 500; }
+
+    /* Lĩnh vực: tiêu đề + lời dẫn 1 hàng, các ô số xếp ngang */
+    .xp-head { display: flex; align-items: baseline; justify-content: space-between; gap: 6px 24px; flex-wrap: wrap; margin-bottom: 12px; }
+    .xp-head .block-title { margin: 0; }
+    .xp-intro { margin: 0; color: var(--muted); font-size: 0.86rem; line-height: 1.5; }
+    .stats { display: grid; grid-template-columns: repeat(var(--n, 4), minmax(0, 1fr)); gap: 8px; }
+    .stat { display: grid; gap: 6px; align-content: start; padding: 14px 16px; border-radius: 14px; border: 1px solid var(--border); background: var(--orbit-cell); }
     .value {
       font-family: var(--font-display);
-      font-size: clamp(1.4rem, 1.9vw, 2rem);
+      font-size: clamp(1.5rem, 2.1vw, 2.2rem);
       font-weight: 300;
       line-height: 1;
       font-variant-numeric: tabular-nums;
@@ -213,15 +202,25 @@ import { Swallow, holeNow } from '../shared/spaghetti';
     }
     .main .value { color: var(--primary-light); }
 
-    .rows { list-style: none; margin: 0; padding: 0; display: grid; }
-    .rows li { position: relative; display: grid; gap: 3px; padding: 11px 0; font-size: 0.95rem; }
-    .rows li:first-child { padding-top: 0; }
-    .rule { position: absolute; left: 0; right: 0; bottom: 0; height: 1px; background: var(--border); }
-    .rows li:last-child .rule { display: none; }
-    .rows a { color: var(--text); overflow-wrap: anywhere; transition: color var(--ease-ui); }
-    .rows a:hover { color: var(--primary-light); }
-    .value-text { font-weight: 500; }
+    /* Địa điểm / email / điện thoại: 1 hàng ngang ở đáy thẻ */
+    .contact {
+      position: relative;
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 10px 24px;
+      padding-top: 14px;
+    }
+    .contact-rule { position: absolute; left: 0; right: 0; top: 0; height: 1px; background: var(--border); }
+    .item { display: grid; gap: 2px; font-size: 0.95rem; min-width: 0; }
+    .item a { color: var(--text); overflow-wrap: anywhere; transition: color var(--ease-ui); }
+    .item a:hover { color: var(--primary-light); }
 
+    @media (max-width: 900px) {
+      .about-card { grid-template-columns: minmax(0, 1fr); }
+      .bio,
+      .gear { grid-column: 1 / -1; }
+      .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
     @media (max-width: 767px) {
       .pin { width: min(100% - 32px, var(--max-width)); }
       .title { font-size: clamp(2.6rem, 14vw, 4.5rem); }
@@ -233,6 +232,9 @@ export class AboutComponent implements AfterViewInit {
   readonly p = computed(() => this.d().profile);
   readonly e = computed(() => this.d().experience);
   readonly tel = computed(() => 'tel:' + this.p().phone.replace(/[^\d+]/g, ''));
+  /** Phần "Lĩnh vực" hiện dữ liệu Kinh nghiệm (ô số); tiêu đề lấy chữ "Lĩnh vực" (sửa ở /admin), trống thì dùng tiêu đề Kinh nghiệm. */
+  readonly xpTitle = computed(() => this.d().about.fieldsTab || this.e().title);
+  readonly statCount = computed(() => Math.min(6, 1 + this.e().highlights.length));
   readonly orbit = useOrbitMode();
 
   /** "Máy ảnh: Sony A7 IV" → nhãn nhỏ "Máy ảnh" + "Sony A7 IV". Không có dấu ":" thì chỉ hiện chữ. */

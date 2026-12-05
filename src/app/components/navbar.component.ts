@@ -1,4 +1,4 @@
-import { AfterViewInit, Component, DestroyRef, ElementRef, computed, inject, signal, viewChild } from '@angular/core';
+import { AfterViewInit, Component, computed, inject, signal } from '@angular/core';
 import { NavigationEnd, Router, RouterLink, RouterLinkActive } from '@angular/router';
 import { PortfolioService } from '../services/portfolio.service';
 import { PlainPipe, RichPipe } from '../shared/rich-text';
@@ -43,8 +43,6 @@ import { EditTargetDirective } from '../shared/edit-target.directive';
           }
         </nav>
       </div>
-      <!-- vạch tiến độ cuộn: chỉ hiện ở trang Home -->
-      <div class="progress" #progress [hidden]="!isHome()"></div>
     </header>
   `,
   styles: `
@@ -71,19 +69,6 @@ import { EditTargetDirective } from '../shared/edit-target.directive';
       height: 56px;
       max-width: none;
       padding: 0 10px 0 22px;
-    }
-    /* Vạch tiến độ cuộn (chỉ trang Home): chạy dọc mép dưới thanh menu */
-    .progress {
-      position: absolute;
-      left: 28px;
-      right: 28px;
-      bottom: -1px;
-      height: 1px;
-      border-radius: 1px;
-      transform: scaleX(0);
-      transform-origin: left center;
-      background: linear-gradient(90deg, var(--violet-deep), var(--electric), var(--halo-core));
-      pointer-events: none;
     }
     .logo-img {
       height: 22px;
@@ -168,32 +153,14 @@ import { EditTargetDirective } from '../shared/edit-target.directive';
 export class NavbarComponent implements AfterViewInit {
   readonly d = inject(PortfolioService).data;
   readonly open = signal(false);
-  private readonly progress = viewChild.required<ElementRef<HTMLElement>>('progress');
   private readonly motion = useMotion();
   private readonly router = inject(Router);
-  readonly isHome = signal(this.router.url.split(/[?#]/)[0] === '/');
-  constructor() {
-    const sub = this.router.events.subscribe((e) => {
-      if (e instanceof NavigationEnd) this.isHome.set(e.urlAfterRedirects.split(/[?#]/)[0] === '/');
-    });
-    inject(DestroyRef).onDestroy(() => sub.unsubscribe());
-  }
 
   async ngAfterViewInit(): Promise<void> {
     if (prefersReducedMotion()) return;
-    const { gsap, ScrollTrigger } = await loadGsap();
+    const { ScrollTrigger } = await loadGsap();
     if (this.motion.destroyed) return;
-    const bar = this.progress().nativeElement;
-    this.motion.add(
-      gsap.context(() => {
-        gsap.to(bar, {
-          scaleX: 1,
-          ease: 'none',
-          scrollTrigger: { trigger: document.documentElement, start: 'top top', end: 'bottom bottom', scrub: 0.3 },
-        });
-      }),
-    );
-    // Chuyển trang thì chiều cao trang đổi → tính lại vạch tiến độ và các hiệu ứng cuộn.
+    // Chuyển trang thì chiều cao trang đổi → tính lại các hiệu ứng cuộn.
     const sub = this.router.events.subscribe((e) => {
       if (e instanceof NavigationEnd) requestAnimationFrame(() => ScrollTrigger.refresh());
     });

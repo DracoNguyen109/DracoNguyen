@@ -36,9 +36,13 @@ export function sceneProgress(scene: HTMLElement): number | null {
   return span > 0 ? -r.top / span : 0;
 }
 
-/** 3 pha của cảnh: bay vào (0 → 16%), trôi trên quỹ đạo, bị hút vào (84% → 100%). */
+/**
+ * 3 pha của cảnh: bay vào (0 → 42%), đứng yên trên quỹ đạo (42% → 58%, trang Home tự cuộn dừng ở 50%),
+ * bị hút vào (58% → 100%). Pha vào / ra dài để hiệu ứng chạy chậm, dễ nhìn khi trang tự cuộn qua.
+ */
+export const SCENE_STOP = 0.5;
 export function phases(p: number): { enter: number; hold: number; exit: number } {
-  return { enter: clamp01(p / 0.16), hold: clamp01((p - 0.16) / 0.68), exit: clamp01((p - 0.84) / 0.16) };
+  return { enter: clamp01(p / 0.42), hold: clamp01((p - 0.42) / 0.16), exit: clamp01((p - 0.58) / 0.42) };
 }
 
 /** Bỏ vị trí đã ghi (khi chuyển sang bố cục xếp chồng). */
