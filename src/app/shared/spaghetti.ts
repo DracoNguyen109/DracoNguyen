@@ -154,26 +154,15 @@ export function arrive(bx: number, by: number, enter: number, sd: Seed, W: numbe
 }
 
 /**
- * Hiện ra tại chỗ (chỉ phần Mở đầu): enter 0 → 1. Mỗi mảnh 1 nhịp riêng: từ mờ nhoè, hơi phóng to, trôi nhẹ → rõ nét.
- * Không về hẳn 0 (giữ 4% độ đậm) để chữ lớn đầu trang vẫn được tính là đã vẽ (LCP).
+ * Hiện ra tại chỗ (chỉ phần Mở đầu): enter 0 → 1. MỌI mảnh hiện ĐỒNG LOẠT (cùng 1 nhịp, không lần lượt từng từ):
+ * từ mờ nhoè, hơi phóng to → rõ nét. Không về hẳn 0 (giữ 4% độ đậm) để chữ lớn đầu trang vẫn được tính là đã vẽ (LCP).
  */
-export function appear(enter: number, sd: Seed): Warp {
-  const delay = sd.late ? 0 : 0.45 * sd.r1;
-  const e = clamp01((enter - delay) / Math.max(0.2, 0.55 - 0.1 * sd.r2));
+export function appear(enter: number, _sd?: Seed): Warp {
+  const e = clamp01(enter);
   if (e >= 1) return REST;
-  const q = 1 - (1 - e) ** 3;
-  const k = 1 - q;
-  const sc = 1 + 0.35 * k;
-  return {
-    dx: (sd.r3 - 0.5) * 30 * k,
-    dy: (sd.r4 - 0.5) * 24 * k,
-    phi: 0,
-    a: sc,
-    b: sc,
-    twist: (sd.r5 - 0.5) * 10 * k,
-    op: 0.04 + 0.96 * smooth(0, 0.85, e),
-    blur: 9 * k,
-  };
+  const k = (1 - e) ** 3;
+  const sc = 1 + 0.12 * k;
+  return { dx: 0, dy: 0, phi: 0, a: sc, b: sc, twist: 0, op: 0.04 + 0.96 * smooth(0, 0.8, e), blur: 9 * k };
 }
 
 /** Ghi biến dạng lên 1 mảnh (transform + opacity + nhoè). Nhoè chỉ đặt cho mảnh nhỏ (mảnh lớn nhoè rất nặng). */

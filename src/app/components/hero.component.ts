@@ -67,7 +67,8 @@ import { EditTargetDirective } from '../shared/edit-target.directive';
     /* Trang dạng slide (máy tính): phần mở đầu là 1 lớp cố định chiếm trọn màn hình */
     :host(.deck) { position: fixed; inset: 0; z-index: 1; }
     :host(.deck) .hero { height: 100%; }
-    :host(.deck) .stage { min-height: 0; height: 100%; padding: 84px 0 88px; }
+    :host(.deck) .stage { min-height: 0; height: 100%; padding: calc(16vh + 40px) 0 40px; }
+    /* ↑ tâm khối chữ ở ~58% chiều cao = ngay trên dải đĩa bồi tụ (tâm hố đen ở 56%, xem HERO trong home.component.ts) */
     /* chờ intro (hố đen đang hình thành): chữ mờ còn 4% — JS tự bỏ khi bắt đầu cho từng từ hiện ra */
     .intro-wait { opacity: 0.04; filter: blur(8px); }
     .bg-wrap { position: absolute; inset: 0; z-index: -5; overflow: hidden; border-radius: inherit; }
@@ -88,7 +89,7 @@ import { EditTargetDirective } from '../shared/edit-target.directive';
       margin: 0;
       color: var(--text);
       font-family: var(--font-brand);
-      font-size: clamp(32px, min(12vw, calc(92vw / (var(--chars, 6) * 1.18))), 200px);
+      font-size: clamp(28px, min(6.4vw, calc(58vw / (var(--chars, 6) * 1.18))), 120px); /* tên gọn lại, nằm gọn trên đĩa bồi tụ */
       font-weight: 400;
       letter-spacing: 0.12em;
       line-height: 1.05;
@@ -110,9 +111,9 @@ import { EditTargetDirective } from '../shared/edit-target.directive';
     .name { display: block; white-space: nowrap; margin-right: -0.12em; }
     /* dòng vai trò nhỏ (trắng, không tô màu) */
     .role {
-      margin: clamp(28px, 3.6vw, 48px) 0 0;
+      margin: clamp(10px, 1.4vw, 20px) 0 0;
       font-family: var(--font-body);
-      font-size: clamp(1.05rem, 1.7vw, 1.4rem);
+      font-size: clamp(1.3rem, 2.6vw, 2.4rem);
       font-weight: 500;
       letter-spacing: 0.01em;
       line-height: 1.3;
@@ -141,7 +142,7 @@ export class HeroComponent implements AfterViewInit {
   /**
    * Hiệu ứng hero (GSAP):
    * - Intro (1 lần mỗi lần mở web): đợi nền hố đen vẽ được khung đầu → luồng ánh sáng từ bên phải xoáy vào tạo thành vành (~4.6 giây)
-   *   → từ giây ~2.9 từng từ / nút hiện ra tại chỗ, mỗi mảnh 1 nhịp riêng.
+   *   → từ giây ~3 toàn bộ chữ hiện ra ĐỒNG LOẠT tại chỗ (mờ nhoè → rõ).
    *   Vào lại Home từ trang khác: chỉ hiện ra nhanh (~1.3 giây).
    * - Rời phần mở đầu (bấm ˅ / cuộn xuống trên điện thoại): từng từ, từng nút bị hố đen hút riêng ("mì ống").
    */
@@ -177,7 +178,7 @@ export class HeroComponent implements AfterViewInit {
         const tl = gsap.timeline();
         // luồng ánh sáng từ bên phải xoáy vào (~0–2.6s) → vành bồi đầy, vòng photon bừng lên (tới 4.6s)
         tl.to(form, { f: 1, duration: 4.6, ease: 'sine.inOut', onUpdate: () => setHoleForm(form.f) }, 0);
-        tl.to(show, { v: 1, duration: 1.9, ease: 'none' }, 2.9);
+        tl.to(show, { v: 1, duration: 1.4, ease: 'none' }, 3.0);
         this.motion.add(tl);
       };
       onHoleReady(start);
