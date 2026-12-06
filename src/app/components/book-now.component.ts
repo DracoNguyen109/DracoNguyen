@@ -24,7 +24,7 @@ const STYLE: Record<number, { mode: 'appear' | 'fly'; dust: DustOpts }> = {
 };
 
 /**
- * Chữ "Đặt lịch ngay" cố định ở GÓC DƯỚI TRÁI mọi trang khách (gắn trong site-layout): không khung, kiểu giống chữ
+ * Chữ "Đặt lịch ngay" cố định ở GÓC DƯỚI TRÁI trang Home (gắn trong home.component.ts, KHÔNG có ở trang khác): không khung, kiểu giống chữ
  * "Khám phá" ở hero (in hoa giãn rộng, trắng phát sáng tím; rê chuột sáng hơn + gạch dưới). Bấm → phần Bảng giá:
  * Home dạng slide → chuyển phần; Home cuộn (điện thoại) → cuộn tới #pricing; trang khác → về Home #pricing.
  * Ẩn trong lúc intro (hiện cùng menu) và khi đang ở phần Bảng giá (slide).

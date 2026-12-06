@@ -4,6 +4,7 @@ import { HeroComponent } from '../components/hero.component';
 import { AboutComponent } from '../components/about.component';
 import { ProjectsComponent } from '../components/projects.component';
 import { PricingSlideComponent } from '../components/pricing-slide.component';
+import { BookNowComponent } from '../components/book-now.component';
 import { DeckNavComponent } from '../components/deck-nav.component';
 import { HoleCam, holeForm, mixCam, setHoleDriver } from '../shared/hole-camera';
 import { useOrbitMode } from '../shared/orbit';
@@ -36,12 +37,14 @@ const FRAGMENTS: Record<string, number> = { home: 0, about: 1, experience: 1, pr
  */
 @Component({
   selector: 'app-home',
-  imports: [HeroComponent, AboutComponent, ProjectsComponent, PricingSlideComponent, DeckNavComponent],
+  imports: [HeroComponent, AboutComponent, ProjectsComponent, PricingSlideComponent, DeckNavComponent, BookNowComponent],
   template: `
     <app-hero />
     <app-about />
     <app-projects />
     <app-pricing-slide />
+    <!-- "Đặt lịch ngay" góc dưới trái (chỉ ở trang Home) → phần Bảng giá -->
+    <app-book-now />
     @if (deck()) {
       <app-deck-nav />
     }
