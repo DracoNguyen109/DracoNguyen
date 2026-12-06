@@ -576,7 +576,7 @@ const LEVELS = 5;
 const STREAK_SHARE = 0.22;
 const STREAK_ALPHA = 0.4;
 function buckets(): Path2D[] {
-  return Array.from({ length: LEVELS * (DISK.length + 2) }, () => new Path2D());
+  return Array.from({ length: LEVELS * STAGES }, () => new Path2D());
 }
 
 /**
@@ -585,32 +585,45 @@ function buckets(): Path2D[] {
  * (càng vào trong càng nóng) để hoà vào dải sáng của hố đen.
  */
 const DISK: [number, number, number][] = [
-  [96, 62, 172],
-  [132, 108, 204],
-  [176, 160, 226],
-  [226, 218, 246],
+  [104, 74, 168],
+  [146, 128, 190],
+  [190, 180, 218],
+  [232, 226, 244],
 ];
+/** Số bước pha màu: màu thành phần → màu vòng ngoài của đĩa (5 bước, bước 0 = màu thành phần). */
+const MIX = 5;
+/** Tổng số chặng màu: MIX bước pha + 4 màu đĩa (chỉ số MIX..MIX+3: vòng ngoài → sát trong). */
+const STAGES = MIX + DISK.length;
 
-/** Chặng màu (0 = màu thành phần, 1 = nửa thành phần nửa tím đĩa, 2.. = màu đĩa) theo tiến độ bị hút. */
+/** Chặng màu khi đang NHẬP vào đĩa (jq 0..1) rồi khi đã nằm trên đĩa theo vị trí trong đĩa (inner 0 = vòng ngoài, 1 = sát trong). */
+function joinStage(jq: number, inner: number): number {
+  if (jq < 1) return Math.min(MIX - 1, Math.floor(jq * MIX));
+  return MIX + Math.max(0, Math.min(DISK.length - 1, Math.round(inner * (DISK.length - 1))));
+}
+
+/** Chặng màu (0 = màu thành phần → pha dần → màu đĩa) theo tiến độ bị hút (kiểu 2D, điện thoại). */
 function outStage(q: number, joinEnd: number): number {
-  const f = q / joinEnd; // tiến độ nhập đĩa (≥ 1 = đã nằm trên đĩa)
-  if (f < 0.35) return 0;
-  if (f < 0.8) return 1;
+  const jq = smooth(0.1, 1, q / joinEnd);
   // trên đĩa: vòng ngoài tím trầm → vào trong sáng dần (bán kính co theo q)
-  return q < 0.45 ? 2 : q < 0.68 ? 3 : q < 0.86 ? 4 : 5;
+  return joinStage(jq, smooth(0.3, 0.9, q));
 }
-/** Xuất hiện: ngược lại — bay tới với màu đĩa, về gần chỗ thì đổi dần sang màu thành phần. */
+/** Xuất hiện: ngược lại — bay tới với màu đĩa, về gần chỗ thì pha dần sang màu thành phần. */
 function inStage(q: number): number {
-  return q < 0.35 ? 3 : q < 0.6 ? 2 : q < 0.82 ? 1 : 0;
+  return joinStage(1 - smooth(0.3, 0.88, q), 0.33 * (1 - smooth(0, 0.3, q)));
 }
 
+/** Màu của luồng sáng qua từng chặng: màu thành phần → pha dần (MIX bước) → các màu của đĩa (tính 1 lần / lớp). */
 function stagesOf(L: Layer): string[] {
   if (L.stages) return L.stages;
   const m = L.color.match(/\d+(\.\d+)?/g);
   const [r, g, b] = m ? m.slice(0, 3).map(Number) : [236, 230, 255];
   const d = DISK[0];
-  const mid = `rgb(${Math.round((r + d[0]) / 2)},${Math.round((g + d[1]) / 2)},${Math.round((b + d[2]) / 2)})`;
-  return (L.stages = [L.color, mid, ...DISK.map((c) => `rgb(${c[0]},${c[1]},${c[2]})`)]);
+  const out: string[] = [];
+  for (let k = 0; k < MIX; k++) {
+    const t = k / MIX;
+    out.push(`rgb(${Math.round(r + (d[0] - r) * t)},${Math.round(g + (d[1] - g) * t)},${Math.round(b + (d[2] - b) * t)})`);
+  }
+  return (L.stages = [...out, ...DISK.map((c) => `rgb(${c[0]},${c[1]},${c[2]})`)]);
 }
 function level(a: number): number {
   return Math.min(LEVELS - 1, Math.floor(a * LEVELS));
@@ -848,6 +861,8 @@ interface Orbit3 {
 const O3: Orbit3 = { r0: 0, f0: 0, y0: 0, rs: 0, fs: 0, sweep: 0, orb: 0, rin: 0 };
 /** Đĩa sáng trong shader: từ bán kính 2.4 (mép trong) tới ~10 (mép ngoài mờ hẳn). */
 const DISK_IN = 2.4;
+/** bán kính (trên đĩa) của điểm vừa tính bằng path3 */
+let lastR = 0;
 const DISK_OUT = 10;
 
 /**
@@ -874,6 +889,7 @@ function path3(out: Float32Array, q: number, o: Orbit3, mode: 'out' | 'in', hole
     f = o.fs + (o.f0 - o.fs) * e;
     y = o.y0 * smooth(0.15, 1, e);
   }
+  lastR = r;
   const p = project(live!, [r * Math.cos(f), y, r * Math.sin(f)], out);
   const z = p[2];
   out[0] = p[0];
@@ -915,6 +931,9 @@ function drawJob3D(c: CanvasRenderingContext2D, j: Job, W: number, H: number): v
       const d = sweepAt(bx, W) + JITTER * L.r1[i];
       const q = Math.min(1, Math.max(0, (exit - d) / WINDOW));
       if (q <= 0) continue;
+      // mỗi sợi tự hoà vào đĩa ở 1 lúc riêng (sau khi đã nằm trên đĩa) → số sợi ÍT DẦN khi xoáy quanh đĩa
+      const qEnd = 0.42 + 0.58 * ((L.r1[i] * 7.31 + L.r3[i] * 13.7) % 1);
+      if (q >= qEnd) continue;
       orbitOf(sp, bx, by);
       // số vòng: xa hố nhiều vòng hơn (theo khoảng cách THẬT trong không gian)
       const far = Math.min(1, Math.max(0, (O3.r0 - 2) / 8));
@@ -925,6 +944,9 @@ function drawJob3D(c: CanvasRenderingContext2D, j: Job, W: number, H: number): v
       O3.rin = DISK_IN + 0.6 + 0.9 * L.r3[i] / STREAK_SHARE;
       path3(P2, q, O3, 'out', hole, zHole);
       if (P2[2]) continue;
+      // màu: đang nhập vào đĩa thì pha dần sang màu vòng ngoài của đĩa; đã nằm trên đĩa thì lấy đúng màu của đĩa ở bán kính đó
+      const headR = lastR;
+      const stage = joinStage(smooth(0.03, 0.34, q), smooth(DISK_OUT - 3, DISK_IN + 1, headR));
       const tail = Math.max(0, q - (0.03 + 0.05 * q));
       let qs = tail;
       path3(P0, qs, O3, 'out', hole, zHole);
@@ -946,14 +968,14 @@ function drawJob3D(c: CanvasRenderingContext2D, j: Job, W: number, H: number): v
         P1[1] = (P0[1] + P2[1]) / 2;
       }
       let a = L.a[i] * show * smooth(0, 0.08, q) * (1 - smooth(0.88, 1, q)) * (q > 0.15 ? dimK : 1);
-      // đã nằm trên đĩa: mờ dần, hoà vào đĩa sáng
-      a *= 1 - 0.65 * smooth(0.35, 1, q);
+      // đã nằm trên đĩa: mờ dần, mỗi sợi tắt hẳn ở lúc riêng của nó (hoà vào đĩa sáng)
+      a *= (1 - 0.5 * smooth(0.35, 1, q)) * (1 - smooth(qEnd - 0.14, qEnd, q));
       a *= zoomK * depthK(P2[3]);
       if (a < 0.03) continue;
       const hx = P2[0];
       const hy = P2[1];
       if ((hx < -40 && P0[0] < -40) || (hx > W + 40 && P0[0] > W + 40) || (hy < -40 && P0[1] < -40) || (hy > H + 40 && P0[1] > H + 40)) continue;
-      const b = lines[outStage(q, 0.16) * LEVELS + level(a)];
+      const b = lines[stage * LEVELS + level(a)];
       b.moveTo(P0[0], P0[1]);
       b.quadraticCurveTo(2 * P1[0] - (P0[0] + hx) / 2, 2 * P1[1] - (P0[1] + hy) / 2, hx, hy);
     }

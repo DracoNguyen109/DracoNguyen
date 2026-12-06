@@ -46,6 +46,8 @@ function driveError(status, detail) {
       : `Google Drive báo lỗi ${status}: ${String(detail || '').slice(0, 300)}`,
   );
   err.supabaseStatus = status; // đánh dấu lỗi nội bộ: khách chỉ thấy câu chung
+  // ghi vào nhật ký Vercel (Functions → /api/drive) để chủ trang xem được lý do thật (kể cả lỗi 404 / chưa chia sẻ)
+  console.error('[drive]', status, err.message);
   return err;
 }
 
