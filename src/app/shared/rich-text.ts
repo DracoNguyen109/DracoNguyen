@@ -2,6 +2,7 @@
 //   **chữ đậm**   (Ctrl+B)
 //   *chữ nghiêng* (Ctrl+I)
 //   __gạch chân__ (Ctrl+U)
+//   [chữ](https://link)  (Ctrl+K) — link (chỉ nhận https://, http://, mailto:, tel:)
 // Trang portfolio hiển thị bằng: <p [innerHTML]="text | rich"></p>
 // Chỗ không hiện được định dạng (tiêu đề tab, placeholder, alt...) dùng: text | plain
 import { Pipe, PipeTransform } from '@angular/core';
@@ -13,11 +14,30 @@ const TOKEN = /(\*\*|__|\*)/;
 const escapeHtml = (s: string) =>
   s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
+/** [chữ](link) — link chỉ nhận http(s), mailto, tel (không bao giờ javascript:). */
+const LINK = /\[([^\]\n]+)\]\(((?:https?:\/\/|mailto:|tel:)[^\s)]+)\)/g;
+
 /**
  * Chuyển chữ có ký hiệu định dạng thành HTML an toàn (mọi thẻ HTML người dùng gõ đều bị vô hiệu).
  * Ký hiệu lẻ không có cặp (vd: "* Giá chưa gồm VAT") được giữ nguyên là chữ thường.
  */
 export function richHtml(text: string | null | undefined): string {
+  if (!text) return '';
+  const s = String(text);
+  let html = '';
+  let last = 0;
+  for (const m of s.matchAll(LINK)) {
+    html += formatHtml(s.slice(last, m.index));
+    const url = m[2];
+    const external = /^https?:/i.test(url) ? ' target="_blank" rel="noopener noreferrer"' : '';
+    html += `<a class="rich-link" href="${escapeHtml(url)}"${external}>${formatHtml(m[1])}</a>`;
+    last = (m.index ?? 0) + m[0].length;
+  }
+  return html + formatHtml(s.slice(last));
+}
+
+/** Đậm / nghiêng / gạch chân (không có link). */
+function formatHtml(text: string): string {
   if (!text) return '';
   const parts = String(text).split(TOKEN);
   // Đếm số ký hiệu mỗi loại; nếu lẻ thì ký hiệu cuối cùng không có cặp → coi là chữ.

@@ -22,7 +22,7 @@ import { Swallow, holeNow } from '../shared/spaghetti';
   imports: [RichPipe, PlainPipe, CountUpDirective, EditTargetDirective],
   host: { '[class.orbit]': 'orbit()' },
   template: `
-    <section id="about" class="scene" [class.section]="!orbit()" #scene appEdit="about|profile:bio,equipment,location,email,phone" appEditLabel="mục Giới thiệu">
+    <section id="about" class="scene" [class.section]="!orbit()" #scene appEdit="about|profile:bio,location,email,phone" appEditLabel="mục Giới thiệu">
       <div class="pin" #pin>
         <header class="o-item head" #head>
           <h2 class="title"><span data-suck="chars" [innerHTML]="d().about.title | rich"></span></h2>
@@ -58,26 +58,35 @@ import { Swallow, holeNow } from '../shared/spaghetti';
 
           <!-- Cột tự đặt tên (giữa Tiểu sử và Thiết bị) -->
           @if (extraText()) {
-            <section class="extra" appEdit="about:extraText" appEditLabel="cột thêm">
+            <section class="extra" appEdit="about:extraText" appEditLabel="thông tin">
               @if (d().about.extraTab) {
                 <h3 class="block-title"><span class="tick" data-suck="whole"></span><span data-suck="chars" [innerHTML]="d().about.extraTab | rich"></span></h3>
               }
-              <p class="lead extra-text"><span data-suck="chars" [innerHTML]="extraText() | rich"></span></p>
+              <!-- mỗi dòng gõ ở admin = 1 dòng; dòng trống = khoảng cách đoạn -->
+              @for (line of extraLines(); track $index) {
+                @if (line) {
+                  <p class="info-line"><span data-suck="chars" [innerHTML]="line | rich"></span></p>
+                } @else {
+                  <span class="gap" aria-hidden="true"></span>
+                }
+              }
             </section>
           }
 
           @if (equipment().length) {
-            <section class="gear">
+            <section class="gear" appEditAdd="profile/equipment" appEditAddLabel="Thêm mục thiết bị">
               @if (d().about.equipmentTab) {
                 <h3 class="block-title"><span class="tick" data-suck="whole"></span><span data-suck="chars" [innerHTML]="d().about.equipmentTab | rich"></span></h3>
               }
               <ul class="rows">
-                @for (line of equipment(); track $index) {
-                  <li>
-                    @if (line.label) {
-                      <span class="eyebrow"><span data-suck="chars" [innerHTML]="line.label | rich"></span></span>
+                @for (g of equipment(); track $index) {
+                  <li [appEdit]="'profile/equipment/' + $index" appEditLabel="mục thiết bị">
+                    @if (g.label) {
+                      <span class="eyebrow"><span data-suck="chars" [innerHTML]="g.label | rich"></span></span>
                     }
-                    <span class="value-text"><span data-suck="chars" [innerHTML]="line.value | rich"></span></span>
+                    @for (line of g.lines; track $index) {
+                      <span class="value-text"><span data-suck="chars" [innerHTML]="line | rich"></span></span>
+                    }
                     <span class="rule" data-suck="whole"></span>
                   </li>
                 }
@@ -108,12 +117,7 @@ import { Swallow, holeNow } from '../shared/spaghetti';
 
           @if (p().location || p().email || p().phone) {
             <section class="contact">
-              @if (p().location) {
-                <div class="item">
-                  <span class="eyebrow"><span data-suck="chars" [innerHTML]="d().about.locationLabel | rich"></span></span>
-                  <span data-suck="chars" [innerHTML]="p().location | rich"></span>
-                </div>
-              }
+              <!-- thứ tự: Email · Điện thoại · Địa điểm (địa điểm chỉ hiện nội dung, không nhãn) -->
               @if (p().email) {
                 <div class="item">
                   <span class="eyebrow"><span data-suck="chars" [innerHTML]="d().about.emailLabel | rich"></span></span>
@@ -124,6 +128,11 @@ import { Swallow, holeNow } from '../shared/spaghetti';
                 <div class="item">
                   <span class="eyebrow"><span data-suck="chars" [innerHTML]="d().about.phoneLabel | rich"></span></span>
                   <a [href]="tel()"><span data-suck="chars" [textContent]="p().phone | plain"></span></a>
+                </div>
+              }
+              @if (p().location) {
+                <div class="item">
+                  <span data-suck="chars" [innerHTML]="p().location | rich"></span>
                 </div>
               }
               <span class="contact-rule" data-suck="whole"></span>
@@ -183,20 +192,22 @@ import { Swallow, holeNow } from '../shared/spaghetti';
     .ident { position: relative; min-width: 0; padding-right: clamp(12px, 1.6vw, 24px); }
     /* vạch ngăn là 1 mảnh riêng (bị hút cùng nội dung) */
     .ident-rule { position: absolute; top: 0; bottom: 0; right: 0; width: 1px; background: var(--border); }
+    /* tên to, chỉ xuống dòng giữa 2 từ (không bao giờ ngắt giữa 1 từ như "NGUYE/N") */
     .ident-name {
       margin: 0;
       font-family: var(--font-brand);
-      font-size: clamp(1.15rem, 1.9vw, 1.9rem);
-      line-height: 1.15;
+      font-size: clamp(1.5rem, 2.5vw, 2.6rem);
+      line-height: 1.12;
       letter-spacing: 0.1em;
       text-transform: uppercase;
       color: var(--text);
-      overflow-wrap: anywhere;
+      overflow-wrap: normal;
+      word-break: keep-all;
     }
     .ident-role {
-      margin: 10px 0 0;
+      margin: 12px 0 0;
       font-family: var(--font-display);
-      font-size: 0.78rem;
+      font-size: clamp(0.82rem, 1vw, 1rem);
       font-weight: 400;
       letter-spacing: 0.32em;
       text-transform: uppercase;
@@ -205,8 +216,9 @@ import { Swallow, holeNow } from '../shared/spaghetti';
     .bio,
     .extra,
     .gear { min-width: 0; }
-    /* nội dung 1 khối: xuống dòng / dòng trống giữ đúng như gõ ở /admin */
-    .extra-text { white-space: pre-line; }
+    /* cột Thông tin: mỗi dòng 1 dòng, dòng trống = khoảng cách nhỏ */
+    .info-line { margin: 0 0 4px; font-size: 0.92rem; line-height: 1.5; color: var(--text); }
+    .gap { display: block; height: 8px; }
     .block-title {
       display: flex;
       align-items: center;
@@ -225,6 +237,7 @@ import { Swallow, holeNow } from '../shared/spaghetti';
 
     .rows { list-style: none; margin: 0; padding: 0; display: grid; }
     .rows li { position: relative; display: grid; gap: 2px; padding: 9px 0; font-size: 0.95rem; }
+    .rows li .eyebrow { margin-bottom: 2px; }
     .rows li:first-child { padding-top: 0; }
     .rule { position: absolute; left: 0; right: 0; bottom: 0; height: 1px; background: var(--border); }
     .rows li:last-child .rule { display: none; }
@@ -286,23 +299,25 @@ export class AboutComponent implements AfterViewInit {
   readonly statCount = computed(() => Math.min(6, 1 + this.e().highlights.length));
   readonly orbit = useOrbitMode();
 
-  /** "Máy ảnh: Sony A7 IV" → nhãn nhỏ "Máy ảnh" + "Sony A7 IV". Không có dấu ":" thì chỉ hiện chữ. */
   readonly extraText = computed(() => (this.d().about.extraText ?? '').trim());
   /** Các cột của thẻ: chỉ cột có nội dung. */
   readonly cols = computed(() => {
     const p = this.p();
     const c: string[] = [];
-    if (p.name || p.role) c.push('minmax(0, 0.8fr)');
-    if (p.bio.length) c.push('minmax(0, 1.25fr)');
-    if (this.extraText()) c.push('minmax(0, 1fr)');
-    if (this.equipment().length) c.push('minmax(0, 1fr)');
+    // tên: vừa đúng chữ dài nhất (không ngắt từ); Tiểu sử / Thông tin gọn lại, Thiết bị rộng hơn
+    if (p.name || p.role) c.push('max-content');
+    if (p.bio.length) c.push('minmax(0, 1fr)');
+    if (this.extraText()) c.push('minmax(0, 0.8fr)');
+    if (this.equipment().length) c.push('minmax(0, 1.1fr)');
     return c.length ? c.join(' ') : 'minmax(0, 1fr)';
   });
+  /** Các dòng của cột Thông tin (dòng trống giữa đoạn giữ lại 1 lần để làm khoảng cách). */
+  readonly extraLines = computed(() => this.extraText().split(/\r?\n/).map((l) => l.trim()).filter((l, i, a) => l || (i > 0 && a[i - 1])));
+  /** Thiết bị: mỗi mục = nhãn + các dòng nội dung (bỏ mục trống). */
   readonly equipment = computed(() =>
-    this.p().equipment.map((line) => {
-      const i = line.indexOf(':');
-      return i > 0 && i < 40 ? { label: line.slice(0, i).trim(), value: line.slice(i + 1).trim() } : { label: '', value: line };
-    }),
+    this.p()
+      .equipment.map((g) => ({ label: g.label.trim(), lines: g.text.split(/\r?\n/).map((l) => l.trim()).filter(Boolean) }))
+      .filter((g) => g.label || g.lines.length),
   );
 
   private readonly scene = viewChild.required<ElementRef<HTMLElement>>('scene');

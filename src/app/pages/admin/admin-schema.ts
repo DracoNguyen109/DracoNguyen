@@ -1,5 +1,5 @@
 // Mô tả các ô nhập ở trang /admin. Mỗi trường hiển thị trên portfolio phải có mặt ở đây.
-import { PortfolioData, newCategory, newClient, newGroup, newHighlight, newFeature, newPlan,
+import { PortfolioData, newGear, newCategory, newClient, newGroup, newHighlight, newFeature, newPlan,
   newPricingCategory, newProject, newSocial } from '../../data/portfolio.data';
 
 export type FieldType =
@@ -118,10 +118,22 @@ export const SECTIONS: SectionDef[] = [
     label: 'Thông tin cá nhân',
     fields: [
       { key: 'bio', label: 'Tiểu sử', type: 'paragraphs', hint: 'Cách nhau 1 dòng trống để tách đoạn.' },
-      { key: 'equipment', label: 'Thiết bị', type: 'lines', hint: 'Mỗi dòng 1 món. Để trống sẽ ẩn.' },
       { key: 'location', label: 'Địa điểm', type: 'text', hint: 'Để trống sẽ ẩn.' },
       { key: 'email', label: 'Email', type: 'email', hint: 'Để trống sẽ ẩn.' },
       { key: 'phone', label: 'Số điện thoại', type: 'text', hint: 'Để trống sẽ ẩn.' },
+    ],
+    lists: [
+      {
+        key: 'equipment',
+        label: 'Thiết bị',
+        itemName: 'mục thiết bị',
+        titleKey: 'label',
+        fields: [
+          { key: 'label', label: 'Tên mục (vd: Máy ảnh)', type: 'text' },
+          { key: 'text', label: 'Nội dung', type: 'textarea', rows: 3, hint: 'Xuống dòng được. Gắn link: bôi đen chữ rồi Ctrl+K.' },
+        ],
+        create: newGear,
+      },
     ],
   },
   {
@@ -275,7 +287,7 @@ export const SECTIONS: SectionDef[] = [
     id: 'about',
     label: 'Giới thiệu',
     fields: [
-      { key: 'extraText', label: 'Nội dung cột thêm', type: 'textarea', rows: 4, hint: 'Cách 1 dòng trống để tách đoạn. Để trống sẽ ẩn cột này.' },
+      { key: 'extraText', label: 'Thông tin', type: 'textarea', rows: 4, hint: 'Cách 1 dòng trống để tách đoạn. Để trống sẽ ẩn cột này.' },
     ],
   },
 

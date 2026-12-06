@@ -42,6 +42,8 @@ export class BlackHoleComponent implements AfterViewInit, OnDestroy {
   private visible = true;
   private destroyed = false;
   private scale = 1;
+  /** Tỉ lệ đang vẽ thật (sau giới hạn số điểm ảnh). */
+  private drawScale = 1;
   private readonly reduced = prefersReducedMotion();
   private readonly mobile = matchMedia('(max-width: 767px), (pointer: coarse)').matches;
   private look = { x: 0, y: 0, tx: 0, ty: 0 };
@@ -92,7 +94,7 @@ export class BlackHoleComponent implements AfterViewInit, OnDestroy {
     gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
     for (const name of ['uRes', 'uTime', 'uLook', 'uDist', 'uTilt', 'uYaw', 'uZoom', 'uCenter', 'uForm']) this.u[name] = gl.getUniformLocation(program, name);
 
-    this.scale = Math.min(window.devicePixelRatio || 1, 1.5);
+    this.scale = Math.min(window.devicePixelRatio || 1, 2);
     const host = this.host.nativeElement;
     const ro = new ResizeObserver(() => this.resize());
     ro.observe(host);
@@ -146,8 +148,9 @@ export class BlackHoleComponent implements AfterViewInit, OnDestroy {
     const h = canvas.clientHeight;
     if (!w || !h) return;
     // Giới hạn số điểm ảnh phải tính (quầng sáng mờ nên vẽ thấp rồi phóng lên vẫn đẹp).
-    const budget = this.mobile ? 200_000 : 650_000;
+    const budget = this.mobile ? 600_000 : 1_950_000; // gấp 3 bản trước; máy chậm tự hạ (loop)
     const s = Math.min(this.scale, Math.sqrt(budget / (w * h)));
+    this.drawScale = s;
     canvas.width = Math.max(1, Math.round(w * s));
     canvas.height = Math.max(1, Math.round(h * s));
     this.gl?.viewport(0, 0, canvas.width, canvas.height);
@@ -161,7 +164,7 @@ export class BlackHoleComponent implements AfterViewInit, OnDestroy {
       // Máy chậm (khung hình > 28ms nhiều lần liên tiếp) → hạ độ phân giải.
       if (this.last && now - this.last > 28) {
         if (++this.slowFrames > 40 && this.scale > 0.4) {
-          this.scale *= 0.8;
+          this.scale = Math.min(this.scale, this.drawScale) * 0.8; // hạ từ đúng mức đang vẽ
           this.slowFrames = 0;
           this.resize();
         }
@@ -238,7 +241,13 @@ vec3 sky(vec3 d) {
   return vec3(0.26, 0.09, 0.58) * pow(neb, 3.2) * 1.1 + vec3(0.1, 0.07, 0.36) * pow(neb2, 4.0) + vec3(0.88, 0.84, 1.0) * star;
 }
 
+const float WIND = 10.0;
 void main() {
+  /* 2 lớp vân của vành (xem chỗ tia cắt vành): thời gian xoắn của mỗi lớp + mẫu vân mới mỗi chu kỳ */
+  float pa = mod(uTime, WIND);
+  float pb = mod(uTime + WIND * 0.5, WIND);
+  vec2 oa = vec2(13.1, 7.7) * mod(floor(uTime / WIND), 64.0);
+  vec2 ob = vec2(5.3, 11.9) * mod(floor(uTime / WIND + 0.5), 64.0);
   vec2 uv = (gl_FragCoord.xy - 0.5 * uRes) / uRes.y;
   uv = uv * uZoom - uCenter;
 
@@ -284,9 +293,18 @@ void main() {
       vec3 hit = mix(prev, pos, prev.y / (prev.y - pos.y));
       float hr = length(hit.xz);
       if (hr > 2.4 && hr < outerLim) {
-        vec2 q = rot(uTime * 1.5 / pow(hr, 1.5)) * hit.xz; /* trong nhanh, ngoài chậm */
-        float n = fbm(q * 1.1 + vec2(0.0, uTime * 0.05));
-        float n2 = fbm(q * 3.2 - 4.0);
+        /* Quay trong nhanh, ngoài chậm. Nếu xoay theo thời gian liên tục, vân bị xoắn chặt mãi thành các vòng cung mảnh
+           (sau vài chục giây mất vẻ mượt) → 2 lớp vân đan xen: mỗi lớp chỉ xoắn trong WIND giây rồi mờ đi, lớp kia
+           (lệch nửa chu kỳ, mẫu vân mới) thay vào → độ xoắn luôn nhỏ, mượt như lúc đầu. */
+        float wa = 1.0 - abs(2.0 * pa / WIND - 1.0);
+        float wb = 1.0 - wa;
+        float spin = 1.5 / pow(hr, 1.5);
+        vec2 qa = rot(pa * spin) * hit.xz + oa;
+        vec2 qb = rot(pb * spin) * hit.xz + ob;
+        vec2 drift = vec2(0.0, uTime * 0.05);
+        float kn = inversesqrt(wa * wa + wb * wb); /* giữ độ tương phản khi trộn 2 lớp */
+        float n = 0.5 + (wa * (fbm(qa * 1.1 + drift) - 0.5) + wb * (fbm(qb * 1.1 + drift) - 0.5)) * kn;
+        float n2 = 0.5 + (wa * (fbm(qa * 3.2 - 4.0) - 0.5) + wb * (fbm(qb * 3.2 - 4.0) - 0.5)) * kn;
         float bands = mix(1.0, 0.5 + 0.5 * sin(hr * 5.0 + n * 6.0), 0.35); /* vân xoáy nhẹ, không sọc đều */
         float dens = smoothstep(2.4, 3.1, hr) * smoothstep(10.0, 4.0, hr) * (0.2 + 1.15 * n * bands * (0.6 + 0.6 * n2));
         float streams = 0.0;

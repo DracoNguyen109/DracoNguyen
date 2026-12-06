@@ -464,3 +464,13 @@ app-site-layout select option { background: var(--surface); }
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
 }
+
+/* Link gắn trong chữ ([chữ](https://...) ở /admin, shared/rich-text.ts) */
+.rich-link {
+  color: var(--primary-light);
+  text-decoration: underline;
+  text-decoration-color: var(--border-strong);
+  text-underline-offset: 3px;
+  transition: color var(--ease-ui), text-decoration-color var(--ease-ui);
+}
+.rich-link:hover { color: var(--text); text-decoration-color: currentColor; }

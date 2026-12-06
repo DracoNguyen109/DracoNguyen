@@ -9,6 +9,13 @@ export interface Highlight {
 }
 
 /** 1 album ảnh (1 buổi chụp). Nằm trong Thể loại → Thể loại con → Album. */
+/** 1 mục thiết bị ở phần Giới thiệu. */
+export interface GearItem {
+  label: string;
+  /** Nội dung, mỗi dòng 1 dòng trên trang. */
+  text: string;
+}
+
 export interface Project {
   title: string;
   /** Chữ nhỏ ở góc trên trái thẻ album (vd tên trường, ngày chụp). */
@@ -81,7 +88,8 @@ export interface PortfolioData {
     role: string;
     bio: string[];
     /** Thiết bị (mỗi dòng 1 món). */
-    equipment: string[];
+    /** Thiết bị: mỗi mục 1 nhãn (Máy ảnh, Ống kính...) + nội dung (nhiều dòng được). */
+    equipment: GearItem[];
     location: string;
     email: string;
     phone: string;
@@ -281,6 +289,8 @@ export const newPlan = (): PricingPlan => ({
   buttonLabel: 'Chọn gói',
 });
 
+export const newGear = (): GearItem => ({ label: 'Mục mới', text: '' });
+
 export const newSocial = (): SocialLink => ({ label: 'Mạng xã hội', url: 'https://', icon: '' });
 
 export const DEFAULT_DATA: PortfolioData = {
@@ -292,7 +302,11 @@ export const DEFAULT_DATA: PortfolioData = {
       'Xin chào! Mình là nhiếp ảnh gia chuyên chụp ảnh cưới, chân dung và sự kiện, với niềm đam mê lưu giữ những khoảnh khắc tự nhiên và chân thật nhất.',
       'Với mỗi buổi chụp, mình luôn lắng nghe câu chuyện của bạn để tạo ra những bức ảnh mang đậm dấu ấn riêng.',
     ],
-    equipment: ['Máy ảnh: (điền tên máy ảnh)', 'Ống kính: (điền các ống kính)', 'Đèn: (điền đèn, phụ kiện)'],
+    equipment: [
+      { label: 'Máy ảnh', text: '(điền tên máy ảnh)' },
+      { label: 'Ống kính', text: '(điền các ống kính)' },
+      { label: 'Đèn', text: '(điền đèn, phụ kiện)' },
+    ],
     location: 'TP. Hồ Chí Minh, Việt Nam',
     email: 'you@example.com',
     phone: '0900 000 000',
@@ -532,6 +546,27 @@ export const DEFAULT_DATA: PortfolioData = {
 
 /** Ghép dữ liệu đã lưu với mặc định để trường mới thêm sau này luôn có giá trị. */
 /**
+ * Thiết bị: bản cũ là danh sách dòng "Máy ảnh: Canon..." → mỗi dòng có "Nhãn:" thành 1 mục,
+ * dòng không có nhãn nối thêm vào mục phía trên (xuống dòng).
+ */
+function gearItems(v: unknown): GearItem[] {
+  if (!Array.isArray(v)) return [];
+  const out: GearItem[] = [];
+  for (const it of v) {
+    if (it && typeof it === 'object') {
+      out.push({ label: String((it as any).label ?? ''), text: String((it as any).text ?? '') });
+      continue;
+    }
+    if (typeof it !== 'string' || !it.trim()) continue;
+    const i = it.indexOf(':');
+    if (i > 0 && i < 40) out.push({ label: it.slice(0, i).trim(), text: it.slice(i + 1).trim() });
+    else if (out.length) out[out.length - 1].text += `\n${it.trim()}`;
+    else out.push({ label: '', text: it.trim() });
+  }
+  return out;
+}
+
+/**
  * Chữ CỐ ĐỊNH của giao diện (tiêu đề, nhãn, chữ nút, thông báo...): KHÔNG sửa ở /admin, luôn lấy theo mặc định ở trên
  * (bỏ qua bản đã lưu cũ). '*' = cả mục. Chỉ nội dung thật (tiểu sử, thiết bị, gói, album...) mới sửa được.
  */
@@ -595,7 +630,7 @@ export function mergeWithDefaults(saved: unknown): PortfolioData {
   }));
   merged.footer.socials = merged.footer.socials.map((s) => ({ ...newSocial(), ...s }));
   merged.profile.bio = stringArray(merged.profile.bio);
-  merged.profile.equipment = stringArray(merged.profile.equipment);
+  merged.profile.equipment = gearItems(merged.profile.equipment);
   merged.chatbot.suggestions = stringArray(merged.chatbot.suggestions);
   merged.clients.items = objectArray(merged.clients.items).map((c: any) => {
     const { folders, ...rest } = c;

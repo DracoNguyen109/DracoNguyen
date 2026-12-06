@@ -432,7 +432,7 @@ export class AdminComponent {
   }
 
   // ---------- Phím tắt ----------
-  /** Ctrl+S: lưu. Ctrl+B / Ctrl+I / Ctrl+U: in đậm / nghiêng / gạch chân chữ đang bôi đen. */
+  /** Ctrl+S: lưu. Ctrl+B / Ctrl+I / Ctrl+U: in đậm / nghiêng / gạch chân chữ đang bôi đen. Ctrl+K: gắn link. */
   @HostListener('document:keydown', ['$event'])
   onShortcut(event: KeyboardEvent): void {
     if (!this.api.loggedIn() || !(event.ctrlKey || event.metaKey) || event.altKey || event.shiftKey) return;
@@ -443,8 +443,13 @@ export class AdminComponent {
       else if (!this.dirty) this.showToast('Không có thay đổi nào cần lưu.');
       return;
     }
-    const mark = FORMAT_KEYS[event.code];
     const el = event.target;
+    if (event.code === 'KeyK' && isTextField(el)) {
+      event.preventDefault();
+      insertLink(el);
+      return;
+    }
+    const mark = FORMAT_KEYS[event.code];
     if (!mark || !isTextField(el)) return;
     event.preventDefault();
     toggleFormat(el, mark);
@@ -1340,6 +1345,20 @@ function isWrapped(left: string, right: string, mark: string): boolean {
  * Bôi đen chữ rồi bấm phím tắt: thêm ký hiệu định dạng; bấm lần nữa: bỏ định dạng.
  * Chọn nhiều dòng thì định dạng từng dòng (vì mỗi dòng/đoạn hiển thị riêng).
  */
+/**
+ * Ctrl+K: chữ đang bôi đen → [chữ](https://), con trỏ chọn sẵn "https://" để dán link vào.
+ * Chưa bôi đen thì chèn [chữ](https://) và chọn sẵn chữ "chữ".
+ */
+function insertLink(el: TextField): void {
+  const start = el.selectionStart ?? 0;
+  const end = el.selectionEnd ?? start;
+  const selected = el.value.slice(start, end).replace(/\n/g, ' ') || 'chữ';
+  const text = `[${selected}](https://)`;
+  const urlAt = start + selected.length + 3;
+  if (el.selectionStart === el.selectionEnd) replaceRange(el, start, end, text, start + 1, start + 1 + selected.length);
+  else replaceRange(el, start, end, text, urlAt, urlAt + 'https://'.length);
+}
+
 function toggleFormat(el: TextField, mark: string): void {
   const start = el.selectionStart ?? 0;
   const end = el.selectionEnd ?? start;
