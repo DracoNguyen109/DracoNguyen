@@ -301,6 +301,13 @@
                 <strong>{{ item[l.titleKey] || '(chưa đặt tên)' }}</strong>
               </span>
             </button>
+          } @else if (l.titleEdit) {
+            <label class="title-edit">
+              <input type="text" inputmode="numeric" [ngModel]="item[l.titleKey]" (ngModelChange)="update(item, l.titleKey, $event)" [placeholder]="l.titleEdit.placeholder" [attr.aria-label]="l.itemName" />
+              @if (l.titleEdit.suffix) {
+                <span class="muted">{{ l.titleEdit.suffix }}</span>
+              }
+            </label>
           } @else {
             <strong>{{ item[l.titleKey] || '(chưa đặt tên)' }}</strong>
           }

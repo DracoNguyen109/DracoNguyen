@@ -81,7 +81,7 @@ const GAP = 28;
               @if (plan.extraTimes.length) {
                 <li class="extra extra-head"><span class="hourglass" aria-hidden="true"></span><span [innerHTML]="d().booking.extraTitle | rich"></span></li>
                 @for (x of plan.extraTimes; track $index) {
-                  <li class="extra">{{ priceOf(x.price) }}{{ d().booking.extraUnit }}@if (x.note) { <span [innerHTML]="x.note | rich"></span>}</li>
+                  <li class="extra">@if (x.note) {<span [innerHTML]="x.note | rich"></span> }{{ priceOf(x.price) }}{{ d().booking.extraUnit }}</li>
                 }
               }
             </ul>

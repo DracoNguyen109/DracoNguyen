@@ -417,7 +417,7 @@ export const DEFAULT_DATA: PortfolioData = {
     extraUnit: 'đ/30 phút',
     zaloLabel: 'Zalo',
     messengerLabel: 'Messenger',
-    copiedNotice: 'Đã lưu nội dung vào bộ nhớ tạm. Nếu khung chat chưa tự điền, bạn chỉ cần dán (Ctrl+V / giữ để dán) rồi gửi.',
+    copiedNotice: 'Đã lưu thông tin vào bảng nhớ tạm',
     chosenLabel: 'Chọn gói khác',
     zaloUrl: 'https://zalo.me/0900000000',
     messengerUrl: 'https://m.me/',

@@ -45,6 +45,8 @@ export interface ListDef {
   label: string;
   itemName: string;
   titleKey: string;
+  /** Sửa ô titleKey ngay trên đầu mục (thay cho tên in đậm), vd giá thêm giờ; suffix = chữ cố định ngay sau ô. */
+  titleEdit?: { placeholder: string; suffix?: string };
   fields: FieldDef[];
   create: () => object;
   /** Danh sách con bên trong mỗi mục (phân cấp, vd: Thể loại → Thể loại con → Album). */
@@ -261,10 +263,8 @@ export const SECTIONS: SectionDef[] = [
                 label: 'Thêm giờ chụp',
                 itemName: 'tùy chọn giờ',
                 titleKey: 'price',
-                fields: [
-                  { key: 'price', label: 'Giá mỗi 30 phút (đ)', type: 'text', hint: 'Chỉ ghi số, vd: 200.000' },
-                  { key: 'note', label: 'Ghi chú', type: 'text', hint: 'Để trống sẽ ẩn.' },
-                ],
+                titleEdit: { placeholder: '200.000', suffix: 'đ/30 phút' },
+                fields: [{ key: 'note', label: 'Ghi chú', type: 'text' }],
                 create: newExtraTime,
               },
             ],

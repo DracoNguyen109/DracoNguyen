@@ -60,21 +60,21 @@ const MAX_EXTRA = 120;
         <span class="lbl"><span [innerHTML]="b.planLabel | rich"></span></span>
         <span class="val">{{ state.service() }}</span>
       </div>
-      @for (x of plan().extraTimes; track $index; let k = $index) {
-        <div class="line">
-          <span class="lbl">
-            @if (x.note) {
-              <span [innerHTML]="x.note | rich"></span> ·
-            }
-            <span [innerHTML]="b.extraLabel | rich"></span>
-          </span>
-          <span class="step">
-            <span class="dur" aria-live="polite">{{ duration(mins(k)) }}</span>
-            <span class="arrows">
-              <button type="button" (click)="step(k, 1)" [disabled]="mins(k) >= max" aria-label="Thêm 30 phút">▲</button>
-              <button type="button" (click)="step(k, -1)" [disabled]="mins(k) <= 0" aria-label="Bớt 30 phút">▼</button>
-            </span>
-          </span>
+      <!-- Thêm giờ: tiêu đề + mỗi tuỳ chọn 1 hàng: ghi chú · thời gian · mũi tên · tiền của phần thêm đó -->
+      @if (plan().extraTimes.length) {
+        <div class="extras">
+          <span class="lbl"><span [innerHTML]="b.extraLabel | rich"></span></span>
+          @for (x of plan().extraTimes; track $index; let k = $index) {
+            <div class="extra">
+              <span class="note"><span [innerHTML]="x.note | rich"></span></span>
+              <span class="dur" aria-live="polite">{{ duration(mins(k)) }}</span>
+              <span class="arrows">
+                <button type="button" (click)="step(k, 1)" [disabled]="mins(k) >= max" aria-label="Thêm 30 phút">▲</button>
+                <button type="button" (click)="step(k, -1)" [disabled]="mins(k) <= 0" aria-label="Bớt 30 phút">▼</button>
+              </span>
+              <span class="cost">{{ costOf(k) }}</span>
+            </div>
+          }
         </div>
       }
       <div class="rule" aria-hidden="true"></div>
@@ -102,8 +102,11 @@ const MAX_EXTRA = 120;
     .line { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 40px; }
     .lbl { font-size: 11px; font-weight: 500; letter-spacing: 0.18em; text-transform: uppercase; color: var(--label); }
     .val { text-align: right; overflow-wrap: anywhere; }
-    .step { display: inline-flex; align-items: center; gap: 12px; }
+    .extras { display: grid; gap: 10px; }
+    .extra { display: grid; grid-template-columns: minmax(0, 1fr) auto auto minmax(6.5em, auto); align-items: center; gap: 14px; min-height: 40px; }
+    .note { min-width: 0; overflow-wrap: anywhere; color: var(--muted); }
     .dur { min-width: 7.5em; text-align: right; font-variant-numeric: tabular-nums; }
+    .cost { text-align: right; font-variant-numeric: tabular-nums; }
     .arrows { display: grid; gap: 2px; }
     .arrows button {
       width: 30px;
@@ -151,6 +154,12 @@ export class BookingFormComponent {
     const next = [...this.extra()];
     next[k] = Math.min(MAX_EXTRA, Math.max(0, this.mins(k) + dir * STEP));
     this.extra.set(next);
+  }
+
+  /** Tiền của 1 phần thêm giờ: số lần 30 phút × giá mỗi 30 phút. */
+  costOf(k: number): string {
+    const price = moneyOf(this.plan().extraTimes[k]?.price ?? '') ?? 0;
+    return `${formatMoney((this.mins(k) / STEP) * price)}đ`;
   }
 
   /** Tổng tạm tính = giá gói + Σ (số lần 30 phút × giá mỗi 30 phút). Giá gói không phải số (vd "Liên hệ") → giữ chữ đó. */

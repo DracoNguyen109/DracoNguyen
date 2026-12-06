@@ -1513,3 +1513,8 @@ select option {
 .list-search { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
 .list-search input { flex: 1; max-width: 420px; }
 .panel.item[hidden] { display: none; }
+
+/* Ô sửa ngay trên đầu mục (vd giá thêm giờ: [ô] đ/30 phút) */
+.title-edit { display: flex; align-items: center; gap: 8px; flex: 1 1 auto; min-width: 0; }
+.title-edit input { width: auto; flex: 0 1 160px; min-width: 0; }
+.title-edit .muted { white-space: nowrap; }
