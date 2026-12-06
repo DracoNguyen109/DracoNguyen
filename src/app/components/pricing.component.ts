@@ -78,7 +78,10 @@ const GAP = 28;
                 <li [class.bright]="f.bright"><span [innerHTML]="f.text | rich"></span></li>
               }
               <!-- thêm giờ chụp: canh lề như quyền lợi, cách quyền lợi cuối 1 dòng; mỗi tuỳ chọn 1 dòng -->
-              @if (plan.extraTimes.length) {
+              @if (plan.extraTimes.length === 1 && !plan.extraTimes[0].note) {
+                <!-- chỉ 1 tuỳ chọn, không ghi chú: cùng hàng "Thêm giờ chụp:", giá canh phải -->
+                <li class="extra extra-head x-line"><span class="hourglass" aria-hidden="true"></span><span><span [innerHTML]="d().booking.extraTitle | rich"></span>:</span><span class="x-price">{{ priceOf(plan.extraTimes[0].price) }}{{ d().booking.extraUnit }}</span></li>
+              } @else if (plan.extraTimes.length) {
                 <li class="extra extra-head"><span class="hourglass" aria-hidden="true"></span><span [innerHTML]="d().booking.extraTitle | rich"></span></li>
                 @for (x of plan.extraTimes; track $index) {
                   <li class="extra x-line"><span class="x-note" [innerHTML]="x.note | rich"></span><span class="x-price">{{ priceOf(x.price) }}{{ d().booking.extraUnit }}</span></li>

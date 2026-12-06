@@ -139,6 +139,8 @@ export interface PortfolioData {
     copiedNotice: string;
     /** Nút của gói đang chọn: bấm để quay lại chọn gói khác. */
     chosenLabel: string;
+    /** Chữ "Đặt lịch ngay" cố định ở góc dưới trái mọi trang (→ Bảng giá). */
+    bookNowLabel: string;
     zaloUrl: string;
     messengerUrl: string;
     /** Nội dung tin nhắn gửi qua Zalo / Messenger: {service} = gói (IN HOA), {extra} = khối "Thêm giờ:" + mỗi phần 1 dòng "- GHI CHÚ thời gian" (không thêm giờ = bỏ hẳn dòng), {total} = tổng tạm tính. */
@@ -419,6 +421,7 @@ export const DEFAULT_DATA: PortfolioData = {
     messengerLabel: 'Messenger',
     copiedNotice: 'Đã lưu thông tin vào bảng nhớ tạm',
     chosenLabel: 'Chọn gói khác',
+    bookNowLabel: 'Đặt lịch ngay',
     zaloUrl: 'https://zalo.me/0900000000',
     messengerUrl: 'https://m.me/',
     messageTemplate: ['Xin chào Draco, mình muốn đặt lịch chụp:', '{service}', '{extra}', 'Tạm tính: {total}'].join(String.fromCharCode(10)),
@@ -577,7 +580,7 @@ const FIXED: Partial<Record<keyof PortfolioData, readonly string[] | '*'>> = {
   experience: ['title', 'yearsLabel'],
   projects: ['title', 'intro', 'viewLabel', 'chooseHint', 'emptyCategory', 'emptyAlbum', 'closeLabel'],
   pricing: ['title'],
-  booking: ['planLabel', 'extraLabel', 'totalLabel', 'extraTitle', 'extraUnit', 'zaloLabel', 'messengerLabel', 'copiedNotice', 'chosenLabel'],
+  booking: ['planLabel', 'extraLabel', 'totalLabel', 'extraTitle', 'extraUnit', 'zaloLabel', 'messengerLabel', 'copiedNotice', 'chosenLabel', 'bookNowLabel'],
   gallery: '*',
   site: ['updateMessage', 'updateButton'],
   footer: ['text'],

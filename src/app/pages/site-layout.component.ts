@@ -7,6 +7,7 @@ import { NavbarComponent } from '../components/navbar.component';
 import { FooterComponent } from '../components/footer.component';
 import { ChatbotComponent } from '../components/chatbot.component';
 import { BlackHoleComponent } from '../components/black-hole.component';
+import { BookNowComponent } from '../components/book-now.component';
 
 /**
  * Khung chung của các trang công khai (Home, Bảng giá, Ảnh của bạn):
@@ -15,7 +16,7 @@ import { BlackHoleComponent } from '../components/black-hole.component';
  */
 @Component({
   selector: 'app-site-layout',
-  imports: [RouterOutlet, NavbarComponent, FooterComponent, ChatbotComponent, BlackHoleComponent],
+  imports: [RouterOutlet, NavbarComponent, FooterComponent, ChatbotComponent, BlackHoleComponent, BookNowComponent],
   template: `
     <!-- Nền hố đen 3D cố định, dùng chung cho mọi trang (nằm ngoài @if để hiện vòng sáng dự phòng ngay từ đầu) -->
     <app-black-hole />
@@ -25,6 +26,8 @@ import { BlackHoleComponent } from '../components/black-hole.component';
         <router-outlet />
       </main>
       <app-footer />
+      <!-- "Đặt lịch ngay" góc dưới trái mọi trang → Bảng giá -->
+      <app-book-now />
       <!-- Chatbot tải sau cùng (lúc trình duyệt rảnh) để không ảnh hưởng LCP -->
       @if (portfolio.data().chatbot.enabled) {
         @defer (on idle) {
