@@ -1,3 +1,4 @@
+import { LayoutMove, cleanMoves } from '../shared/layout-moves';
 // Cấu trúc toàn bộ nội dung portfolio nhiếp ảnh + dữ liệu mặc định.
 // Dữ liệu thật được sửa ở trang /admin và lưu trên Supabase; file này chỉ dùng khi chưa có dữ liệu đã lưu.
 // Thêm trường mới ở đây thì phải thêm ô tương ứng trong src/app/pages/admin/admin-schema.ts.
@@ -10,9 +11,8 @@ export interface Highlight {
 /** 1 album ảnh (1 buổi chụp). Nằm trong Thể loại → Thể loại con → Album. */
 export interface Project {
   title: string;
+  /** Chữ nhỏ ở góc trên trái thẻ album (vd tên trường, ngày chụp). */
   date: string;
-  location: string;
-  description: string;
   cover: string;
   images: string[];
   /** Link thư mục Google Drive: ảnh nằm ngay trong thư mục (cấp 1) được hiện thêm sau các ảnh ở trên. */
@@ -75,6 +75,8 @@ export interface SocialLink {
 }
 
 export interface PortfolioData {
+  /** Các chi tiết đã kéo lệch ở /admin (chế độ "Di chuyển"), xem shared/layout-moves.ts. */
+  layout: { moves: LayoutMove[] };
   // ----- Nội dung toàn trang -----
   profile: {
     name: string;
@@ -99,7 +101,6 @@ export interface PortfolioData {
     title: string;
     intro: string;
     viewLabel: string;
-    photosLabel: string;
     chooseHint: string;
     emptyCategory: string;
     emptyAlbum: string;
@@ -179,16 +180,6 @@ export interface PortfolioData {
     emailLabel: string;
     phoneLabel: string;
   };
-  contact: {
-    title: string;
-    intro: string;
-    nameLabel: string;
-    emailLabel: string;
-    messageLabel: string;
-    submitLabel: string;
-    recipientEmail: string;
-    subjectPrefix: string;
-  };
   // ----- Giao diện chung -----
   site: {
     title: string;
@@ -202,7 +193,6 @@ export interface PortfolioData {
   };
   nav: {
     home: string;
-    pricing: string;
     gallery: string;
     menuIcon: string;
   };
@@ -293,8 +283,6 @@ export const newHighlight = (): Highlight => ({ value: '0', label: 'Thành tích
 export const newProject = (): Project => ({
   title: 'Dự án mới',
   date: '',
-  location: '',
-  description: '',
   cover: '',
   images: [],
   driveFolder: '',
@@ -333,6 +321,7 @@ export const newPlan = (): PricingPlan => ({
 export const newSocial = (): SocialLink => ({ label: 'Mạng xã hội', url: 'https://', icon: '' });
 
 export const DEFAULT_DATA: PortfolioData = {
+  layout: { moves: [] },
   profile: {
     name: 'Draco Nguyen',
     role: 'Photographer',
@@ -361,7 +350,6 @@ export const DEFAULT_DATA: PortfolioData = {
     title: 'Dự án',
     intro: '',
     viewLabel: 'Xem album',
-    photosLabel: 'ảnh',
     chooseHint: 'Chọn thể loại bạn muốn xem',
     emptyCategory: 'Chưa có dự án nào trong thể loại này.',
     emptyAlbum: 'Album này chưa có ảnh.',
@@ -373,15 +361,15 @@ export const DEFAULT_DATA: PortfolioData = {
           {
             name: 'Lễ tốt nghiệp',
             albums: [
-              { title: 'UMP', date: '11-05-2025', location: '', description: '', cover: '', images: [], driveFolder: '' },
-              { title: 'UEH', date: '20-06-2025', location: '', description: '', cover: '', images: [], driveFolder: '' },
+              { title: 'UMP', date: '11-05-2025', cover: '', images: [], driveFolder: '' },
+              { title: 'UEH', date: '20-06-2025', cover: '', images: [], driveFolder: '' },
             ],
           },
-          { name: 'Pre-graduation', albums: [{ title: 'HCMUS', date: '02-04-2025', location: '', description: '', cover: '', images: [], driveFolder: '' }] },
+          { name: 'Pre-graduation', albums: [{ title: 'HCMUS', date: '02-04-2025', cover: '', images: [], driveFolder: '' }] },
         ],
       },
-      { name: 'Concept', groups: [{ name: 'Chân dung', albums: [{ title: 'Hoàng hôn', date: '2025', location: '', description: '', cover: '', images: [], driveFolder: '' }] }] },
-      { name: 'Sự kiện', groups: [{ name: 'Doanh nghiệp', albums: [{ title: 'Year End Party', date: '2025', location: '', description: '', cover: '', images: [], driveFolder: '' }] }] },
+      { name: 'Concept', groups: [{ name: 'Chân dung', albums: [{ title: 'Hoàng hôn', date: '2025', cover: '', images: [], driveFolder: '' }] }] },
+      { name: 'Sự kiện', groups: [{ name: 'Doanh nghiệp', albums: [{ title: 'Year End Party', date: '2025', cover: '', images: [], driveFolder: '' }] }] },
     ],
   },
   pricing: {
@@ -491,16 +479,6 @@ export const DEFAULT_DATA: PortfolioData = {
     emailLabel: 'Email:',
     phoneLabel: 'Điện thoại:',
   },
-  contact: {
-    title: 'Liên hệ đặt lịch',
-    intro: 'Hãy để lại lời nhắn về buổi chụp bạn mong muốn, mình sẽ phản hồi sớm nhất!',
-    nameLabel: 'Họ tên',
-    emailLabel: 'Email',
-    messageLabel: 'Lời nhắn (ngày chụp, địa điểm, gói chụp...)',
-    submitLabel: 'Gửi lời nhắn',
-    recipientEmail: 'you@example.com',
-    subjectPrefix: 'Đặt lịch chụp từ',
-  },
   site: {
     title: 'Draco Nguyen | Photographer',
     favicon: '',
@@ -512,7 +490,6 @@ export const DEFAULT_DATA: PortfolioData = {
   },
   nav: {
     home: 'Home',
-    pricing: 'Bảng giá',
     gallery: 'Ảnh của bạn',
     menuIcon: '',
   },
@@ -618,6 +595,11 @@ export const DEFAULT_DATA: PortfolioData = {
 /** Ghép dữ liệu đã lưu với mặc định để trường mới thêm sau này luôn có giá trị. */
 export function mergeWithDefaults(saved: unknown): PortfolioData {
   const merged = deepMerge(structuredClone(DEFAULT_DATA), migrateLegacy(saved)) as PortfolioData;
+  // Đã xoá vĩnh viễn: mục Liên hệ + nút "Bảng giá" ở menu → bỏ khỏi dữ liệu cũ (lần lưu sau sẽ mất hẳn).
+  delete (merged as any).contact;
+  delete (merged as any).projects?.photosLabel;
+  merged.layout = { moves: cleanMoves(merged.layout?.moves) };
+  delete (merged as any).nav?.pricing;
   merged.experience.highlights = merged.experience.highlights.map((h) => ({ ...newHighlight(), ...h }));
   merged.projects.categories = objectArray(merged.projects.categories).map((c: any) => ({
     ...newCategory(),
@@ -625,7 +607,11 @@ export function mergeWithDefaults(saved: unknown): PortfolioData {
     groups: objectArray(c.groups).map((g: any) => ({
       ...newGroup(),
       ...g,
-      albums: objectArray(g.albums).map((a: any) => ({ ...newProject(), ...a, images: stringArray(a.images), driveFolder: typeof a.driveFolder === 'string' ? a.driveFolder : '' })),
+      albums: objectArray(g.albums).map((a: any) => {
+        // đã bỏ Địa điểm + Mô tả của album
+        const { location: _l, description: _d, ...rest } = a;
+        return { ...newProject(), ...rest, images: stringArray(a.images), driveFolder: typeof a.driveFolder === 'string' ? a.driveFolder : '' };
+      }),
     })),
   }));
   merged.pricing.categories = objectArray(merged.pricing.categories).map((c: any) => ({

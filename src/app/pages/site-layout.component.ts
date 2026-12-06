@@ -1,4 +1,5 @@
-import { Component, DestroyRef, inject } from '@angular/core';
+import { Component, DestroyRef, effect, inject } from '@angular/core';
+import { applyMoves } from '../shared/layout-moves';
 import { NavigationEnd, Router, RouterOutlet } from '@angular/router';
 import { EDIT_PREVIEW, onAdminMessage, postToAdmin } from '../shared/edit-mode';
 import { PortfolioService } from '../services/portfolio.service';
@@ -37,6 +38,8 @@ export class SiteLayoutComponent {
   readonly portfolio = inject(PortfolioService);
 
   constructor() {
+    // vị trí các chi tiết đã kéo lệch ở /admin → 1 thẻ <style>
+    effect(() => applyMoves(this.portfolio.data().layout?.moves));
     if (!EDIT_PREVIEW) return;
     // Khung xem trước trong /admin: nhận lệnh chuyển trang, báo trang đang xem, bật lớp nút "Sửa".
     const router = inject(Router);

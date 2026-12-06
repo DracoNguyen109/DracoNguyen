@@ -1,14 +1,17 @@
 // Sửa trực tiếp trên trang (khung xem trước trong /admin) — KHÔNG có nút trên trang:
 //   - giữ Ctrl (⌘ trên Mac) và rê chuột: vùng sửa được dưới chuột có viền nét đứt + nhãn tên vùng;
-//   - Ctrl + bấm vào CHỮ: sửa ngay tại chỗ (ô gõ đè đúng lên chữ, cùng font; Enter / bấm ra ngoài = xong,
+//   - Bấm thường vào CHỮ (không nằm trên nút / link / thẻ bấm được) hoặc Ctrl + bấm vào chữ bất kỳ: sửa ngay tại chỗ (ô gõ đè đúng lên chữ, cùng font; Enter / bấm ra ngoài = xong,
 //     Esc = huỷ; chữ nhiều dòng thì Ctrl+Enter = xong). /admin tìm ô dữ liệu có đúng chữ đó trong vùng.
 //   - Ctrl + bấm vào ẢNH: /admin mở thẳng hộp chọn ảnh cho ô đó.
 //   - Không tìm được ô khớp (vd bấm vào nền thẻ): mở khung sửa vùng đó ở /admin như cũ (có nút "+ Thêm").
 // Bấm thường vẫn dùng trang như khách (mở album, chuyển trang...).
 // Chỉ được tải (import động) khi EDIT_PREVIEW = true, không nằm trong bundle trang chủ thường.
 import { EditOption, onAdminMessage, postToAdmin } from './edit-mode';
+import { isMoveMode, setMoveMode, startMoveMode } from './edit-move';
 
 const SELECTOR = '[data-edit],[data-edit-add]';
+/** Phần tử bấm được: bấm thường giữ nguyên hành động của trang. */
+const INTERACTIVE = 'a,button,input,select,textarea,label,summary,[role=button],[role=tab],[role=link],[contenteditable],[data-edit-overlay]';
 
 /** Các vùng sửa được chứa phần tử (trong cùng → ngoài cùng). */
 function chainOf(start: Element | null): HTMLElement[] {
@@ -76,7 +79,7 @@ export function startEditOverlay(): void {
     'mousemove',
     (e) => {
       lastTarget = e.target as Element;
-      const held = e.ctrlKey || e.metaKey;
+      const held = (e.ctrlKey || e.metaKey) && !isMoveMode();
       const next = held ? editableOf(chainOf(lastTarget)) : null;
       if (held !== ctrl || next !== current) {
         ctrl = held;
@@ -90,7 +93,7 @@ export function startEditOverlay(): void {
       e.preventDefault(); // không mở hộp "Lưu trang" của trình duyệt; /admin lưu nội dung
       postToAdmin({ type: 'save' });
     }
-    const held = e.ctrlKey || e.metaKey;
+    const held = (e.ctrlKey || e.metaKey) && !isMoveMode();
     if (held !== ctrl) {
       ctrl = held;
       refresh();
@@ -103,49 +106,75 @@ export function startEditOverlay(): void {
     refresh();
   });
 
-  // Ctrl + bấm: chặn hành động của trang (mở link, mở album...) và mở khung sửa ở /admin.
+  /** Gửi chỗ vừa bấm lên /admin. quiet = bấm thường: chỉ sửa tại chỗ nếu khớp 1 ô chữ, không thì bỏ qua. */
+  const request = (target: EventTarget | null, quiet: boolean): boolean => {
+    const start = target instanceof Element ? target : null;
+    const chain = chainOf(start);
+    if (!chain.length) return false;
+    const edits: EditOption[] = [];
+    const adds: EditOption[] = [];
+    for (const el of chain) {
+      const edit = el.getAttribute('data-edit');
+      if (edit) edits.push({ target: edit, label: el.getAttribute('data-edit-label') || '' });
+      const add = el.getAttribute('data-edit-add');
+      if (add) adds.push({ target: add, label: el.getAttribute('data-edit-add-label') || 'Thêm' });
+    }
+    const [main, ...parents] = edits;
+    // Chữ của phần tử được bấm + các phần tử bọc ngoài, tới hết vùng sửa trong cùng.
+    clickEls = [];
+    const texts: string[] = [];
+    for (let n = start as HTMLElement | null; n && clickEls.length < 10; n = n.parentElement) {
+      clickEls.push(n);
+      texts.push(normText(n.textContent));
+      if (n === chain[0]) break;
+    }
+    const img = quiet ? null : (start?.closest('img') ?? start?.closest('app-img')?.querySelector('img') ?? null);
+    postToAdmin({
+      type: 'edit',
+      target: main?.target ?? '',
+      label: main?.label ?? '',
+      adds,
+      parents,
+      id: ++clickSeq,
+      texts,
+      image: img?.src || null,
+      quiet,
+    });
+    return true;
+  };
+
+  // Ctrl + bấm: chặn hành động của trang (mở link, mở album...) rồi sửa chỗ đó (chữ / ảnh / khung sửa).
   document.addEventListener(
     'click',
     (e) => {
-      if (!(e.ctrlKey || e.metaKey)) return;
-      const chain = chainOf(e.target as Element);
-      if (!chain.length) return;
+      if (!(e.ctrlKey || e.metaKey) || isMoveMode()) return;
+      if (!chainOf(e.target as Element).length) return;
       e.preventDefault();
       e.stopPropagation();
-      const edits: EditOption[] = [];
-      const adds: EditOption[] = [];
-      for (const el of chain) {
-        const edit = el.getAttribute('data-edit');
-        if (edit) edits.push({ target: edit, label: el.getAttribute('data-edit-label') || '' });
-        const add = el.getAttribute('data-edit-add');
-        if (add) adds.push({ target: add, label: el.getAttribute('data-edit-add-label') || 'Thêm' });
-      }
-      const [main, ...parents] = edits;
-      // Chữ của phần tử được bấm + các phần tử bọc ngoài, tới hết vùng sửa trong cùng.
-      const start = e.target instanceof Element ? e.target : null;
-      clickEls = [];
-      const texts: string[] = [];
-      for (let n = start as HTMLElement | null; n && clickEls.length < 10; n = n.parentElement) {
-        clickEls.push(n);
-        texts.push(normText(n.textContent));
-        if (n === chain[0]) break;
-      }
-      const img = start?.closest('img') ?? start?.closest('app-img')?.querySelector('img') ?? null;
-      postToAdmin({
-        type: 'edit',
-        target: main?.target ?? '',
-        label: main?.label ?? '',
-        adds,
-        parents,
-        id: ++clickSeq,
-        texts,
-        image: img?.src || null,
-      });
+      request(e.target, false);
     },
     { capture: true },
   );
+
+  // Bấm thường vào CHỮ (không phải nút, link, thẻ bấm được): sửa ngay tại chỗ nếu chữ đó là 1 ô dữ liệu.
+  // Nút / link / album vẫn dùng như khách (muốn sửa chữ trên đó thì Ctrl + bấm).
+  document.addEventListener('click', (e) => {
+    if (editing || isMoveMode() || e.ctrlKey || e.metaKey || e.shiftKey || e.button !== 0) return;
+    const t = e.target instanceof Element ? e.target : null;
+    if (!t || t.closest(INTERACTIVE) || getComputedStyle(t).cursor === 'pointer') return;
+    if (!normText(t.textContent) || window.getSelection()?.toString()) return; // đang bôi đen chữ → không mở
+    request(t, true);
+  });
+
   // /admin trả lời: chữ được bấm là 1 ô dữ liệu → mở ô gõ ngay tại chỗ.
+  startMoveMode();
   onAdminMessage((msg) => {
+    if (msg.type === 'move-mode') {
+      setMoveMode(msg.on);
+      ctrl = false;
+      refresh();
+      return;
+    }
     if (msg.type !== 'inline' || msg.id !== clickSeq) return;
     const el = clickEls[msg.depth];
     if (!el?.isConnected) return;

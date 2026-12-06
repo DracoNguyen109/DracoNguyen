@@ -82,16 +82,20 @@ function capitalize(s: string): string {
   return s ? s[0].toUpperCase() + s.slice(1) : s;
 }
 
-/** 1 ô dữ liệu tìm được từ chỗ bấm trên trang. */
+/** 1 ô dữ liệu tìm được từ chỗ bấm trên trang: giá trị nằm ở holder[key] (key là số khi là 1 dòng của ô nhiều dòng). */
 export interface FieldHit {
-  obj: any;
+  holder: any;
+  key: string | number;
   field: FieldDef;
   /** Phần tử thứ mấy (tính từ chỗ bấm đi ra) mang chữ của ô (chỉ với ô chữ). */
   depth: number;
 }
 
-const TEXT_TYPES = new Set(['text', 'textarea', 'email']);
-const norm = (t: string) => t.replace(/\s+/g, ' ').trim().toLocaleLowerCase('vi');
+const TEXT_TYPES = new Set(['text', 'textarea', 'email', 'number']);
+/** Ô dạng danh sách chữ: mỗi đoạn / dòng là 1 mục, sửa riêng từng mục. */
+const LIST_TYPES = new Set(['paragraphs', 'lines']);
+/** So chữ: bỏ dấu câu, khoảng trắng, hoa thường (trang có thể tách "Nhãn: giá trị" thành 2 dòng, in hoa bằng CSS...). */
+const norm = (t: string) => t.normalize('NFC').toLocaleLowerCase('vi').replace(/[^\p{L}\p{N}]+/gu, '');
 
 /** Mọi ô (obj + định nghĩa) nằm trong các vùng sửa (vùng trong cùng trước). */
 function fieldsOf(draft: any, targets: string[]): { obj: any; field: FieldDef }[] {
@@ -128,14 +132,23 @@ export function findField(draft: any, targets: string[], texts: string[], image:
     };
     const want = abs(image);
     const hit = all.find((c) => c.field.type === 'image' && typeof c.obj[c.field.key] === 'string' && c.obj[c.field.key] && abs(baseImageUrl(c.obj[c.field.key])) === want);
-    if (hit) return { ...hit, depth: 0 };
+    if (hit) return { holder: hit.obj, key: hit.field.key, field: hit.field, depth: 0 };
   }
-  const textual = all.filter((c) => TEXT_TYPES.has(c.field.type) && typeof c.obj[c.field.key] === 'string' && c.obj[c.field.key].trim());
+  // các giá trị chữ có thể sửa tại chỗ: ô chữ / số, và từng dòng của ô nhiều dòng
+  const values: { holder: any; key: string | number; field: FieldDef; text: string }[] = [];
+  for (const c of all) {
+    const v = c.obj[c.field.key];
+    if (TEXT_TYPES.has(c.field.type) && (typeof v === 'string' || typeof v === 'number')) {
+      values.push({ holder: c.obj, key: c.field.key, field: c.field, text: norm(stripRich(String(v))) });
+    } else if (LIST_TYPES.has(c.field.type) && Array.isArray(v)) {
+      v.forEach((line, k) => typeof line === 'string' && values.push({ holder: v, key: k, field: c.field, text: norm(stripRich(line)) }));
+    }
+  }
   for (let depth = 0; depth < texts.length; depth++) {
     const t = norm(texts[depth] ?? '');
     if (!t) continue;
-    const hit = textual.find((c) => norm(stripRich(c.obj[c.field.key])) === t);
-    if (hit) return { ...hit, depth };
+    const hit = values.find((c) => c.text === t);
+    if (hit) return { holder: hit.holder, key: hit.key, field: hit.field, depth };
   }
   return null;
 }

@@ -53,7 +53,7 @@ import { EditTargetDirective } from '../shared/edit-target.directive';
       <!-- đích của nút "Dự án" ở phần mở đầu (điện thoại) -->
       <span id="projects" class="anchor" aria-hidden="true"></span>
       <div class="pin" #pin>
-        <div class="o-item head-wrap" #head appEdit="projects:title,intro,viewLabel,photosLabel,chooseHint,emptyCategory,emptyAlbum,closeLabel" appEditLabel="mục Dự án" appEditAdd="projects/categories" appEditAddLabel="Thêm thể loại">
+        <div class="o-item head-wrap" #head appEdit="projects:title,intro,viewLabel,chooseHint,emptyCategory,emptyAlbum,closeLabel" appEditLabel="mục Dự án" appEditAdd="projects/categories" appEditAddLabel="Thêm thể loại">
           <div class="head">
             <h2 class="section-title"><span data-suck="chars" [innerHTML]="d().projects.title | rich"></span></h2>
             @if (categories().length) {
@@ -124,10 +124,7 @@ import { EditTargetDirective } from '../shared/edit-target.directive';
                           <span class="date"><span [innerHTML]="project.date | rich"></span></span>
                         }
                         <span class="foot">
-                          <span class="name"><span [innerHTML]="project.title | rich"></span></span>
-                          @if (photosOf(project).length) {
-                            <span class="count">{{ photosOf(project).length }} <span [innerHTML]="d().projects.photosLabel | rich"></span></span>
-                          }
+                          <span class="name" [attr.title]="project.title | plain"><span [innerHTML]="project.title | rich"></span></span>
                         </span>
                       </button>
                     }
@@ -156,9 +153,6 @@ import { EditTargetDirective } from '../shared/edit-target.directive';
           <header class="album-head">
             <div class="album-name">
               <h3><span [innerHTML]="a.title | rich"></span></h3>
-              @if (a.location) {
-                <span class="album-meta"><span [innerHTML]="a.location | rich"></span></span>
-              }
             </div>
             <div class="album-right">
               @if (a.date) {
@@ -168,9 +162,6 @@ import { EditTargetDirective } from '../shared/edit-target.directive';
             </div>
           </header>
           <div class="album-body" #albumBody>
-            @if (a.description) {
-              <p class="album-desc"><span [innerHTML]="a.description | rich"></span></p>
-            }
             @if (photos().length) {
               <div class="masonry">
                 @for (url of photos(); track url; let i = $index) {
@@ -355,8 +346,8 @@ import { EditTargetDirective } from '../shared/edit-target.directive';
       gap: 10px;
       padding: 16px 18px;
     }
-    .name { font-weight: 500; font-size: 1rem; }
-    .count { font-size: 11px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); white-space: nowrap; }
+    /* tên album luôn 1 dòng (dài quá thì "…", rê chuột xem đủ tên) */
+    .name { min-width: 0; flex: 1; font-weight: 500; font-size: 1rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
     .arrow {
       position: absolute;
@@ -416,7 +407,6 @@ import { EditTargetDirective } from '../shared/edit-target.directive';
     }
     .album-name { display: grid; gap: 2px; min-width: 0; }
     .album-name h3 { margin: 0; font-family: var(--font-display); font-size: clamp(1.2rem, 2.8vw, 1.75rem); font-weight: 400; letter-spacing: 0.06em; text-transform: uppercase; }
-    .album-meta { color: var(--muted); font-size: 0.88rem; }
     .album-right { display: flex; align-items: center; gap: 14px; }
     .album-date { font-size: clamp(0.95rem, 2.2vw, 1.25rem); font-weight: 400; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
     .album-body {
@@ -424,7 +414,6 @@ import { EditTargetDirective } from '../shared/edit-target.directive';
       overscroll-behavior: contain;
       padding: clamp(12px, 2vw, 18px);
     }
-    .album-desc { color: var(--muted); margin: 0 0 14px; }
     /* Lưới ảnh kiểu masonry: ảnh dọc/ngang xếp tự nhiên theo cột */
     .masonry { columns: 2; column-gap: 10px; }
     @media (min-width: 760px) { .masonry { columns: 3; } }

@@ -1,8 +1,7 @@
 import { AfterViewInit, Component, DestroyRef, ElementRef, computed, inject, signal } from '@angular/core';
 import { introNavShow, onIntroNav } from '../shared/hole-camera';
 import { NavigationEnd, Router, RouterLink } from '@angular/router';
-import { deckGo, deckIndex } from '../shared/deck';
-import { useOrbitMode } from '../shared/orbit';
+import { deckGo } from '../shared/deck';
 import { PortfolioService } from '../services/portfolio.service';
 import { PlainPipe, RichPipe } from '../shared/rich-text';
 import { loadGsap, prefersReducedMotion, useMotion } from '../animations/motion';
@@ -37,7 +36,6 @@ import { EditTargetDirective } from '../shared/edit-target.directive';
             <a
               class="tab"
               [routerLink]="link.path"
-              [fragment]="link.fragment"
               [class.active]="active() === link.id"
               [attr.aria-current]="active() === link.id ? 'page' : null"
               (click)="go(link.id)"
@@ -188,25 +186,19 @@ export class NavbarComponent implements AfterViewInit {
     });
     this.motion.add({ cancel: () => sub.unsubscribe() });
   }
-  /** Bảng giá là phần cuối trang Home (#pricing), không còn trang riêng. */
   readonly links = computed(() => {
     const nav = this.d().nav;
     return [
-      { id: 'home', path: '/', fragment: undefined as string | undefined, label: nav.home },
-      { id: 'pricing', path: '/', fragment: 'pricing' as string | undefined, label: nav.pricing },
-      { id: 'gallery', path: '/anh-cua-ban', fragment: undefined as string | undefined, label: nav.gallery },
+      { id: 'home', path: '/', label: nav.home },
+      { id: 'gallery', path: '/anh-cua-ban', label: nav.gallery },
     ].filter((l) => l.label);
   });
   private readonly url = signal(this.router.url);
-  private readonly deck = useOrbitMode();
-  /** Tab đang xem: Ảnh của bạn theo địa chỉ; ở Home thì "Bảng giá" khi đang ở phần Bảng giá (slide) / địa chỉ có #pricing. */
+  /** Tab đang xem theo địa chỉ. */
   readonly active = computed(() => {
     const url = this.url();
     if (url.startsWith('/anh-cua-ban')) return 'gallery';
-    const [path, frag] = url.split('#');
-    if (path.split('?')[0] !== '/') return '';
-    const onPricing = this.deck() ? deckIndex() === 3 : frag === 'pricing';
-    return onPricing ? 'pricing' : 'home';
+    return url.split(/[?#]/)[0] === '/' ? 'home' : '';
   });
 
   constructor() {
@@ -216,11 +208,9 @@ export class NavbarComponent implements AfterViewInit {
     inject(DestroyRef).onDestroy(() => sub.unsubscribe());
   }
 
-  /** Bấm tab: đang ở Home dạng slide thì chuyển phần luôn (bấm lại cùng #pricing địa chỉ không đổi). */
+  /** Bấm tab: đang ở Home dạng slide mà bấm "Home" thì về phần Mở đầu. */
   go(id: string): void {
     this.open.set(false);
-    const onHome = this.router.url.split(/[?#]/)[0] === '/';
-    if (onHome && id === 'pricing') deckGo(3);
-    else if (onHome && id === 'home') deckGo(0);
+    if (id === 'home' && this.router.url.split(/[?#]/)[0] === '/') deckGo(0);
   }
 }

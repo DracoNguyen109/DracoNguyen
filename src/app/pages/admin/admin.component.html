@@ -60,7 +60,17 @@
                 <button type="button" [class.active]="previewPath() === pg.url || (pg.url !== '/' && previewPath().startsWith(pg.url))" (click)="showPage(pg.url)">{{ pg.label }}</button>
               }
             </div>
-            <span class="muted preview-hint">Giữ <kbd>Ctrl</kbd> + bấm vào phần muốn sửa trên trang (có cả thêm mới). Bấm thường để dùng trang như khách. Trang cập nhật ngay khi bạn gõ.</span>
+            @if (moveMode()) {
+              <span class="muted preview-hint">Kéo chi tiết để dời (lưu riêng máy tính / điện thoại) · kéo ô số, gói, album… để đổi thứ tự · <kbd>Shift</kbd> + kéo: dời tự do · bấm đúp: về chỗ cũ.</span>
+            } @else {
+              <span class="muted preview-hint">Bấm vào chữ trên trang để sửa ngay. Chữ trên nút / link, ảnh, thêm mới: giữ <kbd>Ctrl</kbd> + bấm. <kbd>Enter</kbd> xong · <kbd>Esc</kbd> huỷ.</span>
+            }
+            <div class="seg">
+              <button type="button" [class.active]="moveMode()" [attr.aria-pressed]="moveMode()" (click)="toggleMoveMode()">Di chuyển</button>
+              @if (moveCount()) {
+                <button type="button" (click)="resetMoves()" title="Đưa mọi chi tiết đã kéo lệch về chỗ cũ">Đặt lại vị trí ({{ moveCount() }})</button>
+              }
+            </div>
             <div class="seg">
               <button type="button" [class.active]="device() === 'desktop'" (click)="device.set('desktop')">Máy tính</button>
               <button type="button" [class.active]="device() === 'mobile'" (click)="device.set('mobile')">Điện thoại</button>

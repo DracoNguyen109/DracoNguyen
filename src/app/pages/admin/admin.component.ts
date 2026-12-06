@@ -16,6 +16,7 @@ import { EditorResult, ImageEditorComponent } from './image-editor.component';
 import { buildBreakdown, collectImageRefs } from './storage-usage';
 import { ImageEdit, baseImageUrl, parseImage, withEdit } from '../../shared/image-edit';
 import { EditedImgComponent } from '../../shared/edited-img.component';
+import { LayoutMove, validMoveKey } from '../../shared/layout-moves';
 import { BookingCalendarComponent } from '../../components/booking-calendar.component';
 
 export interface ConfirmDialog {
@@ -107,8 +108,15 @@ export class AdminComponent {
     return target ? resolveTarget(this.draft, target) : [];
   });
   private previewRaf = 0;
+  /** Chế độ "Di chuyển" của khung xem trước: kéo để dời chi tiết / đổi thứ tự mục. */
+  readonly moveMode = signal(false);
+  /** Số chi tiết đã dời (để hiện nút "Đặt lại vị trí"). */
+  readonly moveCount = computed(() => {
+    this.draftTick();
+    return this.draft?.layout?.moves?.length ?? 0;
+  });
   /** Ô đang sửa tại chỗ trên khung xem trước (Ctrl + bấm vào chữ). */
-  private inline: { id: number; obj: any; key: string; original: string; wasDirty: boolean } | null = null;
+  private inline: { id: number; obj: any; key: string | number; original: unknown; wasDirty: boolean; number: boolean } | null = null;
 
   readonly usage = signal<UsageReport | null>(null);
   readonly usageLoading = signal(false);
@@ -232,10 +240,15 @@ export class AdminComponent {
     const win = this.frame()?.nativeElement.contentWindow;
     if (!win || event.source !== win || event.origin !== location.origin) return;
     const msg = event.data as FromPreview;
-    if (msg?.type === 'ready') this.sendToPreview({ type: 'preview-data', data: this.draft });
-    else if (msg?.type === 'edit') this.onPreviewEdit(msg);
+    if (msg?.type === 'ready') {
+      this.sendToPreview({ type: 'preview-data', data: this.draft });
+      this.sendToPreview({ type: 'move-mode', on: this.moveMode() });
+    } else if (msg?.type === 'move') this.applyMove(msg);
+    else if (msg?.type === 'reorder') this.applyReorder(msg);
+    if (msg?.type === 'edit') this.onPreviewEdit(msg);
     else if (msg?.type === 'inline-input' && this.inline?.id === msg.id) {
-      this.inline.obj[this.inline.key] = String(msg.value ?? '');
+      const text = String(msg.value ?? '');
+      this.inline.obj[this.inline.key] = this.inline.number ? Number(text.replace(/[^\d.-]/g, '')) || 0 : text;
       this.markDirty();
     } else if (msg?.type === 'inline-end' && this.inline?.id === msg.id) {
       const { obj, key, original, wasDirty } = this.inline;
@@ -261,16 +274,67 @@ export class AdminComponent {
     const targets = [msg.target, ...(msg.parents ?? []).map((p) => p.target)];
     const hit = msg.id ? findField(this.draft, targets, msg.texts ?? [], msg.image ?? null) : null;
     if (hit?.field.type === 'image') {
-      this.openPicker(hit.obj, hit.field.key, 'set', hit.field.noEdit ? undefined : hit.field.aspect);
+      this.drawer.set(null);
+      this.openPicker(hit.holder, hit.field.key, 'set', hit.field.noEdit ? undefined : hit.field.aspect);
       return;
     }
     if (hit && msg.id) {
-      const key = hit.field.key;
-      this.inline = { id: msg.id, obj: hit.obj, key, original: hit.obj[key], wasDirty: this.dirty };
-      this.sendToPreview({ type: 'inline', id: msg.id, depth: hit.depth, value: hit.obj[key], multiline: hit.field.type === 'textarea' });
+      // sửa ngay trên trang → đóng khung sửa bên phải (không cần bảng)
+      this.drawer.set(null);
+      const { holder, key } = hit;
+      this.inline = { id: msg.id, obj: holder, key, original: holder[key], wasDirty: this.dirty, number: hit.field.type === 'number' };
+      this.sendToPreview({ type: 'inline', id: msg.id, depth: hit.depth, value: String(holder[key] ?? ''), multiline: hit.field.type === 'textarea' });
       return;
     }
+    if (msg.quiet) return; // bấm thường vào chữ không phải ô dữ liệu → không làm gì
     this.drawer.set({ target: msg.target, adds: msg.adds ?? [], parents: msg.parents ?? [] });
+  }
+
+  toggleMoveMode(): void {
+    this.moveMode.update((v) => !v);
+    this.sendToPreview({ type: 'move-mode', on: this.moveMode() });
+    if (this.moveMode()) this.drawer.set(null);
+  }
+
+  /** Đã kéo lệch 1 chi tiết trên trang (x = y = 0 → bỏ, về chỗ cũ). */
+  private applyMove(msg: Extract<FromPreview, { type: 'move' }>): void {
+    if (!validMoveKey(msg.key)) return;
+    const layout = ((this.draft as any).layout ??= { moves: [] });
+    const moves: LayoutMove[] = (layout.moves ??= []);
+    const i = moves.findIndex((m) => m.key === msg.key && m.mobile === !!msg.mobile);
+    const x = Math.round(Number(msg.x) || 0);
+    const y = Math.round(Number(msg.y) || 0);
+    if (!x && !y) {
+      if (i < 0) return;
+      moves.splice(i, 1);
+    } else if (i >= 0) {
+      moves[i] = { ...moves[i], x, y };
+    } else {
+      moves.push({ key: msg.key, x, y, mobile: !!msg.mobile });
+    }
+    this.markDirty();
+  }
+
+  /** Kéo đổi thứ tự 1 mục trong danh sách trên trang. */
+  private applyReorder(msg: Extract<FromPreview, { type: 'reorder' }>): void {
+    const ref = resolveList(this.draft, msg.list);
+    if (!ref || ref.index !== undefined) return;
+    const { items } = ref;
+    const from = Number(msg.from);
+    const to = Number(msg.to);
+    if (!Number.isInteger(from) || !Number.isInteger(to) || from === to || !items[from] || to < 0 || to >= items.length) return;
+    const [item] = items.splice(from, 1);
+    items.splice(to, 0, item);
+    this.markDirty();
+  }
+
+  /** Đưa mọi chi tiết đã kéo lệch về chỗ cũ (cả máy tính lẫn điện thoại). */
+  async resetMoves(): Promise<void> {
+    const n = this.moveCount();
+    if (!n) return;
+    if (!(await this.ask({ title: 'Đặt lại vị trí?', message: `Đưa ${n} chi tiết đã kéo lệch (máy tính + điện thoại) về chỗ cũ.`, confirmLabel: 'Đặt lại' }))) return;
+    (this.draft as any).layout = { moves: [] };
+    this.markDirty();
   }
 
   showPage(url: string): void {

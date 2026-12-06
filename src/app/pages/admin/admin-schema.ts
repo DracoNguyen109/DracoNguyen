@@ -104,7 +104,7 @@ export function buildMenu(): MenuGroup[] {
   const whole = (id: keyof PortfolioData, label = sec(id).label): MenuItem => ({ id, label, section: id });
   const offsite = (id: keyof PortfolioData, label: string): MenuItem => ({ id: `${id}-offsite`, label, section: id, fields: sec(id).offsite ?? [] });
   return [
-    { label: 'Cài đặt trang', items: [offsite('site', 'Tab trình duyệt, thông báo, ảnh Drive'), offsite('contact', 'Nhận lời nhắn liên hệ'), offsite('booking', 'Đặt lịch: lịch bận, Zalo, Messenger, tin nhắn')] },
+    { label: 'Cài đặt trang', items: [offsite('site', 'Tab trình duyệt, thông báo, ảnh Drive'), offsite('booking', 'Đặt lịch: lịch bận, Zalo, Messenger, tin nhắn')] },
     { label: 'Chatbot AI', items: [{ id: CHATS_TAB, label: 'Lịch sử trò chuyện' }, whole('chatbot'), whole('chatbotRules'), whole('chatbotKnowledge')] },
     { label: 'Khách hàng', items: [whole('clients', 'Mã khách hàng & kho ảnh')] },
     { label: 'Hình ảnh', items: [{ id: LIBRARY_TAB, label: 'Thư viện ảnh' }] },
@@ -139,7 +139,6 @@ export const SECTIONS: SectionDef[] = [
       { key: 'title', label: 'Tiêu đề mục', type: 'text' },
       { key: 'intro', label: 'Lời giới thiệu', type: 'textarea' },
       { key: 'viewLabel', label: 'Chữ "Xem album"', type: 'text' },
-      { key: 'photosLabel', label: 'Chữ đơn vị ảnh (vd: "ảnh")', type: 'text' },
       { key: 'chooseHint', label: 'Dòng nhắc dưới các nút thể loại', type: 'text', hint: 'Để trống sẽ ẩn.' },
       { key: 'emptyCategory', label: 'Thông báo khi thể loại chưa có dự án', type: 'text' },
       { key: 'emptyAlbum', label: 'Thông báo khi album chưa có ảnh', type: 'text' },
@@ -180,16 +179,14 @@ export const SECTIONS: SectionDef[] = [
                 collapsible: true,
                 thumbKey: 'cover',
                 imagesKey: 'images',
-                summary: (a) => [a.date, `${new Set([a.cover, ...a.images].filter(Boolean)).size} ảnh`].filter(Boolean).join(' · '),
+                summary: (a) => a.date,
                 moveTargets: (d) =>
                   d.projects.categories.flatMap((c) =>
                     c.groups.map((g) => ({ label: `${c.name || '(chưa đặt tên)'} › ${g.name || '(không tên)'}`, list: g.albums })),
                   ),
                 fields: [
                   { key: 'title', label: 'Tên album', type: 'text' },
-                  { key: 'date', label: 'Ngày chụp', type: 'text' },
-                  { key: 'location', label: 'Địa điểm chụp', type: 'text', hint: 'Để trống sẽ ẩn.' },
-                  { key: 'description', label: 'Mô tả', type: 'textarea', hint: 'Để trống sẽ ẩn.' },
+                  { key: 'date', label: 'Góc trái', type: 'text', hint: 'Chữ nhỏ ở góc trên trái thẻ album. Để trống sẽ ẩn.' },
                   { key: 'cover', label: 'Ảnh bìa', type: 'image', aspect: '3:2', hint: 'Để trống sẽ dùng ảnh đầu tiên trong album.' },
                   { key: 'images', label: 'Ảnh trong album', type: 'images' },
                   { key: 'driveFolder', label: 'Link thư mục Google Drive', type: 'url', hint: DRIVE_HINT },
@@ -337,21 +334,6 @@ export const SECTIONS: SectionDef[] = [
     ],
   },
   {
-    id: 'contact',
-    label: 'Liên hệ',
-    fields: [
-      { key: 'title', label: 'Tiêu đề mục', type: 'text' },
-      { key: 'intro', label: 'Lời mở đầu', type: 'textarea' },
-      { key: 'nameLabel', label: 'Nhãn ô họ tên', type: 'text' },
-      { key: 'emailLabel', label: 'Nhãn ô email', type: 'text' },
-      { key: 'messageLabel', label: 'Nhãn ô lời nhắn', type: 'text' },
-      { key: 'submitLabel', label: 'Chữ nút gửi', type: 'text' },
-      { key: 'recipientEmail', label: 'Email nhận lời nhắn', type: 'email' },
-      { key: 'subjectPrefix', label: 'Tiêu đề email (đứng trước tên người gửi)', type: 'text' },
-    ],
-    offsite: ['recipientEmail', 'subjectPrefix'],
-  },
-  {
     id: 'gallery',
     label: 'Trang "Ảnh của bạn"',
     fields: [
@@ -421,7 +403,6 @@ export const SECTIONS: SectionDef[] = [
     label: 'Menu',
     fields: [
       { key: 'home', label: 'Nút trang "Home"', type: 'text', hint: 'Để trống sẽ ẩn nút.' },
-      { key: 'pricing', label: 'Nút trang "Bảng giá"', type: 'text', hint: 'Để trống sẽ ẩn nút.' },
       { key: 'gallery', label: 'Nút trang "Ảnh của bạn"', type: 'text', hint: 'Để trống sẽ ẩn nút.' },
       { key: 'menuIcon', label: 'Icon nút menu (trên điện thoại)', type: 'image', noEdit: true, hint: 'Để trống sẽ dùng ký hiệu ☰.' },
     ],
