@@ -15,7 +15,7 @@ const GAP = 28;
   selector: 'app-pricing',
   imports: [EditTargetDirective, RichPipe, RevealDirective],
   template: `
-    <section id="pricing" class="section" appEdit="pricing:title,intro,note" appEditLabel="mục Bảng giá" appEditAdd="pricing/categories" appEditAddLabel="Thêm loại gói">
+    <section id="pricing" class="section" appEdit="pricing:intro,note" appEditLabel="mục Bảng giá" appEditAdd="pricing/categories" appEditAddLabel="Thêm loại gói">
       <div class="container">
         <header class="section-head">
           <h2 class="section-title" appReveal><span [innerHTML]="pr().title | rich"></span></h2>

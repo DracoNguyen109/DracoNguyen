@@ -11,7 +11,7 @@ import { Swallow, holeNow } from '../shared/spaghetti';
 
 /**
  * Giới thiệu — "zoom vào nửa trên hố đen": tiêu đề + 1 THẺ DUY NHẤT trôi trước vòm sáng:
- * Tiểu sử | Thiết bị → Lĩnh vực (các ô số của Kinh nghiệm, xếp ngang) → Địa điểm / email / điện thoại.
+ * Tiểu sử | Thông tin | Thiết bị → Kinh nghiệm (các ô số, xếp ngang) → Địa điểm / email / điện thoại.
  * Máy tính (màn đủ lớn): trang dạng slide (shared/deck.ts) — phần này là 1 lớp cố định trọn màn hình;
  * vào phần thì từng từ / ô số bay vào từ bên phải, rời phần thì bị hố đen hút từng mảnh ("mì ống", shared/spaghetti.ts).
  * Điện thoại / màn nhỏ / giảm chuyển động: thẻ hiện bình thường, các cột xếp xuống dòng.
@@ -22,19 +22,19 @@ import { Swallow, holeNow } from '../shared/spaghetti';
   imports: [RichPipe, PlainPipe, CountUpDirective, EditTargetDirective],
   host: { '[class.orbit]': 'orbit()' },
   template: `
-    <section id="about" class="scene" [class.section]="!orbit()" #scene appEdit="about|profile:name,role,bio,equipment,location,email,phone" appEditLabel="mục Giới thiệu">
+    <section id="about" class="scene" [class.section]="!orbit()" #scene appEdit="about|profile:bio,equipment,location,email,phone" appEditLabel="mục Giới thiệu">
       <div class="pin" #pin>
         <header class="o-item head" #head>
           <h2 class="title"><span data-suck="chars" [innerHTML]="d().about.title | rich"></span></h2>
         </header>
 
-        <!-- Bố cục: Tiểu sử | Thiết bị → Lĩnh vực (các ô số xếp ngang) → Địa điểm / email / điện thoại -->
+        <!-- Bố cục: Tiểu sử | Thông tin | Thiết bị → Kinh nghiệm (các ô số xếp ngang) → Địa điểm / email / điện thoại -->
         <div class="o-item about-card" #card [style.--cols]="cols()">
           <div class="card-bg glass" data-suck="whole" data-suck-late></div>
 
           <!-- Tên + vai trò bên trái tiểu sử (sửa ở Thông tin cá nhân) -->
           @if (p().name || p().role) {
-            <div class="ident" appEdit="profile:name,role" appEditLabel="tên / vai trò">
+            <div class="ident">
               @if (p().name) {
                 <p class="ident-name"><span data-suck="chars" [innerHTML]="p().name | rich"></span></p>
               }
@@ -58,7 +58,7 @@ import { Swallow, holeNow } from '../shared/spaghetti';
 
           <!-- Cột tự đặt tên (giữa Tiểu sử và Thiết bị) -->
           @if (extraText()) {
-            <section class="extra" appEdit="about:extraTab,extraText" appEditLabel="cột thêm">
+            <section class="extra" appEdit="about:extraText" appEditLabel="cột thêm">
               @if (d().about.extraTab) {
                 <h3 class="block-title"><span class="tick" data-suck="whole"></span><span data-suck="chars" [innerHTML]="d().about.extraTab | rich"></span></h3>
               }
@@ -85,8 +85,8 @@ import { Swallow, holeNow } from '../shared/spaghetti';
             </section>
           }
 
-          <!-- Lĩnh vực: tiêu đề "Lĩnh vực" + lời dẫn + các ô số (dữ liệu Kinh nghiệm) xếp ngang -->
-          <section class="xp" id="experience" appEdit="experience" appEditLabel="Lĩnh vực / Kinh nghiệm" appEditAdd="experience/highlights" appEditAddLabel="Thêm ô số">
+          <!-- Kinh nghiệm: tiêu đề + các ô số xếp ngang -->
+          <section class="xp" id="experience" appEdit="experience" appEditLabel="Kinh nghiệm" appEditAdd="experience/highlights" appEditAddLabel="Thêm ô số">
             <div class="xp-head">
               @if (xpTitle()) {
                 <h3 class="block-title"><span class="tick" data-suck="whole"></span><span data-suck="chars" [innerHTML]="xpTitle() | rich"></span></h3>
@@ -230,7 +230,7 @@ import { Swallow, holeNow } from '../shared/spaghetti';
     .rows li:last-child .rule { display: none; }
     .value-text { font-weight: 500; }
 
-    /* Lĩnh vực: tiêu đề + lời dẫn 1 hàng, các ô số xếp ngang */
+    /* Kinh nghiệm: tiêu đề + các ô số xếp ngang */
     .xp-head { display: flex; align-items: baseline; justify-content: space-between; gap: 6px 24px; flex-wrap: wrap; margin-bottom: 12px; }
     .xp-head .block-title { margin: 0; }
     .stats { display: grid; grid-template-columns: repeat(var(--n, 4), minmax(0, 1fr)); gap: 8px; }
@@ -281,8 +281,8 @@ export class AboutComponent implements AfterViewInit {
   readonly p = computed(() => this.d().profile);
   readonly e = computed(() => this.d().experience);
   readonly tel = computed(() => 'tel:' + this.p().phone.replace(/[^\d+]/g, ''));
-  /** Phần "Lĩnh vực" hiện dữ liệu Kinh nghiệm (ô số); tiêu đề lấy chữ "Lĩnh vực" (sửa ở /admin), trống thì dùng tiêu đề Kinh nghiệm. */
-  readonly xpTitle = computed(() => this.d().about.fieldsTab || this.e().title);
+  /** Tiêu đề phần ô số: luôn "Kinh nghiệm" (chữ cố định). */
+  readonly xpTitle = computed(() => this.e().title);
   readonly statCount = computed(() => Math.min(6, 1 + this.e().highlights.length));
   readonly orbit = useOrbitMode();
 

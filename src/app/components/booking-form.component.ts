@@ -3,7 +3,6 @@ import { FormsModule } from '@angular/forms';
 import { PortfolioService } from '../services/portfolio.service';
 import { PlainPipe, RichPipe, stripRich } from '../shared/rich-text';
 import { RevealDirective } from '../animations/reveal.directive';
-import { EditTargetDirective } from '../shared/edit-target.directive';
 import { loadGsap, useMotion } from '../animations/motion';
 import { formatDay, formatTime, parseDay, parseTime } from '../shared/booking';
 
@@ -25,10 +24,10 @@ export function serviceName(plan: { name: string }, category = ''): string {
  */
 @Component({
   selector: 'app-booking-form',
-  imports: [EditTargetDirective, FormsModule, RichPipe, PlainPipe, RevealDirective],
+  imports: [FormsModule, RichPipe, PlainPipe, RevealDirective],
   template: `
     @let b = d().booking;
-    <section id="booking" class="section" appEdit="booking" appEditLabel="Đặt lịch">
+    <section id="booking" class="section">
       <div class="container">
         <header class="section-head">
           <h2 class="section-title" appReveal><span [innerHTML]="b.formTitle | rich"></span></h2>

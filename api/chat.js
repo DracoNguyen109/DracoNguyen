@@ -77,7 +77,7 @@ function buildSystemPrompt(data) {
     knowledge || '(không có)',
     '',
     '# NỘI DUNG ĐANG HIỆN TRÊN TRANG WEB (khách đang nhìn thấy)',
-    'Dạng JSON. profile = thông tin cá nhân (bio = tiểu sử, equipment = thiết bị, fields = lĩnh vực chụp), experience = kinh nghiệm, projects = các dự án đã chụp, phân cấp categories (thể loại) → groups (thể loại con) → albums (từng album/buổi chụp), ' +
+    'Dạng JSON. profile = thông tin cá nhân (bio = tiểu sử, equipment = thiết bị), experience = kinh nghiệm, projects = các dự án đã chụp, phân cấp categories (thể loại) → groups (thể loại con) → albums (từng album/buổi chụp), ' +
       'pricing = bảng giá các gói chụp (category = loại hình chụp), booking = form đặt lịch (khách đặt lịch ở phần Bảng giá cuối trang Home: chọn gói, điền tên + thời gian rồi gửi qua Zalo/Messenger; trang KHÔNG có lịch / giờ bận, muốn biết còn trống không thì khách nhắn trực tiếp cho Draco), hero = phần mở đầu, about = giới thiệu, gallery = trang "Ảnh của bạn" (khách nhập mã khách hàng để xem kho ảnh), nav = menu (các trang: Home, Ảnh của bạn; Bảng giá là phần cuối trang Home), footer = chân trang & mạng xã hội.',
     JSON.stringify(visibleContent(data)),
     '',

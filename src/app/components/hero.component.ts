@@ -7,8 +7,6 @@ import { clamp01, useOrbitMode } from '../shared/orbit';
 import { deckGo, slideState } from '../shared/deck';
 import { Swallow, holeNow } from '../shared/spaghetti';
 
-import { EditedImgComponent } from '../shared/edited-img.component';
-import { EditTargetDirective } from '../shared/edit-target.directive';
 
 /**
  * Phần mở đầu: khung bo lớn trong suốt nhìn xuống NỀN HỐ ĐEN 3D dùng chung của cả trang (góc nhìn quen thuộc,
@@ -19,18 +17,11 @@ import { EditTargetDirective } from '../shared/edit-target.directive';
  */
 @Component({
   selector: 'app-hero',
-  imports: [EditTargetDirective, RichPipe, EditedImgComponent],
+  imports: [RichPipe],
   host: { '[class.deck]': 'deck()' },
   template: `
-    <section id="home" class="hero" #hero appEdit="hero|profile:name,role" appEditLabel="phần mở đầu">
+    <section id="home" class="hero" #hero>
       <div class="stage">
-        @if (d().hero.backgroundImage) {
-          <!-- Ảnh hero là phần tử LCP: <img> bên trong app-img có fetchpriority="high", không lazy -->
-          <div class="bg-wrap">
-            <app-img class="bg" [src]="d().hero.backgroundImage" fit="cover" [priority]="true" />
-            <div class="overlay"></div>
-          </div>
-        }
         <!-- phía sau là nền hố đen 3D dùng chung của cả trang (app-black-hole trong site-layout) -->
 
         <div class="content" #content [class.intro-wait]="waiting()">
@@ -42,7 +33,7 @@ import { EditTargetDirective } from '../shared/edit-target.directive';
           <p class="role"><span data-suck="chars" [innerHTML]="d().profile.role | rich"></span></p>
           @if (d().hero.exploreLabel) {
             <!-- "Khám phá": sang phần kế (slide) / cuộn tới Giới thiệu (điện thoại) -->
-            <button type="button" class="explore" appEdit="hero:exploreLabel" appEditLabel="chữ Khám phá" (click)="explore()">
+            <button type="button" class="explore" (click)="explore()">
               <span data-suck="chars" [innerHTML]="d().hero.exploreLabel | rich"></span>
             </button>
           }
@@ -127,9 +118,6 @@ import { EditTargetDirective } from '../shared/edit-target.directive';
     .explore:focus-visible { outline: 2px solid var(--text); outline-offset: 3px; border-radius: 8px; }
     /* chờ intro (hố đen đang hình thành): chữ mờ còn 1% + nhoè (mắt không thấy, vẫn tính LCP) — JS tự bỏ khi bắt đầu cho từng từ hiện ra */
     .intro-wait { opacity: 0.01; filter: blur(12px); }
-    .bg-wrap { position: absolute; inset: 0; z-index: -5; overflow: hidden; border-radius: inherit; }
-    .bg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
-    .overlay { position: absolute; inset: 0; background: linear-gradient(180deg, var(--overlay), var(--hero-bg)); }
 
     .content {
       width: 100%;
@@ -210,14 +198,6 @@ export class HeroComponent implements AfterViewInit {
     }
     const hero = this.hero().nativeElement;
     const content = this.content().nativeElement;
-
-    this.motion.add(
-      gsap.context(() => {
-        // ảnh nền (nếu có) trôi chậm khi cuộn (điện thoại)
-        const bg = hero.querySelector('.bg');
-        if (bg) gsap.to(bg, { yPercent: 12, scale: 1.08, ease: 'none', scrollTrigger: { trigger: hero, start: 'top top', end: 'bottom top', scrub: true } });
-      }, hero),
-    );
 
     const show = { v: 0 };
     if (intro) {

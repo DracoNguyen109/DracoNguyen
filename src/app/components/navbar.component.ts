@@ -3,44 +3,39 @@ import { introNavShow, onIntroNav } from '../shared/hole-camera';
 import { NavigationEnd, Router, RouterLink } from '@angular/router';
 import { deckGo } from '../shared/deck';
 import { PortfolioService } from '../services/portfolio.service';
-import { PlainPipe, RichPipe } from '../shared/rich-text';
+import { PlainPipe } from '../shared/rich-text';
 import { loadGsap, prefersReducedMotion, useMotion } from '../animations/motion';
 
 import { EditedImgComponent } from '../shared/edited-img.component';
 import { EditTargetDirective } from '../shared/edit-target.directive';
 @Component({
   selector: 'app-navbar',
-  imports: [EditTargetDirective, RichPipe, PlainPipe, RouterLink, EditedImgComponent],
+  imports: [EditTargetDirective, PlainPipe, RouterLink, EditedImgComponent],
   template: `
-    <header class="navbar" [style.opacity]="introHidden ? 0 : null" [style.visibility]="introHidden ? 'hidden' : null" appEdit="site:logo,logoText|nav" appEditLabel="menu & logo">
+    <header class="navbar" [style.opacity]="introHidden ? 0 : null" [style.visibility]="introHidden ? 'hidden' : null" appEdit="site:logo" appEditLabel="logo">
       <div class="container inner">
-        <a routerLink="/" class="logo" [attr.aria-label]="d().site.logoText | plain">
+        <!-- Logo chỉ là ảnh (admin → menu & logo); chưa có ảnh thì để trống (vẫn giữ chỗ, bấm về Home) -->
+        <a routerLink="/" class="logo" [attr.aria-label]="d().profile.name | plain">
           @if (d().site.logo) {
             <!-- Logo ngang (tỉ lệ ~4.6:1): giữ chỗ bằng width/height để không nhảy bố cục -->
-            <app-img class="logo-img" [src]="d().site.logo" [alt]="d().site.logoText | plain" fit="natural" [width]="120" [height]="26" [priority]="true" />
-          } @else {
-            <span [innerHTML]="d().site.logoText | rich"></span>
+            <app-img class="logo-img" [src]="d().site.logo" [alt]="d().profile.name | plain" fit="natural" [width]="120" [height]="26" [priority]="true" />
           }
         </a>
 
         <button class="toggle" (click)="open.set(!open())" aria-label="Menu" [attr.aria-expanded]="open()">
-          @if (d().nav.menuIcon) {
-            <img [src]="d().nav.menuIcon" alt="" width="22" height="22" />
-          } @else {
-            ☰
-          }
+          ☰
         </button>
 
         <nav [class.open]="open()">
-          @for (link of links(); track link.id) {
+          @for (link of links; track link.id) {
             <a
               class="tab"
               [routerLink]="link.path"
               [class.active]="active() === link.id"
               [attr.aria-current]="active() === link.id ? 'page' : null"
               (click)="go(link.id)"
-              ><span [innerHTML]="link.label | rich"></span
-            ></a>
+              >{{ link.label }}</a
+            >
           }
         </nav>
       </div>
@@ -186,13 +181,11 @@ export class NavbarComponent implements AfterViewInit {
     });
     this.motion.add({ cancel: () => sub.unsubscribe() });
   }
-  readonly links = computed(() => {
-    const nav = this.d().nav;
-    return [
-      { id: 'home', path: '/', label: nav.home },
-      { id: 'gallery', path: '/anh-cua-ban', label: nav.gallery },
-    ].filter((l) => l.label);
-  });
+  /** Các tab: chữ cố định (không tuỳ chỉnh ở admin). */
+  readonly links = [
+    { id: 'home', path: '/', label: 'Home' },
+    { id: 'gallery', path: '/anh-cua-ban', label: 'Ảnh của bạn' },
+  ];
   private readonly url = signal(this.router.url);
   /** Tab đang xem theo địa chỉ. */
   readonly active = computed(() => {

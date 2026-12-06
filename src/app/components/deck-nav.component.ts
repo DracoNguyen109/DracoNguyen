@@ -1,7 +1,4 @@
 import { Component, ElementRef, OnDestroy, computed, effect, inject, viewChild } from '@angular/core';
-import { PortfolioService } from '../services/portfolio.service';
-import { PlainPipe } from '../shared/rich-text';
-import { EditTargetDirective } from '../shared/edit-target.directive';
 import { loadGsap, prefersReducedMotion } from '../animations/motion';
 import { SLIDE_COUNT, deckBusy, deckGo, deckIndex } from '../shared/deck';
 
@@ -12,19 +9,18 @@ import { SLIDE_COUNT, deckBusy, deckGo, deckIndex } from '../shared/deck';
  *  - mũi tên TRÁI ở mép trái, giữa chiều cao (về phần trước).
  * Đây là cách DUY NHẤT để sang phần khác (trang không cuộn).
  * Đứng yên ở 1 phần quá 3.5 giây mà chưa bấm → mũi tên phải nhún sang phải để gợi ý (GSAP).
- * Đang chuyển phần thì nút tạm khoá. Nhãn đọc cho trình đọc màn hình sửa ở /admin → Phần mở đầu.
+ * Đang chuyển phần thì nút tạm khoá. Không có chữ / nhãn tuỳ chỉnh (aria-label cố định cho trình đọc màn hình).
  */
 @Component({
   selector: 'app-deck-nav',
-  imports: [PlainPipe, EditTargetDirective],
   template: `
     @if (index() > 0) {
-      <button type="button" class="arrow prev" appEdit="hero:prevLabel,nextLabel" appEditLabel="nút chuyển phần" [disabled]="busy()" (click)="go(-1)" [attr.aria-label]="d().hero.prevLabel | plain" [title]="d().hero.prevLabel | plain">
+      <button type="button" class="arrow prev" [disabled]="busy()" (click)="go(-1)" aria-label="Phần trước">
         <span class="chev" aria-hidden="true">‹</span>
       </button>
     }
     @if (index() < last) {
-      <button type="button" class="arrow next" #down appEdit="hero:nextLabel,prevLabel" appEditLabel="nút chuyển phần" [disabled]="busy()" (click)="go(1)" [attr.aria-label]="d().hero.nextLabel | plain" [title]="d().hero.nextLabel | plain">
+      <button type="button" class="arrow next" #down [disabled]="busy()" (click)="go(1)" aria-label="Phần kế">
         <span class="chev" aria-hidden="true">‹</span>
       </button>
     }
@@ -62,7 +58,6 @@ import { SLIDE_COUNT, deckBusy, deckGo, deckIndex } from '../shared/deck';
   `,
 })
 export class DeckNavComponent implements OnDestroy {
-  readonly d = inject(PortfolioService).data;
   readonly last = SLIDE_COUNT - 1;
   readonly index = computed(() => deckIndex());
   readonly busy = computed(() => deckBusy());

@@ -123,7 +123,7 @@ export class AdminComponent {
   readonly drawerBlocks = computed<DrawerBlock[]>(() => {
     this.draftTick();
     const target = this.drawer()?.target;
-    return target ? resolveTarget(this.draft, target) : [];
+    return target ? this.editableBlocks(target) : [];
   });
   private previewRaf = 0;
   /** Chế độ "Di chuyển" của khung xem trước: kéo để dời chi tiết / đổi thứ tự mục. */
@@ -269,9 +269,15 @@ export class AdminComponent {
     }
   }
 
-  /** Bấm 1 vùng trên trang → mở bảng công cụ của vùng đó. */
+  /** Các khối sửa của 1 đích, bỏ khối không còn ô nào (chữ cố định không sửa ở admin). */
+  private editableBlocks(target: string): DrawerBlock[] {
+    return resolveTarget(this.draft, target).filter((b) => b.kind !== 'section' || b.fields.length || b.lists.length);
+  }
+
+  /** Bấm 1 vùng trên trang → mở bảng công cụ của vùng đó (vùng không còn gì để sửa thì bỏ qua). */
   private onPreviewEdit(msg: Extract<FromPreview, { type: 'edit' }>): void {
     if (!msg.target && !msg.adds?.length) return;
+    if (!msg.adds?.length && !this.editableBlocks(msg.target).length) return;
     // các vùng chứa chỗ bấm, ngoài → trong (vùng được bấm ở cuối)
     const chain = [...(msg.parents ?? [])].reverse();
     if (msg.target) chain.push({ target: msg.target, label: msg.label });

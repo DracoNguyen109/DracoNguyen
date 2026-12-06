@@ -82,8 +82,6 @@ export interface PortfolioData {
     bio: string[];
     /** Thiết bị (mỗi dòng 1 món). */
     equipment: string[];
-    /** Lĩnh vực chụp (mỗi dòng 1 lĩnh vực). */
-    fields: string[];
     location: string;
     email: string;
     phone: string;
@@ -138,10 +136,6 @@ export interface PortfolioData {
   };
   // ----- Các phần trên trang -----
   hero: {
-    backgroundImage: string;
-    /** Trang Home dạng slide (máy tính): chữ nút sang phần kế / nhãn nút quay lại phần trước. */
-    nextLabel: string;
-    prevLabel: string;
     /** Chữ "Khám phá" dưới Photographer: bấm để sang phần kế. Trống = ẩn. */
     exploreLabel: string;
   };
@@ -152,7 +146,6 @@ export interface PortfolioData {
     /** Cột tự đặt tên giữa Tiểu sử và Thiết bị: tiêu đề + nội dung (dòng trống = tách đoạn). Nội dung trống = ẩn. */
     extraTab: string;
     extraText: string;
-    fieldsTab: string;
     locationLabel: string;
     emailLabel: string;
     phoneLabel: string;
@@ -162,16 +155,10 @@ export interface PortfolioData {
     title: string;
     favicon: string;
     logo: string;
-    logoText: string;
     updateMessage: string;
     updateButton: string;
     /** Số phút làm mới danh sách ảnh Google Drive (thêm/xoá ảnh trên Drive thì sau chừng đó phút web cập nhật). */
     driveRefreshMinutes: number;
-  };
-  nav: {
-    home: string;
-    gallery: string;
-    menuIcon: string;
   };
   /** Trang "Ảnh của bạn": khách nhập mã để vào kho ảnh của mình. */
   gallery: {
@@ -306,7 +293,6 @@ export const DEFAULT_DATA: PortfolioData = {
       'Với mỗi buổi chụp, mình luôn lắng nghe câu chuyện của bạn để tạo ra những bức ảnh mang đậm dấu ấn riêng.',
     ],
     equipment: ['Máy ảnh: (điền tên máy ảnh)', 'Ống kính: (điền các ống kính)', 'Đèn: (điền đèn, phụ kiện)'],
-    fields: ['Ảnh tốt nghiệp, kỷ yếu', 'Ảnh concept, chân dung', 'Ảnh sự kiện'],
     location: 'TP. Hồ Chí Minh, Việt Nam',
     email: 'you@example.com',
     phone: '0900 000 000',
@@ -425,18 +411,14 @@ export const DEFAULT_DATA: PortfolioData = {
     messageTemplate: ['Xin chào Draco, mình muốn đặt lịch chụp:', '- Tên: {name}', '- Dịch vụ: {service}', '- Thời gian: {start} → {end}'].join(String.fromCharCode(10)),
   },
   hero: {
-    backgroundImage: '',
-    nextLabel: 'Tiếp',
-    prevLabel: 'Quay lại',
     exploreLabel: 'Khám phá',
   },
   about: {
     title: 'Giới thiệu',
     bioTab: 'Tiểu sử',
     equipmentTab: 'Thiết bị',
-    extraTab: 'Phong cách',
+    extraTab: 'Thông tin',
     extraText: '(Điền nội dung ở /admin)',
-    fieldsTab: 'Lĩnh vực',
     locationLabel: 'Địa điểm:',
     emailLabel: 'Email:',
     phoneLabel: 'Điện thoại:',
@@ -445,15 +427,9 @@ export const DEFAULT_DATA: PortfolioData = {
     title: 'Draco Nguyen | Photographer',
     favicon: '',
     logo: '/logo.png',
-    logoText: 'Draco Nguyen',
     updateMessage: 'Đã có bản cập nhật mới',
     updateButton: 'Tải lại trang',
     driveRefreshMinutes: 5,
-  },
-  nav: {
-    home: 'Home',
-    gallery: 'Ảnh của bạn',
-    menuIcon: '',
   },
   gallery: {
     title: 'Ảnh của bạn',
@@ -555,13 +531,42 @@ export const DEFAULT_DATA: PortfolioData = {
 };
 
 /** Ghép dữ liệu đã lưu với mặc định để trường mới thêm sau này luôn có giá trị. */
+/**
+ * Chữ CỐ ĐỊNH của giao diện (tiêu đề, nhãn, chữ nút, thông báo...): KHÔNG sửa ở /admin, luôn lấy theo mặc định ở trên
+ * (bỏ qua bản đã lưu cũ). '*' = cả mục. Chỉ nội dung thật (tiểu sử, thiết bị, gói, album...) mới sửa được.
+ */
+const FIXED: Partial<Record<keyof PortfolioData, readonly string[] | '*'>> = {
+  profile: ['name', 'role'],
+  hero: '*',
+  about: ['title', 'bioTab', 'equipmentTab', 'extraTab', 'locationLabel', 'emailLabel', 'phoneLabel'],
+  experience: ['title', 'yearsLabel'],
+  projects: ['title', 'viewLabel', 'chooseHint', 'emptyCategory', 'emptyAlbum', 'closeLabel'],
+  pricing: ['title'],
+  booking: ['formTitle', 'formIntro', 'nameLabel', 'namePlaceholder', 'serviceLabel', 'servicePlaceholder', 'timeLabel', 'startLabel', 'endLabel',
+    'submitLabel', 'invalidMessage', 'dialogTitle', 'zaloLabel', 'messengerLabel', 'backLabel', 'copiedNotice'],
+  gallery: '*',
+  site: ['updateMessage', 'updateButton'],
+  footer: ['text'],
+  chatbot: ['launcherLabel', 'title', 'subtitle', 'placeholder', 'sendLabel', 'closeLabel', 'typingText', 'errorMessage', 'ownerBadge', 'pausedNotice'],
+};
+
+function applyFixed(merged: PortfolioData): void {
+  for (const [section, keys] of Object.entries(FIXED) as [keyof PortfolioData, readonly string[] | '*'][]) {
+    const def = structuredClone((DEFAULT_DATA as any)[section]);
+    if (keys === '*') (merged as any)[section] = def;
+    else for (const k of keys) (merged as any)[section][k] = def[k];
+  }
+  // chữ nút "Chọn gói" của từng gói cũng cố định
+  const button = newPlan().buttonLabel;
+  for (const c of merged.pricing.categories) for (const p of c.plans) p.buttonLabel = button;
+}
+
 export function mergeWithDefaults(saved: unknown): PortfolioData {
   const merged = deepMerge(structuredClone(DEFAULT_DATA), migrateLegacy(saved)) as PortfolioData;
   // Đã xoá vĩnh viễn: mục Liên hệ + nút "Bảng giá" ở menu → bỏ khỏi dữ liệu cũ (lần lưu sau sẽ mất hẳn).
   delete (merged as any).contact;
   delete (merged as any).projects?.photosLabel;
   merged.layout = { moves: cleanMoves(merged.layout?.moves) };
-  delete (merged as any).nav?.pricing;
   merged.experience.highlights = merged.experience.highlights.map((h) => ({ ...newHighlight(), ...h }));
   merged.projects.categories = objectArray(merged.projects.categories).map((c: any) => ({
     ...newCategory(),
@@ -591,7 +596,6 @@ export function mergeWithDefaults(saved: unknown): PortfolioData {
   merged.footer.socials = merged.footer.socials.map((s) => ({ ...newSocial(), ...s }));
   merged.profile.bio = stringArray(merged.profile.bio);
   merged.profile.equipment = stringArray(merged.profile.equipment);
-  merged.profile.fields = stringArray(merged.profile.fields);
   merged.chatbot.suggestions = stringArray(merged.chatbot.suggestions);
   merged.clients.items = objectArray(merged.clients.items).map((c: any) => {
     const { folders, ...rest } = c;
@@ -599,6 +603,7 @@ export function mergeWithDefaults(saved: unknown): PortfolioData {
     const legacy = objectArray(folders).find((f: any) => typeof f.driveFolder === 'string' && f.driveFolder.trim());
     return { ...newClient(), ...rest, code: String(c.code ?? ''), driveFolder: typeof c.driveFolder === 'string' && c.driveFolder ? c.driveFolder : (legacy?.driveFolder ?? '') };
   });
+  applyFixed(merged);
   return merged;
 }
 

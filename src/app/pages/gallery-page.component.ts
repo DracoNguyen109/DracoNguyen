@@ -5,7 +5,6 @@ import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
 import { PortfolioService } from '../services/portfolio.service';
 import { PlainPipe, RichPipe } from '../shared/rich-text';
 import { RevealDirective } from '../animations/reveal.directive';
-import { EditTargetDirective } from '../shared/edit-target.directive';
 import { EDIT_PREVIEW } from '../shared/edit-mode';
 import { EditedImgComponent } from '../shared/edited-img.component';
 import { DriveImage, DriveListing, driveFileUrl, driveFolderId, driveImageUrl, listDrive } from '../shared/drive';
@@ -57,9 +56,9 @@ interface Flag {
  */
 @Component({
   selector: 'app-gallery-page',
-  imports: [EditTargetDirective, FormsModule, RouterLink, RichPipe, PlainPipe, RevealDirective, EditedImgComponent, VideoPlayerComponent],
+  imports: [FormsModule, RouterLink, RichPipe, PlainPipe, RevealDirective, EditedImgComponent, VideoPlayerComponent],
   template: `
-    <section class="section page arc-top" appEdit="gallery" appEditLabel="trang Ảnh của bạn" (click)="backgroundClick($event)">
+    <section class="section page arc-top" (click)="backgroundClick($event)">
       @if (code()) {
         @let st = state();
         <!-- kho ảnh: rộng gần hết màn hình (lề 2 bên co theo màn hình); trang sai mã / đang tải giữ khung thường -->

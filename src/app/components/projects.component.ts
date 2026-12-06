@@ -53,7 +53,7 @@ import { EditTargetDirective } from '../shared/edit-target.directive';
       <!-- đích của nút "Dự án" ở phần mở đầu (điện thoại) -->
       <span id="projects" class="anchor" aria-hidden="true"></span>
       <div class="pin" #pin>
-        <div class="o-item head-wrap" #head appEdit="projects:title,intro,viewLabel,chooseHint,emptyCategory,emptyAlbum,closeLabel" appEditLabel="mục Dự án" appEditAdd="projects/categories" appEditAddLabel="Thêm thể loại">
+        <div class="o-item head-wrap" #head appEdit="projects:intro" appEditLabel="mục Dự án" appEditAdd="projects/categories" appEditAddLabel="Thêm thể loại">
           <div class="head">
             <h2 class="section-title"><span data-suck="chars" [innerHTML]="d().projects.title | rich"></span></h2>
             @if (categories().length) {
