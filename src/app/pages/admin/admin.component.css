@@ -1503,9 +1503,6 @@ select option {
   }
 }
 
-/* Lịch bận (ô 'schedule') */
-.schedule-field { padding: 14px; border: 1px solid var(--border); border-radius: 14px; background: var(--bg-alt); }
-
 /* Thanh tìm kiếm của danh sách (vd: khách hàng) */
 .list-search { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
 .list-search input { flex: 1; max-width: 420px; }

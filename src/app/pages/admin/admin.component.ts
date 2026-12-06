@@ -17,7 +17,6 @@ import { buildBreakdown, collectImageRefs } from './storage-usage';
 import { ImageEdit, baseImageUrl, parseImage, withEdit } from '../../shared/image-edit';
 import { EditedImgComponent } from '../../shared/edited-img.component';
 import { LayoutMove, validMoveKey } from '../../shared/layout-moves';
-import { BookingCalendarComponent } from '../../components/booking-calendar.component';
 
 export interface ConfirmDialog {
   title: string;
@@ -49,7 +48,7 @@ const TABLE_LABELS: Record<string, string> = {
 
 @Component({
   selector: 'app-admin',
-  imports: [FormsModule, RouterLink, NgTemplateOutlet, ChatInboxComponent, ClientFlagsComponent, ImageEditorComponent, EditedImgComponent, BookingCalendarComponent],
+  imports: [FormsModule, RouterLink, NgTemplateOutlet, ChatInboxComponent, ClientFlagsComponent, ImageEditorComponent, EditedImgComponent],
   templateUrl: './admin.component.html',
   styleUrl: './admin.component.css',
 })
@@ -533,13 +532,6 @@ export class AdminComponent {
   update(obj: any, key: string, value: unknown): void {
     obj[key] = value;
     this.markDirty();
-  }
-
-  /** Lịch bận: bấm 1 buổi để bật / tắt "đã có lịch". Giữ danh sách sắp xếp theo ngày cho dễ đọc. */
-  toggleBusy(obj: any, key: string, slot: string): void {
-    const cur: string[] = Array.isArray(obj[key]) ? obj[key] : [];
-    const next = cur.includes(slot) ? cur.filter((s) => s !== slot) : [...cur, slot].sort();
-    this.update(obj, key, next);
   }
 
   updateNumber(obj: any, f: FieldDef, value: unknown): void {

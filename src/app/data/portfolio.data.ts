@@ -113,28 +113,8 @@ export interface PortfolioData {
     /** Phân cấp: Loại gói → Gói chụp (mỗi loại tối đa nên 6 gói: 1 · 2 · 3 · 2-2 · 3-2 · 3-3). */
     categories: PricingCategory[];
   };
-  /**
-   * Lịch chụp + đặt lịch. Lịch chia mỗi ngày 2 buổi Sáng / Chiều; buổi bận (chỉ admin sửa) hiện màu tím.
-   * Trang chủ (phần Bảng giá): chỉ có form đặt lịch, KHÔNG hiện lịch; busy chỉ dùng để báo trùng buổi.
-   */
+  /** Đặt lịch (cuối phần Bảng giá ở Home): form tên, gói, thời gian → gửi qua Zalo / Messenger. */
   booking: {
-    title: string;
-    intro: string;
-    /** Tên tháng trên lịch, {m} = tháng, {y} = năm. */
-    monthFormat: string;
-    /** 7 thứ trong tuần, bắt đầu từ Chủ nhật. */
-    weekdays: string[];
-    prevLabel: string;
-    nextLabel: string;
-    morningLabel: string;
-    afternoonLabel: string;
-    busyLabel: string;
-    freeLabel: string;
-    bookButton: string;
-    /** Các buổi bận: "YYYY-MM-DD:am" (sáng) / "YYYY-MM-DD:pm" (chiều). Chỉ sửa ở /admin (bấm vào lịch). */
-    busy: string[];
-    /** Giờ chia buổi sáng / chiều (HH:mm). Sáng: trước giờ này, chiều: từ giờ này. */
-    splitTime: string;
     formTitle: string;
     formIntro: string;
     nameLabel: string;
@@ -146,7 +126,6 @@ export interface PortfolioData {
     endLabel: string;
     submitLabel: string;
     invalidMessage: string;
-    conflictMessage: string;
     dialogTitle: string;
     zaloLabel: string;
     messengerLabel: string;
@@ -425,21 +404,8 @@ export const DEFAULT_DATA: PortfolioData = {
     ],
   },
   booking: {
-    title: 'Lịch chụp',
-    intro: 'Buổi màu tím là đã có lịch. Chọn buổi còn trống rồi đặt lịch nhé!',
-    monthFormat: 'Tháng {m} / {y}',
-    weekdays: ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'],
-    prevLabel: 'Tháng trước',
-    nextLabel: 'Tháng sau',
-    morningLabel: 'Sáng',
-    afternoonLabel: 'Chiều',
-    busyLabel: 'Đã có lịch',
-    freeLabel: 'Còn trống',
-    bookButton: 'Đặt lịch',
-    busy: [],
-    splitTime: '12:00',
     formTitle: 'Đặt lịch chụp',
-    formIntro: 'Chọn gói ở trên, xem buổi còn trống trên lịch rồi điền thông tin.',
+    formIntro: 'Chọn gói ở trên rồi điền thông tin.',
     nameLabel: 'Tên của bạn',
     namePlaceholder: 'Nguyễn Văn A',
     serviceLabel: 'Loại dịch vụ',
@@ -449,7 +415,6 @@ export const DEFAULT_DATA: PortfolioData = {
     endLabel: 'Kết thúc',
     submitLabel: 'Đặt lịch',
     invalidMessage: 'Bạn điền đủ tên, gói chụp và thời gian (giờ kết thúc phải sau giờ bắt đầu) nhé.',
-    conflictMessage: 'Trùng lịch! Hãy liên hệ với Draco để trao đổi rõ hơn.',
     dialogTitle: 'Thông tin đặt lịch',
     zaloLabel: 'Gửi qua Zalo',
     messengerLabel: 'Gửi qua Messenger',
@@ -628,14 +593,12 @@ export function mergeWithDefaults(saved: unknown): PortfolioData {
   merged.profile.equipment = stringArray(merged.profile.equipment);
   merged.profile.fields = stringArray(merged.profile.fields);
   merged.chatbot.suggestions = stringArray(merged.chatbot.suggestions);
-  merged.booking.busy = stringArray(merged.booking.busy);
   merged.clients.items = objectArray(merged.clients.items).map((c: any) => {
     const { folders, ...rest } = c;
     // bản trước có "dự án con" (folders[]): lấy link Drive của dự án con đầu tiên
     const legacy = objectArray(folders).find((f: any) => typeof f.driveFolder === 'string' && f.driveFolder.trim());
     return { ...newClient(), ...rest, code: String(c.code ?? ''), driveFolder: typeof c.driveFolder === 'string' && c.driveFolder ? c.driveFolder : (legacy?.driveFolder ?? '') };
   });
-  merged.booking.weekdays = stringArray(merged.booking.weekdays);
   return merged;
 }
 

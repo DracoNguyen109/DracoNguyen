@@ -386,11 +386,6 @@
       @case ('flags') {
         <app-client-flags [code]="obj.code" [ask]="askFn" />
       }
-      @case ('schedule') {
-        <div class="schedule-field">
-          <app-booking-calendar [labels]="obj" [busy]="obj[f.key]" mode="admin" [minOffset]="-12" [maxOffset]="24" (slot)="toggleBusy(obj, f.key, $event.key)" />
-        </div>
-      }
       @case ('checkbox') {
         <label class="check">
           <input type="checkbox" [ngModel]="obj[f.key]" (ngModelChange)="update(obj, f.key, $event)" />

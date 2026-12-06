@@ -15,8 +15,7 @@ export type FieldType =
   | 'paragraphs' // cách nhau bằng dòng trống
   | 'email'
   | 'url'
-  | 'flags' // (chỉ xem) ảnh khách đã gắn cờ trong kho ảnh, đọc từ /api/flags theo mã khách
-  | 'schedule'; // lịch chụp: bấm buổi Sáng / Chiều để bật / tắt "bận" (mảng "YYYY-MM-DD:am|pm")
+  | 'flags'; // (chỉ xem) ảnh khách đã gắn cờ trong kho ảnh, đọc từ /api/flags theo mã khách
 
 export interface FieldDef {
   key: string;
@@ -104,7 +103,7 @@ export function buildMenu(): MenuGroup[] {
   const whole = (id: keyof PortfolioData, label = sec(id).label): MenuItem => ({ id, label, section: id });
   const offsite = (id: keyof PortfolioData, label: string): MenuItem => ({ id: `${id}-offsite`, label, section: id, fields: sec(id).offsite ?? [] });
   return [
-    { label: 'Cài đặt trang', items: [offsite('site', 'Tab trình duyệt, thông báo, ảnh Drive'), offsite('booking', 'Đặt lịch: lịch bận, Zalo, Messenger, tin nhắn')] },
+    { label: 'Cài đặt trang', items: [offsite('site', 'Tab trình duyệt, thông báo, ảnh Drive'), offsite('booking', 'Đặt lịch: Zalo, Messenger, tin nhắn')] },
     { label: 'Chatbot AI', items: [{ id: CHATS_TAB, label: 'Lịch sử trò chuyện' }, whole('chatbot'), whole('chatbotRules'), whole('chatbotKnowledge')] },
     { label: 'Khách hàng', items: [whole('clients', 'Mã khách hàng & kho ảnh')] },
     { label: 'Hình ảnh', items: [{ id: LIBRARY_TAB, label: 'Thư viện ảnh' }] },
@@ -276,7 +275,6 @@ export const SECTIONS: SectionDef[] = [
     id: 'booking',
     label: 'Đặt lịch',
     fields: [
-      { key: 'busy', label: 'Lịch bận', type: 'schedule', hint: 'Không hiện trên trang: chỉ dùng để báo khách khi đặt trùng buổi đã có lịch. Bấm buổi Sáng / Chiều để bật / tắt.' },
       { key: 'formTitle', label: 'Tiêu đề phần đặt lịch', type: 'text' },
       { key: 'formIntro', label: 'Lời hướng dẫn phần đặt lịch', type: 'textarea', hint: 'Để trống sẽ ẩn.' },
       { key: 'nameLabel', label: 'Nhãn ô tên', type: 'text' },
@@ -288,18 +286,16 @@ export const SECTIONS: SectionDef[] = [
       { key: 'endLabel', label: 'Chữ "Kết thúc"', type: 'text' },
       { key: 'submitLabel', label: 'Chữ nút đặt lịch', type: 'text' },
       { key: 'invalidMessage', label: 'Nhắc khi điền thiếu / sai', type: 'textarea' },
-      { key: 'conflictMessage', label: 'Báo trùng lịch (chữ tím)', type: 'textarea' },
       { key: 'dialogTitle', label: 'Tiêu đề hộp xem lại thông tin', type: 'text' },
       { key: 'zaloLabel', label: 'Chữ nút gửi qua Zalo', type: 'text' },
       { key: 'messengerLabel', label: 'Chữ nút gửi qua Messenger', type: 'text' },
       { key: 'backLabel', label: 'Chữ nút sửa lại', type: 'text' },
       { key: 'copiedNotice', label: 'Thông báo sau khi mở Zalo / Messenger', type: 'textarea', hint: 'Để trống sẽ ẩn.' },
-      { key: 'splitTime', label: 'Giờ chia buổi sáng / chiều', type: 'text', hint: 'Định dạng HH:mm. Sáng: trước giờ này; chiều: từ giờ này tới hết ngày. Dùng để báo trùng lịch.' },
       { key: 'zaloUrl', label: 'Link Zalo', type: 'url', hint: 'Dạng https://zalo.me/số-điện-thoại. Zalo không cho điền sẵn tin nhắn: nội dung được sao chép sẵn để khách dán. Để trống sẽ ẩn nút.' },
       { key: 'messengerUrl', label: 'Link Messenger', type: 'url', hint: 'Dạng https://m.me/tên-trang-hoặc-username. Tin nhắn được điền sẵn vào khung chat (nếu Messenger hỗ trợ) và sao chép sẵn. Để trống sẽ ẩn nút.' },
       { key: 'messageTemplate', label: 'Mẫu tin nhắn gửi đi', type: 'textarea', rows: 6, hint: '{name} = tên, {service} = gói, {start} / {end} = giờ bắt đầu / kết thúc (hh:mm dd/mm).' },
     ],
-    offsite: ['busy', 'splitTime', 'zaloUrl', 'messengerUrl', 'messageTemplate'],
+    offsite: ['zaloUrl', 'messengerUrl', 'messageTemplate'],
   },
 
   // ---------------- Các phần trên trang ----------------

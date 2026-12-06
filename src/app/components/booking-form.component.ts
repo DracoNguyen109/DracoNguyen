@@ -5,7 +5,7 @@ import { PlainPipe, RichPipe, stripRich } from '../shared/rich-text';
 import { RevealDirective } from '../animations/reveal.directive';
 import { EditTargetDirective } from '../shared/edit-target.directive';
 import { loadGsap, useMotion } from '../animations/motion';
-import { conflicts, formatDay, formatTime, parseDay, parseTime } from '../shared/booking';
+import { formatDay, formatTime, parseDay, parseTime } from '../shared/booking';
 
 /** Gói khách đang chọn (nút "Chọn gói" ở bảng giá → ô "Loại dịch vụ" của form đặt lịch). */
 @Injectable({ providedIn: 'root' })
@@ -19,8 +19,8 @@ export function serviceName(plan: { name: string }, category = ''): string {
 }
 
 /**
- * Đặt lịch (phần Bảng giá của trang Home): form tên, gói, giờ bắt đầu → kết thúc (không có lịch; vẫn báo trùng buổi bận).
- * Bấm "Đặt lịch": trùng buổi bận thì chỉ hiện dòng chữ tím báo trùng; không trùng thì mở hộp thoại xem lại thông tin
+ * Đặt lịch (phần Bảng giá của trang Home): form tên, gói, giờ bắt đầu → kết thúc.
+ * Bấm "Đặt lịch": điền đủ thì mở hộp thoại xem lại thông tin
  * + nút gửi qua Zalo / Messenger (nội dung tin được sao chép sẵn, Messenger tự điền vào khung chat nếu app hỗ trợ).
  */
 @Component({
@@ -72,9 +72,7 @@ export function serviceName(plan: { name: string }, category = ''): string {
               </div>
             </fieldset>
 
-            @if (clash().length) {
-              <p class="clash" role="alert"><span [innerHTML]="b.conflictMessage | rich"></span></p>
-            } @else if (tried() && incomplete()) {
+            @if (tried() && incomplete()) {
               <p class="invalid" role="alert"><span [innerHTML]="b.invalidMessage | rich"></span></p>
             }
             <button class="btn btn-primary" type="submit"><span [innerHTML]="b.submitLabel | rich"></span></button>
@@ -147,7 +145,6 @@ export function serviceName(plan: { name: string }, category = ''): string {
     .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
     .pair input { padding: 12px 8px; text-align: center; }
     .arrow { color: var(--label); font-weight: 600; padding-bottom: 12px; }
-    .clash { margin: 0; padding: 10px 14px; border-radius: 12px; border: 1px solid var(--border-strong); background: var(--primary-soft); color: var(--text); font-weight: 500; }
     .invalid { margin: 0; color: var(--muted); font-size: 0.9rem; }
     .form > button { justify-self: start; }
     .backdrop {
@@ -213,11 +210,6 @@ export class BookingFormComponent {
     return end > start ? { start, end } : null;
   });
   readonly incomplete = computed(() => !this.name().trim() || !this.state.service() || !this.range());
-  readonly clash = computed(() => {
-    const r = this.range();
-    const b = this.d().booking;
-    return r ? conflicts(b.busy, r.start, r.end, b.splitTime) : [];
-  });
   readonly startText = computed(() => {
     const r = this.range();
     return r ? `${formatTime(r.start.getHours() * 60 + r.start.getMinutes())} ${formatDay(r.start)}` : '';
@@ -243,7 +235,6 @@ export class BookingFormComponent {
     if (this.incomplete()) {
       return;
     }
-    if (this.clash().length) return; // chỉ hiện dòng chữ tím báo trùng lịch
     this.copied.set(false);
     this.dialogOpen.set(true);
     this.animateDialog();
