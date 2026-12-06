@@ -190,7 +190,7 @@ export class HeroComponent implements AfterViewInit {
     if (prefersReducedMotion()) return;
     const intro = takeIntro();
     // phòng khi thư viện hiệu ứng không tải được: không để chữ mờ mãi
-    const unwait = setTimeout(() => (this.waiting.set(false), setIntroNavShow(1)), 8000);
+    const unwait = setTimeout(() => (this.waiting.set(false), setIntroNavShow(1)), 14000);
     this.motion.add({ kill: () => (clearTimeout(unwait), setIntroNavShow(1)) });
     const [{ gsap }, SplitText] = await Promise.all([loadGsap(), loadSplitText()]);
     if (this.motion.destroyed) {
@@ -215,7 +215,7 @@ export class HeroComponent implements AfterViewInit {
         this.motion.add(tl);
       };
       onHoleReady(start);
-      const safety = setTimeout(start, 4500); // nền chậm / lỗi: vẫn hiện nội dung
+      const safety = setTimeout(start, 10000); // nền lỗi hẳn: vẫn hiện nội dung (không có WebGL thì nền báo sẵn sàng ngay)
       this.motion.add({ kill: () => (clearTimeout(safety), setHoleForm(1)) });
     } else {
       this.motion.add(gsap.to(show, { v: 1, duration: 1.3, ease: 'none' }));

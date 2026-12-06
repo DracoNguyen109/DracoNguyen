@@ -60,9 +60,10 @@ export class BlackHoleComponent implements AfterViewInit, OnDestroy {
     this.applyDim(tickHoleCam(performance.now(), true).dim);
     const begin = () => !this.destroyed && this.init();
     const idle = (window as Window & { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number }).requestIdleCallback;
-    const later = () => (idle ? idle(begin, { timeout: 1500 }) : setTimeout(begin, 300));
-    if (document.readyState === 'complete') later();
-    else window.addEventListener('load', later, { once: true });
+    // KHÔNG chờ sự kiện load (ảnh / font tải lâu thì intro + menu bị trễ hoặc hiện trước khi hố đen hình thành):
+    // chỉ chờ trình duyệt rảnh (tối đa 800ms) để không tranh việc với lúc vẽ trang đầu
+    if (idle) idle(begin, { timeout: 800 });
+    else setTimeout(begin, 200);
   }
 
   ngOnDestroy(): void {
