@@ -8,7 +8,11 @@
 //     ('edit') để mở khung sửa (trong đó có cả nút "+ Thêm" lấy từ [appEditAdd]). Vẽ bởi edit-overlay.ts, chỉ tải ở chế độ này.
 
 /** Tin nhắn /admin → trang trong iframe. */
-export type ToPreview = { type: 'preview-data'; data: unknown } | { type: 'navigate'; url: string };
+export type ToPreview =
+  | { type: 'preview-data'; data: unknown }
+  | { type: 'navigate'; url: string }
+  /** Trả lời 'edit': chữ ở phần tử thứ `depth` (tính từ chỗ bấm đi ra) là ô `value` → sửa ngay tại chỗ. */
+  | { type: 'inline'; id: number; depth: number; value: string; multiline: boolean };
 /** Tin nhắn trang trong iframe → /admin. */
 /** 1 lựa chọn trong khung sửa: đích + tên hiển thị. */
 export interface EditOption {
@@ -21,7 +25,22 @@ export interface EditOption {
  */
 export type FromPreview =
   | { type: 'ready' }
-  | { type: 'edit'; target: string; label: string; adds: EditOption[]; parents: EditOption[] }
+  | {
+      type: 'edit';
+      target: string;
+      label: string;
+      adds: EditOption[];
+      parents: EditOption[];
+      /** Mã lượt bấm (để /admin trả lời 'inline'). */
+      id?: number;
+      /** Chữ của phần tử được bấm và các phần tử bọc ngoài (trong cùng → ngoài, tới hết vùng sửa). */
+      texts?: string[];
+      /** Link ảnh được bấm (nếu bấm vào ảnh). */
+      image?: string | null;
+    }
+  /** Đang gõ ở ô sửa tại chỗ (gửi liên tục) / kết thúc (cancel = trả lại chữ cũ). */
+  | { type: 'inline-input'; id: number; value: string }
+  | { type: 'inline-end'; id: number; cancel: boolean }
   | { type: 'route'; url: string }
   /** Ctrl+S khi đang bấm trong khung xem trước → /admin lưu. */
   | { type: 'save' };

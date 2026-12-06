@@ -2,7 +2,7 @@ import { signal } from '@angular/core';
 import { clamp01 } from './orbit';
 
 /**
- * Trang Home dạng SLIDE (máy tính, màn đủ lớn): trang KHÔNG cuộn; mỗi phần (Mở đầu, Giới thiệu, Dự án, Lịch chụp)
+ * Trang Home dạng SLIDE (máy tính, màn đủ lớn): trang KHÔNG cuộn; mỗi phần (Mở đầu, Giới thiệu, Dự án, Bảng giá)
  * chiếm trọn 1 màn hình, chỉ chuyển phần bằng nút ˄ / ˅ (components/deck-nav.component.ts).
  *
  * 1 lần chuyển từ phần A sang phần B (t: 0 → 1): MỌI THỨ DIỄN RA CÙNG LÚC (chồng lên nhau):

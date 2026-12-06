@@ -1,6 +1,8 @@
 // Tab "Trên trang web" của /admin: hiểu "đích sửa" do trang gửi lên (xem shared/edit-target.directive.ts)
 // và tìm đúng chỗ trong bản nháp để khung sửa bên phải hiển thị.
 import { FieldDef, ListDef, SECTIONS, SectionDef } from './admin-schema';
+import { stripRich } from '../../shared/rich-text';
+import { baseImageUrl } from '../../shared/image-edit';
 
 /** 1 khối trong khung sửa. */
 export type DrawerBlock =
@@ -78,4 +80,62 @@ export function withIndex(target: string, index: number): string {
 
 function capitalize(s: string): string {
   return s ? s[0].toUpperCase() + s.slice(1) : s;
+}
+
+/** 1 ô dữ liệu tìm được từ chỗ bấm trên trang. */
+export interface FieldHit {
+  obj: any;
+  field: FieldDef;
+  /** Phần tử thứ mấy (tính từ chỗ bấm đi ra) mang chữ của ô (chỉ với ô chữ). */
+  depth: number;
+}
+
+const TEXT_TYPES = new Set(['text', 'textarea', 'email']);
+const norm = (t: string) => t.replace(/\s+/g, ' ').trim().toLocaleLowerCase('vi');
+
+/** Mọi ô (obj + định nghĩa) nằm trong các vùng sửa (vùng trong cùng trước). */
+function fieldsOf(draft: any, targets: string[]): { obj: any; field: FieldDef }[] {
+  const out: { obj: any; field: FieldDef }[] = [];
+  for (const target of targets) {
+    for (const b of resolveTarget(draft, target)) {
+      if (b.kind === 'section' && b.obj) {
+        for (const f of b.fields) out.push({ obj: b.obj, field: f });
+        for (const l of b.lists) {
+          const items = b.obj[l.key];
+          if (Array.isArray(items)) for (const it of items) for (const f of l.fields) out.push({ obj: it, field: f });
+        }
+      } else if (b.kind === 'item') {
+        for (const f of b.def.fields) out.push({ obj: b.item, field: f });
+      }
+    }
+  }
+  return out;
+}
+
+/**
+ * Ctrl + bấm trên trang → ô dữ liệu tương ứng (để sửa tại chỗ, không mở khung sửa):
+ * ảnh: ô ảnh có cùng link gốc; chữ: ô chữ có đúng nội dung của phần tử được bấm (hoặc phần tử bọc ngoài gần nhất).
+ */
+export function findField(draft: any, targets: string[], texts: string[], image: string | null): FieldHit | null {
+  const all = fieldsOf(draft, targets.filter(Boolean));
+  if (image) {
+    const abs = (u: string) => {
+      try {
+        return new URL(u, location.href).href;
+      } catch {
+        return u;
+      }
+    };
+    const want = abs(image);
+    const hit = all.find((c) => c.field.type === 'image' && typeof c.obj[c.field.key] === 'string' && c.obj[c.field.key] && abs(baseImageUrl(c.obj[c.field.key])) === want);
+    if (hit) return { ...hit, depth: 0 };
+  }
+  const textual = all.filter((c) => TEXT_TYPES.has(c.field.type) && typeof c.obj[c.field.key] === 'string' && c.obj[c.field.key].trim());
+  for (let depth = 0; depth < texts.length; depth++) {
+    const t = norm(texts[depth] ?? '');
+    if (!t) continue;
+    const hit = textual.find((c) => norm(stripRich(c.obj[c.field.key])) === t);
+    if (hit) return { ...hit, depth };
+  }
+  return null;
 }

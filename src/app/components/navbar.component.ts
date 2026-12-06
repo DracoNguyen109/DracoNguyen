@@ -1,6 +1,8 @@
-import { AfterViewInit, Component, ElementRef, computed, inject, signal } from '@angular/core';
+import { AfterViewInit, Component, DestroyRef, ElementRef, computed, inject, signal } from '@angular/core';
 import { introNavShow, onIntroNav } from '../shared/hole-camera';
-import { NavigationEnd, Router, RouterLink, RouterLinkActive } from '@angular/router';
+import { NavigationEnd, Router, RouterLink } from '@angular/router';
+import { deckGo, deckIndex } from '../shared/deck';
+import { useOrbitMode } from '../shared/orbit';
 import { PortfolioService } from '../services/portfolio.service';
 import { PlainPipe, RichPipe } from '../shared/rich-text';
 import { loadGsap, prefersReducedMotion, useMotion } from '../animations/motion';
@@ -9,7 +11,7 @@ import { EditedImgComponent } from '../shared/edited-img.component';
 import { EditTargetDirective } from '../shared/edit-target.directive';
 @Component({
   selector: 'app-navbar',
-  imports: [EditTargetDirective, RichPipe, PlainPipe, RouterLink, RouterLinkActive, EditedImgComponent],
+  imports: [EditTargetDirective, RichPipe, PlainPipe, RouterLink, EditedImgComponent],
   template: `
     <header class="navbar" [style.opacity]="introHidden ? 0 : null" [style.visibility]="introHidden ? 'hidden' : null" appEdit="site:logo,logoText|nav" appEditLabel="menu & logo">
       <div class="container inner">
@@ -35,10 +37,10 @@ import { EditTargetDirective } from '../shared/edit-target.directive';
             <a
               class="tab"
               [routerLink]="link.path"
-              routerLinkActive="active"
-              ariaCurrentWhenActive="page"
-              [routerLinkActiveOptions]="{ exact: link.exact }"
-              (click)="open.set(false)"
+              [fragment]="link.fragment"
+              [class.active]="active() === link.id"
+              [attr.aria-current]="active() === link.id ? 'page' : null"
+              (click)="go(link.id)"
               ><span [innerHTML]="link.label | rich"></span
             ></a>
           }
@@ -186,12 +188,39 @@ export class NavbarComponent implements AfterViewInit {
     });
     this.motion.add({ cancel: () => sub.unsubscribe() });
   }
+  /** Bảng giá là phần cuối trang Home (#pricing), không còn trang riêng. */
   readonly links = computed(() => {
     const nav = this.d().nav;
     return [
-      { id: 'home', path: '/', exact: true, label: nav.home },
-      { id: 'pricing', path: '/bang-gia', exact: false, label: nav.pricing },
-      { id: 'gallery', path: '/anh-cua-ban', exact: false, label: nav.gallery },
+      { id: 'home', path: '/', fragment: undefined as string | undefined, label: nav.home },
+      { id: 'pricing', path: '/', fragment: 'pricing' as string | undefined, label: nav.pricing },
+      { id: 'gallery', path: '/anh-cua-ban', fragment: undefined as string | undefined, label: nav.gallery },
     ].filter((l) => l.label);
   });
+  private readonly url = signal(this.router.url);
+  private readonly deck = useOrbitMode();
+  /** Tab đang xem: Ảnh của bạn theo địa chỉ; ở Home thì "Bảng giá" khi đang ở phần Bảng giá (slide) / địa chỉ có #pricing. */
+  readonly active = computed(() => {
+    const url = this.url();
+    if (url.startsWith('/anh-cua-ban')) return 'gallery';
+    const [path, frag] = url.split('#');
+    if (path.split('?')[0] !== '/') return '';
+    const onPricing = this.deck() ? deckIndex() === 3 : frag === 'pricing';
+    return onPricing ? 'pricing' : 'home';
+  });
+
+  constructor() {
+    const sub = this.router.events.subscribe((e) => {
+      if (e instanceof NavigationEnd) this.url.set(e.urlAfterRedirects);
+    });
+    inject(DestroyRef).onDestroy(() => sub.unsubscribe());
+  }
+
+  /** Bấm tab: đang ở Home dạng slide thì chuyển phần luôn (bấm lại cùng #pricing địa chỉ không đổi). */
+  go(id: string): void {
+    this.open.set(false);
+    const onHome = this.router.url.split(/[?#]/)[0] === '/';
+    if (onHome && id === 'pricing') deckGo(3);
+    else if (onHome && id === 'home') deckGo(0);
+  }
 }

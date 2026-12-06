@@ -116,7 +116,7 @@ export interface PortfolioData {
   };
   /**
    * Lịch chụp + đặt lịch. Lịch chia mỗi ngày 2 buổi Sáng / Chiều; buổi bận (chỉ admin sửa) hiện màu tím.
-   * Trang chủ: mục "Lịch chụp" + nút Đặt lịch (sang trang Bảng giá). Trang Bảng giá: lịch + form đặt lịch.
+   * Trang chủ (phần Bảng giá): chỉ có form đặt lịch, KHÔNG hiện lịch; busy chỉ dùng để báo trùng buổi.
    */
   booking: {
     title: string;
@@ -171,6 +171,9 @@ export interface PortfolioData {
     title: string;
     bioTab: string;
     equipmentTab: string;
+    /** Cột tự đặt tên giữa Tiểu sử và Thiết bị: tiêu đề + nội dung (dòng trống = tách đoạn). Nội dung trống = ẩn. */
+    extraTab: string;
+    extraText: string;
     fieldsTab: string;
     locationLabel: string;
     emailLabel: string;
@@ -481,6 +484,8 @@ export const DEFAULT_DATA: PortfolioData = {
     title: 'Giới thiệu',
     bioTab: 'Tiểu sử',
     equipmentTab: 'Thiết bị',
+    extraTab: 'Phong cách',
+    extraText: '(Điền nội dung ở /admin)',
     fieldsTab: 'Lĩnh vực',
     locationLabel: 'Địa điểm:',
     emailLabel: 'Email:',

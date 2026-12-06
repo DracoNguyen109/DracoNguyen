@@ -3,7 +3,7 @@ import { ActivatedRoute } from '@angular/router';
 import { HeroComponent } from '../components/hero.component';
 import { AboutComponent } from '../components/about.component';
 import { ProjectsComponent } from '../components/projects.component';
-import { ScheduleComponent } from '../components/schedule.component';
+import { PricingSlideComponent } from '../components/pricing-slide.component';
 import { DeckNavComponent } from '../components/deck-nav.component';
 import { HoleCam, holeForm, mixCam, setHoleDriver } from '../shared/hole-camera';
 import { useOrbitMode } from '../shared/orbit';
@@ -16,16 +16,16 @@ const HERO: HoleCam = { dist: 15, tilt: 0.13, yaw: 0, hx: 0.5, hy: 0.56, dim: 0 
 const ABOUT: HoleCam = { dist: 8.5, tilt: 0.16, yaw: -0.3, hx: 0.5, hy: 1.04, dim: 0.3 };
 /** Dự án: chúi xuống nửa dưới — tâm hố đen ở mép trên, vành vật chất trải ngang phía dưới. */
 const PROJECTS: HoleCam = { dist: 8.5, tilt: 0.42, yaw: 0.35, hx: 0.5, hy: -0.02, dim: 0.46 };
-/** Lịch chụp: bay ra khỏi hố đen, hố đen lùi xa thành 1 đốm nhỏ. */
+/** Bảng giá: bay ra khỏi hố đen, hố đen lùi xa thành 1 đốm nhỏ. */
 const OUTSIDE: HoleCam = { dist: 40, tilt: 0.28, yaw: 0.9, hx: 0.5, hy: 0.32, dim: 0.5 };
 /** Intro: máy quay ở xa, nghiêng hơn, tiến dần về góc quen thuộc trong lúc vành vật chất hình thành. */
 const INTRO: HoleCam = { dist: 26, tilt: 0.42, yaw: -0.7, hx: 0.5, hy: 0.56, dim: 0 };
 const POSES = [HERO, ABOUT, PROJECTS, OUTSIDE];
 /** Dấu # trên địa chỉ → phần tương ứng (vd nút "Dự án", link từ trang khác). */
-const FRAGMENTS: Record<string, number> = { home: 0, about: 1, experience: 1, projects: 2, schedule: 3 };
+const FRAGMENTS: Record<string, number> = { home: 0, about: 1, experience: 1, projects: 2, pricing: 3, booking: 3, contact: 3 };
 
 /**
- * Trang chủ (/): Mở đầu → Giới thiệu → Dự án → Lịch chụp. Bảng giá + Liên hệ ở trang /bang-gia.
+ * Trang chủ (/): Mở đầu → Giới thiệu → Dự án → Bảng giá (gói + đặt lịch + Liên hệ, components/pricing-slide.component.ts).
  *
  * Máy tính (màn ≥ 1100×660, có chuột, không giảm chuyển động): TRANG DẠNG SLIDE (shared/deck.ts) — trang không cuộn,
  * mỗi phần chiếm trọn màn hình, chỉ chuyển phần bằng nút ˄ / ˅ ở đáy (deck-nav). 1 lần chuyển ~3.4 giây:
@@ -36,12 +36,12 @@ const FRAGMENTS: Record<string, number> = { home: 0, about: 1, experience: 1, pr
  */
 @Component({
   selector: 'app-home',
-  imports: [HeroComponent, AboutComponent, ProjectsComponent, ScheduleComponent, DeckNavComponent],
+  imports: [HeroComponent, AboutComponent, ProjectsComponent, PricingSlideComponent, DeckNavComponent],
   template: `
     <app-hero />
     <app-about />
     <app-projects />
-    <app-schedule />
+    <app-pricing-slide />
     @if (deck()) {
       <app-deck-nav />
     }
@@ -165,10 +165,10 @@ export class HomeComponent implements AfterViewInit, OnDestroy {
     ];
     const about = top('about');
     const projects = top('projects-scene');
-    const schedule = top('schedule');
+    const pricing = top('pricing');
     if (about !== null) keys.push([about, ABOUT]);
     if (projects !== null) keys.push([projects, PROJECTS]);
-    if (schedule !== null) keys.push([schedule - vh * 0.15, OUTSIDE]);
+    if (pricing !== null) keys.push([pricing - vh * 0.15, OUTSIDE]);
     for (let i = 1; i < keys.length; i++) keys[i][0] = Math.max(keys[i][0], keys[i - 1][0] + 1);
     this.keys = keys;
   }

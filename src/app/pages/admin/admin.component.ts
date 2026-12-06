@@ -8,7 +8,7 @@ import { PortfolioService } from '../../services/portfolio.service';
 import { UpdateService } from '../../services/update.service';
 import { AdminApiService, LibraryImage, UsageReport, VercelDeployment } from '../../services/admin-api.service';
 import { CHATS_TAB, FieldDef, LIBRARY_TAB, ListDef, SECTIONS, STORAGE_TAB, buildMenu } from './admin-schema';
-import { DrawerBlock, resolveList, resolveTarget, withIndex } from './visual-edit';
+import { DrawerBlock, findField, resolveList, resolveTarget, withIndex } from './visual-edit';
 import type { EditOption, FromPreview } from '../../shared/edit-mode';
 import { ChatInboxComponent } from './chat-inbox.component';
 import { ClientFlagsComponent } from './client-flags.component';
@@ -92,7 +92,6 @@ export class AdminComponent {
   readonly device = signal<'desktop' | 'mobile'>('desktop');
   readonly pages = [
     { url: '/', label: 'Home' },
-    { url: '/bang-gia', label: 'Bảng giá' },
     { url: '/anh-cua-ban', label: 'Ảnh của bạn' },
   ];
   /** Trang đang xem trong khung (trang tự báo lên khi chuyển trang). */
@@ -108,6 +107,8 @@ export class AdminComponent {
     return target ? resolveTarget(this.draft, target) : [];
   });
   private previewRaf = 0;
+  /** Ô đang sửa tại chỗ trên khung xem trước (Ctrl + bấm vào chữ). */
+  private inline: { id: number; obj: any; key: string; original: string; wasDirty: boolean } | null = null;
 
   readonly usage = signal<UsageReport | null>(null);
   readonly usageLoading = signal(false);
@@ -232,12 +233,44 @@ export class AdminComponent {
     if (!win || event.source !== win || event.origin !== location.origin) return;
     const msg = event.data as FromPreview;
     if (msg?.type === 'ready') this.sendToPreview({ type: 'preview-data', data: this.draft });
-    else if (msg?.type === 'edit') this.drawer.set({ target: msg.target, adds: msg.adds ?? [], parents: msg.parents ?? [] });
+    else if (msg?.type === 'edit') this.onPreviewEdit(msg);
+    else if (msg?.type === 'inline-input' && this.inline?.id === msg.id) {
+      this.inline.obj[this.inline.key] = String(msg.value ?? '');
+      this.markDirty();
+    } else if (msg?.type === 'inline-end' && this.inline?.id === msg.id) {
+      const { obj, key, original, wasDirty } = this.inline;
+      this.inline = null;
+      if (msg.cancel || obj[key] === original) {
+        obj[key] = original;
+        this.dirty = wasDirty;
+        this.draftTick.update((n) => n + 1);
+      }
+    }
     else if (msg?.type === 'route') this.previewPath.set(msg.url || '/');
     else if (msg?.type === 'save' && !this.dialog()) {
       if (this.dirty && !this.busy()) this.save();
       else if (!this.dirty) this.showToast('Không có thay đổi nào cần lưu.');
     }
+  }
+
+  /**
+   * Ctrl + bấm trên trang: chữ khớp 1 ô → sửa ngay tại chỗ; ảnh khớp 1 ô → mở hộp chọn ảnh;
+   * không khớp ô nào (bấm nền thẻ, khoảng trống...) → mở khung sửa vùng đó.
+   */
+  private onPreviewEdit(msg: Extract<FromPreview, { type: 'edit' }>): void {
+    const targets = [msg.target, ...(msg.parents ?? []).map((p) => p.target)];
+    const hit = msg.id ? findField(this.draft, targets, msg.texts ?? [], msg.image ?? null) : null;
+    if (hit?.field.type === 'image') {
+      this.openPicker(hit.obj, hit.field.key, 'set', hit.field.noEdit ? undefined : hit.field.aspect);
+      return;
+    }
+    if (hit && msg.id) {
+      const key = hit.field.key;
+      this.inline = { id: msg.id, obj: hit.obj, key, original: hit.obj[key], wasDirty: this.dirty };
+      this.sendToPreview({ type: 'inline', id: msg.id, depth: hit.depth, value: hit.obj[key], multiline: hit.field.type === 'textarea' });
+      return;
+    }
+    this.drawer.set({ target: msg.target, adds: msg.adds ?? [], parents: msg.parents ?? [] });
   }
 
   showPage(url: string): void {

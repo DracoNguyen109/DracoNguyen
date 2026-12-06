@@ -29,7 +29,7 @@ import { Swallow, holeNow } from '../shared/spaghetti';
         </header>
 
         <!-- Bố cục: Tiểu sử | Thiết bị → Lĩnh vực (các ô số xếp ngang) → Địa điểm / email / điện thoại -->
-        <div class="o-item about-card" #card>
+        <div class="o-item about-card" #card [style.--cols]="cols()">
           <div class="card-bg glass" data-suck="whole" data-suck-late></div>
 
           <!-- Tên + vai trò bên trái tiểu sử (sửa ở Thông tin cá nhân) -->
@@ -46,7 +46,7 @@ import { Swallow, holeNow } from '../shared/spaghetti';
           }
 
           @if (p().bio.length) {
-            <section class="bio" [class.solo]="!equipment().length">
+            <section class="bio">
               @if (d().about.bioTab) {
                 <h3 class="block-title"><span class="tick" data-suck="whole"></span><span data-suck="chars" [innerHTML]="d().about.bioTab | rich"></span></h3>
               }
@@ -56,8 +56,18 @@ import { Swallow, holeNow } from '../shared/spaghetti';
             </section>
           }
 
+          <!-- Cột tự đặt tên (giữa Tiểu sử và Thiết bị) -->
+          @if (extraText()) {
+            <section class="extra" appEdit="about:extraTab,extraText" appEditLabel="cột thêm">
+              @if (d().about.extraTab) {
+                <h3 class="block-title"><span class="tick" data-suck="whole"></span><span data-suck="chars" [innerHTML]="d().about.extraTab | rich"></span></h3>
+              }
+              <p class="lead extra-text"><span data-suck="chars" [innerHTML]="extraText() | rich"></span></p>
+            </section>
+          }
+
           @if (equipment().length) {
-            <section class="gear" [class.solo]="!p().bio.length">
+            <section class="gear">
               @if (d().about.equipmentTab) {
                 <h3 class="block-title"><span class="tick" data-suck="whole"></span><span data-suck="chars" [innerHTML]="d().about.equipmentTab | rich"></span></h3>
               }
@@ -153,8 +163,8 @@ import { Swallow, holeNow } from '../shared/spaghetti';
       position: relative;
       isolation: isolate;
       display: grid;
-      /* Tên · vai trò | Tiểu sử | Thiết bị */
-      grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.25fr) minmax(0, 1fr);
+      /* Tên · vai trò | Tiểu sử | Cột thêm | Thiết bị (chỉ các cột có nội dung, tính ở cols()) */
+      grid-template-columns: var(--cols, minmax(0, 0.8fr) minmax(0, 1.25fr) minmax(0, 1fr));
       gap: clamp(18px, 2vw, 28px) clamp(24px, 3vw, 48px);
       padding: clamp(20px, 2.2vw, 32px);
     }
@@ -169,7 +179,6 @@ import { Swallow, holeNow } from '../shared/spaghetti';
     }
     .xp,
     .contact { grid-column: 1 / -1; }
-    .solo { grid-column: 2 / -1; }
     /* Tên + vai trò: cột trái, chữ thương hiệu như phần mở đầu, ngăn với tiểu sử bằng vạch mảnh */
     .ident { position: relative; min-width: 0; padding-right: clamp(12px, 1.6vw, 24px); }
     /* vạch ngăn là 1 mảnh riêng (bị hút cùng nội dung) */
@@ -194,7 +203,10 @@ import { Swallow, holeNow } from '../shared/spaghetti';
       color: var(--primary-light);
     }
     .bio,
+    .extra,
     .gear { min-width: 0; }
+    /* nội dung 1 khối: xuống dòng / dòng trống giữ đúng như gõ ở /admin */
+    .extra-text { white-space: pre-line; }
     .block-title {
       display: flex;
       align-items: center;
@@ -253,8 +265,8 @@ import { Swallow, holeNow } from '../shared/spaghetti';
       .about-card { grid-template-columns: minmax(0, 1fr); }
       .ident { padding: 0 0 14px; }
       .ident-rule { top: auto; left: 0; width: auto; height: 1px; }
-      .solo { grid-column: 1 / -1; }
       .bio,
+      .extra,
       .gear { grid-column: 1 / -1; }
       .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     }
@@ -275,6 +287,17 @@ export class AboutComponent implements AfterViewInit {
   readonly orbit = useOrbitMode();
 
   /** "Máy ảnh: Sony A7 IV" → nhãn nhỏ "Máy ảnh" + "Sony A7 IV". Không có dấu ":" thì chỉ hiện chữ. */
+  readonly extraText = computed(() => (this.d().about.extraText ?? '').trim());
+  /** Các cột của thẻ: chỉ cột có nội dung. */
+  readonly cols = computed(() => {
+    const p = this.p();
+    const c: string[] = [];
+    if (p.name || p.role) c.push('minmax(0, 0.8fr)');
+    if (p.bio.length) c.push('minmax(0, 1.25fr)');
+    if (this.extraText()) c.push('minmax(0, 1fr)');
+    if (this.equipment().length) c.push('minmax(0, 1fr)');
+    return c.length ? c.join(' ') : 'minmax(0, 1fr)';
+  });
   readonly equipment = computed(() =>
     this.p().equipment.map((line) => {
       const i = line.indexOf(':');

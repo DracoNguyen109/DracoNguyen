@@ -1,4 +1,5 @@
-import { Routes } from '@angular/router';
+import { inject } from '@angular/core';
+import { Router, Routes } from '@angular/router';
 import { SiteLayoutComponent } from './pages/site-layout.component';
 import { HomeComponent } from './pages/home.component';
 
@@ -9,10 +10,8 @@ export const routes: Routes = [
     component: SiteLayoutComponent,
     children: [
       { path: '', component: HomeComponent },
-      {
-        path: 'bang-gia',
-        loadComponent: () => import('./pages/pricing-page.component').then((m) => m.PricingPageComponent),
-      },
+      // Bảng giá đã dời vào phần cuối trang Home → link cũ /bang-gia chuyển tới đó.
+      { path: 'bang-gia', redirectTo: () => inject(Router).createUrlTree(['/'], { fragment: 'pricing' }) },
       {
         path: 'anh-cua-ban',
         loadComponent: () => import('./pages/gallery-page.component').then((m) => m.GalleryPageComponent),

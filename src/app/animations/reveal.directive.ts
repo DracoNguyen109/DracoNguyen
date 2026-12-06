@@ -42,7 +42,8 @@ export class RevealDirective implements AfterViewInit {
           stagger: mode === 'stagger' ? 0.08 : 0,
           delay: this.revealDelay(),
           clearProps: 'transform,opacity', // trả lại CSS gốc (hover...) sau khi xong
-          scrollTrigger: { trigger: host, start: 'top 88%', once: true },
+          // nằm trong lớp tự cuộn (vd phần Bảng giá của trang Home dạng slide) → theo dõi lớp đó thay cho cả trang
+          scrollTrigger: { trigger: host, start: 'top 88%', once: true, scroller: host.closest<HTMLElement>('[data-scroller]') ?? undefined },
         });
       }, host),
     );

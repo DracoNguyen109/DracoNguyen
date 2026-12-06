@@ -5,8 +5,7 @@ import { PlainPipe, RichPipe, stripRich } from '../shared/rich-text';
 import { RevealDirective } from '../animations/reveal.directive';
 import { EditTargetDirective } from '../shared/edit-target.directive';
 import { loadGsap, useMotion } from '../animations/motion';
-import { BookingCalendarComponent } from './booking-calendar.component';
-import { Half, conflicts, dayKey, formatDay, formatTime, parseDay, parseTime } from '../shared/booking';
+import { conflicts, formatDay, formatTime, parseDay, parseTime } from '../shared/booking';
 
 /** Gói khách đang chọn (nút "Chọn gói" ở bảng giá → ô "Loại dịch vụ" của form đặt lịch). */
 @Injectable({ providedIn: 'root' })
@@ -20,16 +19,16 @@ export function serviceName(plan: { name: string }, category = ''): string {
 }
 
 /**
- * Đặt lịch ở trang Bảng giá: lịch (bấm buổi trống để điền ngày) + form (tên, gói, giờ bắt đầu → kết thúc).
+ * Đặt lịch (phần Bảng giá của trang Home): form tên, gói, giờ bắt đầu → kết thúc (không có lịch; vẫn báo trùng buổi bận).
  * Bấm "Đặt lịch": trùng buổi bận thì chỉ hiện dòng chữ tím báo trùng; không trùng thì mở hộp thoại xem lại thông tin
  * + nút gửi qua Zalo / Messenger (nội dung tin được sao chép sẵn, Messenger tự điền vào khung chat nếu app hỗ trợ).
  */
 @Component({
   selector: 'app-booking-form',
-  imports: [EditTargetDirective, FormsModule, RichPipe, PlainPipe, RevealDirective, BookingCalendarComponent],
+  imports: [EditTargetDirective, FormsModule, RichPipe, PlainPipe, RevealDirective],
   template: `
     @let b = d().booking;
-    <section id="booking" class="section" appEdit="booking" appEditLabel="Lịch chụp & đặt lịch">
+    <section id="booking" class="section" appEdit="booking" appEditLabel="Đặt lịch">
       <div class="container">
         <header class="section-head">
           <h2 class="section-title" appReveal><span [innerHTML]="b.formTitle | rich"></span></h2>
@@ -38,11 +37,7 @@ export function serviceName(plan: { name: string }, category = ''): string {
           }
         </header>
         <div class="layout">
-          <div class="glass box" appReveal="scale">
-            <app-booking-calendar #cal [labels]="b" [busy]="b.busy" mode="pick" [selected]="selectedDay()" (slot)="pickSlot($event.date, $event.half)" />
-          </div>
-
-          <form class="glass box form" appReveal="scale" [revealDelay]="0.1" (ngSubmit)="submit()">
+          <form class="glass box form" appReveal="scale" (ngSubmit)="submit()">
             <label>
               <span [innerHTML]="b.nameLabel | rich"></span>
               <input name="name" [ngModel]="name()" (ngModelChange)="name.set($event); tried.set(false)" [placeholder]="b.namePlaceholder | plain" maxlength="80" autocomplete="name" />
@@ -118,7 +113,7 @@ export function serviceName(plan: { name: string }, category = ''): string {
   `,
   styles: `
     #booking { scroll-margin-top: 72px; }
-    .layout { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: 24px; margin-top: 32px; align-items: start; }
+    .layout { display: grid; max-width: 560px; margin: 32px auto 0; }
     .box { padding: 24px; }
     .form { display: grid; gap: 18px; }
     label, legend {
@@ -173,9 +168,6 @@ export function serviceName(plan: { name: string }, category = ''): string {
     dd { margin: 0; overflow-wrap: anywhere; }
     .send { display: flex; flex-wrap: wrap; gap: 10px; }
     .copied { margin: 16px 0 0; font-size: 0.85rem; color: var(--muted); }
-    @media (max-width: 900px) {
-      .layout { grid-template-columns: 1fr; }
-    }
     @media (max-width: 720px) {
       .box { padding: 16px 12px; }
       .form { padding: 20px 16px; }
@@ -189,7 +181,6 @@ export class BookingFormComponent {
   readonly d = inject(PortfolioService).data;
   readonly state = inject(BookingState);
   private readonly motion = useMotion();
-  private readonly cal = viewChild<BookingCalendarComponent>('cal');
   private readonly dialogEl = viewChild<ElementRef<HTMLElement>>('dialog');
 
   readonly name = signal('');
@@ -227,10 +218,6 @@ export class BookingFormComponent {
     const b = this.d().booking;
     return r ? conflicts(b.busy, r.start, r.end, b.splitTime) : [];
   });
-  readonly selectedDay = computed(() => {
-    const sd = parseDay(this.startDay());
-    return sd ? dayKey(sd) : '';
-  });
   readonly startText = computed(() => {
     const r = this.range();
     return r ? `${formatTime(r.start.getHours() * 60 + r.start.getMinutes())} ${formatDay(r.start)}` : '';
@@ -243,28 +230,11 @@ export class BookingFormComponent {
   setStartDay(v: string): void {
     this.startDay.set(v);
     this.tried.set(false);
-    const sd = parseDay(v);
-    if (sd) this.cal()?.showDate(sd);
   }
 
   setEndDay(v: string): void {
     // gõ lại đúng ngày bắt đầu (hoặc xoá trống) → lại đi theo ngày bắt đầu
     this.endDay.set(v.trim() === this.startDay().trim() ? '' : v);
-    this.tried.set(false);
-  }
-
-  /** Bấm 1 buổi trống trên lịch → điền ngày; giờ chưa hợp buổi đó thì điền giờ gợi ý của buổi. */
-  pickSlot(date: Date, half: Half): void {
-    this.startDay.set(formatDay(date));
-    this.endDay.set('');
-    const split = parseTime(this.d().booking.splitTime) ?? 12 * 60;
-    const st = parseTime(this.startTime());
-    const inHalf = st !== null && (half === 'am' ? st < split : st >= split);
-    if (!inHalf) {
-      const from = half === 'am' ? Math.min(8 * 60, split - 60) : Math.max(split + 120, split);
-      this.startTime.set(formatTime(from));
-      this.endTime.set(formatTime(Math.min(from + 180, half === 'am' ? split : 23 * 60 + 59)));
-    }
     this.tried.set(false);
   }
 

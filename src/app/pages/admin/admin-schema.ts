@@ -104,7 +104,7 @@ export function buildMenu(): MenuGroup[] {
   const whole = (id: keyof PortfolioData, label = sec(id).label): MenuItem => ({ id, label, section: id });
   const offsite = (id: keyof PortfolioData, label: string): MenuItem => ({ id: `${id}-offsite`, label, section: id, fields: sec(id).offsite ?? [] });
   return [
-    { label: 'Cài đặt trang', items: [offsite('site', 'Tab trình duyệt, thông báo, ảnh Drive'), offsite('contact', 'Nhận lời nhắn liên hệ'), offsite('booking', 'Đặt lịch: Zalo, Messenger, tin nhắn')] },
+    { label: 'Cài đặt trang', items: [offsite('site', 'Tab trình duyệt, thông báo, ảnh Drive'), offsite('contact', 'Nhận lời nhắn liên hệ'), offsite('booking', 'Đặt lịch: lịch bận, Zalo, Messenger, tin nhắn')] },
     { label: 'Chatbot AI', items: [{ id: CHATS_TAB, label: 'Lịch sử trò chuyện' }, whole('chatbot'), whole('chatbotRules'), whole('chatbotKnowledge')] },
     { label: 'Khách hàng', items: [whole('clients', 'Mã khách hàng & kho ảnh')] },
     { label: 'Hình ảnh', items: [{ id: LIBRARY_TAB, label: 'Thư viện ảnh' }] },
@@ -282,21 +282,10 @@ export const SECTIONS: SectionDef[] = [
 
   {
     id: 'booking',
-    label: 'Lịch chụp & đặt lịch',
+    label: 'Đặt lịch',
     fields: [
-      { key: 'busy', label: 'Lịch bận', type: 'schedule', hint: 'Bấm buổi Sáng / Chiều để bật / tắt "đã có lịch".' },
-      { key: 'title', label: 'Tiêu đề mục "Lịch chụp" (trang chủ)', type: 'text' },
-      { key: 'intro', label: 'Lời giới thiệu dưới tiêu đề (trang chủ)', type: 'textarea', hint: 'Để trống sẽ ẩn.' },
-      { key: 'bookButton', label: 'Chữ nút "Đặt lịch" (trang chủ)', type: 'text', hint: 'Để trống sẽ ẩn nút.' },
-      { key: 'monthFormat', label: 'Tên tháng trên lịch', type: 'text', hint: '{m} = tháng, {y} = năm. Vd: Tháng {m} / {y}' },
-      { key: 'weekdays', label: 'Tên 7 thứ (bắt đầu từ Chủ nhật)', type: 'tags', hint: 'Cách nhau bằng dấu phẩy, vd: CN, T2, T3, T4, T5, T6, T7' },
-      { key: 'prevLabel', label: 'Tên nút tháng trước (cho trình đọc màn hình)', type: 'text' },
-      { key: 'nextLabel', label: 'Tên nút tháng sau (cho trình đọc màn hình)', type: 'text' },
-      { key: 'morningLabel', label: 'Chữ buổi sáng', type: 'text' },
-      { key: 'afternoonLabel', label: 'Chữ buổi chiều', type: 'text' },
-      { key: 'busyLabel', label: 'Chữ chú thích buổi bận', type: 'text' },
-      { key: 'freeLabel', label: 'Chữ chú thích buổi trống', type: 'text' },
-      { key: 'formTitle', label: 'Tiêu đề phần đặt lịch (trang Bảng giá)', type: 'text' },
+      { key: 'busy', label: 'Lịch bận', type: 'schedule', hint: 'Không hiện trên trang: chỉ dùng để báo khách khi đặt trùng buổi đã có lịch. Bấm buổi Sáng / Chiều để bật / tắt.' },
+      { key: 'formTitle', label: 'Tiêu đề phần đặt lịch', type: 'text' },
       { key: 'formIntro', label: 'Lời hướng dẫn phần đặt lịch', type: 'textarea', hint: 'Để trống sẽ ẩn.' },
       { key: 'nameLabel', label: 'Nhãn ô tên', type: 'text' },
       { key: 'namePlaceholder', label: 'Chữ mờ trong ô tên', type: 'text' },
@@ -318,7 +307,7 @@ export const SECTIONS: SectionDef[] = [
       { key: 'messengerUrl', label: 'Link Messenger', type: 'url', hint: 'Dạng https://m.me/tên-trang-hoặc-username. Tin nhắn được điền sẵn vào khung chat (nếu Messenger hỗ trợ) và sao chép sẵn. Để trống sẽ ẩn nút.' },
       { key: 'messageTemplate', label: 'Mẫu tin nhắn gửi đi', type: 'textarea', rows: 6, hint: '{name} = tên, {service} = gói, {start} / {end} = giờ bắt đầu / kết thúc (hh:mm dd/mm).' },
     ],
-    offsite: ['splitTime', 'zaloUrl', 'messengerUrl', 'messageTemplate'],
+    offsite: ['busy', 'splitTime', 'zaloUrl', 'messengerUrl', 'messageTemplate'],
   },
 
   // ---------------- Các phần trên trang ----------------
@@ -339,6 +328,8 @@ export const SECTIONS: SectionDef[] = [
       { key: 'title', label: 'Tiêu đề mục', type: 'text' },
       { key: 'bioTab', label: 'Tiêu đề phần "Tiểu sử"', type: 'text' },
       { key: 'equipmentTab', label: 'Tiêu đề phần "Thiết bị"', type: 'text' },
+      { key: 'extraTab', label: 'Tiêu đề cột thêm (giữa Tiểu sử và Thiết bị)', type: 'text' },
+      { key: 'extraText', label: 'Nội dung cột thêm', type: 'textarea', rows: 4, hint: 'Cách 1 dòng trống để tách đoạn. Để trống sẽ ẩn cột này.' },
       { key: 'fieldsTab', label: 'Tiêu đề phần "Lĩnh vực"', type: 'text', hint: 'Để trống thì dùng tiêu đề mục Kinh nghiệm.' },
       { key: 'locationLabel', label: 'Nhãn địa điểm', type: 'text' },
       { key: 'emailLabel', label: 'Nhãn email', type: 'text' },
