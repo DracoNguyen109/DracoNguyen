@@ -14,15 +14,15 @@ import { EDIT_PREVIEW } from '../shared/edit-mode';
 /** Album trôi vào: đà đẩy giảm theo hàm mũ với hằng số thời gian này (giây) → ~6 giây là vào chỗ (trôi từ từ). */
 const BOOST_TAU = 2;
 /** Tốc độ trôi của đoàn album trên cung nhìn thấy (px/giây, đo dọc đường đi). */
-const RING_SPEED = 42;
+const RING_SPEED = 70;
 /** Album ra khỏi mép phải → hiện lại ở mép trái sau ngần này giây (không phải đi hết 1 vòng). */
 const RING_GAP_S = 1.5;
 /** Album đang trôi nổi (đã kéo ra khỏi dãy) mà không được bấm / giữ trong ngần này giây → tan vào đĩa rồi về lại dãy. */
 const FLOAT_IDLE_S = 7;
 /** Thời gian tan vào đĩa (giây) — chậm hơn hẳn lúc chuyển phần: album tách dần thành dây sáng rồi mới bị hút. */
 const FLOAT_FADE_S = 7;
-/** Dây sáng của album trôi nổi tan vào đĩa: vẽ PHÍA SAU mọi nội dung, xoáy thêm 1 vòng. */
-const FLOAT_DUST = { extra: 1, outside: true, back: true };
+/** Album trôi nổi để yên lâu: tách thành hạt hoà vào đĩa, vẽ PHÍA SAU mọi nội dung. */
+const FLOAT_DUST = { extra: 0, blend: true, back: true };
 
 /**
  * Album bị kéo ra khỏi dãy: trôi nổi tự do (kéo được, quăng được).
@@ -47,8 +47,8 @@ interface Float {
   lastT: number;
   moved: boolean;
 }
-/** Album bị hút: nhập đĩa ở vòng ngoài rồi xoáy dần vào (số vòng tự tính theo khoảng cách). */
-const DUST = { extra: -1, outside: true };
+/** Album rời phần: tách thành HẠT hoà vào đĩa sáng đang quay (đổi dần sang màu đĩa, mờ dần), không xoáy vào hố. */
+const DUST = { extra: 0, blend: true };
 const REST_W = { dx: 0, dy: 0, phi: 0, a: 1, b: 1, twist: 0, op: 1, blur: 0 };
 
 interface Roll {

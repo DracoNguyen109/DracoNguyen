@@ -42,6 +42,12 @@ export interface DustOpts {
   local?: boolean;
   /** vẽ dây sáng PHÍA SAU mọi nội dung (canvas riêng nằm ngay trên nền hố đen), vd album trôi nổi tan vào đĩa */
   back?: boolean;
+  /**
+   * HOÀ VÀO ĐĨA (album): tách thành HẠT (đốm, không phải dây), mỗi hạt nằm trên elip của đĩa đi qua đúng chỗ của nó
+   * rồi trôi theo chiều quay của đĩa một đoạn ngắn — KHÔNG xoáy vào hố đen; màu đổi dần từ màu thành phần sang
+   * màu đĩa, mờ dần rồi tắt.
+   */
+  blend?: boolean;
 }
 const AUTO: DustOpts = { extra: -1 };
 
@@ -548,7 +554,7 @@ function flush(): void {
     c.setTransform(sf.dpr, 0, 0, sf.dpr, 0, 0);
     c.clearRect(0, 0, W, H);
     sf.dirty = mine.length > 0;
-    for (const j of mine) (j.mode === 'in' ? drawIn : drawJob)(c, j, W, H);
+    for (const j of mine) (j.mode === 'in' ? drawIn : j.opt.blend ? drawBlend : drawJob)(c, j, W, H);
     c.globalAlpha = 1;
     c.globalCompositeOperation = 'source-over';
   }
@@ -600,17 +606,83 @@ function stagesOf(L: Layer): string[] {
 function level(a: number): number {
   return Math.min(LEVELS - 1, Math.floor(a * LEVELS));
 }
-function flushBuckets(c: CanvasRenderingContext2D, L: Layer, lines: Path2D[], width: number): void {
+function flushBuckets(c: CanvasRenderingContext2D, L: Layer, lines: Path2D[], width: number, dots = false): void {
   const st = stagesOf(L);
   // hoà sáng kiểu "screen" như ánh sáng của đĩa (không phủ màu đặc lên đĩa)
   c.globalCompositeOperation = 'screen';
   c.lineWidth = width;
   for (let g = 0; g < st.length; g++) {
     c.strokeStyle = st[g];
+    c.fillStyle = st[g];
     for (let k = 0; k < LEVELS; k++) {
-      c.globalAlpha = ((k + 0.75) / LEVELS) * STREAK_ALPHA;
-      c.stroke(lines[g * LEVELS + k]);
+      c.globalAlpha = ((k + 0.75) / LEVELS) * (dots ? DOT_ALPHA : STREAK_ALPHA);
+      if (dots) c.fill(lines[g * LEVELS + k]);
+      else c.stroke(lines[g * LEVELS + k]);
     }
+  }
+}
+
+/** Hạt (kiểu hoà vào đĩa): tỉ lệ điểm được vẽ + độ đậm tối đa. */
+const DOT_SHARE = 0.5;
+const DOT_ALPHA = 0.6;
+
+/**
+ * Phối cảnh: máy quay càng xa (hố đen càng nhỏ trên màn hình) thì hạt / dây sáng càng mờ;
+ * hạt chạy ra nửa SAU của đĩa (xa máy quay, sin góc < 0) cũng mờ hơn nửa trước.
+ */
+function zoomOf(hole: Hole): number {
+  return 0.3 + 0.7 * smooth(18, 110, hole.r);
+}
+function depthK(sn: number): number {
+  return 0.4 + 0.6 * (0.5 + 0.5 * Math.max(-1, Math.min(1, sn)));
+}
+
+/** Album hoà vào đĩa: các hạt trôi theo elip của đĩa đi qua đúng chỗ của hạt (không co vào hố). */
+function drawBlend(c: CanvasRenderingContext2D, j: Job, W: number, H: number): void {
+  const { cloud, cx, cy, p: exit, hole } = j;
+  const cos = Math.cos(j.rot);
+  const sin = Math.sin(j.rot);
+  const cam = holeCam();
+  const k = Math.max(0.1, Math.sin(cam.tilt));
+  const dimK = 1 - 0.6 * cam.dim;
+  const st0 = firstOut(cx + cloud.minX, cx + cloud.maxX, W);
+  const show = smooth(st0 - 0.07, st0, exit);
+  const zoomK = zoomOf(hole);
+  for (const L of cloud.layers) {
+    const dots = buckets();
+    const s = Math.min(2.2, Math.max(1.1, L.size * 0.8));
+    for (let i = 0; i < L.n; i++) {
+      if (L.r3[i] > DOT_SHARE) continue;
+      const bx = cx + L.x[i] * cos - L.y[i] * sin;
+      const by = cy + L.x[i] * sin + L.y[i] * cos;
+      const d = sweepAt(bx, W) + JITTER * L.r1[i];
+      const q = Math.min(1, Math.max(0, (exit - d) / WINDOW));
+      if (q <= 0) continue;
+      // elip của đĩa đi qua hạt: (dx/R)² + (dy/(kR))² = 1; x = tâm − R·cosθ (phía trước đĩa chạy sang phải)
+      const dx = bx - hole.x;
+      const dy = by - hole.y;
+      const R = Math.hypot(dx, dy / k);
+      const th0 = Math.atan2(dy / k, -dx);
+      // trôi theo đĩa: trong nhanh ngoài chậm (như đĩa thật), chỉ 1 đoạn cung ngắn; bán kính gần như giữ nguyên
+      const rel = Math.max(1, R / Math.max(1, hole.r));
+      const th = th0 + (0.5 + 0.5 * L.r2[i]) * Math.min(1.6, 2.2 / Math.pow(rel, 0.75)) * q;
+      const Rr = R * (1 - 0.06 * q);
+      // tách khỏi chỗ cũ mượt (chưa nằm ngay trên đĩa lúc đầu)
+      const jn = smooth(0, 0.25, q);
+      const ex = hole.x - Rr * Math.cos(th);
+      const ey = hole.y + Math.sin(th) * Rr * k;
+      const x = bx + (ex - bx) * jn + (L.r1[i] - 0.5) * 18 * jn * (1 - q);
+      const y = by + (ey - by) * jn + (L.r2[i] - 0.5) * 10 * jn * (1 - q);
+      // khuất sau quả cầu (nửa sau, trong bóng) → không vẽ
+      if (Math.sin(th) < 0 && Math.hypot(x - hole.x, y - hole.y) < hole.r * 0.98) continue;
+      if (x < -10 || x > W + 10 || y < -10 || y > H + 10) continue;
+      // màu thành phần → màu đĩa; mờ dần tới khi tắt hẳn
+      const a = L.a[i] * show * smooth(0, 0.06, q) * (1 - smooth(0.25, 1, q)) * (q > 0.3 ? dimK : 1) * zoomK * depthK(Math.sin(th) * jn + (1 - jn));
+      if (a < 0.03) continue;
+      const stage = q < 0.18 ? 0 : q < 0.38 ? 1 : q < 0.6 ? 2 : q < 0.8 ? 3 : 4;
+      dots[stage * LEVELS + level(a)].rect(x - s / 2, y - s / 2, s, s);
+    }
+    flushBuckets(c, L, dots, 1, true);
   }
 }
 
@@ -639,11 +711,12 @@ function orbitPath(out: Float32Array, q: number, bx: number, by: number, hole: H
   out[0] = x;
   out[1] = y;
   out[2] = jn > 0.5 && sn < 0 && Math.hypot(x - hole.x, y - hole.y) < hole.r * 0.98 ? 1 : 0;
+  out[3] = sn * jn + (1 - jn); // độ gần (phối cảnh): 1 = phía trước, −1 = phía sau đĩa
 }
 
-const P0 = new Float32Array(3);
-const P1 = new Float32Array(3);
-const P2 = new Float32Array(3);
+const P0 = new Float32Array(4);
+const P1 = new Float32Array(4);
+const P2 = new Float32Array(4);
 
 function drawJob(c: CanvasRenderingContext2D, j: Job, W: number, H: number): void {
   const { cloud, cx, cy, p: exit, seed, hole } = j;
@@ -656,6 +729,7 @@ function drawJob(c: CanvasRenderingContext2D, j: Job, W: number, H: number): voi
   // hình bụi hiện lên đúng chỗ ngay lúc mảnh thật mờ đi (mép trái của mảnh sắp bong)
   const st0 = firstOut(cx + cloud.minX, cx + cloud.maxX, W);
   const show = smooth(st0 - 0.07, st0, exit);
+  const zoomK = zoomOf(hole);
   c.lineCap = 'round';
   for (const L of cloud.layers) {
     const lines = buckets();
@@ -712,6 +786,10 @@ function drawJob(c: CanvasRenderingContext2D, j: Job, W: number, H: number): voi
         P1[1] = (P0[1] + P2[1]) / 2;
       }
       a *= smooth(0, 0.08, q) * (1 - smooth(0.88, 1, q)) * (q > (joinEnd || 0.16) * 0.8 ? dimK : 1);
+      // càng vào gần hố càng mờ: sát mép quả cầu thì gần như không thấy
+      a *= 0.04 + 0.96 * smooth(1.05, 2.6, Math.hypot(P2[0] - hole.x, P2[1] - hole.y) / Math.max(1, hole.r)) * (1 - 0.55 * q);
+      // phối cảnh: máy quay xa + vòng ra phía sau đĩa → mờ hơn
+      a *= zoomK * depthK(P2[3]);
       if (a < 0.03) continue;
       const hx = P2[0];
       const hy = P2[1];

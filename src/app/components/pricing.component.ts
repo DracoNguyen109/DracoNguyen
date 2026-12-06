@@ -10,6 +10,8 @@ import { BookingFormComponent, BookingState, serviceName } from './booking-form.
 import { useOrbitMode } from '../shared/orbit';
 import { burst } from '../shared/burst';
 
+const wait = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
+
 /** Thẻ gói hẹp nhất còn dễ đọc + khoảng cách giữa các thẻ (khớp CSS .row gap). */
 const CARD_MIN = 250;
 const GAP = 28;
@@ -318,23 +320,26 @@ export class PricingComponent {
     }
     this.busy = true;
     try {
+      // CÙNG LÚC: các gói khác bị hút (bản sao giữ đúng chỗ cũ) + gói đang chọn dời sang phải + thẻ đặt lịch bay vào từ trái
       const all = this.q('.plan');
       const mine = all.find((el) => el.dataset['plan'] === String(i));
-      await burst(all.filter((el) => el !== mine), 'out', 2.2);
+      const ghosts = this.ghost(all.filter((el) => el !== mine));
       const from = mine?.getBoundingClientRect();
       this.bookIdx.set(i);
       await this.rendered();
       const form = this.q('.book-form');
       form.forEach((el) => (el.style.opacity = '0'));
-      const moving = this.flip(this.q('.book-plan .plan')[0], from);
-      await new Promise((r) => setTimeout(r, 350));
-      await Promise.all([burst(form, 'in', 2.2), moving]);
+      await Promise.all([
+        burst(ghosts, 'out', 2.2).then(() => ghosts.forEach((g) => g.remove())),
+        this.flip(this.q('.book-plan .plan')[0], from),
+        wait(500).then(() => burst(form, 'in', 2.2)),
+      ]);
     } finally {
       this.busy = false;
     }
   }
 
-  /** "Chọn gói khác": thẻ đặt lịch bị hút vào hố đen, gói đang chọn về chỗ cũ, các gói khác bay vào lại. */
+  /** "Chọn gói khác": CÙNG LÚC thẻ đặt lịch bị hút, gói đang chọn về chỗ cũ, các gói khác bay vào lại. */
   async backToPlans(): Promise<void> {
     const idx = this.bookIdx();
     if (idx === null || this.busy) return;
@@ -346,7 +351,7 @@ export class PricingComponent {
     }
     this.busy = true;
     try {
-      await burst(this.q('.book-form'), 'out', 2);
+      const ghosts = this.ghost(this.q('.book-form'));
       const from = this.q('.book-plan .plan')[0]?.getBoundingClientRect();
       this.bookIdx.set(null);
       await this.rendered();
@@ -354,10 +359,34 @@ export class PricingComponent {
       const mine = all.find((el) => el.dataset['plan'] === String(idx));
       const others = all.filter((el) => el !== mine);
       others.forEach((el) => (el.style.opacity = '0'));
-      await Promise.all([this.flip(mine, from), burst(others, 'in', 2.2)]);
+      await Promise.all([
+        burst(ghosts, 'out', 2).then(() => ghosts.forEach((g) => g.remove())),
+        this.flip(mine, from),
+        wait(300).then(() => burst(others, 'in', 2.2)),
+      ]);
     } finally {
       this.busy = false;
     }
+  }
+
+  /**
+   * Bản sao cố định đúng chỗ của các khối sắp bị gỡ (để chúng bị hút CÙNG LÚC với lúc bố cục đổi).
+   * Bản sao giữ thuộc tính style của component nên vẫn đúng giao diện; không bắt chuột.
+   */
+  private ghost(els: HTMLElement[]): HTMLElement[] {
+    return els.map((el) => {
+      const r = el.getBoundingClientRect();
+      const g = el.cloneNode(true) as HTMLElement;
+      g.removeAttribute('id');
+      g.querySelectorAll('[id]').forEach((n) => n.removeAttribute('id'));
+      g.setAttribute('aria-hidden', 'true');
+      Object.assign(g.style, {
+        position: 'fixed', left: `${r.left}px`, top: `${r.top}px`, width: `${r.width}px`, height: `${r.height}px`,
+        margin: '0', zIndex: '2', pointerEvents: 'none', boxSizing: 'border-box',
+      });
+      document.body.appendChild(g);
+      return g;
+    });
   }
 
   /** Khối dời từ chỗ cũ (rect trước khi đổi bố cục) tới chỗ mới (GSAP, chỉ transform). */
