@@ -1,14 +1,27 @@
-import { Component, ElementRef, OnDestroy, effect, inject } from '@angular/core';
+import { AfterViewInit, Component, ElementRef, OnDestroy, effect, inject } from '@angular/core';
 import { Router } from '@angular/router';
 import { PortfolioService } from '../services/portfolio.service';
 import { RichPipe } from '../shared/rich-text';
-import { deckGo, deckIndex } from '../shared/deck';
+import { EXIT_END, deckGo, deckIndex, deckTransition, slideState } from '../shared/deck';
+import { Swallow, holeNow } from '../shared/spaghetti';
+import { slidePanel } from '../shared/space';
+import { DustOpts } from '../shared/dust';
 import { useOrbitMode } from '../shared/orbit';
 import { introNavShow, onIntroNav } from '../shared/hole-camera';
-import { loadGsap, prefersReducedMotion } from '../animations/motion';
+import { loadGsap, loadSplitText, prefersReducedMotion, useMotion } from '../animations/motion';
 
 /** Vị trí phần Bảng giá trong trang Home dạng slide (home.component.ts FRAGMENTS.pricing). */
 const PRICING_SLIDE = 3;
+
+/**
+ * Hiệu ứng vào / ra theo đúng phần đang xem (giống nội dung của phần đó): Mở đầu + Giới thiệu hiện ra tại chỗ, tan từ
+ * đúng chỗ; Dự án ghép từ dây sáng bay vào, tan thành dây sáng nhập đĩa (như đầu mục Dự án). Bảng giá: không có chữ này.
+ */
+const STYLE: Record<number, { mode: 'appear' | 'fly'; dust: DustOpts }> = {
+  0: { mode: 'appear', dust: { extra: 0, local: true } },
+  1: { mode: 'appear', dust: { extra: 0 } },
+  2: { mode: 'fly', dust: { extra: -1, outside: true, density: 0.5 } },
+};
 
 /**
  * Chữ "Đặt lịch ngay" cố định ở GÓC DƯỚI TRÁI mọi trang khách (gắn trong site-layout): không khung, kiểu giống chữ
@@ -21,7 +34,7 @@ const PRICING_SLIDE = 3;
   imports: [RichPipe],
   template: `
     <button type="button" class="book-now" #btn (click)="go()">
-      <span [innerHTML]="d().booking.bookNowLabel | rich"></span>
+      <span data-suck="chars" [innerHTML]="d().booking.bookNowLabel | rich"></span>
     </button>
   `,
   styles: `
@@ -66,7 +79,8 @@ const PRICING_SLIDE = 3;
     }
   `,
 })
-export class BookNowComponent implements OnDestroy {
+export class BookNowComponent implements AfterViewInit, OnDestroy {
+  private readonly motion = useMotion();
   readonly d = inject(PortfolioService).data;
   private readonly router = inject(Router);
   private readonly deck = useOrbitMode();
@@ -78,8 +92,9 @@ export class BookNowComponent implements OnDestroy {
   constructor() {
     // intro hố đen hình thành: ẩn từ đầu, hiện cùng nhịp với menu
     if (this.intro < 1) this.offIntro = onIntroNav((v) => ((this.intro = v), this.apply()));
-    // đang ở phần Bảng giá (trang Home dạng slide) → ẩn (mờ dần)
+    // giảm chuyển động (không có hiệu ứng vào / ra): đang ở phần Bảng giá thì ẩn ngay
     effect(() => {
+      if (!prefersReducedMotion()) return;
       // (rời trang Home thì deckIndex tự về 0 — shared/deck.ts setDeckRequester)
       const show = !(this.deck() && deckIndex() === PRICING_SLIDE);
       if (show !== this.shown) {
@@ -96,16 +111,73 @@ export class BookNowComponent implements OnDestroy {
     this.host.style.visibility = this.intro < 0.01 ? 'hidden' : '';
   }
 
-  private async fade(show: boolean): Promise<void> {
+  private fade(show: boolean): void {
     const btn = this.host.querySelector<HTMLElement>('.book-now');
     if (!btn) return;
     btn.style.pointerEvents = show ? '' : 'none';
-    if (prefersReducedMotion()) {
-      btn.style.opacity = show ? '' : '0';
-      return;
-    }
-    const { gsap } = await loadGsap();
-    gsap.to(btn, { opacity: show ? 1 : 0, duration: 0.4, ease: 'power2.out', overwrite: true, clearProps: show ? 'opacity' : '' });
+    btn.style.visibility = show ? '' : 'hidden';
+  }
+
+  /**
+   * Trang Home dạng slide: mỗi khung hình theo lần chuyển phần đang chạy (shared/deck.ts) — phần cũ đang rời thì chữ tan
+   * theo kiểu của phần cũ; phần cũ tan xong thì chữ hiện ra theo kiểu của phần mới (dồn vào đoạn còn lại của lần chuyển).
+   * Tới Bảng giá: tan rồi ẩn hẳn; rời Bảng giá: hiện ra theo phần mới.
+   */
+  async ngAfterViewInit(): Promise<void> {
+    if (prefersReducedMotion()) return;
+    const [{ gsap }, SplitText] = await Promise.all([loadGsap(), loadSplitText()]);
+    if (this.motion.destroyed) return;
+    const btn = this.host.querySelector<HTMLElement>('.book-now');
+    if (!btn) return;
+    const sw = new Swallow(btn, SplitText);
+    // chữ nằm cố định trên màn hình: tấm phẳng của từng phần chỉ để dây sáng tính trong 3D (không đặt transform lên chữ)
+    const panels = [0, 1, 2].map((i) => slidePanel(btn, i));
+    let hidden = false;
+    let wasDeck = false;
+    const setHidden = (h: boolean) => {
+      if (h === hidden) return;
+      hidden = h;
+      btn.style.visibility = h ? 'hidden' : '';
+      btn.style.pointerEvents = h ? 'none' : '';
+    };
+    const run = (i: number, enter: number, exit: number) => {
+      const st = STYLE[i];
+      sw.dust = st.dust;
+      sw.space = panels[i];
+      const r = btn.getBoundingClientRect();
+      sw.frame(r.left, r.top, enter, exit, holeNow(), innerWidth, innerHeight, st.mode);
+    };
+    const tick = () => {
+      if (!this.deck()) {
+        if (wasDeck) {
+          sw.frame(0, 0, 1, 0, holeNow(), innerWidth, innerHeight);
+          setHidden(false);
+        }
+        wasDeck = false;
+        return;
+      }
+      wasDeck = true;
+      const { from, to, t } = deckTransition();
+      if (from === to || t >= 1) {
+        setHidden(to === PRICING_SLIDE);
+        if (sw.busy) sw.frame(0, 0, 1, 0, holeNow(), innerWidth, innerHeight); // về trạng thái nghỉ
+        return;
+      }
+      const out = slideState(from);
+      if (from !== PRICING_SLIDE && out.on && out.exit < 1) {
+        setHidden(false);
+        run(from, 1, out.exit);
+        return;
+      }
+      if (to === PRICING_SLIDE) return setHidden(true);
+      // phần cũ đã tan xong (hoặc đi từ Bảng giá): hiện ra theo kiểu phần mới
+      const start = from === PRICING_SLIDE ? 0.25 : EXIT_END;
+      const enter = Math.min(1, Math.max(0, (t - start) / (1 - start)));
+      setHidden(enter <= 0);
+      run(to, Math.max(0.001, enter), 0);
+    };
+    gsap.ticker.add(tick);
+    this.motion.add({ kill: () => gsap.ticker.remove(tick) });
   }
 
   go(): void {
