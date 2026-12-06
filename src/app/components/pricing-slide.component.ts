@@ -102,9 +102,10 @@ export class PricingSlideComponent implements AfterViewInit {
         return;
       }
       // khoảng cách tới máy quay: 0 = đúng chỗ, 1 = sát / vượt qua máy quay (cùng nhịp máy quay đổi góc)
-      const z = exit > 0 ? exit : 1 - smooth(0, 0.75, enter);
+      // nhanh hơn máy quay: vào phần xong trong 40% đầu, rời phần xuyên qua trong 40% đầu (máy quay vẫn giữ tốc độ)
+      const z = exit > 0 ? smooth(0, 0.4, exit) : 1 - smooth(0, 0.4, enter);
       const sc = 1 + 5 * z * z;
-      const op = exit > 0 ? 1 - smooth(0.25, 0.75, exit) : smooth(0.12, 0.6, 1 - z);
+      const op = exit > 0 ? 1 - smooth(0.08, 0.36, exit) : smooth(0.12, 0.6, 1 - z);
       moving = true;
       root.style.overflowY = 'hidden'; // phóng to không làm giãn vùng cuộn
       const oy = root.scrollTop + innerHeight / 2 - space.offsetTop;

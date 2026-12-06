@@ -565,7 +565,7 @@ function flush(): void {
 const LEVELS = 5;
 /** Tỉ lệ điểm được vẽ thành luồng sáng (còn lại bỏ) và độ đậm tối đa của luồng: ít + mờ, không chói. */
 const STREAK_SHARE = 0.22;
-const STREAK_ALPHA = 0.26;
+const STREAK_ALPHA = 0.4;
 function buckets(): Path2D[] {
   return Array.from({ length: LEVELS * (DISK.length + 2) }, () => new Path2D());
 }
@@ -634,7 +634,7 @@ function zoomOf(hole: Hole): number {
   // cỡ hố so với chiều cao màn hình: Mở đầu ~0.18, Giới thiệu / Dự án ~0.3, Bảng giá (máy quay rất xa) ~0.07
   const rel = hole.r / Math.max(1, innerHeight);
   const t = smooth(0.06, 0.2, rel);
-  return 0.3 + 0.7 * t; // ở xa: còn ~30–35% độ sáng
+  return 0.45 + 0.55 * t; // ở xa: còn ~45–50% độ sáng
 }
 function depthK(sn: number): number {
   return 0.4 + 0.6 * (0.5 + 0.5 * Math.max(-1, Math.min(1, sn)));
