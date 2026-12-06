@@ -332,7 +332,7 @@ function sampleNow(el: HTMLElement): Cloud {
   if (getComputedStyle(el).visibility !== 'hidden' && r.width && r.height) {
     inkBox(b, el, r, cx, cy);
     // khung con có viền (vd ô số) → cũng lấy viền
-    el.querySelectorAll<HTMLElement>('.date, .foot, .ring-no').forEach((c) => {
+    el.querySelectorAll<HTMLElement>('.ring-no').forEach((c) => {
       if (c.classList.contains('ring-no')) inkBox(b, c, c.getBoundingClientRect(), cx, cy);
     });
     const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
@@ -496,49 +496,9 @@ export function drawAssemble(cloud: Cloud, cx: number, cy: number, enter: number
   }
 }
 
-function inPath(out: Float32Array, q: number, bx: number, by: number, sx: number, sy: number, kx: number, ky: number): void {
-  const e = 1 - (1 - q) ** 3;
-  const u = 1 - e;
-  out[0] = u * u * sx + 2 * u * e * kx + e * e * bx;
-  out[1] = u * u * sy + 2 * u * e * ky + e * e * by;
-}
-
+/** Ghép từ dây sáng: chỉ có bản 3D (mọi phần ở trang dạng slide đều nằm trong không gian; điện thoại không có pha bay vào). */
 function drawIn(c: CanvasRenderingContext2D, j: Job, W: number, H: number): void {
-  if (j.opt.space) return drawIn3D(c, j, W, H);
-  const { cloud, cx, cy, p: enter } = j;
-  const cos = Math.cos(j.rot);
-  const sin = Math.sin(j.rot);
-  // vệt mờ dần khi mảnh thật hiện lên thế chỗ
-  const fade = 1 - assembleShow(cx + cloud.minX, cx + cloud.maxX, enter, W);
-  c.lineCap = 'round';
-  for (const L of cloud.layers) {
-    const lines = buckets();
-    const sz = L.size;
-    for (let i = 0; i < L.n; i++) {
-      const ox = L.x[i] * cos - L.y[i] * sin;
-      const oy = L.x[i] * sin + L.y[i] * cos;
-      const bx = cx + ox;
-      const by = cy + oy;
-      const d = inStart(bx, W) + JITTER * L.r1[i];
-      const q = Math.min(1, Math.max(0, (enter - d) / IN_WINDOW));
-      if (q <= 0 || q >= 0.995 || L.r3[i] > STREAK_SHARE) continue;
-      const a = L.a[i] * Math.min(1, q * 4) * (1 - smooth(0.85, 1, q)) * fade;
-      if (a < 0.03) continue;
-      // đường cong riêng: từ ngoài mép TRÁI, lượn rồi đáp đúng chỗ; vệt dài khi bay nhanh, co lại khi đáp
-      const sx = -30 - L.r2[i] * W * 0.35;
-      const sy = by + (L.r3[i] - 0.5) * H * 0.7;
-      const kx = (sx + bx) / 2;
-      const ky = (sy + by) / 2 - (L.r1[i] - 0.5) * 260;
-      const tail = Math.max(0, q - 0.06 * (1 - q));
-      inPath(P2, q, bx, by, sx, sy, kx, ky);
-      inPath(P0, tail, bx, by, sx, sy, kx, ky);
-      if (P2[0] < -40 && P0[0] < -40) continue;
-      const b = lines[inStage(q) * LEVELS + level(a)];
-      b.moveTo(P0[0], P0[1]);
-      b.lineTo(P2[0], P2[1]);
-    }
-    flushBuckets(c, L, lines, Math.min(1.5, Math.max(0.8, sz * 0.55)));
-  }
+  if (j.opt.space) drawIn3D(c, j, W, H);
 }
 
 function flush(): void {

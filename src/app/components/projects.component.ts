@@ -26,6 +26,22 @@ const FLOAT_FADE_S = 2;
 const DUST = { extra: -1, outside: true, density: 0.35 }; // album lớn + nhiều → chỉ vẽ ~1/3 số dây / hạt cho đỡ giật
 /** Album về lại dãy (sau khi biến mất): hiện dần trong ngần này giây ngay tại chỗ của nó. */
 const RETURN_S = 0.6;
+/** Đổi thể loại: dãy cũ mờ hết trong ngần này giây (từ phải sang trái). */
+const LEAVE_S = 0.9;
+/** Đoàn album đã trôi vào tới giữa thì chạy chậm lại còn ngần này phần tốc độ (giữ mãi). */
+const CRUISE = 0.7;
+/** 2 đầu cung nhìn thấy (vừa vào ở mép trái / sắp ra mép phải): nhanh hơn ngần này phần. */
+const EDGE_BOOST = 0.1;
+const smooth01 = (a: number, b: number, v: number) => {
+  const t = Math.min(1, Math.max(0, (v - a) / (b - a)));
+  return t * t * (3 - 2 * t);
+};
+/** Độ mờ khi đổi thể loại của thẻ ở toạ độ x: bên phải mờ trước. */
+const leaveFade = (leave: number, x: number, W: number) => {
+  if (leave <= 0) return 1;
+  const st = 0.55 * Math.min(1, Math.max(0, 1 - x / W));
+  return 1 - Math.min(1, Math.max(0, (leave - st) / 0.4));
+};
 /** Album trôi nổi để yên lâu: KHÔNG dây sáng, chỉ mờ dần rồi mất. */
 const fadeOut = (p: number) => {
   const k = Math.min(1, Math.max(0, p));
@@ -113,8 +129,8 @@ const PROBING = new Set<string>();
                       [appEdit]="'projects/categories/' + categoryIndex(c)"
                       appEditLabel="thể loại"
                       class="pill"
-                      [class.active]="selected() === c"
-                      [attr.aria-selected]="selected() === c"
+                      [class.active]="(pendingCat() ?? selected()) === c"
+                      [attr.aria-selected]="(pendingCat() ?? selected()) === c"
                       aria-controls="project-rolls"
                       (click)="choose(c)"
                     >
@@ -145,10 +161,6 @@ const PROBING = new Set<string>();
               >
                 @if (r.name) {
                   <h3 class="roll-title"><span [innerHTML]="r.name | rich"></span></h3>
-                  @if (orbit()) {
-                    <!-- tên thể loại con chạy trên đường đi của album, dẫn đầu đoàn album -->
-                    <span class="ring-label"><span [innerHTML]="r.name | rich"></span></span>
-                  }
                 }
                 <div class="film">
                   <button type="button" class="arrow prev" (click)="scrollRoll($event, -1)" aria-label="Cuộn sang trái">‹</button>
@@ -167,6 +179,10 @@ const PROBING = new Set<string>();
                           <app-img class="card-img" [src]="project.cover || project.images[0]" [alt]="project.title | plain" fit="cover" [width]="300" [height]="200" loading="lazy" />
                         }
                         <span class="shade"></span>
+                        @if (orbit() && r.name) {
+                          <!-- tên thể loại con ở góc trên phải mỗi album -->
+                          <span class="sub"><span [innerHTML]="r.name | rich"></span></span>
+                        }
                         @if (project.date) {
                           <span class="date"><span [innerHTML]="project.date | rich"></span></span>
                         }
@@ -273,21 +289,6 @@ const PROBING = new Set<string>();
     :host(.orbit) .card.dragging { cursor: grabbing; }
     :host(.orbit) .empty-wrap { position: absolute; left: 0; right: 0; top: 60%; text-align: center; pointer-events: auto; }
 
-    /* tên thể loại con nằm trên quỹ đạo, chạy trước đoàn album (vị trí đặt bằng JS) */
-    .ring-label {
-      position: absolute;
-      left: 0;
-      top: 0;
-      white-space: nowrap;
-      pointer-events: auto;
-      font-family: var(--font-display);
-      font-size: clamp(0.85rem, 1.2vw, 1.05rem);
-      letter-spacing: 0.1em;
-      text-transform: uppercase;
-      color: var(--text);
-      text-shadow: var(--ring-label-glow);
-    }
-    :host(:not(.orbit)) .ring-label { display: none; }
 
     /* ----- Tiêu đề + nút thể loại ----- */
     .head {
@@ -385,6 +386,21 @@ const PROBING = new Set<string>();
       text-transform: uppercase;
       font-variant-numeric: tabular-nums;
       color: var(--muted);
+    }
+    /* tên thể loại con: góc trên phải album */
+    .sub {
+      position: absolute;
+      top: 16px;
+      right: 18px;
+      max-width: 55%;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      font-size: 11px;
+      font-weight: 500;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--text);
     }
     .foot {
       position: absolute;
@@ -557,7 +573,9 @@ export class ProjectsComponent implements AfterViewInit, OnDestroy {
   /** Vị trí + cỡ hiện tại của từng thẻ trên quỹ đạo (để bắt đầu kéo đúng chỗ). */
   private readonly placed = new WeakMap<HTMLElement, { x: number; y: number; rot: number; sc: number }>();
   /** Bố cục quỹ đạo: góc pha + tốc độ quay của từng vòng; độ hiện của album khi đổi thể loại. */
-  private readonly spin = { phase: [] as number[], speed: [] as number[], boost: [] as number[], appear: 1, fresh: true };
+  private readonly spin = { phase: [] as number[], speed: [] as number[], boost: [] as number[], appear: 1, fresh: true, leave: 0 };
+  /** Thể loại vừa bấm, đang chờ dãy cũ mờ hết (nút đã sáng ngay). */
+  readonly pendingCat = signal<string | null>(null);
   readonly albumRef = signal<AlbumRef | null>(null);
   readonly album = computed<Project | null>(() => {
     const r = this.albumRef();
@@ -681,10 +699,36 @@ export class ProjectsComponent implements AfterViewInit, OnDestroy {
 
 
   choose(category: string): void {
-    if (this.selected() === category) return;
-    this.chosen.set(category);
-    this.dropFloats();
-    this.animateRolls();
+    if ((this.pendingCat() ?? this.selected()) === category) return;
+    if (!this.orbit() || prefersReducedMotion()) {
+      this.chosen.set(category);
+      this.dropFloats();
+      this.animateRolls();
+      return;
+    }
+    // máy tính: dãy album đang thấy mờ dần LẦN LƯỢT TỪ PHẢI sang trái (spin.leave), xong mới đổi sang thể loại mới
+    // → album mới bay vào từ ngoài mép trái như lần đầu
+    const busy = this.pendingCat() !== null;
+    this.pendingCat.set(category);
+    if (busy) return;
+    loadGsap().then(({ gsap }) => {
+      gsap.to(this.spin, {
+        leave: 1,
+        duration: LEAVE_S,
+        ease: 'none',
+        overwrite: true,
+        onComplete: () => {
+          const next = this.pendingCat();
+          this.pendingCat.set(null);
+          this.spin.leave = 0;
+          if (next && next !== this.selected()) {
+            this.chosen.set(next);
+            this.dropFloats();
+            this.animateRolls();
+          }
+        },
+      });
+    });
   }
 
   /**
@@ -812,12 +856,15 @@ export class ProjectsComponent implements AfterViewInit, OnDestroy {
         // (cùng chiều phía trước đĩa sáng: vào từ trái, ra bên phải)
         const ta = Math.acos(Math.min(0.999, (W / 2 + cw * 0.6) / rx));
         const tb = Math.PI - ta;
-        // bảng độ dài cung → đổi quãng đường (px) thành góc, để album trôi đều
+        // bảng độ dài cung → đổi quãng đường thành góc, để album trôi đều; 2 đầu cung trôi NHANH HƠN 10%
+        // (vừa xuất hiện lại ở mép trái: nhanh rồi chậm dần về mức thường; gần trôi hết qua phải: nhanh dần lên)
         const SEG = 48;
         const cum = [0];
         for (let j = 1; j <= SEG; j++) {
-          const th = ta + ((tb - ta) * (j - 0.5)) / SEG;
-          cum.push(cum[j - 1] + (Math.hypot(rx * Math.sin(th), ry * Math.cos(th)) * (tb - ta)) / SEG);
+          const pj = (j - 0.5) / SEG;
+          const th = ta + (tb - ta) * pj;
+          const g = 1 + EDGE_BOOST * Math.max(1 - smooth01(0, 0.22, pj), smooth01(0.7, 0.95, pj));
+          cum.push(cum[j - 1] + (Math.hypot(rx * Math.sin(th), ry * Math.cos(th)) * (tb - ta)) / SEG / g);
         }
         const visLen = cum[SEG];
         const thetaAt = (v: number) => {
@@ -831,9 +878,8 @@ export class ProjectsComponent implements AfterViewInit, OnDestroy {
           const f = (v - cum[lo]) / Math.max(1e-6, cum[hi] - cum[lo]);
           return ta + ((tb - ta) * (lo + f)) / SEG;
         };
-        const label = ring.querySelector<HTMLElement>('.ring-label');
         const pitch = cw + 36;
-        const lead = label ? cw * 0.5 + label.offsetWidth * 0.5 + 24 : 0;
+        const lead = 0;
         const speed = RING_SPEED / (1 + k * 0.15);
         // 1 vòng = cung nhìn thấy + đoạn khuất ngắn (ra mép phải → ~1.5 giây sau vào lại ở mép trái);
         // nhiều album quá thì vòng dài ra cho đủ chỗ xếp hàng
@@ -848,7 +894,9 @@ export class ProjectsComponent implements AfterViewInit, OnDestroy {
         }
         // album chỉ bắt đầu trôi vào khi phần Dự án đã ỔN ĐỊNH (chuyển phần xong, máy quay đứng yên)
         // album KHÔNG dừng khi rê chuột lên (luôn trôi)
-        const target = settled ? speed : 0;
+        // đoàn album đang được đẩy vào (đà đầu) thì chạy như cũ; tới giữa (đà gần hết) thì chậm lại còn CRUISE và giữ mãi
+        const arrived = (this.spin.boost[k] ?? 0) < speed * 0.3;
+        const target = settled ? speed * (arrived ? CRUISE : 1) : 0;
         const ease = 3;
         this.spin.speed[k] = settled ? this.spin.speed[k] + (target - this.spin.speed[k]) * Math.min(1, dt * ease) : exit > 0 ? this.spin.speed[k] * Math.max(0, 1 - dt * 4) : 0;
         const b = settled ? this.spin.boost[k] ?? 0 : 0;
@@ -916,23 +964,9 @@ export class ProjectsComponent implements AfterViewInit, OnDestroy {
             if (!off && dustActive(left, right, exit, W)) drawDust(cloudOf(el, x, y, cw, ch), x, y, exit, seedOf(el), hole, rot * 0.5, dust);
             op *= dustKeep(left, right, exit, W);
           }
+          op *= leaveFade(this.spin.leave, x, W);
           applyWarp(el, { ...rest, op: op * fade }, base, off || op <= 0);
         });
-        // tên thể loại con: trên quỹ đạo, ngay trước album đầu tiên (cùng hướng chạy), mờ theo độ xa như album
-        if (label) {
-          const pos = at(head0 + lead);
-          const lw = label.offsetWidth;
-          const lh = label.offsetHeight;
-          if (!pos) {
-            applyWarp(label, REST_W, 'translate3d(-9999px, 0, 0)', true);
-          } else {
-            const { x, y, rot, near } = pos;
-            const off = x < -lw || x > W + lw || y < -40 || y > H + 40;
-            const sc = 0.7 + 0.3 * near;
-            const op = (exit > 0 ? dustKeep(x - lw / 2, x + lw / 2, exit, W) : 1) * (0.92 * near ** 1.6 + 0.08 * Math.min(1, near * 8));
-            applyWarp(label, { ...REST_W, a: sc, b: sc, op }, warpCss({ ...REST_W, a: sc, b: sc }, x - lw / 2, y - lh / 2, rot * 0.5), off);
-          }
-        }
       });
 
       // album trôi nổi (đã kéo ra khỏi dãy)
