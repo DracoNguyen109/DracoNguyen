@@ -863,6 +863,16 @@ const O3: Orbit3 = { r0: 0, f0: 0, y0: 0, rs: 0, fs: 0, sweep: 0, orb: 0, rin: 0
 const DISK_IN = 2.4;
 /** bán kính (trên đĩa) của điểm vừa tính bằng path3 */
 let lastR = 0;
+/** khoảng cách (theo trục nhìn) từ máy quay tới điểm vừa tính bằng path3 */
+let lastZ = 1;
+/**
+ * Phối cảnh như ngoài đời: vật càng XA máy quay càng mờ nhạt. Gần (≤ NEAR_Z) = đủ sáng; xa hơn giảm theo (NEAR_Z / z)^1.4
+ * (Dự án / Giới thiệu ~0.5–0.8, đang lùi ra Bảng giá ~0.05–0.15).
+ */
+const NEAR_Z = 6.5;
+function distK(z: number): number {
+  return z <= NEAR_Z ? 1 : (NEAR_Z / z) ** 1.4;
+}
 const DISK_OUT = 10;
 
 /**
@@ -892,6 +902,7 @@ function path3(out: Float32Array, q: number, o: Orbit3, mode: 'out' | 'in', hole
   lastR = r;
   const p = project(live!, [r * Math.cos(f), y, r * Math.sin(f)], out);
   const z = p[2];
+  lastZ = z;
   out[0] = p[0];
   out[1] = p[1];
   // nửa SAU của đĩa (xa máy quay hơn tâm hố) bị VÒNG SÁNG PHÍA TRÊN (ảnh bẻ cong của nửa sau đĩa) che hết — bị che
@@ -919,7 +930,6 @@ function drawJob3D(c: CanvasRenderingContext2D, j: Job, W: number, H: number): v
   const dimK = 1 - 0.6 * holeCam().dim;
   const st0 = firstOut(cx + cloud.minX, cx + cloud.maxX, W);
   const show = smooth(st0 - 0.07, st0, exit);
-  const zoomK = zoomOf(hole);
   c.lineCap = 'round';
   for (const L of cloud.layers) {
     const lines = buckets();
@@ -946,6 +956,7 @@ function drawJob3D(c: CanvasRenderingContext2D, j: Job, W: number, H: number): v
       if (P2[2]) continue;
       // màu: đang nhập vào đĩa thì pha dần sang màu vòng ngoài của đĩa; đã nằm trên đĩa thì lấy đúng màu của đĩa ở bán kính đó
       const headR = lastR;
+      const headZ = lastZ;
       const stage = joinStage(smooth(0.03, 0.34, q), smooth(DISK_OUT - 3, DISK_IN + 1, headR));
       const tail = Math.max(0, q - (0.03 + 0.05 * q));
       let qs = tail;
@@ -970,7 +981,7 @@ function drawJob3D(c: CanvasRenderingContext2D, j: Job, W: number, H: number): v
       let a = L.a[i] * show * smooth(0, 0.08, q) * (1 - smooth(0.88, 1, q)) * (q > 0.15 ? dimK : 1);
       // đã nằm trên đĩa: mờ dần, mỗi sợi tắt hẳn ở lúc riêng của nó (hoà vào đĩa sáng)
       a *= (1 - 0.5 * smooth(0.35, 1, q)) * (1 - smooth(qEnd - 0.14, qEnd, q));
-      a *= zoomK * depthK(P2[3]);
+      a *= distK(headZ) * depthK(P2[3]);
       if (a < 0.03) continue;
       const hx = P2[0];
       const hy = P2[1];
@@ -991,7 +1002,6 @@ function drawIn3D(c: CanvasRenderingContext2D, j: Job, W: number, H: number): vo
   const cos = Math.cos(j.rot);
   const sin = Math.sin(j.rot);
   const fade = 1 - assembleShow(cx + cloud.minX, cx + cloud.maxX, enter, W);
-  const zoomK = zoomOf(hole);
   c.lineCap = 'round';
   for (const L of cloud.layers) {
     const lines = buckets();
@@ -1003,7 +1013,7 @@ function drawIn3D(c: CanvasRenderingContext2D, j: Job, W: number, H: number): vo
       const d = inStart(bx, W) + JITTER * L.r1[i];
       const q = Math.min(1, Math.max(0, (enter - d) / IN_WINDOW));
       if (q <= 0 || q >= 0.995) continue;
-      const a = L.a[i] * Math.min(1, q * 4) * (1 - smooth(0.85, 1, q)) * fade * zoomK;
+      const a = L.a[i] * Math.min(1, q * 4) * (1 - smooth(0.85, 1, q)) * fade;
       if (a < 0.03) continue;
       orbitOf(sp, bx, by);
       // bắt đầu trên mặt phẳng đĩa, vòng ngoài hơn + lùi về phía TRÁI (ngược chiều quay), trôi theo đĩa tới chỗ hạt
@@ -1011,10 +1021,11 @@ function drawIn3D(c: CanvasRenderingContext2D, j: Job, W: number, H: number): vo
       O3.fs = O3.f0 - (0.8 + 0.9 * L.r2[i]);
       path3(P2, q, O3, 'in', hole, zHole);
       if (P2[2]) continue;
+      const fz = distK(lastZ);
       path3(P0, Math.max(0, q - 0.06 * (1 - q)), O3, 'in', hole, zHole);
       if (P0[2]) continue;
       if (P2[0] < -40 && P0[0] < -40) continue;
-      const b = lines[inStage(q) * LEVELS + level(a * depthK(P2[3]))];
+      const b = lines[inStage(q) * LEVELS + level(a * fz * depthK(P2[3]))];
       b.moveTo(P0[0], P0[1]);
       b.lineTo(P2[0], P2[1]);
     }
