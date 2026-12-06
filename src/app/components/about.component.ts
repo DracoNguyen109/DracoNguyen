@@ -468,8 +468,9 @@ export class AboutComponent implements AfterViewInit {
       head.style.transform = `translate3d(${hx.toFixed(1)}px, ${hy.toFixed(1)}px, 0)`;
       card.style.transformOrigin = '0 0';
       card.style.transform = `translate3d(${cx.toFixed(1)}px, ${cy.toFixed(1)}px, 0)` + (sc < 1 ? ` scale(${sc.toFixed(3)})` : '');
-      swallows[0].frame(hx, hy, enter, exit, hole, W, H);
-      swallows[1].frame(cx, cy, enter, exit, hole, W, H);
+      // vào phần: hiện ra tại chỗ, đồng loạt (mờ nhoè → rõ) như phần Mở đầu — KHÔNG ghép từ hạt sáng; rời phần vẫn tan thành dây sáng
+      swallows[0].frame(hx, hy, enter, exit, hole, W, H, 'appear');
+      swallows[1].frame(cx, cy, enter, exit, hole, W, H, 'appear');
     };
     gsap.ticker.add(tick);
     this.motion.add({

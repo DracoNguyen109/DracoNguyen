@@ -278,7 +278,7 @@ export const SECTIONS: SectionDef[] = [
     fields: [
       { key: 'zaloUrl', label: 'Link Zalo', type: 'url', hint: 'Dạng https://zalo.me/số-điện-thoại. Zalo không cho điền sẵn tin nhắn: nội dung được sao chép sẵn để khách dán. Để trống sẽ ẩn nút.' },
       { key: 'messengerUrl', label: 'Link Messenger', type: 'url', hint: 'Dạng https://m.me/tên-trang-hoặc-username. Tin nhắn được điền sẵn vào khung chat (nếu Messenger hỗ trợ) và sao chép sẵn. Để trống sẽ ẩn nút.' },
-      { key: 'messageTemplate', label: 'Mẫu tin nhắn gửi đi', type: 'textarea', rows: 6, hint: '{service} = gói, {extra} = thêm giờ, {total} = tổng tiền tạm tính.' },
+      { key: 'messageTemplate', label: 'Mẫu tin nhắn gửi đi', type: 'textarea', rows: 6, hint: '{service} = gói (IN HOA), {extra} = "Thêm giờ:" + mỗi phần thêm 1 dòng (không thêm giờ thì bỏ dòng này), {total} = tổng tiền tạm tính.' },
     ],
     offsite: ['zaloUrl', 'messengerUrl', 'messageTemplate'],
   },

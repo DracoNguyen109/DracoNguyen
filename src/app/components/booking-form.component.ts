@@ -172,17 +172,26 @@ export class BookingFormComponent {
     return `${formatMoney(sum)}đ`;
   });
 
-  /** Nội dung tin nhắn từ mẫu trong admin: {service}, {extra}, {total}. */
+  /**
+   * Nội dung tin nhắn từ mẫu trong admin: {service} = gói IN HOA, {extra} = "Thêm giờ:" rồi mỗi phần thêm 1 dòng
+   * "- GHI CHÚ 1 giờ" (không thêm giờ nào thì dòng {extra} bị bỏ hẳn), {total} = tổng tạm tính.
+   */
   message(): string {
     const plan = this.plan();
-    const extra = plan.extraTimes
+    const items = plan.extraTimes
       .map((x, k) => ({ x, m: this.extra()[k] ?? 0 }))
       .filter((e) => e.m > 0)
-      .map((e) => [stripRich(e.x.note), durationText(e.m)].filter(Boolean).join(' '))
-      .join(', ');
+      .map((e) => `- ${[stripRich(e.x.note).trim(), durationText(e.m)].filter(Boolean).join(' ')}`);
+    const NL = String.fromCharCode(10);
+    // gói chỉ có 1 tuỳ chọn thêm giờ → 1 hàng, không ghi chú: "Thêm 1 giờ"
+    const only = plan.extraTimes.length === 1 && items.length === 1;
+    const extra = !items.length ? '' : only ? `Thêm ${durationText(this.extra()[0] ?? 0)}` : [`${stripRich(this.d().booking.extraLabel)}: `, ...items].join(NL);
     return stripRich(this.d().booking.messageTemplate)
-      .replaceAll('{service}', this.state.service())
-      .replaceAll('{extra}', extra || durationText(0))
+      .split(NL)
+      .filter((line) => !(line.trim() === '{extra}' && !extra))
+      .join(NL)
+      .replaceAll('{service}', this.state.service().toLocaleUpperCase('vi'))
+      .replaceAll('{extra}', extra)
       .replaceAll('{total}', this.total())
       .replaceAll('{name}', '')
       .replaceAll('{start}', '')

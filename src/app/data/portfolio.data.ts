@@ -141,7 +141,7 @@ export interface PortfolioData {
     chosenLabel: string;
     zaloUrl: string;
     messengerUrl: string;
-    /** Nội dung tin nhắn gửi qua Zalo / Messenger: {service} = gói, {extra} = thêm giờ, {total} = tổng tạm tính. */
+    /** Nội dung tin nhắn gửi qua Zalo / Messenger: {service} = gói (IN HOA), {extra} = khối "Thêm giờ:" + mỗi phần 1 dòng "- GHI CHÚ thời gian" (không thêm giờ = bỏ hẳn dòng), {total} = tổng tạm tính. */
     messageTemplate: string;
   };
   // ----- Các phần trên trang -----
@@ -421,7 +421,7 @@ export const DEFAULT_DATA: PortfolioData = {
     chosenLabel: 'Chọn gói khác',
     zaloUrl: 'https://zalo.me/0900000000',
     messengerUrl: 'https://m.me/',
-    messageTemplate: ['Xin chào Draco, mình muốn đặt lịch chụp:', '- Gói: {service}', '- Thêm giờ: {extra}', '- Tạm tính: {total}'].join(String.fromCharCode(10)),
+    messageTemplate: ['Xin chào Draco, mình muốn đặt lịch chụp:', '{service}', '{extra}', 'Tạm tính: {total}'].join(String.fromCharCode(10)),
   },
   hero: {
     exploreLabel: 'Khám phá',
@@ -604,7 +604,8 @@ export function mergeWithDefaults(saved: unknown): PortfolioData {
   for (const k of ['formTitle', 'formIntro', 'nameLabel', 'namePlaceholder', 'serviceLabel', 'servicePlaceholder', 'timeLabel', 'startLabel', 'endLabel',
     'submitLabel', 'invalidMessage', 'dialogTitle', 'backLabel', 'otherPlanLabel']) delete (merged.booking as any)[k];
   // mẫu tin nhắn kiểu cũ ({name}, {start}, {end}) → dùng mẫu mới
-  if (/\{(name|start|end)\}/.test(merged.booking.messageTemplate)) merged.booking.messageTemplate = DEFAULT_DATA.booking.messageTemplate;
+  // (cả mẫu mặc định của bản trước "- Gói: {service}…")
+  if (/\{(name|start|end)\}|- Gói: \{service\}/.test(merged.booking.messageTemplate)) merged.booking.messageTemplate = DEFAULT_DATA.booking.messageTemplate;
   merged.layout = { moves: cleanMoves(merged.layout?.moves) };
   merged.experience.highlights = merged.experience.highlights.map((h) => ({ ...newHighlight(), ...h }));
   merged.projects.categories = objectArray(merged.projects.categories).map((c: any) => ({
