@@ -30,6 +30,8 @@ const RETURN_S = 0.6;
 const LEAVE_S = 0.9;
 /** Đoàn album đã trôi vào tới giữa thì chạy chậm lại còn ngần này phần tốc độ (giữ mãi). */
 const CRUISE = 0.7;
+/** Đà đẩy lúc mới vào (lướt nhanh ban đầu): phần quãng đường được đẩy (1 = đẩy tới giữa cung). */
+const BOOST_K = 0.45;
 /** 2 đầu cung nhìn thấy (vừa vào ở mép trái / sắp ra mép phải): nhanh hơn ngần này phần. */
 const EDGE_BOOST = 0.1;
 const smooth01 = (a: number, b: number, v: number) => {
@@ -890,13 +892,14 @@ export class ProjectsComponent implements AfterViewInit, OnDestroy {
           this.spin.phase[k] = -lead - 12;
           this.spin.speed[k] = 0;
           const dist = Math.min(visLen * 0.5 + ((N - 1) * pitch) / 2, visLen * 0.85) + lead + 12;
-          this.spin.boost[k] = dist / BOOST_TAU;
+          this.spin.boost[k] = (BOOST_K * dist) / BOOST_TAU; // đà đẩy ban đầu (lướt nhanh lúc mới vào) — giảm còn BOOST_K
         }
         // album chỉ bắt đầu trôi vào khi phần Dự án đã ỔN ĐỊNH (chuyển phần xong, máy quay đứng yên)
         // album KHÔNG dừng khi rê chuột lên (luôn trôi)
         // đoàn album đang được đẩy vào (đà đầu) thì chạy như cũ; tới giữa (đà gần hết) thì chậm lại còn CRUISE và giữ mãi
-        const arrived = (this.spin.boost[k] ?? 0) < speed * 0.3;
-        const target = settled ? speed * (arrived ? CRUISE : 1) : 0;
+        // giảm tốc TỪ TỪ trên 1 quãng dài: theo đà đẩy còn lại (đà giảm dần trong vài giây) → tốc độ trượt dần từ 100% về CRUISE
+        const slow = smooth01(0, speed * 1.5, this.spin.boost[k] ?? 0);
+        const target = settled ? speed * (CRUISE + (1 - CRUISE) * slow) : 0;
         const ease = 3;
         this.spin.speed[k] = settled ? this.spin.speed[k] + (target - this.spin.speed[k]) * Math.min(1, dt * ease) : exit > 0 ? this.spin.speed[k] * Math.max(0, 1 - dt * 4) : 0;
         const b = settled ? this.spin.boost[k] ?? 0 : 0;
