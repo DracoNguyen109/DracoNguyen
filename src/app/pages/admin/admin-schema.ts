@@ -1,5 +1,5 @@
 // Mô tả các ô nhập ở trang /admin. Mỗi trường hiển thị trên portfolio phải có mặt ở đây.
-import { PortfolioData, newGear, newCategory, newClient, newGroup, newHighlight, newFeature, newPlan,
+import { PortfolioData, newGear, newCategory, newClient, newGroup, newHighlight, newFeature, newExtraTime, newPlan,
   newPricingCategory, newProject, newSocial } from '../../data/portfolio.data';
 
 export type FieldType =
@@ -239,7 +239,6 @@ export const SECTIONS: SectionDef[] = [
               { key: 'price', label: 'Giá', type: 'text', hint: 'Ghi tự do, vd: 1.500.000đ hoặc "Liên hệ".' },
               { key: 'unit', label: 'Đơn vị (vd: /buổi)', type: 'text' },
               { key: 'description', label: 'Mô tả ngắn', type: 'textarea' },
-              { key: 'footnote', label: 'Chú thích dưới quyền lợi', type: 'textarea', hint: 'Chữ nhỏ, nét mỏng, canh giữa. Để trống sẽ ẩn.' },
               { key: 'highlighted', label: 'Làm nổi bật gói này', type: 'checkbox' },
               { key: 'badge', label: 'Nhãn (vd: Phổ biến)', type: 'text', hint: 'Để trống sẽ ẩn.' },
               { key: 'buttonLabel', label: 'Chữ nút chọn gói', type: 'text' },
@@ -256,6 +255,18 @@ export const SECTIONS: SectionDef[] = [
                 ],
                 create: newFeature,
               },
+              {
+                // hiện dưới quyền lợi: "Thêm giờ chụp" + mỗi tuỳ chọn 1 dòng "giáđ/30 phút ghi chú"; khách chọn ở thẻ đặt lịch
+                key: 'extraTimes',
+                label: 'Thêm giờ chụp',
+                itemName: 'tùy chọn giờ',
+                titleKey: 'price',
+                fields: [
+                  { key: 'price', label: 'Giá mỗi 30 phút (đ)', type: 'text', hint: 'Chỉ ghi số, vd: 200.000' },
+                  { key: 'note', label: 'Ghi chú', type: 'text', hint: 'Để trống sẽ ẩn.' },
+                ],
+                create: newExtraTime,
+              },
             ],
           },
         ],
@@ -269,7 +280,7 @@ export const SECTIONS: SectionDef[] = [
     fields: [
       { key: 'zaloUrl', label: 'Link Zalo', type: 'url', hint: 'Dạng https://zalo.me/số-điện-thoại. Zalo không cho điền sẵn tin nhắn: nội dung được sao chép sẵn để khách dán. Để trống sẽ ẩn nút.' },
       { key: 'messengerUrl', label: 'Link Messenger', type: 'url', hint: 'Dạng https://m.me/tên-trang-hoặc-username. Tin nhắn được điền sẵn vào khung chat (nếu Messenger hỗ trợ) và sao chép sẵn. Để trống sẽ ẩn nút.' },
-      { key: 'messageTemplate', label: 'Mẫu tin nhắn gửi đi', type: 'textarea', rows: 6, hint: '{name} = tên, {service} = gói, {start} / {end} = giờ bắt đầu / kết thúc (hh:mm dd/mm).' },
+      { key: 'messageTemplate', label: 'Mẫu tin nhắn gửi đi', type: 'textarea', rows: 6, hint: '{service} = gói, {extra} = thêm giờ, {total} = tổng tiền tạm tính.' },
     ],
     offsite: ['zaloUrl', 'messengerUrl', 'messageTemplate'],
   },

@@ -1,165 +1,132 @@
-import { Component, ElementRef, HostListener, Injectable, computed, inject, output, signal, viewChild } from '@angular/core';
-import { FormsModule } from '@angular/forms';
+import { Component, Injectable, computed, inject, input, signal } from '@angular/core';
 import { PortfolioService } from '../services/portfolio.service';
-import { PlainPipe, RichPipe, stripRich } from '../shared/rich-text';
-import { loadGsap, useMotion } from '../animations/motion';
-import { formatDay, formatTime, parseDay, parseTime } from '../shared/booking';
+import { RichPipe, stripRich } from '../shared/rich-text';
+import { loadAnime, prefersReducedMotion, useMotion } from '../animations/motion';
+import { PricingPlan } from '../data/portfolio.data';
 
-/** Gói khách đang chọn (nút "Chọn gói" ở bảng giá → gói của form đặt lịch). */
+/** Gói khách đang chọn (nút "Chọn gói" ở bảng giá → gói của thẻ đặt lịch). */
 @Injectable({ providedIn: 'root' })
 export class BookingState {
   readonly service = signal('');
 }
 
-/** Tên gói hiển thị trong form / tin nhắn: "Loại hình · Tên gói". */
+/** Tên gói hiển thị trong thẻ / tin nhắn: "Loại hình · Tên gói". */
 export function serviceName(plan: { name: string }, category = ''): string {
   return [stripRich(category), stripRich(plan.name)].filter((s) => s.trim()).join(' · ');
 }
 
+/** Số tiền trong 1 chuỗi ghi tự do ("1.500.000đ" → 1500000); không có chữ số → null. */
+export function moneyOf(text: string): number | null {
+  const digits = stripRich(text).replace(/\D/g, '');
+  return digits ? Number(digits) : null;
+}
+
+/** 1500000 → "1.500.000". */
+export function formatMoney(n: number): string {
+  return String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+}
+
+/** Giá thêm giờ để hiện: là số thì ghi lại có dấu chấm ("200000" → "200.000"), không thì giữ nguyên. */
+export function extraPrice(text: string): string {
+  const n = moneyOf(text);
+  return n === null ? stripRich(text) : formatMoney(n);
+}
+
+/** 0 → "0 phút", 30 → "30 phút", 60 → "1 giờ", 90 → "1 giờ 30 phút". */
+export function durationText(min: number): string {
+  const h = Math.floor(min / 60);
+  const m = min % 60;
+  if (!h) return `${m} phút`;
+  return m ? `${h} giờ ${m} phút` : `${h} giờ`;
+}
+
+/** Thêm giờ: mỗi bước 30 phút, tối đa 2 giờ. */
+const STEP = 30;
+const MAX_EXTRA = 120;
+
 /**
  * Thẻ đặt lịch — 1 phần của Bảng giá (components/pricing.component.ts): hiện cạnh gói đang chọn sau khi bấm "Chọn gói".
- * Form tên + giờ bắt đầu → kết thúc (gói lấy từ gói đang chọn, không có ô chọn dịch vụ); nút "Chọn gói khác" → (other).
- * Bấm "Đặt lịch": điền đủ thì mở hộp thoại xem lại thông tin
- * + nút gửi qua Zalo / Messenger (nội dung tin được sao chép sẵn, Messenger tự điền vào khung chat nếu app hỗ trợ).
+ * Nội dung: Tên gói · Thêm giờ (mỗi tuỳ chọn thêm giờ của gói 1 dòng, chỉ chỉnh bằng mũi tên lên / xuống, 0 → 2 giờ,
+ * bước 30 phút) · Tổng tiền tạm tính (giá gói + giờ thêm) · nút Messenger / Zalo: mở trang đó, nội dung tin được
+ * sao chép sẵn (Messenger còn nhận ?text= để tự điền vào khung chat) + thông báo đã lưu vào bộ nhớ tạm.
  */
 @Component({
   selector: 'app-booking-form',
-  imports: [FormsModule, RichPipe, PlainPipe],
+  imports: [RichPipe],
   template: `
     @let b = d().booking;
-    <form id="booking" class="glass box form" (ngSubmit)="submit()">
-      <header class="form-head">
-        <h3 class="form-title"><span [innerHTML]="b.formTitle | rich"></span></h3>
-        @if (b.formIntro) {
-          <p class="form-intro"><span [innerHTML]="b.formIntro | rich"></span></p>
-        }
-      </header>
-            <label>
-              <span [innerHTML]="b.nameLabel | rich"></span>
-              <input name="name" [ngModel]="name()" (ngModelChange)="name.set($event); tried.set(false)" [placeholder]="b.namePlaceholder | plain" maxlength="80" autocomplete="name" />
-            </label>
-            <fieldset>
-              <legend><span [innerHTML]="b.timeLabel | rich"></span></legend>
-              <div class="times">
-                <div class="when">
-                  <span class="sub"><span [innerHTML]="b.startLabel | rich"></span></span>
-                  <div class="pair">
-                    <input name="startTime" [ngModel]="startTime()" (ngModelChange)="startTime.set($event)" placeholder="hh:mm" inputmode="numeric" maxlength="5" aria-label="hh:mm" />
-                    <input name="startDay" [ngModel]="startDay()" (ngModelChange)="setStartDay($event)" placeholder="dd/mm" inputmode="numeric" maxlength="5" aria-label="dd/mm" />
-                  </div>
-                </div>
-                <span class="arrow" aria-hidden="true">→</span>
-                <div class="when">
-                  <span class="sub"><span [innerHTML]="b.endLabel | rich"></span></span>
-                  <div class="pair">
-                    <input name="endTime" [ngModel]="endTime()" (ngModelChange)="endTime.set($event)" placeholder="hh:mm" inputmode="numeric" maxlength="5" aria-label="hh:mm" />
-                    <input name="endDay" [ngModel]="endDayShown()" (ngModelChange)="setEndDay($event)" placeholder="dd/mm" inputmode="numeric" maxlength="5" aria-label="dd/mm" />
-                  </div>
-                </div>
-              </div>
-            </fieldset>
-
-            @if (tried() && incomplete()) {
-              <p class="invalid" role="alert"><span [innerHTML]="b.invalidMessage | rich"></span></p>
-            }
-            <div class="actions">
-              <button class="btn btn-primary" type="submit"><span [innerHTML]="b.submitLabel | rich"></span></button>
-              <button class="btn btn-outline" type="button" (click)="other.emit()"><span [innerHTML]="b.otherPlanLabel | rich"></span></button>
-            </div>
-    </form>
-
-    @if (dialogOpen()) {
-      <div class="backdrop" (click)="closeDialog()">
-        <div #dialog class="dialog glass" role="dialog" aria-modal="true" [attr.aria-label]="b.dialogTitle | plain" (click)="$event.stopPropagation()">
-          <h3><span [innerHTML]="b.dialogTitle | rich"></span></h3>
-          <dl>
-            <dt><span [innerHTML]="b.nameLabel | rich"></span></dt>
-            <dd>{{ name().trim() }}</dd>
-            <dt><span [innerHTML]="b.serviceLabel | rich"></span></dt>
-            <dd>{{ state.service() }}</dd>
-            <dt><span [innerHTML]="b.timeLabel | rich"></span></dt>
-            <dd>{{ startText() }} → {{ endText() }}</dd>
-          </dl>
-          <div class="send">
-            @if (b.zaloUrl) {
-              <button type="button" class="btn btn-primary" (click)="send('zalo')"><span [innerHTML]="b.zaloLabel | rich"></span></button>
-            }
-            @if (b.messengerUrl) {
-              <button type="button" class="btn btn-light" (click)="send('messenger')"><span [innerHTML]="b.messengerLabel | rich"></span></button>
-            }
-            <button type="button" class="btn btn-outline" (click)="closeDialog()"><span [innerHTML]="b.backLabel | rich"></span></button>
-          </div>
-          @if (copied() && b.copiedNotice) {
-            <p class="copied"><span [innerHTML]="b.copiedNotice | rich"></span></p>
-          }
-        </div>
+    <div id="booking" class="glass box form">
+      <div class="line">
+        <span class="lbl"><span [innerHTML]="b.planLabel | rich"></span></span>
+        <span class="val">{{ state.service() }}</span>
       </div>
-    }
+      @for (x of plan().extraTimes; track $index; let k = $index) {
+        <div class="line">
+          <span class="lbl">
+            @if (x.note) {
+              <span [innerHTML]="x.note | rich"></span> ·
+            }
+            <span [innerHTML]="b.extraLabel | rich"></span>
+          </span>
+          <span class="step">
+            <span class="dur" aria-live="polite">{{ duration(mins(k)) }}</span>
+            <span class="arrows">
+              <button type="button" (click)="step(k, 1)" [disabled]="mins(k) >= max" aria-label="Thêm 30 phút">▲</button>
+              <button type="button" (click)="step(k, -1)" [disabled]="mins(k) <= 0" aria-label="Bớt 30 phút">▼</button>
+            </span>
+          </span>
+        </div>
+      }
+      <div class="rule" aria-hidden="true"></div>
+      <div class="line total">
+        <span class="lbl"><span [innerHTML]="b.totalLabel | rich"></span></span>
+        <span class="val sum">{{ total() }}</span>
+      </div>
+      <div class="send">
+        @if (b.messengerUrl) {
+          <button type="button" class="btn btn-light" (click)="send('messenger')"><span [innerHTML]="b.messengerLabel | rich"></span></button>
+        }
+        @if (b.zaloUrl) {
+          <button type="button" class="btn btn-primary" (click)="send('zalo')"><span [innerHTML]="b.zaloLabel | rich"></span></button>
+        }
+      </div>
+      @if (copied() && b.copiedNotice) {
+        <p class="copied" role="status"><span [innerHTML]="b.copiedNotice | rich"></span></p>
+      }
+    </div>
   `,
   styles: `
     #booking { scroll-margin-top: 72px; }
     .box { padding: 28px; }
-    .form-head { display: grid; gap: 6px; }
-    .form-title { margin: 0; font-family: var(--font-display); font-size: clamp(1.1rem, 1.6vw, 1.35rem); font-weight: 400; letter-spacing: 0.06em; text-transform: uppercase; color: var(--text); }
-    .form-intro { margin: 0; color: var(--muted); font-size: 0.9rem; }
-    .actions { display: flex; flex-wrap: wrap; gap: 10px; }
     .form { display: grid; gap: 18px; }
-    label, legend {
-      display: grid;
-      gap: 8px;
-      font-size: 11px;
-      font-weight: 500;
-      letter-spacing: 0.18em;
-      text-transform: uppercase;
-      color: var(--label);
-    }
-    legend { padding: 0; margin-bottom: 8px; }
-    fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
-    input {
-      font: inherit;
-      font-size: 1rem;
-      letter-spacing: normal;
-      text-transform: none;
-      width: 100%;
-      padding: 12px 14px;
-      border-radius: 12px;
+    .line { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 40px; }
+    .lbl { font-size: 11px; font-weight: 500; letter-spacing: 0.18em; text-transform: uppercase; color: var(--label); }
+    .val { text-align: right; overflow-wrap: anywhere; }
+    .step { display: inline-flex; align-items: center; gap: 12px; }
+    .dur { min-width: 7.5em; text-align: right; font-variant-numeric: tabular-nums; }
+    .arrows { display: grid; gap: 2px; }
+    .arrows button {
+      width: 30px;
+      height: 18px;
+      padding: 0;
+      border-radius: 6px;
       border: 1px solid var(--border);
-      background: var(--surface);
+      background: transparent;
       color: var(--text);
-      transition: border-color 0.2s, box-shadow 0.2s;
+      font-size: 0.6rem;
+      line-height: 1;
+      cursor: pointer;
+      transition: border-color var(--ease-ui), color var(--ease-ui);
     }
-    input:focus { outline: none; border-color: var(--border-strong); box-shadow: 0 0 0 3px var(--primary-soft), var(--hover-glow); }
-    .times { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: 10px; align-items: end; }
-    .when { display: grid; gap: 6px; min-width: 0; }
-    .sub { font-size: 0.75rem; color: var(--muted); }
-    .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
-    .pair input { padding: 12px 8px; text-align: center; }
-    .arrow { color: var(--label); font-weight: 600; padding-bottom: 12px; }
-    .invalid { margin: 0; color: var(--muted); font-size: 0.9rem; }
-    .backdrop {
-      position: fixed;
-      inset: 0;
-      z-index: 1000;
-      display: grid;
-      place-items: center;
-      padding: 20px;
-      background: var(--overlay);
-      backdrop-filter: blur(8px);
-      -webkit-backdrop-filter: blur(8px);
-    }
-    .dialog { width: min(480px, 100%); padding: 32px; background-color: var(--surface); }
-    h3 { margin: 0 0 24px; font-family: var(--font-display); font-size: 1.15rem; font-weight: 400; letter-spacing: 0.06em; text-transform: uppercase; }
-    dl { display: grid; grid-template-columns: auto 1fr; gap: 10px 18px; margin: 0 0 24px; }
-    dt { font-size: 11px; font-weight: 500; letter-spacing: 0.18em; text-transform: uppercase; color: var(--label); padding-top: 3px; }
-    dd { margin: 0; overflow-wrap: anywhere; }
+    .arrows button:hover:not(:disabled) { border-color: var(--border-strong); }
+    .arrows button:disabled { color: var(--faint); cursor: default; }
+    .rule { height: 1px; background: var(--border); }
+    .sum { font-family: var(--font-display); font-size: clamp(1.15rem, 1.8vw, 1.4rem); font-weight: 300; letter-spacing: 0.02em; }
     .send { display: flex; flex-wrap: wrap; gap: 10px; }
-    .copied { margin: 16px 0 0; font-size: 0.85rem; color: var(--muted); }
+    .send .btn { flex: 1 1 140px; justify-content: center; }
+    .copied { margin: 0; font-size: 0.85rem; color: var(--muted); }
     @media (max-width: 720px) {
-      .box { padding: 16px 12px; }
-      .form { padding: 20px 16px; }
-      .actions .btn, .send .btn { justify-self: stretch; width: 100%; text-align: center; justify-content: center; }
-      dl { grid-template-columns: 1fr; gap: 4px; }
-      dd { margin-bottom: 8px; }
+      .box { padding: 20px 16px; }
     }
   `,
 })
@@ -167,86 +134,54 @@ export class BookingFormComponent {
   readonly d = inject(PortfolioService).data;
   readonly state = inject(BookingState);
   private readonly motion = useMotion();
-  private readonly dialogEl = viewChild<ElementRef<HTMLElement>>('dialog');
-  /** Bấm "Chọn gói khác". */
-  readonly other = output<void>();
+  /** Gói đang chọn. */
+  readonly plan = input.required<PricingPlan>();
 
-  readonly name = signal('');
-  readonly startTime = signal('');
-  readonly startDay = signal('');
-  readonly endTime = signal('');
-  /** Ngày kết thúc khách tự gõ; để trống = theo ngày bắt đầu. */
-  readonly endDay = signal('');
-  readonly tried = signal(false);
-  readonly dialogOpen = signal(false);
+  readonly max = MAX_EXTRA;
+  readonly duration = durationText;
+  /** Số phút thêm của từng tuỳ chọn thêm giờ (theo thứ tự trong gói). */
+  private readonly extra = signal<number[]>([]);
   readonly copied = signal(false);
 
-  readonly endDayShown = computed(() => this.endDay() || this.startDay());
+  mins(k: number): number {
+    return this.extra()[k] ?? 0;
+  }
 
-  /** Khoảng thời gian đã điền (null nếu chưa đủ / sai / kết thúc không sau bắt đầu). */
-  readonly range = computed(() => {
-    const sd = parseDay(this.startDay());
-    const st = parseTime(this.startTime());
-    const et = parseTime(this.endTime());
-    if (!sd || st === null || et === null) return null;
-    const ed = parseDay(this.endDayShown(), sd);
-    if (!ed) return null;
-    const start = new Date(sd.getFullYear(), sd.getMonth(), sd.getDate(), 0, st);
-    const end = new Date(ed.getFullYear(), ed.getMonth(), ed.getDate(), 0, et);
-    return end > start ? { start, end } : null;
-  });
-  readonly incomplete = computed(() => !this.name().trim() || !this.state.service() || !this.range());
-  readonly startText = computed(() => {
-    const r = this.range();
-    return r ? `${formatTime(r.start.getHours() * 60 + r.start.getMinutes())} ${formatDay(r.start)}` : '';
-  });
-  readonly endText = computed(() => {
-    const r = this.range();
-    return r ? `${formatTime(r.end.getHours() * 60 + r.end.getMinutes())} ${formatDay(r.end)}` : '';
+  step(k: number, dir: 1 | -1): void {
+    const next = [...this.extra()];
+    next[k] = Math.min(MAX_EXTRA, Math.max(0, this.mins(k) + dir * STEP));
+    this.extra.set(next);
+  }
+
+  /** Tổng tạm tính = giá gói + Σ (số lần 30 phút × giá mỗi 30 phút). Giá gói không phải số (vd "Liên hệ") → giữ chữ đó. */
+  readonly total = computed(() => {
+    const plan = this.plan();
+    const base = moneyOf(plan.price);
+    if (base === null) return stripRich(plan.price);
+    let sum = base;
+    plan.extraTimes.forEach((x, k) => (sum += ((this.extra()[k] ?? 0) / STEP) * (moneyOf(x.price) ?? 0)));
+    return `${formatMoney(sum)}đ`;
   });
 
-  setStartDay(v: string): void {
-    this.startDay.set(v);
-    this.tried.set(false);
-  }
-
-  setEndDay(v: string): void {
-    // gõ lại đúng ngày bắt đầu (hoặc xoá trống) → lại đi theo ngày bắt đầu
-    this.endDay.set(v.trim() === this.startDay().trim() ? '' : v);
-    this.tried.set(false);
-  }
-
-  submit(): void {
-    this.tried.set(true);
-    if (this.incomplete()) {
-      return;
-    }
-    this.copied.set(false);
-    this.dialogOpen.set(true);
-    this.animateDialog();
-  }
-
-  closeDialog(): void {
-    this.dialogOpen.set(false);
-  }
-
-  @HostListener('document:keydown.escape')
-  onEscape(): void {
-    if (this.dialogOpen()) this.closeDialog();
-  }
-
-  /** Nội dung tin nhắn từ mẫu trong admin. */
+  /** Nội dung tin nhắn từ mẫu trong admin: {service}, {extra}, {total}. */
   message(): string {
-    const b = this.d().booking;
-    return stripRich(b.messageTemplate)
-      .replaceAll('{name}', this.name().trim())
+    const plan = this.plan();
+    const extra = plan.extraTimes
+      .map((x, k) => ({ x, m: this.extra()[k] ?? 0 }))
+      .filter((e) => e.m > 0)
+      .map((e) => [stripRich(e.x.note), durationText(e.m)].filter(Boolean).join(' '))
+      .join(', ');
+    return stripRich(this.d().booking.messageTemplate)
       .replaceAll('{service}', this.state.service())
-      .replaceAll('{start}', this.startText())
-      .replaceAll('{end}', this.endText());
+      .replaceAll('{extra}', extra || durationText(0))
+      .replaceAll('{total}', this.total())
+      .replaceAll('{name}', '')
+      .replaceAll('{start}', '')
+      .replaceAll('{end}', '');
   }
 
   /**
-   * Mở Zalo / Messenger với tin nhắn đã soạn. Trình duyệt không được phép tự bấm "Gửi" thay khách, nên:
+   * Mở Messenger / Zalo với tin nhắn đã soạn. Trình duyệt không được phép tự bấm "Gửi" thay khách, nên:
    * sao chép sẵn nội dung + Messenger nhận thêm ?text= để điền vào khung chat (Zalo không có cách điền sẵn).
    */
   send(kind: 'zalo' | 'messenger'): void {
@@ -257,13 +192,18 @@ export class BookingFormComponent {
     if (!/^https:\/\//i.test(url)) return;
     if (kind === 'messenger') url += `${url.includes('?') ? '&' : '?'}text=${encodeURIComponent(text)}`;
     window.open(url, '_blank', 'noopener');
+    const first = !this.copied();
     this.copied.set(true);
+    if (first) this.popNotice();
   }
 
-  private async animateDialog(): Promise<void> {
-    const { gsap } = await loadGsap();
-    const el = this.dialogEl()?.nativeElement;
+  /** Thông báo "đã lưu vào bộ nhớ tạm" hiện ra nhẹ (anime.js). */
+  private async popNotice(): Promise<void> {
+    if (prefersReducedMotion()) return;
+    const { animate } = await loadAnime();
+    await new Promise((r) => requestAnimationFrame(r)); // chờ thông báo được vẽ ra
+    const el = document.querySelector<HTMLElement>('#booking .copied');
     if (!el || this.motion.destroyed) return;
-    this.motion.add(gsap.from(el, { y: 16, scale: 0.97, opacity: 0, duration: 0.3, ease: 'power2.out', clearProps: 'transform,opacity' }));
+    this.motion.add(animate(el, { opacity: [0, 1], translateY: [6, 0], duration: 260, ease: 'outQuart' }));
   }
 }

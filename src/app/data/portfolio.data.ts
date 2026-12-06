@@ -60,14 +60,20 @@ export interface PlanFeature {
   bright: boolean;
 }
 
+/** 1 tuỳ chọn thêm giờ: giá mỗi 30 phút (chỉ số, vd "200.000") + ghi chú tuỳ ý (trống = ẩn). */
+export interface ExtraTime {
+  price: string;
+  note: string;
+}
+
 export interface PricingPlan {
   name: string;
   price: string;
   unit: string;
   description: string;
   features: PlanFeature[];
-  /** Chú thích nhỏ dưới danh sách quyền lợi (chữ nhỏ, nét mỏng, canh giữa). Trống = ẩn. */
-  footnote: string;
+  /** Giá thêm giờ chụp (mỗi 30 phút), hiện dưới quyền lợi + chọn được ở thẻ đặt lịch. Trống = ẩn. */
+  extraTimes: ExtraTime[];
   highlighted: boolean;
   badge: string;
   buttonLabel: string;
@@ -121,28 +127,21 @@ export interface PortfolioData {
   };
   /** Đặt lịch (cuối phần Bảng giá ở Home): form tên, gói, thời gian → gửi qua Zalo / Messenger. */
   booking: {
-    formTitle: string;
-    formIntro: string;
-    nameLabel: string;
-    namePlaceholder: string;
-    serviceLabel: string;
-    servicePlaceholder: string;
-    timeLabel: string;
-    startLabel: string;
-    endLabel: string;
-    submitLabel: string;
-    invalidMessage: string;
-    dialogTitle: string;
+    /** Thẻ đặt lịch: Tên gói · Thêm giờ (mũi tên lên / xuống) · Tổng tiền tạm tính · nút Messenger / Zalo. */
+    planLabel: string;
+    extraLabel: string;
+    totalLabel: string;
+    /** Phần thêm giờ dưới quyền lợi của thẻ gói. */
+    extraTitle: string;
+    extraUnit: string;
     zaloLabel: string;
     messengerLabel: string;
-    backLabel: string;
     copiedNotice: string;
-    /** Nút của gói đang chọn (khi đang đặt lịch) + nút quay lại chọn gói khác. */
+    /** Nút của gói đang chọn: bấm để quay lại chọn gói khác. */
     chosenLabel: string;
-    otherPlanLabel: string;
     zaloUrl: string;
     messengerUrl: string;
-    /** Nội dung tin nhắn gửi qua Zalo / Messenger: {name}, {service}, {start}, {end}. */
+    /** Nội dung tin nhắn gửi qua Zalo / Messenger: {service} = gói, {extra} = thêm giờ, {total} = tổng tạm tính. */
     messageTemplate: string;
   };
   // ----- Các phần trên trang -----
@@ -282,13 +281,15 @@ export const newPricingCategory = (): PricingCategory => ({ name: 'Loại gói m
 
 export const newFeature = (): PlanFeature => ({ text: 'Quyền lợi mới', bright: false });
 
+export const newExtraTime = (): ExtraTime => ({ price: '200.000', note: '' });
+
 export const newPlan = (): PricingPlan => ({
   name: 'Gói mới',
   price: '0đ',
   unit: '/buổi',
   description: '',
   features: [],
-  footnote: '',
+  extraTimes: [],
   highlighted: false,
   badge: '',
   buttonLabel: 'Chọn gói',
@@ -367,7 +368,7 @@ export const DEFAULT_DATA: PortfolioData = {
             unit: '/buổi',
             description: 'Phù hợp chụp chân dung, cá nhân.',
             features: [{ text: '2 giờ chụp', bright: false }, { text: '1 địa điểm', bright: false }, { text: '30 ảnh chỉnh sửa', bright: false }, { text: 'Gửi ảnh online', bright: false }],
-            footnote: '',
+            extraTimes: [{ price: '200.000', note: '' }],
             highlighted: false,
                       badge: '',
             buttonLabel: 'Chọn gói',
@@ -383,7 +384,7 @@ export const DEFAULT_DATA: PortfolioData = {
             unit: '/buổi',
             description: 'Phù hợp chụp couple, gia đình, kỷ yếu.',
             features: [{ text: '4 giờ chụp', bright: false }, { text: '2 địa điểm', bright: false }, { text: '80 ảnh chỉnh sửa', bright: false }, { text: 'Gửi ảnh online', bright: false }, { text: 'Hỗ trợ tạo dáng', bright: false }],
-            footnote: '',
+            extraTimes: [{ price: '200.000', note: '' }],
             highlighted: true,
                       badge: 'Phổ biến',
             buttonLabel: 'Chọn gói',
@@ -399,7 +400,7 @@ export const DEFAULT_DATA: PortfolioData = {
             unit: '/ngày',
             description: 'Phù hợp chụp cưới, sự kiện cả ngày.',
             features: [{ text: 'Cả ngày chụp', bright: false }, { text: 'Không giới hạn địa điểm', bright: false }, { text: '200 ảnh chỉnh sửa', bright: false }, { text: 'Album in 30x30', bright: false }, { text: 'Video highlight 1 phút', bright: false }],
-            footnote: '',
+            extraTimes: [{ price: '200.000', note: '' }],
             highlighted: false,
                       badge: '',
             buttonLabel: 'Chọn gói',
@@ -409,27 +410,18 @@ export const DEFAULT_DATA: PortfolioData = {
     ],
   },
   booking: {
-    formTitle: 'Đặt lịch chụp',
-    formIntro: 'Điền thông tin để đặt lịch cho gói bạn đã chọn.',
-    nameLabel: 'Tên của bạn',
-    namePlaceholder: 'Nguyễn Văn A',
-    serviceLabel: 'Loại dịch vụ',
-    servicePlaceholder: 'Chưa chọn gói',
-    timeLabel: 'Thời gian',
-    startLabel: 'Bắt đầu',
-    endLabel: 'Kết thúc',
-    submitLabel: 'Đặt lịch',
-    invalidMessage: 'Bạn điền đủ tên, gói chụp và thời gian (giờ kết thúc phải sau giờ bắt đầu) nhé.',
-    dialogTitle: 'Thông tin đặt lịch',
-    zaloLabel: 'Gửi qua Zalo',
-    messengerLabel: 'Gửi qua Messenger',
-    backLabel: 'Sửa lại',
-    copiedNotice: 'Nội dung đã được sao chép. Nếu khung chat chưa tự điền, bạn chỉ cần dán (Ctrl+V / giữ để dán) rồi gửi.',
-    chosenLabel: 'Đang chọn',
-    otherPlanLabel: 'Chọn gói khác',
+    planLabel: 'Tên gói',
+    extraLabel: 'Thêm giờ',
+    totalLabel: 'Tổng tiền tạm tính',
+    extraTitle: 'Thêm giờ chụp',
+    extraUnit: 'đ/30 phút',
+    zaloLabel: 'Zalo',
+    messengerLabel: 'Messenger',
+    copiedNotice: 'Đã lưu nội dung vào bộ nhớ tạm. Nếu khung chat chưa tự điền, bạn chỉ cần dán (Ctrl+V / giữ để dán) rồi gửi.',
+    chosenLabel: 'Chọn gói khác',
     zaloUrl: 'https://zalo.me/0900000000',
     messengerUrl: 'https://m.me/',
-    messageTemplate: ['Xin chào Draco, mình muốn đặt lịch chụp:', '- Tên: {name}', '- Dịch vụ: {service}', '- Thời gian: {start} → {end}'].join(String.fromCharCode(10)),
+    messageTemplate: ['Xin chào Draco, mình muốn đặt lịch chụp:', '- Gói: {service}', '- Thêm giờ: {extra}', '- Tạm tính: {total}'].join(String.fromCharCode(10)),
   },
   hero: {
     exploreLabel: 'Khám phá',
@@ -585,8 +577,7 @@ const FIXED: Partial<Record<keyof PortfolioData, readonly string[] | '*'>> = {
   experience: ['title', 'yearsLabel'],
   projects: ['title', 'viewLabel', 'chooseHint', 'emptyCategory', 'emptyAlbum', 'closeLabel'],
   pricing: ['title'],
-  booking: ['formTitle', 'formIntro', 'nameLabel', 'namePlaceholder', 'serviceLabel', 'servicePlaceholder', 'timeLabel', 'startLabel', 'endLabel',
-    'submitLabel', 'invalidMessage', 'dialogTitle', 'zaloLabel', 'messengerLabel', 'backLabel', 'copiedNotice', 'chosenLabel', 'otherPlanLabel'],
+  booking: ['planLabel', 'extraLabel', 'totalLabel', 'extraTitle', 'extraUnit', 'zaloLabel', 'messengerLabel', 'copiedNotice', 'chosenLabel'],
   gallery: '*',
   site: ['updateMessage', 'updateButton'],
   footer: ['text'],
@@ -609,6 +600,11 @@ export function mergeWithDefaults(saved: unknown): PortfolioData {
   // Đã xoá vĩnh viễn: mục Liên hệ + nút "Bảng giá" ở menu → bỏ khỏi dữ liệu cũ (lần lưu sau sẽ mất hẳn).
   delete (merged as any).contact;
   delete (merged as any).projects?.photosLabel;
+  // Thẻ đặt lịch mới (không còn tên / giờ bắt đầu → kết thúc / hộp thoại xem lại): bỏ các chữ cũ
+  for (const k of ['formTitle', 'formIntro', 'nameLabel', 'namePlaceholder', 'serviceLabel', 'servicePlaceholder', 'timeLabel', 'startLabel', 'endLabel',
+    'submitLabel', 'invalidMessage', 'dialogTitle', 'backLabel', 'otherPlanLabel']) delete (merged.booking as any)[k];
+  // mẫu tin nhắn kiểu cũ ({name}, {start}, {end}) → dùng mẫu mới
+  if (/\{(name|start|end)\}/.test(merged.booking.messageTemplate)) merged.booking.messageTemplate = DEFAULT_DATA.booking.messageTemplate;
   merged.layout = { moves: cleanMoves(merged.layout?.moves) };
   merged.experience.highlights = merged.experience.highlights.map((h) => ({ ...newHighlight(), ...h }));
   merged.projects.categories = objectArray(merged.projects.categories).map((c: any) => ({
@@ -628,12 +624,14 @@ export function mergeWithDefaults(saved: unknown): PortfolioData {
     ...newPricingCategory(),
     ...c,
     plans: objectArray(c.plans).map((p: any) => {
-      const { category, brightTicks, ...rest } = p;
+      // đã bỏ "chú thích dưới quyền lợi" (footnote) → thay bằng danh sách thêm giờ chụp
+      const { category, brightTicks, footnote: _fn, ...rest } = p;
       // bản trước: quyền lợi là chuỗi (+ ô brightTicks cho cả gói) → mỗi dòng 1 mục { text, bright }
       const features = (Array.isArray(p.features) ? p.features : [])
         .map((f: any) => (typeof f === 'string' ? { text: f, bright: !!brightTicks } : f && typeof f === 'object' ? { text: String(f.text ?? ''), bright: !!f.bright } : null))
         .filter((f: PlanFeature | null): f is PlanFeature => !!f);
-      return { ...newPlan(), ...rest, features };
+      const extraTimes = objectArray(p.extraTimes).map((x: any) => ({ price: String(x.price ?? ''), note: String(x.note ?? '') }));
+      return { ...newPlan(), ...rest, features, extraTimes };
     }),
   }));
   merged.footer.socials = merged.footer.socials.map((s) => ({ ...newSocial(), ...s }));

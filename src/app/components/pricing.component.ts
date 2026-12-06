@@ -6,7 +6,7 @@ import { RevealDirective } from '../animations/reveal.directive';
 import { EditTargetDirective } from '../shared/edit-target.directive';
 import { PricingCategory } from '../data/portfolio.data';
 import { loadGsap, prefersReducedMotion, useMotion } from '../animations/motion';
-import { BookingFormComponent, BookingState, serviceName } from './booking-form.component';
+import { BookingFormComponent, BookingState, extraPrice, serviceName } from './booking-form.component';
 import { useOrbitMode } from '../shared/orbit';
 
 
@@ -53,7 +53,7 @@ const GAP = 28;
             }
           } @else {
             <div class="book">
-              <app-booking-form class="book-form" (other)="backToPlans()" />
+              <app-booking-form class="book-form" [plan]="current()!.plans[bookIdx()!]" />
               <div class="book-plan" [class.dense]="bookDense()">
                 <ng-container *ngTemplateOutlet="planTpl; context: { $implicit: current()!.plans[bookIdx()!], i: bookIdx()! }" />
               </div>
@@ -77,12 +77,17 @@ const GAP = 28;
               @for (f of plan.features; track $index) {
                 <li [class.bright]="f.bright"><span [innerHTML]="f.text | rich"></span></li>
               }
+              <!-- thêm giờ chụp: canh lề như quyền lợi, cách quyền lợi cuối 1 dòng; mỗi tuỳ chọn 1 dòng -->
+              @if (plan.extraTimes.length) {
+                <li class="extra extra-head"><span class="hourglass" aria-hidden="true"></span><span [innerHTML]="d().booking.extraTitle | rich"></span></li>
+                @for (x of plan.extraTimes; track $index) {
+                  <li class="extra">{{ priceOf(x.price) }}{{ d().booking.extraUnit }}@if (x.note) { <span [innerHTML]="x.note | rich"></span>}</li>
+                }
+              }
             </ul>
-            @if (plan.footnote) {
-              <p class="footnote"><span [innerHTML]="plan.footnote | rich"></span></p>
-            }
             @if (bookIdx() === i) {
-              <button type="button" class="btn" [class.btn-primary]="plan.highlighted" [class.btn-light]="!plan.highlighted" aria-disabled="true"><span [innerHTML]="d().booking.chosenLabel | rich"></span></button>
+              <!-- gói đang chọn: bấm để quay lại chọn gói khác -->
+              <button type="button" class="btn" [class.btn-primary]="plan.highlighted" [class.btn-light]="!plan.highlighted" (click)="backToPlans()"><span [innerHTML]="d().booking.chosenLabel | rich"></span></button>
             } @else {
               <button type="button" class="btn" [class.btn-primary]="plan.highlighted" [class.btn-light]="!plan.highlighted" (click)="choose(i)">
                 <span [innerHTML]="plan.buttonLabel | rich"></span>
@@ -202,10 +207,21 @@ const GAP = 28;
     /* dòng được tick: cả câu + dấu ✓ sáng tím */
     .plan li.bright { color: var(--primary-light); text-shadow: var(--line-bright-glow); }
     .plan li.bright::before { color: var(--tick-bright); text-shadow: var(--tick-bright-glow); }
-    /* chú thích nhỏ dưới quyền lợi: chữ nhỏ, nét mỏng, canh giữa */
-    .footnote { margin: -14px 0 22px; text-align: center; font-size: 0.78rem; font-weight: 300; line-height: 1.5; color: var(--muted); white-space: pre-line; }
+    /* thêm giờ chụp: không dấu ✓, không tô sáng; dòng đầu có icon đồng hồ cát ở cột dấu ✓, cách quyền lợi cuối 1 dòng */
+    li.extra::before { content: none; }
+    li.extra-head { margin-top: 1.5em; }
+    li.extra-head:first-child { margin-top: 0; }
+    .hourglass {
+      position: absolute;
+      left: 0;
+      top: 0.2em;
+      width: 1em;
+      height: 1em;
+      background: var(--label);
+      -webkit-mask: url('/icons/hourglass.png') center / contain no-repeat;
+      mask: url('/icons/hourglass.png') center / contain no-repeat;
+    }
     .btn { text-align: center; }
-    .plan .btn[aria-disabled='true'] { cursor: default; }
     /* Đang đặt lịch: thẻ đặt lịch bên trái, gói đang chọn bên phải */
     .book { display: grid; grid-template-columns: minmax(0, 560px) auto; justify-content: center; align-items: start; gap: 28px; }
     .book-form { display: block; min-width: 0; }
@@ -237,6 +253,7 @@ export class PricingComponent {
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly motion = useMotion();
   readonly pr = computed(() => this.d().pricing);
+  readonly priceOf = extraPrice;
   readonly cats = computed(() => this.pr().categories);
   /** Loại gói đang xem (mặc định loại đầu tiên). */
   private readonly picked = signal(0);
