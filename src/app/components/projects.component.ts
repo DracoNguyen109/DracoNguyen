@@ -4,7 +4,7 @@ import { Project } from '../data/portfolio.data';
 import { PortfolioService } from '../services/portfolio.service';
 import { RichPipe, PlainPipe } from '../shared/rich-text';
 import { loadGsap, loadSplitText, prefersReducedMotion, useMotion } from '../animations/motion';
-import { tickHoleCam } from '../shared/hole-camera';
+import { coverHole, tickHoleCam } from '../shared/hole-camera';
 import { unplace, useOrbitMode } from '../shared/orbit';
 import { deckTransition, slideState } from '../shared/deck';
 import { Swallow, applyWarp, holeNow, makeSeed, warpCss } from '../shared/spaghetti';
@@ -583,6 +583,12 @@ export class ProjectsComponent implements AfterViewInit, OnDestroy {
   /** Thể loại vừa bấm, đang chờ dãy cũ mờ hết (nút đã sáng ngay). */
   readonly pendingCat = signal<string | null>(null);
   readonly albumRef = signal<AlbumRef | null>(null);
+  /** Cửa sổ album đang mở → tạm dừng vẽ hố đen phía sau (shared/hole-camera.ts coverHole). */
+  private readonly coverFx = effect((onCleanup) => {
+    if (!this.albumRef()) return;
+    coverHole(true);
+    onCleanup(() => coverHole(false));
+  });
   readonly album = computed<Project | null>(() => {
     const r = this.albumRef();
     return r ? (this.d().projects.categories[r.ci]?.groups[r.gi]?.albums[r.ai] ?? null) : null;

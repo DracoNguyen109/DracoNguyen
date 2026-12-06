@@ -1,3 +1,4 @@
+import { coverHole } from '../shared/hole-camera';
 import { Component, DestroyRef, ElementRef, HostListener, Injectable, computed, effect, inject, input, signal, untracked, viewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
@@ -937,6 +938,12 @@ export class GalleryPageComponent {
   readonly imageCount = computed(() => this.images().length);
   readonly videoCount = computed(() => this.items().length - this.images().length);
   readonly viewer = signal<number | null>(null);
+  /** Đang xem ảnh phóng to → tạm dừng vẽ hố đen phía sau. */
+  private readonly coverFx = effect((onCleanup) => {
+    if (this.viewer() === null) return;
+    coverHole(true);
+    onCleanup(() => coverHole(false));
+  });
   /** Khung ảnh mờ khi đang tải (độ rộng tương đối từng ô). */
   readonly skeletonRows = [[3, 2, 4, 2], [2, 4, 3], [4, 2, 2, 3]];
   readonly playing = signal<DriveImage | null>(null);

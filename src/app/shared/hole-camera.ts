@@ -140,3 +140,15 @@ export function takeIntro(): boolean {
 export function introPending(): boolean {
   return !introDone;
 }
+
+/**
+ * Lớp phủ kín màn hình đang mở (cửa sổ album, ảnh phóng to): hố đen phía sau gần như không thấy → tạm dừng vẽ cho nhẹ máy
+ * (đỡ cả việc trình duyệt phải làm mờ lại nền mỗi khung hình). Gọi coverHole(true) khi mở, coverHole(false) khi đóng.
+ */
+let covers = 0;
+export function coverHole(on: boolean): void {
+  covers = Math.max(0, covers + (on ? 1 : -1));
+}
+export function holeCovered(): boolean {
+  return covers > 0;
+}

@@ -54,7 +54,8 @@
   --glass:
     radial-gradient(120% 70% at 50% -10%, rgba(139, 92, 246, 0.2), rgba(139, 92, 246, 0) 60%),
     linear-gradient(180deg, rgba(255, 255, 255, 0.045), rgba(255, 255, 255, 0.015));
-  --glass-blur: blur(14px) saturate(140%);
+  --glass-blur: blur(12px) saturate(140%);
+  --glass-lite: rgba(10, 7, 20, 0.86); /* nền thẻ ở chế độ nhẹ (không kính mờ) */
   --glass-shadow: inset 0 1px 0 rgba(221, 214, 254, 0.12), 0 20px 60px -30px rgba(124, 58, 237, 0.45);
   --border-lit: rgba(167, 139, 250, 0.2); /* viền thẻ: tím mảnh */
 
@@ -293,6 +294,16 @@ app-site-layout :is(app-about, app-projects, app-schedule, app-contact, app-book
   box-shadow: var(--glass-shadow);
   backdrop-filter: var(--glass-blur);
   -webkit-backdrop-filter: var(--glass-blur);
+}
+
+/* Chế độ nhẹ (máy chậm: black-hole.component.ts measure() thêm html.perf-lite): bỏ kính mờ — làm mờ lại nền hố đen
+   đang chuyển động mỗi khung hình rất nặng với card đồ hoạ yếu — thay bằng nền tối gần đặc, chữ vẫn rõ. */
+html.perf-lite { --nav-bg: rgba(12, 11, 20, 0.92); }
+html.perf-lite .glass { background: var(--glass), var(--glass-lite); }
+html.perf-lite app-site-layout *,
+html.perf-lite app-site-layout .glass {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
 }
 
 /* Chip / tag: viên tròn, viền mảnh */

@@ -81,7 +81,7 @@ const GAP = 28;
               @if (plan.extraTimes.length) {
                 <li class="extra extra-head"><span class="hourglass" aria-hidden="true"></span><span [innerHTML]="d().booking.extraTitle | rich"></span></li>
                 @for (x of plan.extraTimes; track $index) {
-                  <li class="extra">@if (x.note) {<span class="x-note" [innerHTML]="x.note | rich"></span>}{{ priceOf(x.price) }}{{ d().booking.extraUnit }}</li>
+                  <li class="extra x-line"><span class="x-note" [innerHTML]="x.note | rich"></span><span class="x-price">{{ priceOf(x.price) }}{{ d().booking.extraUnit }}</span></li>
                 }
               }
             </ul>
@@ -209,7 +209,9 @@ const GAP = 28;
     .plan li.bright::before { color: var(--tick-bright); text-shadow: var(--tick-bright-glow); }
     /* thêm giờ chụp: không dấu ✓, không tô sáng; dòng đầu có icon đồng hồ cát ở cột dấu ✓, cách quyền lợi cuối 1 dòng */
     li.extra::before { content: none; }
-    .x-note { margin-right: 0.4em; } /* khoảng cách ghi chú → giá (Angular bỏ dấu cách cuối khối @if) */
+    /* dòng thêm giờ: ghi chú canh trái, giá canh phải */
+    li.x-line { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+    .x-price { margin-left: auto; text-align: right; white-space: nowrap; }
     li.extra-head { margin-top: 1.5em; }
     li.extra-head:first-child { margin-top: 0; }
     .hourglass {

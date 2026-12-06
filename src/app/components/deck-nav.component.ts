@@ -1,6 +1,7 @@
 import { Component, ElementRef, OnDestroy, computed, effect, inject, viewChild } from '@angular/core';
 import { loadGsap, prefersReducedMotion } from '../animations/motion';
 import { SLIDE_COUNT, deckBusy, deckGo, deckIndex } from '../shared/deck';
+import { introNavShow, onIntroNav } from '../shared/hole-camera';
 
 /**
  * Nút chuyển phần của trang Home dạng slide (máy tính): CHỈ 2 mũi tên, không chữ, không chấm:
@@ -26,6 +27,8 @@ import { SLIDE_COUNT, deckBusy, deckGo, deckIndex } from '../shared/deck';
     }
   `,
   styles: `
+    /* khối chứa (không chiếm chỗ): nhận opacity / visibility của intro cho cả 2 mũi tên */
+    :host { display: block; }
     /* Chỉ là mũi tên to, rõ — không vòng tròn, không nền; rê chuột thì sáng + ánh tím */
     .arrow {
       position: fixed;
@@ -66,7 +69,19 @@ export class DeckNavComponent implements OnDestroy {
   private gen = 0;
   private hint?: { kill(): unknown };
 
+  private readonly hostEl = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
+  private offIntro?: () => void;
+
   constructor() {
+    // Intro hố đen hình thành: mũi tên ẩn từ đầu, hiện cùng lúc với menu + chữ hero (tiến độ từ hero, hole-camera.ts)
+    if (introNavShow() < 1) {
+      const apply = (v: number) => {
+        this.hostEl.style.opacity = v >= 0.999 ? '' : v.toFixed(3);
+        this.hostEl.style.visibility = v < 0.01 ? 'hidden' : '';
+      };
+      apply(introNavShow());
+      this.offIntro = onIntroNav(apply);
+    }
     // dừng ở 1 phần (không đang chuyển) 3.5 giây → bắt đầu gợi ý bấm nút ˅
     effect(() => {
       const idle = !this.busy();
@@ -106,6 +121,7 @@ export class DeckNavComponent implements OnDestroy {
   }
 
   ngOnDestroy(): void {
+    this.offIntro?.();
     this.stopHint();
   }
 }

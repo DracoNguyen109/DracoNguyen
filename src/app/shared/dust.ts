@@ -512,7 +512,8 @@ function flush(): void {
     if (!mine.length && !sf.dirty) continue;
     const c = ensureCanvas(sf);
     if (!c || !sf.canvas) continue;
-    const want = Math.min(2, devicePixelRatio || 1);
+    // dây sáng mảnh + mờ: 1.5x là đủ nét; chế độ nhẹ (máy chậm) vẽ 1x
+    const want = Math.min(document.documentElement.classList.contains('perf-lite') ? 1 : 1.5, devicePixelRatio || 1);
     if (sf.canvas.width !== Math.round(W * want) || sf.canvas.height !== Math.round(H * want) || sf.dpr !== want) {
       sf.dpr = want;
       sf.canvas.width = Math.round(W * want);
@@ -890,7 +891,8 @@ function drawJob3D(c: CanvasRenderingContext2D, j: Job, W: number, H: number): v
   const pieceIn = DISK_IN + 0.7 + 1.1 * seed.r3;
   const turns = j.opt.extra >= 0 ? 1.1 + 0.35 * j.opt.extra : 1.6;
   const kep = 2 * Math.PI * turns * Math.pow(5, 1.5);
-  const den = j.opt.density ?? 1;
+  // chế độ nhẹ (máy chậm, html.perf-lite): bớt 40% số dây
+  const den = (j.opt.density ?? 1) * (document.documentElement.classList.contains('perf-lite') ? 0.6 : 1);
   const cutStreak = STREAK_SHARE * den;
   const cutSpark = cutStreak + SPARK_SHARE * den;
   c.lineCap = 'round';
