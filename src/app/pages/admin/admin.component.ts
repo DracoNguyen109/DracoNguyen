@@ -364,12 +364,6 @@ export class AdminComponent {
     if (await this.removeItem(block.items, block.def, block.index)) this.drawer.set(null);
   }
 
-  moveDrawerItemTo(block: Extract<DrawerBlock, { kind: 'item' }>, event: Event): void {
-    const before = block.items.length;
-    this.moveTo(block.items, block.index, block.def, event);
-    if (block.items.length < before) this.drawer.set(null);
-  }
-
   setMode(mode: 'visual' | 'settings'): void {
     this.mode.set(mode);
     if (mode === 'settings') this.selectTab(this.tab());
@@ -897,18 +891,6 @@ export class AdminComponent {
     this.markDirty();
   }
 
-  /** "Chuyển sang…": đưa mục sang danh sách khác (vd: album sang thể loại con khác), xếp cuối danh sách đó. */
-  moveTo(items: any[], index: number, def: ListDef, event: Event): void {
-    const select = event.target as HTMLSelectElement;
-    const target = def.moveTargets?.(this.draft)[Number(select.value)];
-    select.value = '';
-    if (!target || target.list === items) return;
-    const [item] = items.splice(index, 1);
-    target.list.push(item);
-    this.markDirty();
-    this.showToast(`Đã chuyển "${item?.[def.titleKey] || def.itemName}" sang ${target.label}.`);
-  }
-
   // ---------- Mở / thu gọn mục trong danh sách phân cấp ----------
   /** Mục đang mở (theo chính object trong bản nháp). */
   private openItems = new WeakSet<object>();
@@ -1143,18 +1125,38 @@ export class AdminComponent {
     if (next !== null) this.update(p.obj, p.key, next);
   }
 
-  /** Căn lại ảnh đang dùng của ô vào khung (kéo / thu phóng). */
-  async reframe(obj: any, key: string, aspect: string): Promise<void> {
-    const { url, edit } = parseImage(obj[key]);
-    if (!url) return;
-    const next = await this.frameImage(url, aspect, edit);
-    if (next !== null && next !== obj[key]) this.update(obj, key, next);
+  /**
+   * Bấm vào ô ảnh: ô có khung bắt buộc + đang có ảnh → mở NGAY hộp căn khung (trong đó có "Chọn ảnh khác" / "Bỏ ảnh");
+   * còn lại → hộp chọn ảnh (có "Bỏ ảnh" khi ô đang có ảnh). Không còn nút nào bên ngoài ô ảnh.
+   */
+  async clickImage(obj: any, key: string, aspect?: string): Promise<void> {
+    const { url, edit } = parseImage(obj[key] || '');
+    if (!aspect || !url) {
+      this.openPicker(obj, key, 'set', aspect);
+      return;
+    }
+    const result = await new Promise<EditorResult>((resolve) => this.editing.set({ source: url, aspect, initial: edit, extra: true, resolve }));
+    if (result === 'cancel') return;
+    if (result === 'other') this.openPicker(obj, key, 'set', aspect);
+    else if (result === 'remove') this.update(obj, key, '');
+    else {
+      const next = withEdit(url, result.edit);
+      if (next !== obj[key]) this.update(obj, key, next);
+    }
+  }
+
+  /** Bỏ ảnh của ô đang chọn trong hộp chọn ảnh. */
+  clearPicked(): void {
+    const p = this.picker();
+    if (!p) return;
+    this.picker.set(null);
+    this.update(p.obj, p.key, '');
   }
 
   /** Mở hộp căn khung → trả về "link-gốc#e=..." (null nếu huỷ). Không tạo file mới. */
   private async frameImage(url: string, aspect: string, initial: ImageEdit | null): Promise<string | null> {
     const result = await new Promise<EditorResult>((resolve) => this.editing.set({ source: url, aspect, initial, resolve }));
-    return result === 'cancel' ? null : withEdit(url, result.edit);
+    return typeof result === 'string' ? null : withEdit(url, result.edit);
   }
 
   /** Tải ảnh mới ngay trong hộp chọn: vào thư viện trước, rồi gán vào ô / thêm vào album. */
@@ -1281,6 +1283,7 @@ interface EditorJob {
   source: string;
   aspect: string;
   initial: ImageEdit | null;
+  extra?: boolean;
   resolve: (result: EditorResult) => void;
 }
 

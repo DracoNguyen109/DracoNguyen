@@ -210,7 +210,7 @@ import { slidePanel } from '../shared/space';
       display: grid;
       margin: 0;
       font-family: var(--font-brand);
-      font-size: clamp(1.5rem, 2.5vw, 2.6rem);
+      font-size: clamp(2rem, 3.4vw, 3.5rem);
       line-height: 1.12;
       letter-spacing: 0.1em;
       text-transform: uppercase;
@@ -221,7 +221,7 @@ import { slidePanel } from '../shared/space';
     .ident-role {
       margin: 12px 0 0;
       font-family: var(--font-display);
-      font-size: clamp(0.82rem, 1vw, 1rem);
+      font-size: clamp(1.1rem, 1.35vw, 1.35rem);
       font-weight: 400;
       letter-spacing: 0.32em;
       text-transform: uppercase;

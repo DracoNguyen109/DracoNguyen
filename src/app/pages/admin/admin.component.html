@@ -122,14 +122,6 @@
                     <section class="drawer-block">
                       <h3 class="drawer-title">{{ b.title }}</h3>
                       <div class="item-actions drawer-actions">
-                        @if (b.def.moveTargets) {
-                          <select class="move-select" title="Chuyển sang chỗ khác" (change)="moveDrawerItemTo(b, $event)">
-                            <option value="">Chuyển sang…</option>
-                            @for (t of b.def.moveTargets(draft); track $index) {
-                              <option [value]="$index" [disabled]="t.list === b.items">{{ t.label }}</option>
-                            }
-                          </select>
-                        }
                         <button type="button" (click)="moveDrawerItem(b, -1)" [disabled]="b.index === 0" title="Lên / sang trái">↑</button>
                         <button type="button" (click)="moveDrawerItem(b, 1)" [disabled]="b.index === b.items.length - 1" title="Xuống / sang phải">↓</button>
                         <button type="button" class="danger" (click)="removeDrawerItem(b)">Xoá {{ b.def.itemName }}</button>
@@ -238,7 +230,12 @@
           @if (p.mode === 'append') {
             <button type="button" class="btn btn-primary" (click)="picker.set(null)">Xong</button>
           } @else {
-            <button type="button" class="close" (click)="picker.set(null)">✕</button>
+            <span class="picker-actions">
+              @if (p.obj[p.key]) {
+                <button type="button" class="btn small danger" (click)="clearPicked()">Bỏ ảnh</button>
+              }
+              <button type="button" class="close" (click)="picker.set(null)">✕</button>
+            </span>
           }
         </header>
         <ng-container *ngTemplateOutlet="library; context: { pick: true }" />
@@ -247,7 +244,7 @@
   }
 
   @if (editing(); as job) {
-    <app-image-editor [source]="job.source" [aspect]="job.aspect" [initial]="job.initial" (done)="onEditorDone($event)" />
+    <app-image-editor [source]="job.source" [aspect]="job.aspect" [initial]="job.initial" [extra]="!!job.extra" (done)="onEditorDone($event)" />
   }
 
   @if (dialog(); as dlg) {
@@ -300,25 +297,14 @@
                 <img class="item-thumb" [src]="t" alt="" width="40" height="40" loading="lazy" decoding="async" />
               }
               <span class="item-name">
-                <span class="item-kind">{{ l.itemName }}</span>
+                <span class="item-kind">{{ l.itemName }}@if (l.summary) { · {{ l.summary(item) }}}</span>
                 <strong>{{ item[l.titleKey] || '(chưa đặt tên)' }}</strong>
               </span>
-              @if (l.summary) {
-                <span class="item-summary">{{ l.summary(item) }}</span>
-              }
             </button>
           } @else {
             <strong>{{ item[l.titleKey] || '(chưa đặt tên)' }}</strong>
           }
           <div class="item-actions">
-            @if (l.moveTargets) {
-              <select class="move-select" title="Chuyển {{ l.itemName }} này sang chỗ khác" (change)="moveTo(items, i, l, $event)">
-                <option value="">Chuyển sang…</option>
-                @for (t of l.moveTargets(draft); track $index) {
-                  <option [value]="$index" [disabled]="t.list === items">{{ t.label }}</option>
-                }
-              </select>
-            }
             <button type="button" (click)="moveItem(items, i, -1)" [disabled]="first" title="Lên">↑</button>
             <button type="button" (click)="moveItem(items, i, 1)" [disabled]="last" title="Xuống">↓</button>
             <button type="button" class="danger" (click)="removeItem(items, l, i)">Xoá</button>
@@ -436,27 +422,16 @@
             class="thumb pick-slot"
             [class.fixed]="!!aspect"
             [style.aspect-ratio]="aspect ? aspect.replace(':', '/') : null"
-            (click)="openPicker(obj, f.key, 'set', aspect)"
-            [title]="obj[f.key] ? 'Bấm để đổi ảnh' : 'Bấm để chọn ảnh'"
+            (click)="clickImage(obj, f.key, aspect)"
+            [title]="obj[f.key] ? (aspect ? 'Bấm để căn lại khung / đổi ảnh' : 'Bấm để đổi ảnh') : 'Bấm để chọn ảnh'"
           >
             @if (obj[f.key]) {
               <app-img [src]="obj[f.key]" [fit]="f.noEdit ? 'contain' : 'cover'" />
-              <span class="pick-hint">Đổi ảnh</span>
+              <span class="pick-hint">{{ aspect ? 'Căn khung / đổi ảnh' : 'Đổi ảnh' }}</span>
             } @else {
               <span>+ Chọn ảnh</span>
             }
           </button>
-          <div class="image-actions">
-            @if (aspect) {
-              <span class="muted">Khung {{ aspect }}</span>
-            }
-            @if (obj[f.key]) {
-              @if (aspect) {
-                <button type="button" class="btn btn-outline small" (click)="reframe(obj, f.key, aspect)">Căn lại khung</button>
-              }
-              <button type="button" class="btn small danger" (click)="update(obj, f.key, '')">Bỏ ảnh</button>
-            }
-          </div>
         </div>
       }
       @default {

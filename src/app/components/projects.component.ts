@@ -119,7 +119,13 @@ const PROBING = new Set<string>();
       <div class="pin" #pin>
         <div class="o-item head-wrap" #head appEdit="projects:intro" appEditLabel="mục Dự án" appEditAdd="projects/categories" appEditAddLabel="Thêm thể loại">
           <div class="head">
-            <h2 class="section-title"><span data-suck="chars" [innerHTML]="d().projects.title | rich"></span></h2>
+            <!-- tiêu đề + lời dẫn chung 1 cột: lời dẫn nằm ngay dưới tiêu đề (không bị đẩy xuống theo khối nút thể loại) -->
+            <div class="lead">
+              <h2 class="section-title"><span data-suck="chars" [innerHTML]="d().projects.title | rich"></span></h2>
+              @if (d().projects.intro) {
+                <p class="intro"><span data-suck="chars" [innerHTML]="d().projects.intro | rich"></span></p>
+              }
+            </div>
             @if (categories().length) {
               <div class="filters">
                 <div class="pills" role="tablist">
@@ -146,9 +152,6 @@ const PROBING = new Set<string>();
               </div>
             }
           </div>
-          @if (d().projects.intro) {
-            <p class="intro"><span data-suck="chars" [innerHTML]="d().projects.intro | rich"></span></p>
-          }
         </div>
 
         @if (selected()) {
@@ -305,7 +308,7 @@ const PROBING = new Set<string>();
       display: flex;
       flex-direction: column;
       align-items: flex-end;
-      gap: 8px;
+      gap: 16px;
       padding-top: 6px;
     }
     .pills { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
@@ -324,7 +327,8 @@ const PROBING = new Set<string>();
     .pill:hover { color: var(--text); border-color: var(--border-ghost); }
     .pill.active { border-color: rgba(255, 255, 255, 0.6); color: var(--text); box-shadow: 0 0 18px rgba(139, 92, 246, 0.35); }
     .hint { font-size: 11px; letter-spacing: 0.18em; text-transform: uppercase; color: var(--label); }
-    .intro { color: var(--muted); margin: 18px 0 0; }
+    .lead { min-width: 0; }
+    .intro { color: var(--muted); margin: 12px 0 0; }
     .empty { color: var(--muted); margin: 0; }
 
     /* ----- Các cuộn phim ----- */

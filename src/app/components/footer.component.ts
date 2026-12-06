@@ -66,13 +66,13 @@ import { EditTargetDirective } from '../shared/edit-target.directive';
       gap: 6px;
       padding: 6px 14px;
       border-radius: 999px;
-      border: 1px solid var(--border);
+      border: 1px solid var(--btn-line); /* viền rõ như nút viên trong suốt (không chỉ còn chữ) */
       color: var(--muted);
       font-size: 0.82rem;
       font-weight: 500;
       transition: border-color var(--ease-ui), color var(--ease-ui);
     }
-    .social:hover { color: var(--text); border-color: var(--border-ghost); }
+    .social:hover { color: var(--text); border-color: rgba(255, 255, 255, 0.55); box-shadow: var(--btn-halo); }
     .social img { display: block; }
     .copy { font-size: 0.82rem; letter-spacing: 0.02em; }
     /* Gọn (nằm cuối phần Bảng giá của trang Home dạng slide): không chừa chỗ chatbot, không vệt sáng đáy */

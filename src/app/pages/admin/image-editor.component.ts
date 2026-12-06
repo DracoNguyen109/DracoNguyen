@@ -7,7 +7,8 @@ import { ImageEdit } from '../../shared/image-edit';
  * - { edit }: thông số khung cắt để lưu vào ô ảnh ("link-gốc#e=..."); edit = null → dùng nguyên ảnh
  * - 'cancel': huỷ, giữ nguyên ô ảnh
  */
-export type EditorResult = { edit: ImageEdit | null } | 'cancel';
+/** 'other' = chọn ảnh khác, 'remove' = bỏ ảnh (chỉ khi mở từ ô ảnh đang có ảnh, `extra`). */
+export type EditorResult = { edit: ImageEdit | null } | 'cancel' | 'other' | 'remove';
 
 /** Phóng to tối đa (so với lúc ảnh vừa phủ kín khung). */
 const MAX_ZOOM = 6;
@@ -60,6 +61,11 @@ const MAX_ZOOM = 6;
         </label>
 
         <footer class="ie-actions">
+          @if (extra()) {
+            <button type="button" class="btn btn-outline" (click)="finish('other')">Chọn ảnh khác</button>
+            <button type="button" class="btn danger" (click)="finish('remove')">Bỏ ảnh</button>
+            <span class="ie-gap"></span>
+          }
           <button type="button" class="btn btn-outline" (click)="finish('cancel')">Huỷ</button>
           <button type="button" class="btn btn-primary" (click)="apply()" [disabled]="!ready() && !error()">Đồng ý</button>
         </footer>
@@ -163,8 +169,11 @@ const MAX_ZOOM = 6;
     .ie-actions {
       display: flex;
       justify-content: flex-end;
+      flex-wrap: wrap;
       gap: 10px;
     }
+    .ie-gap { flex: 1 1 auto; }
+    .ie-actions .danger { color: var(--danger); border: 1px solid var(--danger); background: transparent; }
     @media (max-width: 700px) {
       .ie {
         padding: 16px;
@@ -185,6 +194,8 @@ export class ImageEditorComponent implements AfterViewInit, OnDestroy {
   readonly aspect = input.required<string>();
   /** Khung đang áp dụng ở ô ảnh (mở lại để căn tiếp). */
   readonly initial = input<ImageEdit | null>(null);
+  /** Mở từ ô ảnh đang có ảnh: thêm nút "Chọn ảnh khác" / "Bỏ ảnh". */
+  readonly extra = input(false);
   readonly done = output<EditorResult>();
 
   readonly maxZoom = MAX_ZOOM;

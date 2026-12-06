@@ -60,8 +60,6 @@ export interface ListDef {
   accordion?: boolean;
   /** Có thanh tìm kiếm phía trên danh sách: tìm trong các ô này (không phân biệt hoa thường, dấu). */
   searchKeys?: string[];
-  /** Nơi có thể chuyển mục này sang (vd: chuyển album sang thể loại con khác). */
-  moveTargets?: (d: PortfolioData) => { label: string; list: any[] }[];
 }
 
 export interface SectionDef {
@@ -163,7 +161,6 @@ export const SECTIONS: SectionDef[] = [
             titleKey: 'name',
             collapsible: true,
             summary: (g) => `${g.albums.length} album`,
-            moveTargets: (d) => d.projects.categories.map((c) => ({ label: c.name || '(chưa đặt tên)', list: c.groups })),
             fields: [
               { key: 'name', label: 'Tên thể loại con', type: 'text', hint: 'Để trống sẽ ẩn tên.' },
             ],
@@ -178,14 +175,10 @@ export const SECTIONS: SectionDef[] = [
                 thumbKey: 'cover',
                 imagesKey: 'images',
                 summary: (a) => a.date,
-                moveTargets: (d) =>
-                  d.projects.categories.flatMap((c) =>
-                    c.groups.map((g) => ({ label: `${c.name || '(chưa đặt tên)'} › ${g.name || '(không tên)'}`, list: g.albums })),
-                  ),
                 fields: [
                   { key: 'title', label: 'Tên album', type: 'text' },
-                  { key: 'date', label: 'Góc trái', type: 'text', hint: 'Chữ nhỏ ở góc trên trái thẻ album. Để trống sẽ ẩn.' },
-                  { key: 'cover', label: 'Ảnh bìa', type: 'image', aspect: '3:2', hint: 'Để trống sẽ dùng ảnh đầu tiên trong album.' },
+                  { key: 'date', label: 'Góc trái', type: 'text' },
+                  { key: 'cover', label: 'Ảnh bìa', type: 'image', aspect: '3:2' },
                   { key: 'images', label: 'Ảnh trong album', type: 'images' },
                 ],
                 create: newProject,
@@ -241,7 +234,6 @@ export const SECTIONS: SectionDef[] = [
             titleKey: 'name',
             collapsible: true,
             summary: (p) => [p.price, p.highlighted ? 'nổi bật' : ''].filter(Boolean).join(' · '),
-            moveTargets: (d) => d.pricing.categories.map((c) => ({ label: c.name || '(chưa đặt tên)', list: c.plans })),
             fields: [
               { key: 'name', label: 'Tên gói', type: 'text' },
               { key: 'price', label: 'Giá', type: 'text', hint: 'Ghi tự do, vd: 1.500.000đ hoặc "Liên hệ".' },
