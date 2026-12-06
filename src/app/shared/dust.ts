@@ -868,7 +868,7 @@ let lastZ = 1;
 /** độ hiện của điểm vừa tính (dải che mềm ở chỗ vòng ra / vòng về phía sau đĩa) */
 let lastVis = 1;
 /** bề dày dải che mềm (theo độ gần: sin góc so với mặt phẳng qua tâm hố) */
-const OCC_BAND = 0.32;
+const OCC_BAND = 0.65;
 /**
  * Phối cảnh như ngoài đời: vật càng XA máy quay càng mờ nhạt. Gần (≤ NEAR_Z) = đủ sáng; xa hơn giảm theo (NEAR_Z / z)^1.4
  * (Dự án / Giới thiệu ~0.5–0.8, đang lùi ra Bảng giá ~0.05–0.15).
@@ -914,7 +914,7 @@ function path3(out: Float32Array, q: number, o: Orbit3, mode: 'out' | 'in', hole
   // MỀM: không cắt cứng ở đúng mặt phẳng qua tâm hố mà mờ dần trong 1 dải (lastVis 1 → 0) quanh chỗ khuất / hiện lại
   const sn = Math.max(-1, Math.min(1, (zHole - z) / Math.max(1, r)));
   const inDisk = r < DISK_OUT * 1.15 || Math.hypot(out[0] - hole.x, out[1] - hole.y) < hole.r;
-  lastVis = inDisk ? smooth(-OCC_BAND, OCC_BAND * 0.6, sn) : 1;
+  lastVis = inDisk ? smooth(-OCC_BAND, OCC_BAND, sn) ** 1.5 : 1;
   out[2] = z < 0.3 || (inDisk && sn < -OCC_BAND) ? 1 : 0;
   out[3] = sn;
 }
