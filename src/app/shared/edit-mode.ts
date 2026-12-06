@@ -4,17 +4,16 @@
 //
 // Trang trong iframe:
 //   - không tự tải dữ liệu, chờ /admin gửi bản nháp đang sửa ('preview-data') rồi hiển thị y như trang thật;
-//   - giữ Ctrl: vùng có [appEdit] (edit-target.directive.ts) dưới chuột được viền sáng; Ctrl + bấm → gửi về /admin
-//     ('edit') để mở khung sửa (trong đó có cả nút "+ Thêm" lấy từ [appEditAdd]). Vẽ bởi edit-overlay.ts, chỉ tải ở chế độ này.
+//   - vùng có [appEdit] (edit-target.directive.ts) dưới chuột được viền sáng; bấm → gửi về /admin ('edit') để mở bảng
+//     công cụ (sửa + nút "+ Thêm" lấy từ [appEditAdd] + đường dẫn các cấp); giữ Ctrl + bấm = dùng trang như khách.
+//     Vẽ bởi edit-overlay.ts, chỉ tải ở chế độ này.
 
 /** Tin nhắn /admin → trang trong iframe. */
 export type ToPreview =
   | { type: 'preview-data'; data: unknown }
   | { type: 'navigate'; url: string }
   /** Bật / tắt chế độ "Di chuyển" (kéo để dời chi tiết / đổi thứ tự mục). */
-  | { type: 'move-mode'; on: boolean }
-  /** Trả lời 'edit': chữ ở phần tử thứ `depth` (tính từ chỗ bấm đi ra) là ô `value` → sửa ngay tại chỗ. */
-  | { type: 'inline'; id: number; depth: number; value: string; multiline: boolean };
+  | { type: 'move-mode'; on: boolean };
 /** Tin nhắn trang trong iframe → /admin. */
 /** 1 lựa chọn trong khung sửa: đích + tên hiển thị. */
 export interface EditOption {
@@ -22,29 +21,12 @@ export interface EditOption {
   label: string;
 }
 /**
- * 'edit': Ctrl + bấm vào 1 vùng → mở khung sửa vùng trong cùng (target), kèm các nút "+ Thêm" (adds)
+ * 'edit': bấm vào 1 vùng → mở khung sửa vùng trong cùng (target), kèm các nút "+ Thêm" (adds)
  * và các vùng lớn hơn chứa nó (parents) để chuyển sang sửa.
  */
 export type FromPreview =
   | { type: 'ready' }
-  | {
-      type: 'edit';
-      target: string;
-      label: string;
-      adds: EditOption[];
-      parents: EditOption[];
-      /** Mã lượt bấm (để /admin trả lời 'inline'). */
-      id?: number;
-      /** Chữ của phần tử được bấm và các phần tử bọc ngoài (trong cùng → ngoài, tới hết vùng sửa). */
-      texts?: string[];
-      /** Link ảnh được bấm (nếu bấm vào ảnh). */
-      image?: string | null;
-      /** Bấm thường (không Ctrl): không khớp ô chữ nào thì /admin bỏ qua (không mở khung sửa). */
-      quiet?: boolean;
-    }
-  /** Đang gõ ở ô sửa tại chỗ (gửi liên tục) / kết thúc (cancel = trả lại chữ cũ). */
-  | { type: 'inline-input'; id: number; value: string }
-  | { type: 'inline-end'; id: number; cancel: boolean }
+  | { type: 'edit'; target: string; label: string; adds: EditOption[]; parents: EditOption[] }
   /** Chế độ "Di chuyển": đã kéo lệch 1 chi tiết (x = y = 0 → về chỗ cũ). */
   | { type: 'move'; key: string; x: number; y: number; mobile: boolean }
   /** Chế độ "Di chuyển": kéo 1 mục trong danh sách (đích "…/danh-sách") từ vị trí from sang to. */

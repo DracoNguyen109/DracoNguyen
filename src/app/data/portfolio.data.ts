@@ -15,8 +15,6 @@ export interface Project {
   date: string;
   cover: string;
   images: string[];
-  /** Link thư mục Google Drive: ảnh nằm ngay trong thư mục (cấp 1) được hiện thêm sau các ảnh ở trên. */
-  driveFolder: string;
 }
 
 /**
@@ -285,7 +283,6 @@ export const newProject = (): Project => ({
   date: '',
   cover: '',
   images: [],
-  driveFolder: '',
 });
 
 /** Mã khách hàng ngẫu nhiên (không có ký tự dễ nhầm như 0/O, 1/I/L). */
@@ -361,15 +358,15 @@ export const DEFAULT_DATA: PortfolioData = {
           {
             name: 'Lễ tốt nghiệp',
             albums: [
-              { title: 'UMP', date: '11-05-2025', cover: '', images: [], driveFolder: '' },
-              { title: 'UEH', date: '20-06-2025', cover: '', images: [], driveFolder: '' },
+              { title: 'UMP', date: '11-05-2025', cover: '', images: [] },
+              { title: 'UEH', date: '20-06-2025', cover: '', images: [] },
             ],
           },
-          { name: 'Pre-graduation', albums: [{ title: 'HCMUS', date: '02-04-2025', cover: '', images: [], driveFolder: '' }] },
+          { name: 'Pre-graduation', albums: [{ title: 'HCMUS', date: '02-04-2025', cover: '', images: [] }] },
         ],
       },
-      { name: 'Concept', groups: [{ name: 'Chân dung', albums: [{ title: 'Hoàng hôn', date: '2025', cover: '', images: [], driveFolder: '' }] }] },
-      { name: 'Sự kiện', groups: [{ name: 'Doanh nghiệp', albums: [{ title: 'Year End Party', date: '2025', cover: '', images: [], driveFolder: '' }] }] },
+      { name: 'Concept', groups: [{ name: 'Chân dung', albums: [{ title: 'Hoàng hôn', date: '2025', cover: '', images: [] }] }] },
+      { name: 'Sự kiện', groups: [{ name: 'Doanh nghiệp', albums: [{ title: 'Year End Party', date: '2025', cover: '', images: [] }] }] },
     ],
   },
   pricing: {
@@ -608,9 +605,9 @@ export function mergeWithDefaults(saved: unknown): PortfolioData {
       ...newGroup(),
       ...g,
       albums: objectArray(g.albums).map((a: any) => {
-        // đã bỏ Địa điểm + Mô tả của album
-        const { location: _l, description: _d, ...rest } = a;
-        return { ...newProject(), ...rest, images: stringArray(a.images), driveFolder: typeof a.driveFolder === 'string' ? a.driveFolder : '' };
+        // đã bỏ Địa điểm + Mô tả + link Drive của album
+        const { location: _l, description: _d, driveFolder: _f, ...rest } = a;
+        return { ...newProject(), ...rest, images: stringArray(a.images) };
       }),
     })),
   }));

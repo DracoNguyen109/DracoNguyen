@@ -60,11 +60,7 @@
                 <button type="button" [class.active]="previewPath() === pg.url || (pg.url !== '/' && previewPath().startsWith(pg.url))" (click)="showPage(pg.url)">{{ pg.label }}</button>
               }
             </div>
-            @if (moveMode()) {
-              <span class="muted preview-hint">Kéo chi tiết để dời (lưu riêng máy tính / điện thoại) · kéo ô số, gói, album… để đổi thứ tự · <kbd>Shift</kbd> + kéo: dời tự do · bấm đúp: về chỗ cũ.</span>
-            } @else {
-              <span class="muted preview-hint">Bấm vào chữ trên trang để sửa ngay. Chữ trên nút / link, ảnh, thêm mới: giữ <kbd>Ctrl</kbd> + bấm. <kbd>Enter</kbd> xong · <kbd>Esc</kbd> huỷ.</span>
-            }
+            <span class="preview-gap"></span>
             <div class="seg">
               <button type="button" [class.active]="moveMode()" [attr.aria-pressed]="moveMode()" (click)="toggleMoveMode()">Di chuyển</button>
               @if (moveCount()) {
@@ -77,17 +73,21 @@
             </div>
           </div>
           <div class="preview-stage">
-            <iframe #previewFrame class="preview-frame" [class.mobile]="device() === 'mobile'" [src]="previewSrc" title="Xem trước trang web (bấm Sửa / Thêm trên trang)"></iframe>
+            <iframe #previewFrame class="preview-frame" [class.mobile]="device() === 'mobile'" [src]="previewSrc" title="Xem trước trang web"></iframe>
           </div>
         </div>
 
         @if (drawer()) {
-          <aside class="drawer" aria-label="Khung sửa nội dung">
+          <aside class="drawer" aria-label="Bảng công cụ">
             <header class="drawer-head">
-              <div>
-                <span class="breadcrumb">Đang sửa</span>
-                <p class="shortcut-hint"><kbd>Ctrl</kbd>+<kbd>B</kbd> đậm · <kbd>Ctrl</kbd>+<kbd>I</kbd> nghiêng · <kbd>Ctrl</kbd>+<kbd>S</kbd> lưu</p>
-              </div>
+              <nav class="path" aria-label="Các cấp">
+                @for (c of drawerCrumbs(); track c.target; let last = $last) {
+                  <button type="button" class="path-step" [class.current]="c.target === drawer()!.target" [attr.aria-current]="c.target === drawer()!.target ? 'location' : null" (click)="openDrawer(c.target)">{{ c.label }}</button>
+                  @if (!last) {
+                    <span class="path-sep" aria-hidden="true">/</span>
+                  }
+                }
+              </nav>
               <button type="button" class="close" (click)="drawer.set(null)" aria-label="Đóng khung sửa">✕</button>
             </header>
             <div class="drawer-body">
@@ -98,14 +98,6 @@
                       <button type="button" class="btn btn-outline small" (click)="addAt(a.target)">+ {{ a.label }}</button>
                     }
                   </div>
-                }
-                @if (d.parents.length) {
-                  <p class="drawer-parents">
-                    <span class="muted">Sửa phần lớn hơn:</span>
-                    @for (pt of d.parents; track pt.target) {
-                      <button type="button" class="link-btn" (click)="openDrawer(pt.target)">{{ pt.label }}</button>
-                    }
-                  </p>
                 }
               }
               @for (b of drawerBlocks(); track $index) {
@@ -128,7 +120,6 @@
                   }
                   @case ('item') {
                     <section class="drawer-block">
-                      <p class="crumbs">{{ b.crumbs.join(' › ') }}</p>
                       <h3 class="drawer-title">{{ b.title }}</h3>
                       <div class="item-actions drawer-actions">
                         @if (b.def.moveTargets) {

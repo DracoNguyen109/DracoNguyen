@@ -222,14 +222,29 @@ button:disabled {
   gap: 8px;
   margin-bottom: 14px;
 }
-.drawer-parents {
+/* Đường dẫn các cấp trong bảng công cụ: Dự án / Tốt nghiệp / Lễ tốt nghiệp / UMP — bấm 1 nấc để sửa cấp đó */
+.path {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 6px 10px;
-  margin: 0 0 16px;
-  font-size: 0.85rem;
+  gap: 4px 6px;
+  min-width: 0;
 }
+.path-step {
+  padding: 4px 8px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  font-size: 0.85rem;
+  font-weight: 600;
+  transition: color var(--ease-ui), border-color var(--ease-ui);
+}
+.path-step:hover { color: var(--text); border-color: var(--border); }
+.path-step.current { color: var(--text); border-color: var(--border-strong); box-shadow: var(--glow); }
+.path-sep { color: var(--faint); font-size: 0.85rem; }
+.preview-gap { flex: 1; }
 .link-btn {
   padding: 0;
   border: none;

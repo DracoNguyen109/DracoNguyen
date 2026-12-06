@@ -8,7 +8,7 @@ import { PortfolioService } from '../../services/portfolio.service';
 import { UpdateService } from '../../services/update.service';
 import { AdminApiService, LibraryImage, UsageReport, VercelDeployment } from '../../services/admin-api.service';
 import { CHATS_TAB, FieldDef, LIBRARY_TAB, ListDef, SECTIONS, STORAGE_TAB, buildMenu } from './admin-schema';
-import { DrawerBlock, findField, resolveList, resolveTarget, withIndex } from './visual-edit';
+import { Crumb, DrawerBlock, pathCrumbs, resolveList, resolveTarget, withIndex } from './visual-edit';
 import type { EditOption, FromPreview } from '../../shared/edit-mode';
 import { ChatInboxComponent } from './chat-inbox.component';
 import { ClientFlagsComponent } from './client-flags.component';
@@ -100,8 +100,27 @@ export class AdminComponent {
   /** Địa chỉ cố định của khung xem trước (cùng web, có ?edit). */
   readonly previewSrc = inject(DomSanitizer).bypassSecurityTrustResourceUrl('/?edit');
   private readonly frame = viewChild<ElementRef<HTMLIFrameElement>>('previewFrame');
-  /** Khung sửa bên phải (null = đóng): vùng đang sửa + các nút "+ Thêm" + các vùng lớn hơn chứa nó. */
-  readonly drawer = signal<{ target: string; adds: EditOption[]; parents: EditOption[] } | null>(null);
+  /**
+   * Bảng công cụ bên phải (null = đóng): vùng đang sửa (target) + các nút "+ Thêm" + các vùng chứa chỗ được bấm
+   * trên trang (chain, ngoài → trong) để dựng đường dẫn các cấp.
+   */
+  readonly drawer = signal<{ target: string; adds: EditOption[]; chain: EditOption[] } | null>(null);
+  /** Đường dẫn các cấp (Dự án / Tốt nghiệp / Lễ tốt nghiệp / UMP), bấm 1 nấc để sửa cấp đó. */
+  readonly drawerCrumbs = computed<Crumb[]>(() => {
+    this.draftTick();
+    const d = this.drawer();
+    if (!d) return [];
+    const all = [...d.chain, { target: d.target, label: '' }].flatMap((o) => pathCrumbs(this.draft, o.target, o.label));
+    const seenT = new Set<string>();
+    const seenL = new Set<string>();
+    return all.filter((c) => {
+      const label = c.label.toLocaleLowerCase('vi').replace(/^mục\s+/, '');
+      if (seenT.has(c.target) || (seenL.has(label) && c.target !== d.target)) return false;
+      seenT.add(c.target);
+      seenL.add(label);
+      return true;
+    });
+  });
   readonly drawerBlocks = computed<DrawerBlock[]>(() => {
     this.draftTick();
     const target = this.drawer()?.target;
@@ -115,8 +134,6 @@ export class AdminComponent {
     this.draftTick();
     return this.draft?.layout?.moves?.length ?? 0;
   });
-  /** Ô đang sửa tại chỗ trên khung xem trước (Ctrl + bấm vào chữ). */
-  private inline: { id: number; obj: any; key: string | number; original: unknown; wasDirty: boolean; number: boolean } | null = null;
 
   readonly usage = signal<UsageReport | null>(null);
   readonly usageLoading = signal(false);
@@ -246,19 +263,6 @@ export class AdminComponent {
     } else if (msg?.type === 'move') this.applyMove(msg);
     else if (msg?.type === 'reorder') this.applyReorder(msg);
     if (msg?.type === 'edit') this.onPreviewEdit(msg);
-    else if (msg?.type === 'inline-input' && this.inline?.id === msg.id) {
-      const text = String(msg.value ?? '');
-      this.inline.obj[this.inline.key] = this.inline.number ? Number(text.replace(/[^\d.-]/g, '')) || 0 : text;
-      this.markDirty();
-    } else if (msg?.type === 'inline-end' && this.inline?.id === msg.id) {
-      const { obj, key, original, wasDirty } = this.inline;
-      this.inline = null;
-      if (msg.cancel || obj[key] === original) {
-        obj[key] = original;
-        this.dirty = wasDirty;
-        this.draftTick.update((n) => n + 1);
-      }
-    }
     else if (msg?.type === 'route') this.previewPath.set(msg.url || '/');
     else if (msg?.type === 'save' && !this.dialog()) {
       if (this.dirty && !this.busy()) this.save();
@@ -266,28 +270,13 @@ export class AdminComponent {
     }
   }
 
-  /**
-   * Ctrl + bấm trên trang: chữ khớp 1 ô → sửa ngay tại chỗ; ảnh khớp 1 ô → mở hộp chọn ảnh;
-   * không khớp ô nào (bấm nền thẻ, khoảng trống...) → mở khung sửa vùng đó.
-   */
+  /** Bấm 1 vùng trên trang → mở bảng công cụ của vùng đó. */
   private onPreviewEdit(msg: Extract<FromPreview, { type: 'edit' }>): void {
-    const targets = [msg.target, ...(msg.parents ?? []).map((p) => p.target)];
-    const hit = msg.id ? findField(this.draft, targets, msg.texts ?? [], msg.image ?? null) : null;
-    if (hit?.field.type === 'image') {
-      this.drawer.set(null);
-      this.openPicker(hit.holder, hit.field.key, 'set', hit.field.noEdit ? undefined : hit.field.aspect);
-      return;
-    }
-    if (hit && msg.id) {
-      // sửa ngay trên trang → đóng khung sửa bên phải (không cần bảng)
-      this.drawer.set(null);
-      const { holder, key } = hit;
-      this.inline = { id: msg.id, obj: holder, key, original: holder[key], wasDirty: this.dirty, number: hit.field.type === 'number' };
-      this.sendToPreview({ type: 'inline', id: msg.id, depth: hit.depth, value: String(holder[key] ?? ''), multiline: hit.field.type === 'textarea' });
-      return;
-    }
-    if (msg.quiet) return; // bấm thường vào chữ không phải ô dữ liệu → không làm gì
-    this.drawer.set({ target: msg.target, adds: msg.adds ?? [], parents: msg.parents ?? [] });
+    if (!msg.target && !msg.adds?.length) return;
+    // các vùng chứa chỗ bấm, ngoài → trong (vùng được bấm ở cuối)
+    const chain = [...(msg.parents ?? [])].reverse();
+    if (msg.target) chain.push({ target: msg.target, label: msg.label });
+    this.drawer.set({ target: msg.target, adds: msg.adds ?? [], chain });
   }
 
   toggleMoveMode(): void {
@@ -342,10 +331,10 @@ export class AdminComponent {
     this.sendToPreview({ type: 'navigate', url });
   }
 
-  /** Chuyển khung sửa sang vùng khác (giữ các nút "+ Thêm"). */
+  /** Chuyển bảng công cụ sang vùng khác (giữ đường dẫn + các nút "+ Thêm"). */
   openDrawer(target: string): void {
     const d = this.drawer();
-    this.drawer.set({ target, adds: d?.adds ?? [], parents: (d?.parents ?? []).filter((p) => p.target !== target) });
+    this.drawer.set({ target, adds: d?.adds ?? [], chain: d?.chain ?? [] });
   }
 
   /** "+ Thêm ..." trên trang: thêm mục mới vào đúng danh sách rồi mở khung sửa mục đó. */
@@ -354,7 +343,7 @@ export class AdminComponent {
     if (!ref || ref.index !== undefined) return;
     this.addItem(ref.items, ref.def);
     this.openDrawer(`${target}/${ref.items.length - 1}`);
-    this.showToast(`Đã thêm ${ref.def.itemName} mới. Điền nội dung ở khung bên phải rồi bấm "Lưu thay đổi".`);
+    this.showToast(`Đã thêm ${ref.def.itemName} mới.`);
   }
 
   /** Dời mục đang mở trong khung sửa lên / xuống (giữ khung sửa theo đúng mục). */

@@ -112,10 +112,6 @@ export function buildMenu(): MenuGroup[] {
   ];
 }
 
-/** Hướng dẫn dán link thư mục Google Drive. */
-const DRIVE_HINT =
-  'Dán link thư mục Drive (dạng https://drive.google.com/drive/folders/...). Thư mục phải chia sẻ "Bất kỳ ai có đường liên kết đều xem được". Chỉ lấy ảnh nằm NGAY trong thư mục (không lấy thư mục con), xếp theo tên file. Thêm / xoá ảnh trên Drive thì vài phút sau web tự cập nhật. Nhớ Lưu thì ảnh mới hiện. Có cài GOOGLE_API_KEY trên Vercel thì ảnh giữ chỗ đúng tỉ lệ khi đang tải (không bắt buộc).';
-
 export const SECTIONS: SectionDef[] = [
   // ---------------- Nội dung toàn trang ----------------
   {
@@ -189,7 +185,6 @@ export const SECTIONS: SectionDef[] = [
                   { key: 'date', label: 'Góc trái', type: 'text', hint: 'Chữ nhỏ ở góc trên trái thẻ album. Để trống sẽ ẩn.' },
                   { key: 'cover', label: 'Ảnh bìa', type: 'image', aspect: '3:2', hint: 'Để trống sẽ dùng ảnh đầu tiên trong album.' },
                   { key: 'images', label: 'Ảnh trong album', type: 'images' },
-                  { key: 'driveFolder', label: 'Link thư mục Google Drive', type: 'url', hint: DRIVE_HINT },
                 ],
                 create: newProject,
               },
@@ -394,7 +389,7 @@ export const SECTIONS: SectionDef[] = [
       { key: 'logoText', label: 'Chữ logo', type: 'text' },
       { key: 'updateMessage', label: 'Thông báo khi có bản cập nhật mới', type: 'text' },
       { key: 'updateButton', label: 'Chữ nút tải lại trang', type: 'text' },
-      { key: 'driveRefreshMinutes', label: 'Làm mới ảnh Google Drive sau (phút)', type: 'number', min: 1, max: 1440, step: 5, hint: 'Danh sách ảnh trong thư mục Drive (album + kho ảnh khách) được lưu tạm chừng này phút cho trang tải nhanh. Thêm / xoá ảnh trên Drive thì sau tối đa chừng đó phút web mới cập nhật. Mặc định 5.' },
+      { key: 'driveRefreshMinutes', label: 'Làm mới ảnh Google Drive sau (phút)', type: 'number', min: 1, max: 1440, step: 5, hint: 'Danh sách ảnh trong thư mục Drive (kho ảnh khách) được lưu tạm chừng này phút cho trang tải nhanh. Thêm / xoá ảnh trên Drive thì sau tối đa chừng đó phút web mới cập nhật. Mặc định 5.' },
     ],
     offsite: ['title', 'favicon', 'updateMessage', 'updateButton', 'driveRefreshMinutes'],
   },
