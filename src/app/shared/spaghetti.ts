@@ -316,16 +316,16 @@ export class Swallow {
       const left = bx - p.hw;
       const right = bx + p.hw;
       if (exit > 0) {
-        // tan thành bụi, lần lượt từ trái sang phải; mảnh thật tắt khi hình bụi đã thế chỗ (shared/dust.ts)
+        // tan thành dây sáng, lần lượt từ phải sang trái; mảnh thật tắt khi hình bụi đã thế chỗ (shared/dust.ts)
         if (dustActive(left, right, exit, W)) {
           p.cloud ??= sampleCloud(p.el);
           drawDust(p.cloud, bx, by, exit, p.seed, hole, 0, this.dust);
         }
-        w = { ...REST, op: dustKeep(left, exit, W) };
+        w = { ...REST, op: dustKeep(left, right, exit, W) };
       } else if (mode === 'appear') {
         w = appear(enter);
       } else {
-        // xuất hiện: hạt bụi bay vào từ phải ghép thành hình (trái trước), rồi mảnh thật hiện thế chỗ
+        // xuất hiện: dây sáng bay vào từ TRÁI ghép thành hình (phải trước), rồi mảnh thật hiện thế chỗ
         if (assembleActive(left, right, enter, W)) {
           p.cloud ??= sampleCloud(p.el);
           drawAssemble(p.cloud, bx, by, enter, p.seed);

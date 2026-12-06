@@ -1,12 +1,11 @@
-import { Component, ElementRef, HostListener, Injectable, computed, inject, signal, viewChild } from '@angular/core';
+import { Component, ElementRef, HostListener, Injectable, computed, inject, output, signal, viewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { PortfolioService } from '../services/portfolio.service';
 import { PlainPipe, RichPipe, stripRich } from '../shared/rich-text';
-import { RevealDirective } from '../animations/reveal.directive';
 import { loadGsap, useMotion } from '../animations/motion';
 import { formatDay, formatTime, parseDay, parseTime } from '../shared/booking';
 
-/** Gói khách đang chọn (nút "Chọn gói" ở bảng giá → ô "Loại dịch vụ" của form đặt lịch). */
+/** Gói khách đang chọn (nút "Chọn gói" ở bảng giá → gói của form đặt lịch). */
 @Injectable({ providedIn: 'root' })
 export class BookingState {
   readonly service = signal('');
@@ -18,37 +17,26 @@ export function serviceName(plan: { name: string }, category = ''): string {
 }
 
 /**
- * Đặt lịch (phần Bảng giá của trang Home): form tên, gói, giờ bắt đầu → kết thúc.
+ * Thẻ đặt lịch — 1 phần của Bảng giá (components/pricing.component.ts): hiện cạnh gói đang chọn sau khi bấm "Chọn gói".
+ * Form tên + giờ bắt đầu → kết thúc (gói lấy từ gói đang chọn, không có ô chọn dịch vụ); nút "Chọn gói khác" → (other).
  * Bấm "Đặt lịch": điền đủ thì mở hộp thoại xem lại thông tin
  * + nút gửi qua Zalo / Messenger (nội dung tin được sao chép sẵn, Messenger tự điền vào khung chat nếu app hỗ trợ).
  */
 @Component({
   selector: 'app-booking-form',
-  imports: [FormsModule, RichPipe, PlainPipe, RevealDirective],
+  imports: [FormsModule, RichPipe, PlainPipe],
   template: `
     @let b = d().booking;
-    <section id="booking" class="section">
-      <div class="container">
-        <header class="section-head">
-          <h2 class="section-title" appReveal><span [innerHTML]="b.formTitle | rich"></span></h2>
-          @if (b.formIntro) {
-            <p class="intro" appReveal [revealDelay]="0.1"><span [innerHTML]="b.formIntro | rich"></span></p>
-          }
-        </header>
-        <div class="layout">
-          <form class="glass box form" appReveal="scale" (ngSubmit)="submit()">
+    <form id="booking" class="glass box form" (ngSubmit)="submit()">
+      <header class="form-head">
+        <h3 class="form-title"><span [innerHTML]="b.formTitle | rich"></span></h3>
+        @if (b.formIntro) {
+          <p class="form-intro"><span [innerHTML]="b.formIntro | rich"></span></p>
+        }
+      </header>
             <label>
               <span [innerHTML]="b.nameLabel | rich"></span>
               <input name="name" [ngModel]="name()" (ngModelChange)="name.set($event); tried.set(false)" [placeholder]="b.namePlaceholder | plain" maxlength="80" autocomplete="name" />
-            </label>
-            <label>
-              <span [innerHTML]="b.serviceLabel | rich"></span>
-              <select name="service" [ngModel]="state.service()" (ngModelChange)="state.service.set($event); tried.set(false)">
-                <option value="">{{ b.servicePlaceholder | plain }}</option>
-                @for (s of services(); track s) {
-                  <option [value]="s">{{ s }}</option>
-                }
-              </select>
             </label>
             <fieldset>
               <legend><span [innerHTML]="b.timeLabel | rich"></span></legend>
@@ -74,11 +62,11 @@ export function serviceName(plan: { name: string }, category = ''): string {
             @if (tried() && incomplete()) {
               <p class="invalid" role="alert"><span [innerHTML]="b.invalidMessage | rich"></span></p>
             }
-            <button class="btn btn-primary" type="submit"><span [innerHTML]="b.submitLabel | rich"></span></button>
-          </form>
-        </div>
-      </div>
-    </section>
+            <div class="actions">
+              <button class="btn btn-primary" type="submit"><span [innerHTML]="b.submitLabel | rich"></span></button>
+              <button class="btn btn-outline" type="button" (click)="other.emit()"><span [innerHTML]="b.otherPlanLabel | rich"></span></button>
+            </div>
+    </form>
 
     @if (dialogOpen()) {
       <div class="backdrop" (click)="closeDialog()">
@@ -110,8 +98,11 @@ export function serviceName(plan: { name: string }, category = ''): string {
   `,
   styles: `
     #booking { scroll-margin-top: 72px; }
-    .layout { display: grid; max-width: 560px; margin: 32px auto 0; }
-    .box { padding: 24px; }
+    .box { padding: 28px; }
+    .form-head { display: grid; gap: 6px; }
+    .form-title { margin: 0; font-family: var(--font-display); font-size: clamp(1.1rem, 1.6vw, 1.35rem); font-weight: 400; letter-spacing: 0.06em; text-transform: uppercase; color: var(--text); }
+    .form-intro { margin: 0; color: var(--muted); font-size: 0.9rem; }
+    .actions { display: flex; flex-wrap: wrap; gap: 10px; }
     .form { display: grid; gap: 18px; }
     label, legend {
       display: grid;
@@ -124,7 +115,7 @@ export function serviceName(plan: { name: string }, category = ''): string {
     }
     legend { padding: 0; margin-bottom: 8px; }
     fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
-    input, select {
+    input {
       font: inherit;
       font-size: 1rem;
       letter-spacing: normal;
@@ -137,7 +128,7 @@ export function serviceName(plan: { name: string }, category = ''): string {
       color: var(--text);
       transition: border-color 0.2s, box-shadow 0.2s;
     }
-    input:focus, select:focus { outline: none; border-color: var(--border-strong); box-shadow: 0 0 0 3px var(--primary-soft), var(--hover-glow); }
+    input:focus { outline: none; border-color: var(--border-strong); box-shadow: 0 0 0 3px var(--primary-soft), var(--hover-glow); }
     .times { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: 10px; align-items: end; }
     .when { display: grid; gap: 6px; min-width: 0; }
     .sub { font-size: 0.75rem; color: var(--muted); }
@@ -145,7 +136,6 @@ export function serviceName(plan: { name: string }, category = ''): string {
     .pair input { padding: 12px 8px; text-align: center; }
     .arrow { color: var(--label); font-weight: 600; padding-bottom: 12px; }
     .invalid { margin: 0; color: var(--muted); font-size: 0.9rem; }
-    .form > button { justify-self: start; }
     .backdrop {
       position: fixed;
       inset: 0;
@@ -167,7 +157,7 @@ export function serviceName(plan: { name: string }, category = ''): string {
     @media (max-width: 720px) {
       .box { padding: 16px 12px; }
       .form { padding: 20px 16px; }
-      .form > button, .send .btn { justify-self: stretch; width: 100%; text-align: center; justify-content: center; }
+      .actions .btn, .send .btn { justify-self: stretch; width: 100%; text-align: center; justify-content: center; }
       dl { grid-template-columns: 1fr; gap: 4px; }
       dd { margin-bottom: 8px; }
     }
@@ -178,6 +168,8 @@ export class BookingFormComponent {
   readonly state = inject(BookingState);
   private readonly motion = useMotion();
   private readonly dialogEl = viewChild<ElementRef<HTMLElement>>('dialog');
+  /** Bấm "Chọn gói khác". */
+  readonly other = output<void>();
 
   readonly name = signal('');
   readonly startTime = signal('');
@@ -189,11 +181,6 @@ export class BookingFormComponent {
   readonly dialogOpen = signal(false);
   readonly copied = signal(false);
 
-  readonly services = computed(() => {
-    const list = this.d().pricing.categories.flatMap((c) => c.plans.map((p) => serviceName(p, c.name))).filter(Boolean);
-    const cur = this.state.service();
-    return cur && !list.includes(cur) ? [cur, ...list] : list;
-  });
   readonly endDayShown = computed(() => this.endDay() || this.startDay());
 
   /** Khoảng thời gian đã điền (null nếu chưa đủ / sai / kết thúc không sau bắt đầu). */

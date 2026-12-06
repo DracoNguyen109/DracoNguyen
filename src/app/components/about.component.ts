@@ -36,7 +36,12 @@ import { Swallow, holeNow } from '../shared/spaghetti';
           @if (p().name || p().role) {
             <div class="ident">
               @if (p().name) {
-                <p class="ident-name"><span data-suck="chars" [innerHTML]="p().name | rich"></span></p>
+                <!-- mỗi từ 1 dòng: DRACO / NGUYEN / PHOTOGRAPHER -->
+                <p class="ident-name">
+                  @for (w of nameWords(); track $index) {
+                    <span class="word" data-suck="chars" [innerHTML]="w | rich"></span>
+                  }
+                </p>
               }
               @if (p().role) {
                 <p class="ident-role"><span data-suck="chars" [innerHTML]="p().role | rich"></span></p>
@@ -45,6 +50,9 @@ import { Swallow, holeNow } from '../shared/spaghetti';
             </div>
           }
 
+          @if (p().bio.length || extraText()) {
+          <!-- Tiểu sử ở trên, Thông tin ở dưới (chung 1 cột) -->
+          <div class="story">
           @if (p().bio.length) {
             <section class="bio">
               @if (d().about.bioTab) {
@@ -71,6 +79,8 @@ import { Swallow, holeNow } from '../shared/spaghetti';
                 }
               }
             </section>
+          }
+          </div>
           }
 
           @if (equipment().length) {
@@ -121,13 +131,13 @@ import { Swallow, holeNow } from '../shared/spaghetti';
               @if (p().email) {
                 <div class="item">
                   <span class="eyebrow"><span data-suck="chars" [innerHTML]="d().about.emailLabel | rich"></span></span>
-                  <a [href]="'mailto:' + p().email"><span data-suck="chars" [textContent]="p().email | plain"></span></a>
+                  <button type="button" class="copy" (click)="copy(p().email)"><span data-suck="chars" [textContent]="p().email | plain"></span></button>
                 </div>
               }
               @if (p().phone) {
                 <div class="item">
                   <span class="eyebrow"><span data-suck="chars" [innerHTML]="d().about.phoneLabel | rich"></span></span>
-                  <a [href]="tel()"><span data-suck="chars" [textContent]="p().phone | plain"></span></a>
+                  <button type="button" class="copy" (click)="copy(p().phone)"><span data-suck="chars" [textContent]="p().phone | plain"></span></button>
                 </div>
               }
               @if (p().location) {
@@ -141,6 +151,8 @@ import { Swallow, holeNow } from '../shared/spaghetti';
         </div>
       </div>
     </section>
+    <!-- thông báo đã sao chép email / điện thoại -->
+    <p class="copied glass" role="status" aria-live="polite" #toast>{{ d().about.copiedLabel | plain }}</p>
   `,
   styles: `
     /* ----- Bố cục xếp chồng (điện thoại, màn nhỏ, giảm chuyển động) ----- */
@@ -194,6 +206,7 @@ import { Swallow, holeNow } from '../shared/spaghetti';
     .ident-rule { position: absolute; top: 0; bottom: 0; right: 0; width: 1px; background: var(--border); }
     /* tên to, chỉ xuống dòng giữa 2 từ (không bao giờ ngắt giữa 1 từ như "NGUYE/N") */
     .ident-name {
+      display: grid;
       margin: 0;
       font-family: var(--font-brand);
       font-size: clamp(1.5rem, 2.5vw, 2.6rem);
@@ -213,9 +226,11 @@ import { Swallow, holeNow } from '../shared/spaghetti';
       text-transform: uppercase;
       color: var(--primary-light);
     }
+    .story,
     .bio,
     .extra,
     .gear { min-width: 0; }
+    .bio + .extra { margin-top: 18px; }
     /* cột Thông tin: mỗi dòng 1 dòng, dòng trống = khoảng cách nhỏ */
     .info-line { margin: 0 0 4px; font-size: 0.92rem; line-height: 1.5; color: var(--text); }
     .gap { display: block; height: 8px; }
@@ -271,15 +286,42 @@ import { Swallow, holeNow } from '../shared/spaghetti';
     /* mỗi mục 1 dòng: nhãn + thông tin cạnh nhau, không xuống dòng */
     .item { display: flex; align-items: baseline; gap: 10px; font-size: 0.95rem; min-width: 0; white-space: nowrap; }
     .item .eyebrow { flex: none; }
-    .item a { color: var(--text); transition: color var(--ease-ui); }
-    .item a:hover { color: var(--primary-light); }
+    /* email / điện thoại: bấm = sao chép; rê chuột chỉ sáng lên (không đổi màu tím) */
+    .copy {
+      padding: 0;
+      border: 0;
+      background: none;
+      font: inherit;
+      color: var(--muted);
+      cursor: pointer;
+      transition: color var(--ease-ui), text-shadow var(--ease-ui);
+    }
+    .copy:hover { color: var(--text); text-shadow: 0 0 12px rgba(255, 255, 255, 0.55); }
+    /* link trong mục thiết bị: chỉ tím, không gạch dưới; rê chuột sáng lên */
+    .gear ::ng-deep .rich-link { color: var(--primary-light); text-decoration: none; }
+    .gear ::ng-deep .rich-link:hover { color: var(--text); }
+    .copied {
+      position: fixed;
+      left: 50%;
+      bottom: 28px;
+      z-index: 60;
+      margin: 0 0 0 -120px;
+      width: 240px;
+      padding: 10px 18px;
+      border-radius: 999px;
+      text-align: center;
+      font-size: 0.9rem;
+      color: var(--text);
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+    }
 
     @media (max-width: 900px) {
       .about-card { grid-template-columns: minmax(0, 1fr); }
       .ident { padding: 0 0 14px; }
       .ident-rule { top: auto; left: 0; width: auto; height: 1px; }
-      .bio,
-      .extra,
+      .story,
       .gear { grid-column: 1 / -1; }
       .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     }
@@ -293,7 +335,7 @@ export class AboutComponent implements AfterViewInit {
   readonly d = inject(PortfolioService).data;
   readonly p = computed(() => this.d().profile);
   readonly e = computed(() => this.d().experience);
-  readonly tel = computed(() => 'tel:' + this.p().phone.replace(/[^\d+]/g, ''));
+  readonly nameWords = computed(() => this.p().name.trim().split(/\s+/).filter(Boolean));
   /** Tiêu đề phần ô số: luôn "Kinh nghiệm" (chữ cố định). */
   readonly xpTitle = computed(() => this.e().title);
   readonly statCount = computed(() => Math.min(6, 1 + this.e().highlights.length));
@@ -306,9 +348,8 @@ export class AboutComponent implements AfterViewInit {
     const c: string[] = [];
     // tên: vừa đúng chữ dài nhất (không ngắt từ); Tiểu sử / Thông tin gọn lại, Thiết bị rộng hơn
     if (p.name || p.role) c.push('max-content');
-    if (p.bio.length) c.push('minmax(0, 1fr)');
-    if (this.extraText()) c.push('minmax(0, 0.8fr)');
-    if (this.equipment().length) c.push('minmax(0, 1.1fr)');
+    if (p.bio.length || this.extraText()) c.push('minmax(0, 1.3fr)');
+    if (this.equipment().length) c.push('minmax(0, 1fr)');
     return c.length ? c.join(' ') : 'minmax(0, 1fr)';
   });
   /** Các dòng của cột Thông tin (dòng trống giữa đoạn giữ lại 1 lần để làm khoảng cách). */
@@ -323,7 +364,33 @@ export class AboutComponent implements AfterViewInit {
   private readonly scene = viewChild.required<ElementRef<HTMLElement>>('scene');
   private readonly headRef = viewChild.required<ElementRef<HTMLElement>>('head');
   private readonly cardRef = viewChild.required<ElementRef<HTMLElement>>('card');
+  private readonly toastRef = viewChild.required<ElementRef<HTMLElement>>('toast');
   private readonly motion = useMotion();
+  private toastTimer = 0;
+
+  /** Bấm email / điện thoại: chép vào bộ nhớ tạm + hiện thông báo (không mở trang khác). */
+  async copy(text: string): Promise<void> {
+    const value = text.trim();
+    try {
+      await navigator.clipboard.writeText(value);
+    } catch {
+      const ta = document.createElement('textarea');
+      ta.value = value;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      ta.remove();
+    }
+    const el = this.toastRef().nativeElement;
+    const { gsap } = await loadGsap();
+    const quick = prefersReducedMotion();
+    clearTimeout(this.toastTimer);
+    gsap.killTweensOf(el);
+    gsap.fromTo(el, { autoAlpha: 0, y: 12 }, { autoAlpha: 1, y: 0, duration: quick ? 0 : 0.25, ease: 'power2.out' });
+    this.toastTimer = window.setTimeout(() => gsap.to(el, { autoAlpha: 0, y: 8, duration: quick ? 0 : 0.3 }), 1800);
+  }
 
   async ngAfterViewInit(): Promise<void> {
     if (prefersReducedMotion()) return;
@@ -333,11 +400,11 @@ export class AboutComponent implements AfterViewInit {
     const head = this.headRef().nativeElement;
     const card = this.cardRef().nativeElement;
 
-    // Bố cục xếp chồng: tiêu đề + thẻ bay vào từ bên phải khi cuộn tới.
+    // Bố cục xếp chồng: tiêu đề + thẻ bay vào từ bên TRÁI khi cuộn tới.
     const mm = gsap.matchMedia();
     mm.add('(max-width: 1099px), (max-height: 659px), (hover: none), (pointer: coarse)', () => {
       [head, card].forEach((el) =>
-        gsap.from(el, { opacity: 0, x: () => innerWidth * 0.5, rotate: 4, duration: 0.9, ease: 'power3.out', scrollTrigger: { trigger: el, start: 'top 90%', once: true } }),
+        gsap.from(el, { opacity: 0, x: () => -innerWidth * 0.5, rotate: -4, duration: 0.9, ease: 'power3.out', scrollTrigger: { trigger: el, start: 'top 90%', once: true } }),
       );
     });
     this.motion.add(mm);

@@ -364,21 +364,26 @@ interface Job {
   opt: DustOpts;
 }
 
-/** Hạt ở toạ độ x (màn hình) bắt đầu bong ra khi tiến độ hút chung = sweepAt(x): trái trước, phải sau. */
+/**
+ * CHIỀU: phía trước đĩa bồi tụ (shader) quay từ TRÁI sang PHẢI → mọi thứ xuất hiện từ TRÁI, bị hút vòng sang PHẢI.
+ * Hạt ở toạ độ x (màn hình) bắt đầu bong ra khi tiến độ hút chung = sweepAt(x): PHẢI trước, trái sau.
+ */
 const SWEEP = 0.34;
 /** Mỗi hạt bay ~WINDOW tiến độ (+ trễ ngẫu nhiên tới JITTER). */
 const WINDOW = 0.56;
 const JITTER = 0.1;
 export function sweepAt(x: number, W: number): number {
-  return SWEEP * Math.min(1, Math.max(0, x / Math.max(1, W)));
+  return SWEEP * Math.min(1, Math.max(0, 1 - x / Math.max(1, W)));
 }
+/** Lúc hạt ĐẦU TIÊN của mảnh (mép phải) bong ra. */
+const firstOut = (left: number, right: number, W: number) => Math.min(sweepAt(left, W), sweepAt(right, W));
 
 /**
- * Độ đậm còn lại của mảnh THẬT (DOM) lúc bị hút: tắt ngay trước khi hạt ở mép trái của nó bong ra
- * (hình bụi đã hiện thế chỗ). left = mép trái mảnh trên màn hình.
+ * Độ đậm còn lại của mảnh THẬT (DOM) lúc bị hút: tắt ngay trước khi hạt đầu tiên của nó bong ra
+ * (hình bụi đã hiện thế chỗ). left / right = mép mảnh trên màn hình.
  */
-export function dustKeep(left: number, exit: number, W: number): number {
-  const st = sweepAt(left, W);
+export function dustKeep(left: number, right: number, exit: number, W: number): number {
+  const st = firstOut(left, right, W);
   return 1 - smooth(st - 0.02, st + 0.16, exit);
 }
 
@@ -402,12 +407,12 @@ function ensureCanvas(): CanvasRenderingContext2D | null {
 
 /** Mảnh này đang tan (cần vẽ / cần lấy mẫu)? */
 export function dustActive(left: number, right: number, exit: number, W: number): boolean {
-  return exit > sweepAt(left, W) - 0.07 && exit < sweepAt(right, W) + WINDOW + JITTER;
+  return exit > firstOut(left, right, W) - 0.07 && exit < Math.max(sweepAt(left, W), sweepAt(right, W)) + WINDOW + JITTER;
 }
 
 /**
  * Xếp 1 mảnh đang tan vào lượt vẽ của khung hình này. exit = tiến độ hút CHUNG của cả phần (0..1);
- * mỗi hạt tự tính lúc bong ra theo vị trí ngang trên màn hình (trái → phải). rot: độ.
+ * mỗi hạt tự tính lúc bong ra theo vị trí ngang trên màn hình (phải → trái). rot: độ.
  */
 export function drawDust(cloud: Cloud, cx: number, cy: number, exit: number, seed: Seed, hole: Hole, rot = 0, opt: DustOpts = AUTO): void {
   if (exit <= 0 || !cloud.layers.length) return;
@@ -434,26 +439,30 @@ const smooth = (a: number, b: number, v: number) => {
   return t * t * (3 - 2 * t);
 };
 
-/* ---- Xuất hiện: hạt bay vào từ ngoài mép phải, ghép thành hình (trái trước, phải sau), rồi mảnh thật hiện thế chỗ ---- */
+/* ---- Xuất hiện: hạt bay vào từ ngoài mép TRÁI, ghép thành hình (phải trước, trái sau), rồi mảnh thật hiện thế chỗ ---- */
 
 const IN_SWEEP = 0.42;
 const IN_WINDOW = 0.4;
 function inStart(x: number, W: number): number {
-  return IN_SWEEP * Math.min(1, Math.max(0, x / Math.max(1, W)));
+  return IN_SWEEP * Math.min(1, Math.max(0, 1 - x / Math.max(1, W)));
 }
-/** Lúc hạt cuối cùng của mảnh (mép phải) đã về chỗ. */
-function inDone(right: number, W: number): number {
-  return Math.min(1, inStart(right, W) + JITTER + IN_WINDOW);
+/** Lúc hạt đầu tiên của mảnh (mép phải) bắt đầu bay vào. */
+function inFirst(left: number, right: number, W: number): number {
+  return Math.min(inStart(left, W), inStart(right, W));
+}
+/** Lúc hạt cuối cùng của mảnh (mép trái) đã về chỗ. */
+function inDone(left: number, right: number, W: number): number {
+  return Math.min(1, Math.max(inStart(left, W), inStart(right, W)) + JITTER + IN_WINDOW);
 }
 
 /** Độ đậm của mảnh THẬT lúc xuất hiện: chỉ hiện khi các hạt đã ghép đủ hình. left/right = mép mảnh trên màn hình. */
 export function assembleShow(left: number, right: number, enter: number, W: number): number {
-  return smooth(inStart(left, W) + 0.12, inDone(right, W) - 0.04, enter);
+  return smooth(inFirst(left, right, W) + 0.12, inDone(left, right, W) - 0.04, enter);
 }
 
 /** Mảnh này đang ghép từ bụi (cần vẽ / cần lấy mẫu)? */
 export function assembleActive(left: number, right: number, enter: number, W: number): boolean {
-  return enter > inStart(left, W) && enter < inDone(right, W);
+  return enter > inFirst(left, right, W) && enter < inDone(left, right, W);
 }
 
 /** Xếp 1 mảnh đang ghép từ bụi vào lượt vẽ. enter = tiến độ xuất hiện CHUNG của cả phần (0..1). */
@@ -495,15 +504,15 @@ function drawIn(c: CanvasRenderingContext2D, j: Job, W: number, H: number): void
       if (q <= 0 || q >= 0.995 || L.r3[i] > STREAK_SHARE) continue;
       const a = L.a[i] * Math.min(1, q * 4) * (1 - smooth(0.85, 1, q)) * fade;
       if (a < 0.03) continue;
-      // đường cong riêng: từ ngoài mép phải, lượn rồi đáp đúng chỗ; vệt dài khi bay nhanh, co lại khi đáp
-      const sx = W + 30 + L.r2[i] * W * 0.35;
+      // đường cong riêng: từ ngoài mép TRÁI, lượn rồi đáp đúng chỗ; vệt dài khi bay nhanh, co lại khi đáp
+      const sx = -30 - L.r2[i] * W * 0.35;
       const sy = by + (L.r3[i] - 0.5) * H * 0.7;
       const kx = (sx + bx) / 2;
       const ky = (sy + by) / 2 - (L.r1[i] - 0.5) * 260;
       const tail = Math.max(0, q - 0.06 * (1 - q));
       inPath(P2, q, bx, by, sx, sy, kx, ky);
       inPath(P0, tail, bx, by, sx, sy, kx, ky);
-      if (P2[0] > W + 40 && P0[0] > W + 40) continue;
+      if (P2[0] < -40 && P0[0] < -40) continue;
       const b = lines[inStage(q) * LEVELS + level(a)];
       b.moveTo(P0[0], P0[1]);
       b.lineTo(P2[0], P2[1]);
@@ -594,14 +603,14 @@ function flushBuckets(c: CanvasRenderingContext2D, L: Layer, lines: Path2D[], wi
 
 /**
  * Đường bay của 1 hạt bị hút (q: 0..1), theo ĐĨA BỒI TỤ:
- * rời chỗ → nhập vào đĩa ở đầu PHẢI → chạy dọc phía TRƯỚC đĩa sang trái (nửa vòng) → vòng lên phía SAU hố đen
+ * rời chỗ → nhập vào đĩa ở đầu TRÁI → chạy dọc phía TRƯỚC đĩa sang phải (nửa vòng) → vòng lên phía SAU hố đen
  * (nửa sau đĩa hiện thành vòm sáng phía trên vùng đen, giống ảnh bị bẻ cong trong shader) → bán kính co dần rồi tắt.
  * k = độ dẹt của đĩa trên màn hình (sin góc nghiêng máy quay).
  */
 /**
  * Đường bay của 1 hạt bị hút (q: 0..1) trên MẶT PHẲNG ĐĨA (hố đen là quả cầu đen):
  * bắt đầu là vòng tròn quanh hố đi qua chỗ hạt → dẹt dần thành elip của đĩa (k = sin góc nghiêng máy quay);
- * góc tăng = phía TRƯỚC chạy sang trái, phía SAU chạy sang phải; bán kính co dần tới sát quả cầu.
+ * góc tăng = phía TRƯỚC chạy sang PHẢI (cùng chiều đĩa trong shader), phía SAU chạy sang trái; bán kính co dần tới sát quả cầu.
  * out[2] = 1 nếu điểm đang ở nửa SAU và nằm trong bóng quả cầu (bị che).
  */
 function orbitPath(out: Float32Array, q: number, bx: number, by: number, hole: Hole, k: number, R0: number, th0: number, sweep: number, joinEnd: number): void {
@@ -609,7 +618,7 @@ function orbitPath(out: Float32Array, q: number, bx: number, by: number, hole: H
   const R = R0 + (hole.r * 0.92 - R0) * q ** 1.25; // co dần, cuối cùng nằm hẳn sau quả cầu
   const kk = 1 + (k - 1) * smooth(0, 0.5, q);
   const sn = Math.sin(th);
-  const ox = hole.x + R * Math.cos(th);
+  const ox = hole.x - R * Math.cos(th);
   const oy = hole.y + sn * R * kk;
   const jn = joinEnd > 0 ? smooth(0, joinEnd, q) : 1;
   const x = bx + (ox - bx) * jn;
@@ -632,7 +641,7 @@ function drawJob(c: CanvasRenderingContext2D, j: Job, W: number, H: number): voi
   // nền hố đen bị phủ tối (--dim) ở từng phần → dây sáng tối theo cùng mức để cùng màu với đĩa đang thấy
   const dimK = 1 - 0.6 * cam.dim;
   // hình bụi hiện lên đúng chỗ ngay lúc mảnh thật mờ đi (mép trái của mảnh sắp bong)
-  const st0 = sweepAt(cx + cloud.minX, W);
+  const st0 = firstOut(cx + cloud.minX, cx + cloud.maxX, W);
   const show = smooth(st0 - 0.07, st0, exit);
   c.lineCap = 'round';
   for (const L of cloud.layers) {
@@ -643,14 +652,14 @@ function drawJob(c: CanvasRenderingContext2D, j: Job, W: number, H: number): voi
       const oy = L.x[i] * sin + L.y[i] * cos;
       const bx = cx + ox;
       const by = cy + oy;
-      // trái → phải: hạt bên trái màn hình bong ra trước
+      // phải → trái: hạt bên phải màn hình bong ra trước
       const d = sweepAt(bx, W) + JITTER * L.r1[i];
       const q = Math.min(1, Math.max(0, (exit - d) / WINDOW));
       // chỉ ~1/4 số điểm thành luồng sáng (ít, mờ); không vẽ đốm
       if (q <= 0 || L.r3[i] > STREAK_SHARE) continue;
       let a = L.a[i] * show;
       // Quỹ đạo bắt đầu ĐÚNG CHỖ của hạt (vòng tròn quanh hố đi qua hạt). Hạt phía trên tâm hố → điểm đối xứng xuống
-      // nửa TRƯỚC (rơi xuống đĩa trước) để không bao giờ chạy sang phải trước.
+      // nửa TRƯỚC (rơi xuống đĩa trước) để không bao giờ chạy sang trái trước.
       const dx = bx - hole.x;
       const dy = by - hole.y;
       const dist = Math.hypot(dx, dy);
@@ -658,7 +667,7 @@ function drawJob(c: CanvasRenderingContext2D, j: Job, W: number, H: number): voi
       // outside: vòng đầu nằm NGOÀI cả đĩa sáng (đĩa ~4 lần bán kính quả cầu)
       const loc = !out && !!j.opt.local;
       const R0 = Math.max(dist, hole.r * (out ? 4.6 + 1.2 * L.r2[i] : loc ? 1.03 + 0.15 * L.r2[i] : 1.4 + 0.5 * L.r2[i]));
-      const th0 = Math.atan2(Math.abs(dy), dx); // ∈ [0, π]: nửa trước
+      const th0 = Math.atan2(Math.abs(dy), -dx); // ∈ [0, π]: nửa trước (x = tâm − R·cos)
       const joinEnd = R0 > dist + 1 ? (out ? 0.24 : loc ? 0.12 : 0.16) : dy < 0 ? (loc ? 0.12 : 0.16) : 0;
       // luôn kết thúc ở PHÍA SAU quả cầu (góc 1.5π = giữa phía sau) → bị che hẳn rồi mới tắt; cộng thêm số vòng
       const far = Math.min(1, Math.max(0, (R0 / hole.r - 1.5) / 3));

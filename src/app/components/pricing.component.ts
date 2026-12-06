@@ -1,11 +1,14 @@
-import { Component, DestroyRef, ElementRef, afterNextRender, computed, inject, signal } from '@angular/core';
+import { Component, DestroyRef, ElementRef, Injector, afterNextRender, computed, inject, signal } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
 import { PortfolioService } from '../services/portfolio.service';
 import { RichPipe } from '../shared/rich-text';
 import { RevealDirective } from '../animations/reveal.directive';
 import { EditTargetDirective } from '../shared/edit-target.directive';
-import { PricingCategory, PricingPlan } from '../data/portfolio.data';
+import { PricingCategory } from '../data/portfolio.data';
 import { loadGsap, prefersReducedMotion, useMotion } from '../animations/motion';
-import { BookingState, serviceName } from './booking-form.component';
+import { BookingFormComponent, BookingState, serviceName } from './booking-form.component';
+import { useOrbitMode } from '../shared/orbit';
+import { burst } from '../shared/burst';
 
 /** Thẻ gói hẹp nhất còn dễ đọc + khoảng cách giữa các thẻ (khớp CSS .row gap). */
 const CARD_MIN = 250;
@@ -13,7 +16,7 @@ const GAP = 28;
 
 @Component({
   selector: 'app-pricing',
-  imports: [EditTargetDirective, RichPipe, RevealDirective],
+  imports: [EditTargetDirective, RichPipe, RevealDirective, NgTemplateOutlet, BookingFormComponent],
   template: `
     <section id="pricing" class="section" appEdit="pricing:intro,note" appEditLabel="mục Bảng giá" appEditAdd="pricing/categories" appEditAddLabel="Thêm loại gói">
       <div class="container">
@@ -34,39 +37,56 @@ const GAP = 28;
         } @else if (current()?.name) {
           <h3 class="cat" appReveal [appEdit]="'pricing/categories/0'" appEditLabel="loại gói" appEditAdd="pricing/categories/0/plans" appEditAddLabel="Thêm gói chụp"><span [innerHTML]="current()!.name | rich"></span></h3>
         }
+        <!-- Đặt lịch là 1 phần của Bảng giá: bấm "Chọn gói" → các gói khác bị hút vào hố đen, gói đang chọn dời sang PHẢI,
+             thẻ đặt lịch bay vào từ TRÁI. "Chọn gói khác" → thẻ đặt lịch bị hút, các gói bay vào lại. -->
         <div class="plans" appReveal>
-          @for (row of rows(); track $index) {
-            <div class="row" [class.dense]="row.length > 3">
-              @for (i of row; track i) {
-                @let plan = current()!.plans[i];
-                <article class="plan glass" [class.highlighted]="plan.highlighted" [class.chosen]="isChosen(plan)" [appEdit]="'pricing/categories/' + active() + '/plans/' + i" appEditLabel="gói chụp">
-                  @if (plan.badge) {
-                    <span class="badge"><span [innerHTML]="plan.badge | rich"></span></span>
-                  }
-                  <h3 class="name"><span [innerHTML]="plan.name | rich"></span></h3>
-                  <div class="price">
-                    <span class="amount"><span [innerHTML]="plan.price | rich"></span></span>
-                    <span class="unit"><span [innerHTML]="plan.unit | rich"></span></span>
-                  </div>
-                  @if (plan.description) {
-                    <p class="desc"><span [innerHTML]="plan.description | rich"></span></p>
-                  }
-                  <ul>
-                    @for (f of plan.features; track $index) {
-                      <li [class.bright]="f.bright"><span [innerHTML]="f.text | rich"></span></li>
-                    }
-                  </ul>
-                  @if (plan.footnote) {
-                    <p class="footnote"><span [innerHTML]="plan.footnote | rich"></span></p>
-                  }
-                  <button type="button" class="btn" [class.btn-primary]="plan.highlighted || isChosen(plan)" [class.btn-light]="!plan.highlighted && !isChosen(plan)" (click)="choose(plan)">
-                    <span [innerHTML]="plan.buttonLabel | rich"></span>
-                  </button>
-                </article>
-              }
+          @if (bookIdx() === null) {
+            @for (row of rows(); track $index) {
+              <div class="row" [class.dense]="row.length > 3">
+                @for (i of row; track i) {
+                  <ng-container *ngTemplateOutlet="planTpl; context: { $implicit: current()!.plans[i], i: i }" />
+                }
+              </div>
+            }
+          } @else {
+            <div class="book">
+              <app-booking-form class="book-form" (other)="backToPlans()" />
+              <div class="book-plan">
+                <ng-container *ngTemplateOutlet="planTpl; context: { $implicit: current()!.plans[bookIdx()!], i: bookIdx()! }" />
+              </div>
             </div>
           }
         </div>
+        <ng-template #planTpl let-plan let-i="i">
+          <article class="plan glass" [attr.data-plan]="i" [class.highlighted]="plan.highlighted" [class.chosen]="bookIdx() === i" [appEdit]="'pricing/categories/' + active() + '/plans/' + i" appEditLabel="gói chụp">
+            @if (plan.badge) {
+              <span class="badge"><span [innerHTML]="plan.badge | rich"></span></span>
+            }
+            <h3 class="name"><span [innerHTML]="plan.name | rich"></span></h3>
+            <div class="price">
+              <span class="amount"><span [innerHTML]="plan.price | rich"></span></span>
+              <span class="unit"><span [innerHTML]="plan.unit | rich"></span></span>
+            </div>
+            @if (plan.description) {
+              <p class="desc"><span [innerHTML]="plan.description | rich"></span></p>
+            }
+            <ul>
+              @for (f of plan.features; track $index) {
+                <li [class.bright]="f.bright"><span [innerHTML]="f.text | rich"></span></li>
+              }
+            </ul>
+            @if (plan.footnote) {
+              <p class="footnote"><span [innerHTML]="plan.footnote | rich"></span></p>
+            }
+            @if (bookIdx() === i) {
+              <button type="button" class="btn btn-primary" aria-disabled="true"><span [innerHTML]="d().booking.chosenLabel | rich"></span></button>
+            } @else {
+              <button type="button" class="btn" [class.btn-primary]="plan.highlighted" [class.btn-light]="!plan.highlighted" (click)="choose(i)">
+                <span [innerHTML]="plan.buttonLabel | rich"></span>
+              </button>
+            }
+          </article>
+        </ng-template>
         @if (pr().note) {
           <p class="note"><span [innerHTML]="pr().note | rich"></span></p>
         }
@@ -177,15 +197,29 @@ const GAP = 28;
     /* chú thích nhỏ dưới quyền lợi: chữ nhỏ, nét mỏng, canh giữa */
     .footnote { margin: -14px 0 22px; text-align: center; font-size: 0.78rem; font-weight: 300; line-height: 1.5; color: var(--muted); white-space: pre-line; }
     .btn { text-align: center; }
+    .plan .btn[aria-disabled='true'] { cursor: default; }
+    /* Đang đặt lịch: thẻ đặt lịch bên trái, gói đang chọn bên phải */
+    .book { display: grid; grid-template-columns: minmax(0, 560px) minmax(0, 360px); justify-content: center; align-items: start; gap: 28px; }
+    .book-form { display: block; min-width: 0; }
+    .book-plan { display: flex; min-width: 0; }
+    .book-plan .plan { flex: 1; }
     .note { color: var(--muted); font-size: 0.9rem; margin-top: 32px; text-align: center; }
     @media (max-width: 760px) {
       .row { flex-direction: column; align-items: stretch; }
       .plan { flex: none; }
+      .book { grid-template-columns: minmax(0, 1fr); }
+      .book-plan { order: -1; }
     }
   `,
 })
 export class PricingComponent {
-  private readonly d = inject(PortfolioService).data;
+  readonly d = inject(PortfolioService).data;
+  private readonly injector = inject(Injector);
+  private readonly orbit = useOrbitMode();
+  /** Gói đang đặt lịch (vị trí trong loại đang xem); null = đang xem danh sách gói. */
+  readonly bookIdx = signal<number | null>(null);
+  /** Đang chạy hiệu ứng đổi trạng thái → bỏ qua cú bấm mới. */
+  private busy = false;
   private readonly state = inject(BookingState);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly motion = useMotion();
@@ -228,27 +262,118 @@ export class PricingComponent {
   }
   private readonly destroyRef = inject(DestroyRef);
 
-  pick(i: number): void {
-    if (i === this.active()) return;
-    this.picked.set(i);
-    if (prefersReducedMotion()) return;
-    // các thẻ gói mới hiện lần lượt (sau khi Angular vẽ xong)
-    requestAnimationFrame(() =>
-      loadGsap().then(({ gsap }) => {
-        if (this.motion.destroyed) return;
-        const cards = this.host.nativeElement.querySelectorAll('.plan');
-        this.motion.add(gsap.fromTo(cards, { opacity: 0, y: 18 }, { opacity: 1, y: 0, duration: 0.45, stagger: 0.06, ease: 'power2.out', clearProps: 'transform,opacity' }));
-      }),
-    );
+  /** Dây sáng chỉ chạy ở trang dạng slide (máy tính); điện thoại / giảm chuyển động: đổi nhanh. */
+  private get fx(): boolean {
+    return this.orbit() && !prefersReducedMotion();
   }
 
-  isChosen(plan: PricingPlan): boolean {
-    return !!this.state.service() && this.state.service() === serviceName(plan, this.current()?.name);
+  private q<T extends HTMLElement>(sel: string): T[] {
+    return Array.from(this.host.nativeElement.querySelectorAll<T>(sel));
   }
 
-  /** "Chọn gói": điền gói vào form đặt lịch rồi cuộn xuống lịch + form. */
-  choose(plan: PricingPlan): void {
+  /** Chờ Angular vẽ xong thay đổi vừa đặt. */
+  private rendered(): Promise<void> {
+    return new Promise((r) => afterNextRender(() => r(), { injector: this.injector }));
+  }
+
+  /** Đổi loại gói: các gói (hoặc thẻ đặt lịch + gói đang chọn) bị hút, các gói của loại mới bay vào. */
+  async pick(i: number): Promise<void> {
+    if (i === this.active() || this.busy) return;
+    if (!this.fx) {
+      this.picked.set(i);
+      this.bookIdx.set(null);
+      this.state.service.set('');
+      await this.rendered();
+      this.fadeIn(this.q('.plan'));
+      return;
+    }
+    this.busy = true;
+    try {
+      const old = this.bookIdx() === null ? this.q('.plan') : this.q('.book-form, .book-plan .plan');
+      await burst(old, 'out', 2);
+      this.picked.set(i);
+      this.bookIdx.set(null);
+      this.state.service.set('');
+      await this.rendered();
+      await burst(this.q('.plan'), 'in', 2.2);
+    } finally {
+      this.busy = false;
+    }
+  }
+
+  /**
+   * "Chọn gói": các gói còn lại tan thành dây sáng bị hút vào hố đen → gói đang chọn dời sang bên PHẢI →
+   * thẻ đặt lịch bay vào từ bên TRÁI (dây sáng ghép thành hình).
+   */
+  async choose(i: number): Promise<void> {
+    const plan = this.current()?.plans[i];
+    if (!plan || this.busy) return;
     this.state.service.set(serviceName(plan, this.current()?.name));
-    document.getElementById('booking')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    if (!this.fx) {
+      this.bookIdx.set(i);
+      await this.rendered();
+      this.fadeIn(this.q('.book-form'));
+      this.host.nativeElement.querySelector('.book')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      return;
+    }
+    this.busy = true;
+    try {
+      const all = this.q('.plan');
+      const mine = all.find((el) => el.dataset['plan'] === String(i));
+      await burst(all.filter((el) => el !== mine), 'out', 2.2);
+      const from = mine?.getBoundingClientRect();
+      this.bookIdx.set(i);
+      await this.rendered();
+      const form = this.q('.book-form');
+      form.forEach((el) => (el.style.opacity = '0'));
+      const moving = this.flip(this.q('.book-plan .plan')[0], from);
+      await new Promise((r) => setTimeout(r, 350));
+      await Promise.all([burst(form, 'in', 2.2), moving]);
+    } finally {
+      this.busy = false;
+    }
+  }
+
+  /** "Chọn gói khác": thẻ đặt lịch bị hút vào hố đen, gói đang chọn về chỗ cũ, các gói khác bay vào lại. */
+  async backToPlans(): Promise<void> {
+    const idx = this.bookIdx();
+    if (idx === null || this.busy) return;
+    if (!this.fx) {
+      this.bookIdx.set(null);
+      await this.rendered();
+      this.fadeIn(this.q('.plan'));
+      return;
+    }
+    this.busy = true;
+    try {
+      await burst(this.q('.book-form'), 'out', 2);
+      const from = this.q('.book-plan .plan')[0]?.getBoundingClientRect();
+      this.bookIdx.set(null);
+      await this.rendered();
+      const all = this.q('.plan');
+      const mine = all.find((el) => el.dataset['plan'] === String(idx));
+      const others = all.filter((el) => el !== mine);
+      others.forEach((el) => (el.style.opacity = '0'));
+      await Promise.all([this.flip(mine, from), burst(others, 'in', 2.2)]);
+    } finally {
+      this.busy = false;
+    }
+  }
+
+  /** Khối dời từ chỗ cũ (rect trước khi đổi bố cục) tới chỗ mới (GSAP, chỉ transform). */
+  private async flip(el: HTMLElement | undefined, from: DOMRect | undefined): Promise<void> {
+    if (!el || !from) return;
+    const to = el.getBoundingClientRect();
+    const { gsap } = await loadGsap();
+    await gsap.fromTo(el, { x: from.left - to.left, y: from.top - to.top }, { x: 0, y: 0, duration: 1.1, ease: 'power3.inOut', clearProps: 'transform' });
+  }
+
+  /** Điện thoại / không có dây sáng: khối mới hiện lần lượt. */
+  private fadeIn(els: HTMLElement[]): void {
+    if (prefersReducedMotion() || !els.length) return;
+    loadGsap().then(({ gsap }) => {
+      if (this.motion.destroyed) return;
+      this.motion.add(gsap.fromTo(els, { opacity: 0, y: 18 }, { opacity: 1, y: 0, duration: 0.45, stagger: 0.06, ease: 'power2.out', clearProps: 'transform,opacity' }));
+    });
   }
 }

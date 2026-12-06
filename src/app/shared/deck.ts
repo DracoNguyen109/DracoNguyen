@@ -6,9 +6,9 @@ import { clamp01 } from './orbit';
  * chiếm trọn 1 màn hình, chỉ chuyển phần bằng nút ˄ / ˅ (components/deck-nav.component.ts).
  *
  * 1 lần chuyển từ phần A sang phần B (t: 0 → 1): MỌI THỨ DIỄN RA CÙNG LÚC (chồng lên nhau):
- *  - 0 → EXIT_END: nội dung A tan thành luồng sáng, lần lượt từ TRÁI sang PHẢI, xoáy 2–3 vòng quanh hố đen rồi bị hút vào dần;
+ *  - 0 → EXIT_END: nội dung A tan thành luồng sáng, lần lượt từ PHẢI sang TRÁI, xoáy 2–3 vòng quanh hố đen rồi bị hút vào dần;
  *  - CAM_START → CAM_END: máy quay chuyển sang góc của B ngay từ đầu, trong lúc A đang bị hút;
- *  - ENTER_START → 1: nội dung B bay vào từ bên phải (Mở đầu: hiện ra tại chỗ) khi hố đen vẫn đang di chuyển.
+ *  - ENTER_START → 1: nội dung B bay vào từ bên TRÁI (Mở đầu: hiện ra tại chỗ) khi hố đen vẫn đang di chuyển.
  * Lùi về phần trước cũng vậy.
  */
 export const SLIDE_COUNT = 4;

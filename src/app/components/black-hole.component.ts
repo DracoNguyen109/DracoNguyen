@@ -265,8 +265,8 @@ void main() {
   vec3 col = vec3(0.0);
   float a = 0.0;
   float minR = 100.0;
-  /* Hố đen hình thành (intro): các LUỒNG ÁNH SÁNG đi vào từ ngoài mép PHẢI màn hình (hướng uu của máy quay
-     trên mặt phẳng vành = góc uYaw), xoắn ốc dần vào trong; đầu luồng sáng rực tiến vào tới tâm, vật chất dồn lại
+  /* Hố đen hình thành (intro): các LUỒNG ÁNH SÁNG đi vào từ ngoài mép TRÁI màn hình (ngược hướng uu của máy quay
+     trên mặt phẳng vành = góc uYaw + π; phía trước vành quay từ trái sang phải), xoắn ốc dần vào trong; đầu luồng sáng rực tiến vào tới tâm, vật chất dồn lại
      thành vành sáng (vành hiện dần từ ngoài vào), cuối cùng các luồng tắt đi, vòng photon bừng lên. */
   const float R0 = 34.0;
   float intro = 1.0 - step(0.999, uForm);
@@ -311,12 +311,12 @@ void main() {
         if (intro > 0.5) {
           /* vành thật: bồi dần, hiện từ ngoài vào */
           dens *= fill * mix(smoothstep(front - 0.4, front + 1.4, hr), 1.0, smoothstep(0.96, 1.0, uForm));
-          /* 3 luồng xoắn ốc logarit bắt nguồn ở bên phải (góc uYaw), cuộn vào theo chiều quay của vành */
+          /* 3 luồng xoắn ốc logarit bắt nguồn ở bên TRÁI (góc uYaw + π), cuộn vào theo chiều quay của vành */
           float lr = log(R0 / hr);
           float ang = atan(hit.z, hit.x);
           for (int j = 0; j < 3; j++) {
             float fj = float(j);
-            float d = ang - (uYaw + (fj - 1.0) * 0.16) - (1.5 + 0.3 * fj) * lr;
+            float d = ang - (uYaw + 3.14159 + (fj - 1.0) * 0.16) - (1.5 + 0.3 * fj) * lr;
             d = mod(d + 3.14159, 6.28318) - 3.14159;
             float w = (0.4 + 0.25 * fj) / hr + 0.02;                    /* bề rộng luồng ~ không đổi theo khoảng cách */
             float pulse = 0.55 + 0.45 * sin(lr * 16.0 - uTime * 7.0 + fj * 2.1); /* nhịp sáng chạy dọc luồng vào trong */

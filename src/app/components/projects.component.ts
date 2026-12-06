@@ -9,10 +9,42 @@ import { unplace, useOrbitMode } from '../shared/orbit';
 import { deckTransition, slideState } from '../shared/deck';
 import { Swallow, applyWarp, holeNow, makeSeed, warpCss } from '../shared/spaghetti';
 import { Cloud, drawDust, dustActive, dustKeep, sampleCloud, warmImages } from '../shared/dust';
+import { EDIT_PREVIEW } from '../shared/edit-mode';
 
-/** Thẻ album không biến dạng (tan / ghép bụi chỉ đổi độ đậm của thẻ thật). */
-/** Album trôi vào: đà đẩy giảm theo hàm mũ với hằng số thời gian này (giây) → ~3 giây là vào chỗ. */
-const BOOST_TAU = 0.9;
+/** Album trôi vào: đà đẩy giảm theo hàm mũ với hằng số thời gian này (giây) → ~6 giây là vào chỗ (trôi từ từ). */
+const BOOST_TAU = 2;
+/** Tốc độ trôi của đoàn album trên cung nhìn thấy (px/giây, đo dọc đường đi). */
+const RING_SPEED = 24;
+/** Album ra khỏi mép phải → hiện lại ở mép trái sau ngần này giây (không phải đi hết 1 vòng). */
+const RING_GAP_S = 1.5;
+/** Album đang trôi nổi (đã kéo ra khỏi dãy) mà không được bấm / giữ trong ngần này giây → tan vào đĩa rồi về lại dãy. */
+const FLOAT_IDLE_S = 7;
+/** Thời gian tan vào đĩa (giây). */
+const FLOAT_FADE_S = 2.6;
+
+/**
+ * Album bị kéo ra khỏi dãy: trôi nổi tự do (kéo được, quăng được).
+ * state: 'drag' = đang giữ; 'free' = đã thả, trôi theo đà; 'fade' = tan vào đĩa; 'wait' = đã biến mất, chờ chỗ trống
+ * của nó trong dãy đi vào phần khuất (ngoài màn hình) để quay về dãy.
+ */
+interface Float {
+  state: 'drag' | 'free' | 'fade' | 'wait';
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  /** điểm giữ so với tâm thẻ */
+  ox: number;
+  oy: number;
+  rot: number;
+  sc: number;
+  idle: number;
+  fade: number;
+  lastX: number;
+  lastY: number;
+  lastT: number;
+  moved: boolean;
+}
 /** Album bị hút: nhập đĩa ở vòng ngoài rồi xoáy dần vào (số vòng tự tính theo khoảng cách). */
 const DUST = { extra: -1, outside: true };
 const REST_W = { dx: 0, dy: 0, phi: 0, a: 1, b: 1, twist: 0, op: 1, blur: 0 };
@@ -35,9 +67,11 @@ interface AlbumRef {
 /**
  * Dự án — "zoom xuống nửa dưới hố đen": tiêu đề + các nút thể loại (Tốt nghiệp · Concept · Sự kiện...).
  * Mặc định chọn thể loại đầu tiên. Máy tính (trang dạng slide, shared/deck.ts): lớp cố định trọn màn hình, mỗi thể loại con (vd: Lễ tốt nghiệp, Pre-graduation)
- * là 1 vòng quỹ đạo quanh vành hố đen; album tự quay vòng ra khỏi màn hình rồi quay lại, rê chuột vào album thì
- * vòng đó dừng. Nhiều thể loại con quá thì lăn chuột để xem thêm các vòng (chỉ cuộn các vòng, không chuyển phần).
- * Vào phần: bay vào từ bên phải; rời phần: bị hút từng từ / nút / album vào vùng đen (shared/spaghetti.ts).
+ * là 1 vòng quỹ đạo quanh vành hố đen; album trôi chậm từ mép TRÁI sang mép PHẢI (cùng chiều đĩa sáng), ra khỏi mép phải
+ * thì ~1.5 giây sau vào lại ở mép trái; rê chuột vào album thì vòng đó dừng. Nắm kéo được từng album (trôi nổi, quăng đi;
+ * ra khỏi màn hình hoặc để yên 7 giây thì tan vào đĩa rồi về lại dãy — chỗ của nó trong dãy để trống tới lúc đó).
+ * Nhiều thể loại con quá thì lăn chuột để xem thêm các vòng (chỉ cuộn các vòng, không chuyển phần).
+ * Vào phần: bay vào từ bên trái; rời phần: bị hút từng từ / nút / album vào vùng đen (shared/spaghetti.ts).
  * Điện thoại / màn nhỏ / giảm chuyển động: mỗi thể loại con là 1 hàng album cuộn ngang.
  * Bấm 1 album → cửa sổ xem ảnh (lưới ảnh), bấm 1 ảnh → xem phóng to toàn màn hình.
  */
@@ -107,12 +141,13 @@ import { EditTargetDirective } from '../shared/edit-target.directive';
                 <div class="film">
                   <button type="button" class="arrow prev" (click)="scrollRoll($event, -1)" aria-label="Cuộn sang trái">‹</button>
                   <!-- rê chuột vào 1 album → cả vòng (thể loại con) đó ngừng quay -->
-                  <div class="strip" (pointerover)="ringPaused[ri] = true" (pointerout)="ringPaused[ri] = false">
+                  <div class="strip" (pointerover)="hoverRing(ri, $event, true)" (pointerout)="hoverRing(ri, $event, false)">
                     @for (project of r.items; track $index) {
                       <button
                         type="button"
                         class="card"
-                        (click)="openAlbum({ ci: r.ci, gi: r.gi, ai: $index })"
+                        (click)="cardClick($event, { ci: r.ci, gi: r.gi, ai: $index })"
+                        (pointerdown)="grab($event)"
                         [appEdit]="'projects/categories/' + r.ci + '/groups/' + r.gi + '/albums/' + $index"
                         appEditLabel="album"
                       >
@@ -216,7 +251,9 @@ import { EditTargetDirective } from '../shared/edit-target.directive';
     :host(.orbit) .roll-title,
     :host(.orbit) .arrow { display: none; }
     :host(.orbit) .strip { display: block; overflow: visible; padding: 0; }
-    :host(.orbit) .card { position: absolute; left: 0; top: 0; width: var(--cw, 300px); pointer-events: auto; scroll-snap-align: none; }
+    :host(.orbit) .card { position: absolute; left: 0; top: 0; width: var(--cw, 300px); pointer-events: auto; scroll-snap-align: none; touch-action: none; }
+    :host(.orbit) .card.floating { z-index: 3; cursor: grab; }
+    :host(.orbit) .card.dragging { cursor: grabbing; }
     :host(.orbit) .empty-wrap { position: absolute; left: 0; right: 0; top: 60%; text-align: center; pointer-events: auto; }
 
     /* tên thể loại con nằm trên quỹ đạo, chạy trước đoàn album (vị trí đặt bằng JS) */
@@ -493,6 +530,10 @@ export class ProjectsComponent implements AfterViewInit, OnDestroy {
   });
   /** Rê chuột vào 1 album → vòng quỹ đạo (thể loại con) đó ngừng quay. Vị trí = thứ tự trong rolls(). */
   ringPaused: boolean[] = [];
+  /** Album đã bị kéo ra khỏi dãy (trôi nổi / chờ về dãy). */
+  private readonly floats = new Map<HTMLElement, Float>();
+  /** Vị trí + cỡ hiện tại của từng thẻ trên quỹ đạo (để bắt đầu kéo đúng chỗ). */
+  private readonly placed = new WeakMap<HTMLElement, { x: number; y: number; rot: number; sc: number }>();
   /** Bố cục quỹ đạo: góc pha + tốc độ quay của từng vòng; độ hiện của album khi đổi thể loại. */
   private readonly spin = { phase: [] as number[], speed: [] as number[], boost: [] as number[], appear: 1, fresh: true };
   private readonly seeds = new WeakMap<HTMLElement, ReturnType<typeof makeSeed>>();
@@ -545,14 +586,15 @@ export class ProjectsComponent implements AfterViewInit, OnDestroy {
     if (this.selected() === category) return;
     this.chosen.set(category);
     this.ringPaused = [];
+    this.dropFloats();
     this.animateRolls();
   }
 
   /**
    * Bố cục quỹ đạo (GSAP ticker): tiêu đề + nút thể loại ở trên; mỗi thể loại con là 1 vòng elip quanh tâm hố đen
-   * (tâm ở mép trên màn hình). Album tự quay vòng: vào từ bên phải, chạy chậm qua cung dưới (phần nhìn thấy),
-   * ra khỏi mép trái, vòng nhanh qua phía trên màn hình rồi quay lại. Rê chuột vào album → vòng đó dừng.
-   * Đầu cảnh: mọi thứ bay vào từ bên phải; cuối cảnh: bị hút từng mảnh kiểu "mì ống" vào vùng đen.
+   * (tâm ở mép trên màn hình). Album trôi đều (px/giây) qua cung dưới từ mép trái sang mép phải; ra khỏi mép phải thì
+   * sau RING_GAP_S giây vào lại ở mép trái. Rê chuột vào album → vòng đó dừng.
+   * Đầu cảnh: mọi thứ bay vào từ bên trái; cuối cảnh: tan thành dây sáng bị hút vào vùng đen.
    */
   async ngAfterViewInit(): Promise<void> {
     if (prefersReducedMotion()) return;
@@ -564,8 +606,6 @@ export class ProjectsComponent implements AfterViewInit, OnDestroy {
     const headSw = new Swallow(head, SplitText);
     const onResize = () => headSw.invalidate();
     addEventListener('resize', onResize, { passive: true });
-    const TAU = Math.PI * 2;
-    const VISIBLE = 0.62 * TAU; // phần vòng quay dành cho cung nhìn thấy (chạy chậm ở đây)
     let wasOrbit = false;
     let last = performance.now();
     // cuộn các vòng khi có nhiều thể loại con (lăn chuột trên phần Dự án)
@@ -578,6 +618,21 @@ export class ProjectsComponent implements AfterViewInit, OnDestroy {
       roll.target = Math.max(0, Math.min(roll.max, roll.target + e.deltaY * unit));
     };
     addEventListener('wheel', onWheel, { passive: true });
+    const seedOf = (el: HTMLElement) => {
+      let seed = this.seeds.get(el);
+      if (!seed) this.seeds.set(el, (seed = makeSeed()));
+      return seed;
+    };
+    /** Hình hạt bụi của thẻ (lấy mẫu lúc thẻ thẳng, đúng chỗ, cỡ thật; xoay khi vẽ hạt). */
+    const cloudOf = (el: HTMLElement, x: number, y: number, cw: number, ch: number) => {
+      let c = this.clouds.get(el);
+      if (!c || Math.abs(c.cw - cw) > 1) {
+        el.style.transform = `translate3d(${(x - cw / 2).toFixed(1)}px, ${(y - ch / 2).toFixed(1)}px, 0)`;
+        c = { cloud: sampleCloud(el), cw };
+        this.clouds.set(el, c);
+      }
+      return c.cloud;
+    };
     const tick = () => {
       const now = performance.now();
       const dt = Math.min(0.1, (now - last) / 1000);
@@ -586,6 +641,7 @@ export class ProjectsComponent implements AfterViewInit, OnDestroy {
       if (!this.orbit()) {
         if (wasOrbit) {
           headSw.destroy();
+          this.dropFloats();
           unplace([head, ...cards]);
           pin.style.removeProperty('--cw');
           scene.style.visibility = '';
@@ -598,19 +654,19 @@ export class ProjectsComponent implements AfterViewInit, OnDestroy {
       scene.style.visibility = on ? 'visible' : 'hidden';
       if (!on) {
         roll.y = roll.target = 0; // vào lại phần Dự án thì bắt đầu từ vòng đầu
-        this.spin.fresh = true; // và album lại trôi vào từ ngoài mép phải
+        this.spin.fresh = true; // và album lại trôi vào từ ngoài mép trái
+        if (this.floats.size) this.dropFloats();
         return;
       }
       tickHoleCam();
       const hole = holeNow();
       const W = innerWidth;
       const H = innerHeight;
-      const top = 0;
 
       const hx = (W - head.offsetWidth) / 2;
-      const hy = 134; // dưới mũi tên lên (nằm ngay dưới thanh menu)
+      const hy = 134; // dưới thanh menu
       head.style.transform = `translate3d(${hx.toFixed(1)}px, ${hy}px, 0)`;
-      headSw.frame(hx, top + hy, enter, exit, hole, W, H);
+      headSw.frame(hx, hy, enter, exit, hole, W, H);
 
       // các vòng quỹ đạo: tâm cố định ở chỗ hố đen của chặng Dự án (giữa, mép trên)
       const rings = Array.from(pin.querySelectorAll<HTMLElement>('.ring'));
@@ -634,7 +690,11 @@ export class ProjectsComponent implements AfterViewInit, OnDestroy {
       const ch = Math.max(96, Math.min(210, slot * 0.8));
       const cw = ch * 1.5;
       pin.style.setProperty('--cw', `${cw.toFixed(0)}px`);
-      if (this.spin.fresh) this.spin.phase = [];
+      if (this.spin.fresh) {
+        this.spin.phase = [];
+        if (this.floats.size) this.dropFloats();
+      }
+      const settled = enter >= 1 && exit <= 0;
       rings.forEach((ring, k) => {
         const list = Array.from(ring.querySelectorAll<HTMLElement>('.card'));
         const N = list.length;
@@ -642,55 +702,89 @@ export class ProjectsComponent implements AfterViewInit, OnDestroy {
         const ry = bandTop + slot * (k + 0.5) - cy;
         // elip theo mặt đĩa: 2 đầu vòng cong lên trong màn hình (album đi lên phía sau hố thì xa dần, mờ dần)
         const rx = Math.max(W * 0.44, ry * 1.5) + k * W * 0.05;
+        // cung nhìn thấy θ ∈ [ta, tb]; x = tâm − rx·cos θ → θ = ta ở NGOÀI mép TRÁI, θ = tb ở ngoài mép PHẢI
+        // (cùng chiều phía trước đĩa sáng: vào từ trái, ra bên phải)
         const ta = Math.acos(Math.min(0.999, (W / 2 + cw * 0.6) / rx));
         const tb = Math.PI - ta;
-        // u (0..2π, đều theo thời gian) → góc θ: cung nhìn thấy [ta, tb] chiếm 62% → chạy chậm khi trên màn hình
-        const warp = (u: number) => (u < VISIBLE ? ta + (tb - ta) * (u / VISIBLE) : tb + (TAU - (tb - ta)) * ((u - VISIBLE) / (TAU - VISIBLE)));
-        let arc = 0;
-        for (let j = 0; j < 12; j++) {
-          const th = ta + ((tb - ta) * (j + 0.5)) / 12;
-          arc += (Math.hypot(rx * Math.sin(th), ry * Math.cos(th)) * (tb - ta)) / 12;
+        // bảng độ dài cung → đổi quãng đường (px) thành góc, để album trôi đều
+        const SEG = 48;
+        const cum = [0];
+        for (let j = 1; j <= SEG; j++) {
+          const th = ta + ((tb - ta) * (j - 0.5)) / SEG;
+          cum.push(cum[j - 1] + (Math.hypot(rx * Math.sin(th), ry * Math.cos(th)) * (tb - ta)) / SEG);
         }
-        const spacing = Math.min(TAU / N, (VISIBLE * (cw + 36)) / Math.max(1, arc));
+        const visLen = cum[SEG];
+        const thetaAt = (v: number) => {
+          let lo = 0;
+          let hi = SEG;
+          while (hi - lo > 1) {
+            const m = (lo + hi) >> 1;
+            if (cum[m] <= v) lo = m;
+            else hi = m;
+          }
+          const f = (v - cum[lo]) / Math.max(1e-6, cum[hi] - cum[lo]);
+          return ta + ((tb - ta) * (lo + f)) / SEG;
+        };
+        const label = ring.querySelector<HTMLElement>('.ring-label');
+        const pitch = cw + 36;
+        const lead = label ? cw * 0.5 + label.offsetWidth * 0.5 + 24 : 0;
+        const speed = RING_SPEED / (1 + k * 0.15);
+        // 1 vòng = cung nhìn thấy + đoạn khuất ngắn (ra mép phải → ~1.5 giây sau vào lại ở mép trái);
+        // nhiều album quá thì vòng dài ra cho đủ chỗ xếp hàng
+        const loop = Math.max(visLen + speed * RING_GAP_S, N * pitch + lead + 24);
         if (this.spin.phase[k] === undefined) {
-          // lần đầu / vào lại phần / đổi thể loại: đoàn album bắt đầu NGOÀI mép phải (phần khuất của quỹ đạo),
-          // được đẩy nhanh lúc đầu rồi chậm dần, dừng ở giữa cung nhìn thấy (đà đẩy giảm dần theo hàm mũ)
-          // tên thể loại con chạy trước album đầu → lùi cả đoàn thêm đúng khoảng đó để tên cũng nằm khuất lúc chờ
-          const lab = ring.querySelector<HTMLElement>('.ring-label');
-          const lead = lab ? (cw * 0.5 + lab.offsetWidth * 0.5 + 24) / Math.max(1, arc / VISIBLE) + 0.06 : 0;
-          this.spin.phase[k] = -0.04 - lead;
+          // lần đầu / vào lại phần / đổi thể loại: đoàn album (tên thể loại con dẫn đầu) chờ ngay NGOÀI mép trái,
+          // được đẩy lúc đầu rồi chậm dần, dừng khi đoàn nằm giữa cung nhìn thấy
+          this.spin.phase[k] = -lead - 12;
           this.spin.speed[k] = 0;
-          this.spin.boost[k] = (VISIBLE * 0.5 + (spacing * (N - 1)) / 2 + 0.04 + lead) / BOOST_TAU;
+          const dist = Math.min(visLen * 0.5 + ((N - 1) * pitch) / 2, visLen * 0.85) + lead + 12;
+          this.spin.boost[k] = dist / BOOST_TAU;
         }
-        // album chỉ bắt đầu trôi vào khi phần Dự án đã ỔN ĐỊNH (chuyển phần xong, máy quay đứng yên);
-        // trước đó đoàn album chờ ở phần khuất ngoài mép phải
-        const settled = enter >= 1 && exit <= 0;
-        const target = this.ringPaused[k] || !settled ? 0 : TAU / (52 + k * 10);
-        this.spin.speed[k] = settled ? this.spin.speed[k] + (target - this.spin.speed[k]) * Math.min(1, dt * 4) : exit > 0 ? this.spin.speed[k] * Math.max(0, 1 - dt * 4) : 0;
+        // album chỉ bắt đầu trôi vào khi phần Dự án đã ỔN ĐỊNH (chuyển phần xong, máy quay đứng yên)
+        const target = this.ringPaused[k] || !settled ? 0 : speed;
+        this.spin.speed[k] = settled ? this.spin.speed[k] + (target - this.spin.speed[k]) * Math.min(1, dt * 3) : exit > 0 ? this.spin.speed[k] * Math.max(0, 1 - dt * 4) : 0;
         const b = settled ? this.spin.boost[k] ?? 0 : 0;
         if (b) {
           const decay = Math.exp(-dt / BOOST_TAU);
           this.spin.phase[k] += b * BOOST_TAU * (1 - decay);
-          this.spin.boost[k] = b * decay < 1e-4 ? 0 : b * decay;
+          this.spin.boost[k] = b * decay < 1e-3 ? 0 : b * decay;
         }
         this.spin.phase[k] += this.spin.speed[k] * dt;
-        list.forEach((el, i) => {
-          const u = (((this.spin.phase[k] - i * spacing) % TAU) + TAU) % TAU;
-          const th = warp(u);
-          const x = cx + rx * Math.cos(th);
+        const head0 = this.spin.phase[k];
+        /** Vị trí trên quỹ đạo của điểm cách đầu đoàn v px (null = đang ở đoạn khuất). */
+        const at = (v: number) => {
+          const u = ((v % loop) + loop) % loop;
+          if (u > visLen) return null;
+          const th = thetaAt(u);
+          const x = cx - rx * Math.cos(th);
           const y = cy + ry * Math.sin(th) - shift;
+          // hướng tiếp tuyến (đi sang phải): dx/dθ = rx·sinθ, dy/dθ = ry·cosθ
+          const rot = (Math.atan2(ry * Math.cos(th), rx * Math.sin(th)) * 180) / Math.PI;
+          return { x, y, rot, near: Math.max(0, Math.sin(th)) };
+        };
+        list.forEach((el, i) => {
+          const pos = at(head0 - i * pitch);
+          const fl = this.floats.get(el);
+          if (fl) {
+            // album đã biến mất: chỉ quay về dãy khi chỗ trống của nó đang ở đoạn khuất (vào lại từ mép trái như các album khác)
+            if (fl.state === 'wait' && !pos) this.unfloat(el);
+            return;
+          }
+          if (!pos) {
+            applyWarp(el, REST_W, 'translate3d(-9999px, 0, 0)', true);
+            return;
+          }
+          const { x, y, rot, near } = pos;
           const off = x < -cw || x > W + cw || y < -ch || y > H + ch;
-          const rot = (Math.atan((ry * Math.cos(th)) / (-rx * Math.sin(th) || -1e-6)) * 180) / Math.PI;
-          let seed = this.seeds.get(el);
-          if (!seed) this.seeds.set(el, (seed = makeSeed()));
+          const seed = seedOf(el);
           // độ gần: phía trước (đáy vòng) = gần, rõ, to; vòng lên phía sau hố đen = xa, nhỏ, mờ dần
-          const near = Math.max(0, Math.sin(th));
           const sc = 0.6 + 0.4 * near;
-          const fade = 0.92 * near ** 1.6 + 0.08 * Math.min(1, near * 8); // phía sau hố (sin ≤ 0) = ẩn hẳn
+          const fade = 0.92 * near ** 1.6 + 0.08 * Math.min(1, near * 8);
           const rest = { ...REST_W, a: sc, b: sc };
           const base = warpCss(rest, x - cw / 2, y - ch / 2, rot * 0.5);
+          this.placed.set(el, { x, y, rot: rot * 0.5, sc });
           if (exit <= 0 && enter >= 1) {
-            // đang nghỉ: đọc sẵn màu ảnh album cho lần tan / ghép bụi sau
+            // đang nghỉ: đọc sẵn màu ảnh album cho lần tan bụi sau
             if (!off && !this.warmed.has(el)) {
               this.warmed.add(el);
               warmImages(el);
@@ -698,46 +792,85 @@ export class ProjectsComponent implements AfterViewInit, OnDestroy {
             applyWarp(el, { ...rest, op: fade }, base, off);
             return;
           }
-          const left = x - cw / 2;
-          const right = x + cw / 2;
-          const cloud = () => {
-            let c = this.clouds.get(el);
-            if (!c || Math.abs(c.cw - cw) > 1) {
-              // lấy mẫu lúc thẻ thẳng (chưa xoay), đúng chỗ; xoay khi vẽ hạt
-              el.style.transform = `translate3d(${(x - cw / 2).toFixed(1)}px, ${(y - ch / 2).toFixed(1)}px, 0)`;
-              c = { cloud: sampleCloud(el), cw };
-              this.clouds.set(el, c);
-            }
-            return c.cloud;
-          };
-          let op: number;
+          let op = 1;
           if (exit > 0) {
-            // bị hút: album tan thành bụi tại chỗ trên quỹ đạo (trái trước), hạt xoáy vào vùng đen
-            if (!off && dustActive(left, right, exit, W)) drawDust(cloud(), x, top + y, exit, seed, hole, rot * 0.5, DUST);
-            op = dustKeep(left, exit, W);
-          } else {
-            // xuất hiện: album tự trôi vào từ ngoài mép phải theo quỹ đạo (đà đẩy ở trên), không cần ghép bụi
-            op = 1;
+            // bị hút: album tan thành bụi tại chỗ trên quỹ đạo (phải trước), hạt xoáy vào vùng đen
+            const left = x - cw / 2;
+            const right = x + cw / 2;
+            if (!off && dustActive(left, right, exit, W)) drawDust(cloudOf(el, x, y, cw, ch), x, y, exit, seed, hole, rot * 0.5, DUST);
+            op = dustKeep(left, right, exit, W);
           }
           applyWarp(el, { ...rest, op: op * fade }, base, off);
         });
         // tên thể loại con: trên quỹ đạo, ngay trước album đầu tiên (cùng hướng chạy), mờ theo độ xa như album
-        const label = ring.querySelector<HTMLElement>('.ring-label');
         if (label) {
-          const u = (((this.spin.phase[k] + (cw * 0.5 + label.offsetWidth * 0.5 + 24) / Math.max(1, arc / VISIBLE)) % TAU) + TAU) % TAU;
-          const th = warp(u);
-          const x = cx + rx * Math.cos(th);
-          const y = cy + ry * Math.sin(th) - shift;
-          const off = x < -label.offsetWidth || x > W + label.offsetWidth || y < -40 || y > H + 40;
-          const rot = (Math.atan((ry * Math.cos(th)) / (-rx * Math.sin(th) || -1e-6)) * 180) / Math.PI;
-          const near = Math.max(0, Math.sin(th));
-          const sc = 0.7 + 0.3 * near;
+          const pos = at(head0 + lead);
           const lw = label.offsetWidth;
           const lh = label.offsetHeight;
-          const op = (exit > 0 ? dustKeep(x - lw / 2, exit, W) : 1) * (0.92 * near ** 1.6 + 0.08 * Math.min(1, near * 8));
-          applyWarp(label, { ...REST_W, a: sc, b: sc, op }, warpCss({ ...REST_W, a: sc, b: sc }, x - lw / 2, y - lh / 2, rot * 0.5), off);
+          if (!pos) {
+            applyWarp(label, REST_W, 'translate3d(-9999px, 0, 0)', true);
+          } else {
+            const { x, y, rot, near } = pos;
+            const off = x < -lw || x > W + lw || y < -40 || y > H + 40;
+            const sc = 0.7 + 0.3 * near;
+            const op = (exit > 0 ? dustKeep(x - lw / 2, x + lw / 2, exit, W) : 1) * (0.92 * near ** 1.6 + 0.08 * Math.min(1, near * 8));
+            applyWarp(label, { ...REST_W, a: sc, b: sc, op }, warpCss({ ...REST_W, a: sc, b: sc }, x - lw / 2, y - lh / 2, rot * 0.5), off);
+          }
         }
       });
+
+      // album trôi nổi (đã kéo ra khỏi dãy)
+      for (const [el, f] of this.floats) {
+        if (!el.isConnected) {
+          this.floats.delete(el);
+          continue;
+        }
+        if (f.state === 'wait') {
+          applyWarp(el, REST_W, 'translate3d(-9999px, 0, 0)', true);
+          continue;
+        }
+        if (f.state === 'free') {
+          // trôi theo đà, chậm dần (ma sát), vẫn trôi nhẹ chứ không đứng hẳn
+          f.x += f.vx * dt;
+          f.y += f.vy * dt;
+          const fr = Math.exp(-dt * 1.4);
+          f.vx *= fr;
+          f.vy *= fr;
+          f.rot += (0 - f.rot) * Math.min(1, dt * 2);
+          f.sc += (1 - f.sc) * Math.min(1, dt * 3);
+          f.idle += dt;
+          // bị quăng ra khỏi màn hình → biến mất, chờ về dãy
+          const m = Math.max(cw, ch);
+          if (f.x < -m || f.x > W + m || f.y < -m || f.y > H + m) {
+            f.state = 'wait';
+            applyWarp(el, REST_W, 'translate3d(-9999px, 0, 0)', true);
+            continue;
+          }
+          if (f.idle > FLOAT_IDLE_S) {
+            f.state = 'fade';
+            f.fade = 0;
+          }
+        }
+        // rời phần Dự án: album trôi nổi cũng bị hút như các album khác
+        const p = exit > 0 ? Math.max(exit, f.fade) : f.state === 'fade' ? f.fade : 0;
+        if (f.state === 'fade') {
+          f.fade = Math.min(1, f.fade + dt / FLOAT_FADE_S);
+          f.x += f.vx * dt;
+          f.y += f.vy * dt;
+        }
+        const w = { ...REST_W, a: f.sc, b: f.sc };
+        const base = warpCss(w, f.x - cw / 2, f.y - ch / 2, f.rot);
+        if (p > 0) {
+          // tan thành dây sáng, trôi theo đĩa bồi tụ rồi khuất sau hố đen
+          const left = f.x - cw / 2;
+          const right = f.x + cw / 2;
+          if (dustActive(left, right, p, W)) drawDust(cloudOf(el, f.x, f.y, cw, ch), f.x, f.y, p, seedOf(el), hole, f.rot, DUST);
+          applyWarp(el, { ...w, op: dustKeep(left, right, p, W) }, base);
+          if (f.state === 'fade' && f.fade >= 1) f.state = 'wait';
+        } else {
+          applyWarp(el, w, base);
+        }
+      }
       this.spin.fresh = false;
     };
     gsap.ticker.add(tick);
@@ -749,6 +882,111 @@ export class ProjectsComponent implements AfterViewInit, OnDestroy {
         headSw.destroy();
       },
     });
+  }
+
+  /** Rê chuột vào album trong dãy → dãy đó dừng (album đang trôi nổi thì không tính). */
+  hoverRing(ri: number, e: PointerEvent, on: boolean): void {
+    const card = (e.target as Element | null)?.closest<HTMLElement>('.card');
+    if (on && card && this.floats.has(card)) return;
+    this.ringPaused[ri] = on;
+  }
+
+  /**
+   * Nắm kéo 1 album (máy tính, trang dạng slide): kéo quá vài px thì album rời khỏi dãy và trôi nổi theo chuột
+   * (chỗ của nó trong dãy để trống). Thả ra: bay tiếp theo đà (lướt nhanh = quăng đi); ra khỏi màn hình thì biến mất
+   * rồi quay về dãy. Trôi nổi mà không được bấm / giữ trong 7 giây → tan vào đĩa bồi tụ rồi về dãy.
+   */
+  grab(e: PointerEvent): void {
+    if (!this.orbit() || EDIT_PREVIEW || e.button !== 0 || prefersReducedMotion()) return;
+    const { from, to, t } = deckTransition();
+    if (to !== 2 || from !== to || t < 1) return;
+    const el = e.currentTarget as HTMLElement;
+    const cur = this.floats.get(el);
+    if (cur && cur.state !== 'free' && cur.state !== 'drag') return;
+    const start = cur ? { x: cur.x, y: cur.y, rot: cur.rot, sc: cur.sc } : this.placed.get(el);
+    if (!start) return;
+    const x0 = e.clientX;
+    const y0 = e.clientY;
+    let f = cur ?? null;
+    if (f) {
+      // đang trôi nổi: giữ lại ngay (dừng trôi, tính lại giờ chờ)
+      f.state = 'drag';
+      f.vx = f.vy = 0;
+      f.idle = 0;
+      f.moved = false;
+      f.ox = x0 - f.x;
+      f.oy = y0 - f.y;
+      f.lastX = x0;
+      f.lastY = y0;
+      f.lastT = performance.now();
+      el.classList.add('dragging');
+    }
+    el.setPointerCapture(e.pointerId);
+    const move = (ev: PointerEvent) => {
+      if (!f) {
+        if (Math.hypot(ev.clientX - x0, ev.clientY - y0) < 6) return;
+        // rời khỏi dãy
+        f = {
+          state: 'drag', x: start.x, y: start.y, vx: 0, vy: 0, ox: x0 - start.x, oy: y0 - start.y,
+          rot: start.rot, sc: start.sc, idle: 0, fade: 0, lastX: x0, lastY: y0, lastT: performance.now(), moved: true,
+        };
+        this.floats.set(el, f);
+        el.classList.add('floating', 'dragging');
+      }
+      const now = performance.now();
+      const dtm = Math.max(1, now - f.lastT) / 1000;
+      // vận tốc mượt (để quăng): trung bình trượt theo thời gian
+      const k = Math.min(1, dtm / 0.06);
+      f.vx += ((ev.clientX - f.lastX) / dtm - f.vx) * k;
+      f.vy += ((ev.clientY - f.lastY) / dtm - f.vy) * k;
+      f.lastX = ev.clientX;
+      f.lastY = ev.clientY;
+      f.lastT = now;
+      f.x = ev.clientX - f.ox;
+      f.y = ev.clientY - f.oy;
+      if (Math.hypot(ev.clientX - x0, ev.clientY - y0) >= 6) f.moved = true;
+    };
+    const up = () => {
+      el.removeEventListener('pointermove', move);
+      el.removeEventListener('pointerup', up);
+      el.removeEventListener('pointercancel', up);
+      el.classList.remove('dragging');
+      if (!f) return;
+      // thả: đứng yên quá 0.1 giây trước khi thả thì không quăng
+      if (performance.now() - f.lastT > 100) f.vx = f.vy = 0;
+      f.state = 'free';
+      f.idle = 0;
+      if (f.moved) this.dragged = el;
+    };
+    el.addEventListener('pointermove', move);
+    el.addEventListener('pointerup', up);
+    el.addEventListener('pointercancel', up);
+  }
+
+  /** Bấm album: mở cửa sổ ảnh (trừ khi vừa kéo thả album đó). */
+  cardClick(e: Event, ref: AlbumRef): void {
+    const el = e.currentTarget as HTMLElement;
+    if (this.dragged === el) {
+      this.dragged = null;
+      return;
+    }
+    const f = this.floats.get(el);
+    if (f) f.idle = 0;
+    this.openAlbum(ref);
+  }
+
+  private dragged: HTMLElement | null = null;
+
+  /** Album về lại dãy. */
+  private unfloat(el: HTMLElement): void {
+    this.floats.delete(el);
+    el.classList.remove('floating', 'dragging');
+  }
+
+  /** Bỏ mọi album trôi nổi (đổi thể loại, rời phần, đổi bố cục). */
+  private dropFloats(): void {
+    for (const el of this.floats.keys()) el.classList.remove('floating', 'dragging');
+    this.floats.clear();
   }
 
   /** Nút ‹ › trên hàng album (bố cục thường): trượt khoảng 80% bề ngang bằng GSAP. */
@@ -829,7 +1067,7 @@ export class ProjectsComponent implements AfterViewInit, OnDestroy {
     if (!root || this.motion.destroyed) return;
     const cards = root.querySelectorAll('.card');
     gsap.killTweensOf(cards);
-    gsap.fromTo(cards, { opacity: 0, x: 40 }, { opacity: 1, x: 0, duration: 0.6, stagger: 0.04, ease: 'power3.out', clearProps: 'transform,opacity' });
+    gsap.fromTo(cards, { opacity: 0, x: -40 }, { opacity: 1, x: 0, duration: 0.6, stagger: 0.04, ease: 'power3.out', clearProps: 'transform,opacity' });
   }
 
   /** Cửa sổ album mở/đóng, ảnh phóng to mở/đóng/chuyển ảnh (GSAP). */

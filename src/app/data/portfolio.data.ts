@@ -137,6 +137,9 @@ export interface PortfolioData {
     messengerLabel: string;
     backLabel: string;
     copiedNotice: string;
+    /** Nút của gói đang chọn (khi đang đặt lịch) + nút quay lại chọn gói khác. */
+    chosenLabel: string;
+    otherPlanLabel: string;
     zaloUrl: string;
     messengerUrl: string;
     /** Nội dung tin nhắn gửi qua Zalo / Messenger: {name}, {service}, {start}, {end}. */
@@ -157,6 +160,8 @@ export interface PortfolioData {
     locationLabel: string;
     emailLabel: string;
     phoneLabel: string;
+    /** Thông báo khi bấm email / điện thoại (đã sao chép). */
+    copiedLabel: string;
   };
   // ----- Giao diện chung -----
   site: {
@@ -405,7 +410,7 @@ export const DEFAULT_DATA: PortfolioData = {
   },
   booking: {
     formTitle: 'Đặt lịch chụp',
-    formIntro: 'Chọn gói ở trên rồi điền thông tin.',
+    formIntro: 'Điền thông tin để đặt lịch cho gói bạn đã chọn.',
     nameLabel: 'Tên của bạn',
     namePlaceholder: 'Nguyễn Văn A',
     serviceLabel: 'Loại dịch vụ',
@@ -420,6 +425,8 @@ export const DEFAULT_DATA: PortfolioData = {
     messengerLabel: 'Gửi qua Messenger',
     backLabel: 'Sửa lại',
     copiedNotice: 'Nội dung đã được sao chép. Nếu khung chat chưa tự điền, bạn chỉ cần dán (Ctrl+V / giữ để dán) rồi gửi.',
+    chosenLabel: 'Đang chọn',
+    otherPlanLabel: 'Chọn gói khác',
     zaloUrl: 'https://zalo.me/0900000000',
     messengerUrl: 'https://m.me/',
     messageTemplate: ['Xin chào Draco, mình muốn đặt lịch chụp:', '- Tên: {name}', '- Dịch vụ: {service}', '- Thời gian: {start} → {end}'].join(String.fromCharCode(10)),
@@ -436,6 +443,7 @@ export const DEFAULT_DATA: PortfolioData = {
     locationLabel: 'Địa điểm:',
     emailLabel: 'Email:',
     phoneLabel: 'Điện thoại:',
+    copiedLabel: 'Đã sao chép vào bộ nhớ tạm',
   },
   site: {
     title: 'Draco Nguyen | Photographer',
@@ -573,12 +581,12 @@ function gearItems(v: unknown): GearItem[] {
 const FIXED: Partial<Record<keyof PortfolioData, readonly string[] | '*'>> = {
   profile: ['name', 'role'],
   hero: '*',
-  about: ['title', 'bioTab', 'equipmentTab', 'extraTab', 'locationLabel', 'emailLabel', 'phoneLabel'],
+  about: ['title', 'bioTab', 'equipmentTab', 'extraTab', 'locationLabel', 'emailLabel', 'phoneLabel', 'copiedLabel'],
   experience: ['title', 'yearsLabel'],
   projects: ['title', 'viewLabel', 'chooseHint', 'emptyCategory', 'emptyAlbum', 'closeLabel'],
   pricing: ['title'],
   booking: ['formTitle', 'formIntro', 'nameLabel', 'namePlaceholder', 'serviceLabel', 'servicePlaceholder', 'timeLabel', 'startLabel', 'endLabel',
-    'submitLabel', 'invalidMessage', 'dialogTitle', 'zaloLabel', 'messengerLabel', 'backLabel', 'copiedNotice'],
+    'submitLabel', 'invalidMessage', 'dialogTitle', 'zaloLabel', 'messengerLabel', 'backLabel', 'copiedNotice', 'chosenLabel', 'otherPlanLabel'],
   gallery: '*',
   site: ['updateMessage', 'updateButton'],
   footer: ['text'],

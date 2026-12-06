@@ -5,24 +5,22 @@ import { tickHoleCam } from '../shared/hole-camera';
 import { Swallow, holeNow } from '../shared/spaghetti';
 import { loadGsap, loadSplitText, prefersReducedMotion, useMotion } from '../animations/motion';
 import { PricingComponent } from './pricing.component';
-import { BookingFormComponent } from './booking-form.component';
 import { FooterComponent } from './footer.component';
 
 /**
- * Phần cuối trang Home: Bảng giá (các gói) → "Chọn gói" → form đặt lịch (thay cho mục Lịch chụp cũ
- * và trang /bang-gia riêng).
+ * Phần cuối trang Home: Bảng giá. Đặt lịch là 1 PHẦN của Bảng giá (không cuộn xuống được): bấm "Chọn gói" thì
+ * các gói khác bị hút, gói đang chọn dời sang phải, thẻ đặt lịch bay vào từ trái (components/pricing.component.ts).
  * Máy tính (trang dạng slide): lớp cố định trọn màn hình, nội dung dài nên CUỘN BÊN TRONG lớp này (lăn chuột);
- * vào phần thì các khối bay vào từ bên phải, rời phần thì bị hút vào hố đen (shared/spaghetti.ts).
+ * vào phần thì các khối bay vào từ bên trái, rời phần thì bị hút vào hố đen (shared/spaghetti.ts).
  * Điện thoại: các mục nằm nối tiếp nhau như trang thường (hiện dần bằng appReveal).
  */
 @Component({
   selector: 'app-pricing-slide',
-  imports: [PricingComponent, BookingFormComponent, FooterComponent],
+  imports: [PricingComponent, FooterComponent],
   host: { '[class.deck]': 'deck()' },
   template: `
     <div class="slide" #root [attr.data-scroller]="deck() ? '' : null">
       <app-pricing />
-      <app-booking-form />
       @if (deck()) {
         <!-- trang dạng slide không có chân trang chung → chân trang gọn nằm cuối phần này -->
         <app-footer class="compact" />
@@ -30,7 +28,7 @@ import { FooterComponent } from './footer.component';
     </div>
   `,
   styles: `
-    app-pricing, app-booking-form { display: block; }
+    app-pricing { display: block; }
     /* Trang dạng slide (máy tính): lớp cố định trọn màn hình, cuộn bên trong; chừa đầu cho menu */
     :host(.deck) .slide {
       position: fixed;
