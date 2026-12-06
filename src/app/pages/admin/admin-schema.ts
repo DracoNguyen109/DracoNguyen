@@ -139,9 +139,7 @@ export const SECTIONS: SectionDef[] = [
   {
     id: 'projects',
     label: 'Dự án đã làm',
-    fields: [
-      { key: 'intro', label: 'Lời giới thiệu', type: 'textarea' },
-    ],
+    fields: [],
     lists: [
       {
         key: 'categories',

@@ -117,7 +117,7 @@ const PROBING = new Set<string>();
       <!-- đích của nút "Dự án" ở phần mở đầu (điện thoại) -->
       <span id="projects" class="anchor" aria-hidden="true"></span>
       <div class="pin" #pin>
-        <div class="o-item head-wrap" #head appEdit="projects:intro" appEditLabel="mục Dự án" appEditAdd="projects/categories" appEditAddLabel="Thêm thể loại">
+        <div class="o-item head-wrap" #head appEditAdd="projects/categories" appEditAddLabel="Thêm thể loại">
           <div class="head">
             <!-- tiêu đề + lời dẫn chung 1 cột: lời dẫn nằm ngay dưới tiêu đề (không bị đẩy xuống theo khối nút thể loại) -->
             <div class="lead">
@@ -326,7 +326,7 @@ const PROBING = new Set<string>();
     }
     .pill:hover { color: var(--text); border-color: var(--border-ghost); }
     .pill.active { border-color: rgba(255, 255, 255, 0.6); color: var(--text); box-shadow: 0 0 18px rgba(139, 92, 246, 0.35); }
-    .hint { font-size: 11px; letter-spacing: 0.18em; text-transform: uppercase; color: var(--label); }
+    .hint { font-size: 0.8rem; letter-spacing: 0.02em; color: var(--label); } /* chỉ hoa chữ đầu, không IN HOA cả câu */
     .lead { min-width: 0; }
     .intro { color: var(--muted); margin: 12px 0 0; }
     .empty { color: var(--muted); margin: 0; }

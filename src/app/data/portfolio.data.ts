@@ -330,7 +330,7 @@ export const DEFAULT_DATA: PortfolioData = {
   },
   projects: {
     title: 'Dự án',
-    intro: '',
+    intro: 'Bấm vào album để xem ảnh.',
     viewLabel: 'Xem album',
     chooseHint: 'Chọn thể loại bạn muốn xem',
     emptyCategory: 'Chưa có dự án nào trong thể loại này.',
@@ -575,7 +575,7 @@ const FIXED: Partial<Record<keyof PortfolioData, readonly string[] | '*'>> = {
   hero: '*',
   about: ['title', 'bioTab', 'equipmentTab', 'extraTab', 'locationLabel', 'emailLabel', 'phoneLabel', 'copiedLabel'],
   experience: ['title', 'yearsLabel'],
-  projects: ['title', 'viewLabel', 'chooseHint', 'emptyCategory', 'emptyAlbum', 'closeLabel'],
+  projects: ['title', 'intro', 'viewLabel', 'chooseHint', 'emptyCategory', 'emptyAlbum', 'closeLabel'],
   pricing: ['title'],
   booking: ['planLabel', 'extraLabel', 'totalLabel', 'extraTitle', 'extraUnit', 'zaloLabel', 'messengerLabel', 'copiedNotice', 'chosenLabel'],
   gallery: '*',
