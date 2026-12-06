@@ -43,11 +43,7 @@ export interface DustOpts {
   local?: boolean;
   /** vẽ dây sáng PHÍA SAU mọi nội dung (canvas riêng nằm ngay trên nền hố đen), vd album trôi nổi tan vào đĩa */
   back?: boolean;
-  /**
-   * HOÀ VÀO ĐĨA (album): tách thành HẠT (đốm, không phải dây), mỗi hạt nằm trên elip của đĩa đi qua đúng chỗ của nó
-   * rồi trôi theo chiều quay của đĩa một đoạn ngắn — KHÔNG xoáy vào hố đen; màu đổi dần từ màu thành phần sang
-   * màu đĩa, mờ dần rồi tắt.
-   */
+  /** (không còn dùng: kiểu hạt hoà vào đĩa đã bỏ) */
   blend?: boolean;
   /**
    * Mảnh thuộc 1 phần đặt trong HỆ TOẠ ĐỘ 3D chung (shared/space.ts): toạ độ cx, cy là vị trí lúc nghỉ của phần đó
@@ -563,7 +559,7 @@ function flush(): void {
     c.setTransform(sf.dpr, 0, 0, sf.dpr, 0, 0);
     c.clearRect(0, 0, W, H);
     sf.dirty = mine.length > 0;
-    for (const j of mine) (j.mode === 'in' ? drawIn : j.opt.blend ? drawBlend : drawJob)(c, j, W, H);
+    for (const j of mine) (j.mode === 'in' ? drawIn : drawJob)(c, j, W, H);
     c.globalAlpha = 1;
     c.globalCompositeOperation = 'source-over';
   }
@@ -660,55 +656,6 @@ function zoomOf(hole: Hole): number {
 }
 function depthK(sn: number): number {
   return 0.4 + 0.6 * (0.5 + 0.5 * Math.max(-1, Math.min(1, sn)));
-}
-
-/** Album hoà vào đĩa: các hạt trôi theo elip của đĩa đi qua đúng chỗ của hạt (không co vào hố). */
-function drawBlend(c: CanvasRenderingContext2D, j: Job, W: number, H: number): void {
-  const { cloud, cx, cy, p: exit, hole } = j;
-  const cos = Math.cos(j.rot);
-  const sin = Math.sin(j.rot);
-  const cam = holeCam();
-  const k = Math.max(0.1, Math.sin(cam.tilt));
-  const dimK = 1 - 0.6 * cam.dim;
-  const st0 = firstOut(cx + cloud.minX, cx + cloud.maxX, W);
-  const show = smooth(st0 - 0.07, st0, exit);
-  const zoomK = zoomOf(hole);
-  for (const L of cloud.layers) {
-    const dots = buckets();
-    const s = Math.min(2.2, Math.max(1.1, L.size * 0.8));
-    for (let i = 0; i < L.n; i++) {
-      if (L.r3[i] > DOT_SHARE) continue;
-      const bx = cx + L.x[i] * cos - L.y[i] * sin;
-      const by = cy + L.x[i] * sin + L.y[i] * cos;
-      const d = sweepAt(bx, W) + JITTER * L.r1[i];
-      const q = Math.min(1, Math.max(0, (exit - d) / WINDOW));
-      if (q <= 0) continue;
-      // elip của đĩa đi qua hạt: (dx/R)² + (dy/(kR))² = 1; x = tâm − R·cosθ (phía trước đĩa chạy sang phải)
-      const dx = bx - hole.x;
-      const dy = by - hole.y;
-      const R = Math.hypot(dx, dy / k);
-      const th0 = Math.atan2(dy / k, -dx);
-      // trôi theo đĩa: trong nhanh ngoài chậm (như đĩa thật), chỉ 1 đoạn cung ngắn; bán kính gần như giữ nguyên
-      const rel = Math.max(1, R / Math.max(1, hole.r));
-      const th = th0 + (0.5 + 0.5 * L.r2[i]) * Math.min(1.6, 2.2 / Math.pow(rel, 0.75)) * q;
-      const Rr = R * (1 - 0.06 * q);
-      // tách khỏi chỗ cũ mượt (chưa nằm ngay trên đĩa lúc đầu)
-      const jn = smooth(0, 0.25, q);
-      const ex = hole.x - Rr * Math.cos(th);
-      const ey = hole.y + Math.sin(th) * Rr * k;
-      const x = bx + (ex - bx) * jn + (L.r1[i] - 0.5) * 18 * jn * (1 - q);
-      const y = by + (ey - by) * jn + (L.r2[i] - 0.5) * 10 * jn * (1 - q);
-      // khuất sau quả cầu (nửa sau, trong bóng) → không vẽ
-      if (Math.sin(th) < 0 && Math.hypot(x - hole.x, y - hole.y) < hole.r * 0.98) continue;
-      if (x < -10 || x > W + 10 || y < -10 || y > H + 10) continue;
-      // màu thành phần → màu đĩa; mờ dần tới khi tắt hẳn
-      const a = L.a[i] * show * smooth(0, 0.06, q) * (1 - smooth(0.25, 1, q)) * (q > 0.3 ? dimK : 1) * zoomK * depthK(Math.sin(th) * jn + (1 - jn));
-      if (a < 0.03) continue;
-      const stage = q < 0.18 ? 0 : q < 0.38 ? 1 : q < 0.6 ? 2 : q < 0.8 ? 3 : 4;
-      dots[stage * LEVELS + level(a)].rect(x - s / 2, y - s / 2, s, s);
-    }
-    flushBuckets(c, L, dots, 1, true);
-  }
 }
 
 /**
@@ -857,8 +804,10 @@ interface Orbit3 {
   /** bị hút: bán kính vòng đầu trên đĩa → bán kính vòng trong cùng (vẫn TRONG đĩa sáng, không chạm quả cầu) */
   orb: number;
   rin: number;
+  /** quay theo Kepler: tốc độ góc ∝ r^-1.5 (vòng trong nhanh hơn → dải bị kéo giãn dọc quỹ đạo như ngôi sao bị xé) */
+  kep: number;
 }
-const O3: Orbit3 = { r0: 0, f0: 0, y0: 0, rs: 0, fs: 0, sweep: 0, orb: 0, rin: 0 };
+const O3: Orbit3 = { r0: 0, f0: 0, y0: 0, rs: 0, fs: 0, sweep: 0, orb: 0, rin: 0, kep: 0 };
 /** Đĩa sáng trong shader: từ bán kính 2.4 (mép trong) tới ~10 (mép ngoài mờ hẳn). */
 const DISK_IN = 2.4;
 /** bán kính (trên đĩa) của điểm vừa tính bằng path3 */
@@ -895,7 +844,7 @@ function path3(out: Float32Array, q: number, o: Orbit3, mode: 'out' | 'in', hole
     const jn = smooth(0, 0.3, q);
     const spiral = o.orb + (o.rin - o.orb) * smooth(0.1, 1, q) ** 1.1;
     r = o.r0 + (spiral - o.r0) * jn;
-    f = o.f0 + o.sweep * q ** 1.15;
+    f = o.kep > 0 ? o.f0 + o.kep * q ** 1.1 * Math.pow((o.r0 + r) / 2, -1.5) : o.f0 + o.sweep * q ** 1.15;
     y = o.y0 * (1 - smooth(0, 0.32, q));
   } else {
     const e = 1 - (1 - q) ** 3;
@@ -949,8 +898,19 @@ function orbitOf(sp: SpaceRef, bx: number, by: number): void {
   O3.y0 = w[1];
 }
 
+/** Hạt lấp lánh (đuôi dải vỡ ra + hạt sáng trôi trên đĩa, như clip ngôi sao bị hố đen xé): tỉ lệ điểm (độ đậm: DOT_ALPHA). */
+const SPARK_SHARE = 0.2;
+
+/**
+ * Bị hút (3D), theo clip hố đen nuốt ngôi sao:
+ *  1. Cả mảnh rời chỗ CÙNG LÚC thành 1 dải liền, hạ xuống mặt phẳng đĩa và quay theo Kepler (vòng trong nhanh hơn)
+ *     → dải tự giãn dài thành hình lưỡi liềm dọc quỹ đạo, đầu sáng đặc;
+ *  2. đuôi dải vỡ thành HẠT LẤP LÁNH;
+ *  3. trên đĩa: các vệt dài thành VÒNG TRÒN ĐỒNG TÂM (như vệt sao) xen hạt sáng trôi theo đĩa, co dần vào vùng trong,
+ *     màu chuyển dần thành màu đĩa, từng sợi / hạt tắt dần (hoà vào đĩa).
+ */
 function drawJob3D(c: CanvasRenderingContext2D, j: Job, W: number, H: number): void {
-  const { cloud, cx, cy, p: exit, hole } = j;
+  const { cloud, cx, cy, p: exit, hole, seed } = j;
   const sp = j.opt.space!;
   if (!live) return;
   const zHole = project(live, [0, 0, 0], P1)[2];
@@ -959,36 +919,59 @@ function drawJob3D(c: CanvasRenderingContext2D, j: Job, W: number, H: number): v
   const dimK = 1 - 0.6 * holeCam().dim;
   const st0 = firstOut(cx + cloud.minX, cx + cloud.maxX, W);
   const show = smooth(st0 - 0.07, st0, exit);
+  // cả mảnh rời đi cùng nhịp (theo vị trí ngang của TÂM mảnh) → giữ thành 1 dải liền, không tán loạn
+  const d0 = sweepAt(cx, W);
+  const now = performance.now() / 1000;
+  // vòng của mảnh trên đĩa (chung cả mảnh, mỗi hạt lệch chút ít)
+  orbitOf(sp, cx, cy);
+  const pieceOrb = Math.min(DISK_OUT - 1.5, Math.max(O3.r0, 4.4 + 2.4 * seed.r2));
+  const pieceIn = DISK_IN + 0.7 + 1.1 * seed.r3;
+  const turns = j.opt.extra >= 0 ? 1.1 + 0.35 * j.opt.extra : 1.6;
+  const kep = 2 * Math.PI * turns * Math.pow(5, 1.5);
   c.lineCap = 'round';
   for (const L of cloud.layers) {
     const lines = buckets();
+    const dots = buckets();
     const sz = L.size;
     for (let i = 0; i < L.n; i++) {
-      if (L.r3[i] > STREAK_SHARE) continue;
+      const r3 = L.r3[i];
+      const streak = r3 < STREAK_SHARE;
+      const spark = !streak && r3 < STREAK_SHARE + SPARK_SHARE;
+      if (!streak && !spark) continue;
       const bx = cx + L.x[i] * cos - L.y[i] * sin;
       const by = cy + L.x[i] * sin + L.y[i] * cos;
-      const d = sweepAt(bx, W) + JITTER * L.r1[i];
-      const q = Math.min(1, Math.max(0, (exit - d) / WINDOW));
+      const q = Math.min(1, Math.max(0, (exit - d0 - 0.05 * L.r1[i]) / WINDOW));
       if (q <= 0) continue;
-      // mỗi sợi tự hoà vào đĩa ở 1 lúc riêng (sau khi đã nằm trên đĩa) → số sợi ÍT DẦN khi xoáy quanh đĩa
-      const qEnd = 0.42 + 0.58 * ((L.r1[i] * 7.31 + L.r3[i] * 13.7) % 1);
+      // mỗi sợi / hạt hoà vào đĩa ở 1 lúc riêng → ít dần khi xoáy quanh đĩa
+      const qEnd = 0.45 + 0.55 * ((L.r1[i] * 7.31 + r3 * 13.7) % 1);
       if (q >= qEnd) continue;
       orbitOf(sp, bx, by);
-      // số vòng: xa hố nhiều vòng hơn (theo khoảng cách THẬT trong không gian)
-      const far = Math.min(1, Math.max(0, (O3.r0 - 2) / 8));
-      const turns = j.opt.extra >= 0 ? j.opt.extra + 1 + 0.5 * L.r1[i] : 1.2 + far + 0.5 * L.r1[i];
-      O3.sweep = 2 * Math.PI * turns;
-      // vòng đầu: phần ở gần hố thì văng ra vòng giữa đĩa; vòng cuối: vùng sáng phía trong đĩa
-      O3.orb = Math.min(DISK_OUT - 1, Math.max(O3.r0, 4.2 + 2.2 * L.r2[i]));
-      O3.rin = DISK_IN + 0.6 + 0.9 * L.r3[i] / STREAK_SHARE;
+      O3.orb = Math.max(O3.r0 * 0.9, pieceOrb + 0.5 * (L.r2[i] - 0.5));
+      O3.rin = pieceIn + 0.6 * (L.r2[i] - 0.5);
+      O3.kep = kep;
       path3(P2, q, O3, 'out', hole, zHole);
       if (P2[2]) continue;
-      // màu: đang nhập vào đĩa thì pha dần sang màu vòng ngoài của đĩa; đã nằm trên đĩa thì lấy đúng màu của đĩa ở bán kính đó
       const headR = lastR;
       const headZ = lastZ;
       const headVis = lastVis;
       const stage = joinStage(smooth(0.03, 0.34, q), smooth(DISK_OUT - 3, DISK_IN + 1, headR));
-      const tail = Math.max(0, q - (0.03 + 0.05 * q));
+      let a = L.a[i] * show * smooth(0, 0.06, q) * (q > 0.15 ? dimK : 1);
+      a *= (1 - 0.45 * smooth(0.35, 1, q)) * (1 - smooth(qEnd - 0.14, qEnd, q));
+      a *= distK(headZ) * depthK(P2[3]) * headVis;
+      if (spark) {
+        // hạt lấp lánh: chỉ hiện khi đuôi dải bắt đầu vỡ (sau khi rời chỗ), nhấp nháy nhẹ
+        a *= smooth(0.08, 0.22, q) * (0.55 + 0.45 * Math.sin(now * (3 + 4 * L.r2[i]) + L.r1[i] * 40));
+        if (a < 0.04) continue;
+        const x = P2[0];
+        const y = P2[1];
+        if (x < -10 || x > W + 10 || y < -10 || y > H + 10) continue;
+        const ds = (0.9 + 1.2 * L.r2[i]) * Math.max(0.5, Math.min(1.3, distK(headZ) * 1.3));
+        dots[stage * LEVELS + level(a)].rect(x - ds / 2, y - ds / 2, ds, ds);
+        continue;
+      }
+      if (a < 0.03) continue;
+      // vệt: ngắn lúc đầu (dải đặc), dài dần thành cung tròn đồng tâm khi đã nằm trên đĩa
+      const tail = Math.max(0, q - (0.025 + 0.13 * smooth(0.2, 0.7, q)));
       let qs = tail;
       path3(P0, qs, O3, 'out', hole, zHole);
       if (P0[2]) {
@@ -1003,24 +986,35 @@ function drawJob3D(c: CanvasRenderingContext2D, j: Job, W: number, H: number): v
         qs = hi;
         path3(P0, qs, O3, 'out', hole, zHole);
       }
-      path3(P1, (q + qs) / 2, O3, 'out', hole, zHole);
-      if (P1[2]) {
-        P1[0] = (P0[0] + P2[0]) / 2;
-        P1[1] = (P0[1] + P2[1]) / 2;
-      }
-      let a = L.a[i] * show * smooth(0, 0.08, q) * (1 - smooth(0.88, 1, q)) * (q > 0.15 ? dimK : 1);
-      // đã nằm trên đĩa: mờ dần, mỗi sợi tắt hẳn ở lúc riêng của nó (hoà vào đĩa sáng)
-      a *= (1 - 0.5 * smooth(0.35, 1, q)) * (1 - smooth(qEnd - 0.14, qEnd, q));
-      a *= distK(headZ) * depthK(P2[3]) * headVis;
-      if (a < 0.03) continue;
+      // cung dài: vẽ bằng 3 đoạn cong qua các điểm giữa để giữ đúng hình vòng tròn
       const hx = P2[0];
       const hy = P2[1];
       if ((hx < -40 && P0[0] < -40) || (hx > W + 40 && P0[0] > W + 40) || (hy < -40 && P0[1] < -40) || (hy > H + 40 && P0[1] > H + 40)) continue;
       const b = lines[stage * LEVELS + level(a)];
       b.moveTo(P0[0], P0[1]);
-      b.quadraticCurveTo(2 * P1[0] - (P0[0] + hx) / 2, 2 * P1[1] - (P0[1] + hy) / 2, hx, hy);
+      const SEGS = q - qs > 0.06 ? 3 : 1;
+      let px = P0[0];
+      let py = P0[1];
+      for (let k = 1; k <= SEGS; k++) {
+        const qa = qs + ((q - qs) * (k - 0.5)) / SEGS;
+        const qb = qs + ((q - qs) * k) / SEGS;
+        path3(P1, qa, O3, 'out', hole, zHole);
+        const mx = P1[0];
+        const my = P1[1];
+        let ex = hx;
+        let ey = hy;
+        if (k < SEGS) {
+          path3(P1, qb, O3, 'out', hole, zHole);
+          ex = P1[0];
+          ey = P1[1];
+        }
+        b.quadraticCurveTo(2 * mx - (px + ex) / 2, 2 * my - (py + ey) / 2, ex, ey);
+        px = ex;
+        py = ey;
+      }
     }
     flushBuckets(c, L, lines, Math.min(1.5, Math.max(0.8, sz * 0.55)));
+    flushBuckets(c, L, dots, 1, true);
   }
 }
 
