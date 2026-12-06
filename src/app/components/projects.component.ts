@@ -545,8 +545,11 @@ const PROBING = new Set<string>();
     .lb-nav.next { right: 8px; }
 
     @media (max-width: 720px) {
-      .filters { align-items: flex-start; }
-      .pills { justify-content: flex-start; }
+      .filters { align-items: flex-start; max-width: 100%; }
+      /* nhiều thể loại: 1 hàng vuốt ngang (không rớt dòng lộn xộn) */
+      .pills { justify-content: flex-start; flex-wrap: nowrap; overflow-x: auto; max-width: 100%; scrollbar-width: none; padding-bottom: 2px; }
+      .pills::-webkit-scrollbar { display: none; }
+      .pill { flex: none; }
       .lightbox { padding: 56px 8px; }
       .album-head { padding: 14px 16px; }
     }

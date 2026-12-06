@@ -157,6 +157,7 @@ export class BookNowComponent implements AfterViewInit, OnDestroy {
         return;
       }
       wasDeck = true;
+      if (!showing) show(true); // vừa chuyển từ kiểu cuộn (đang ẩn vì cuộn xuống) sang kiểu slide
       const { from, to, t } = deckTransition();
       if (from === to || t >= 1) {
         setHidden(to === PRICING_SLIDE);
@@ -178,6 +179,34 @@ export class BookNowComponent implements AfterViewInit, OnDestroy {
     };
     gsap.ticker.add(tick);
     this.motion.add({ kill: () => gsap.ticker.remove(tick) });
+
+    // Điện thoại / trang cuộn: chữ cố định đè lên nội dung khi cuộn → cuộn XUỐNG thì mờ đi, cuộn LÊN (hoặc ở đầu trang)
+    // thì hiện lại; đã tới phần Bảng giá thì ẩn (không cần nữa)
+    let lastY = scrollY;
+    let showing = true;
+    const show = (v: boolean) => {
+      if (v === showing) return;
+      showing = v;
+      btn.style.pointerEvents = v ? '' : 'none';
+      gsap.to(btn, { opacity: v ? 1 : 0, duration: 0.3, ease: 'power2.out', overwrite: true });
+    };
+    const onScroll = () => {
+      if (this.deck()) return;
+      const y = scrollY;
+      const dy = y - lastY;
+      if (Math.abs(dy) < 6 && y > 80) return;
+      lastY = y;
+      const pricing = document.getElementById('pricing');
+      const atPricing = !!pricing && pricing.getBoundingClientRect().top < innerHeight * 0.75;
+      show(!atPricing && (y < 80 || dy < 0));
+    };
+    addEventListener('scroll', onScroll, { passive: true });
+    this.motion.add({
+      kill: () => {
+        removeEventListener('scroll', onScroll);
+        gsap.set(btn, { clearProps: 'opacity' });
+      },
+    });
   }
 
   go(): void {

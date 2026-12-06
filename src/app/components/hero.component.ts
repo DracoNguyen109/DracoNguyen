@@ -155,7 +155,7 @@ import { slidePanel } from '../shared/space';
       color: var(--text);
     }
     @media (max-width: 767px) {
-      .stage { padding: 104px 0 56px; }
+      .stage { padding: 104px 0 56px; border-color: transparent; } /* điện thoại: không viền khung (lộ thành đường mảnh quanh màn hình) */
       /* điện thoại: tên 48–72px, được xuống dòng giữa 2 từ (không cắt giữa từ) */
       h1 { font-size: clamp(30px, calc(86vw / (var(--word, 6) * 1.18)), 72px); }
       .name { white-space: normal; }

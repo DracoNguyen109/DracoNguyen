@@ -328,7 +328,7 @@ import { slidePanel } from '../shared/space';
     }
     @media (max-width: 767px) {
       .pin { width: min(100% - 32px, var(--max-width)); }
-      .title { font-size: clamp(2.6rem, 14vw, 4.5rem); }
+      .title { font-size: clamp(1.9rem, 8.6vw, 3rem); } /* "GIỚI THIỆU" vừa 1 dòng trên điện thoại */
     }
   `,
 })

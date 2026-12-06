@@ -111,7 +111,14 @@ const GAP = 28;
     .pills { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; margin: 6px 0 0; }
     .top .cat { margin: 6px 0 0; }
     @media (max-width: 720px) {
-      .top { flex-direction: column; }
+      .top { flex-direction: column; margin-bottom: 32px; }
+      /* nhiều loại gói: 1 hàng vuốt ngang, canh trái (không rớt dòng lộn xộn) */
+      .pills { justify-content: flex-start; flex-wrap: nowrap; overflow-x: auto; max-width: 100%; scrollbar-width: none; margin-top: 0; padding-bottom: 2px; }
+      .pills::-webkit-scrollbar { display: none; }
+      .pill { flex: none; }
+      /* thẻ hẹp: "Thêm giờ chụp:" + giá không đủ 1 hàng → giá xuống hàng dưới, vẫn canh phải (không gãy chữ) */
+      li.x-line { flex-wrap: wrap; row-gap: 4px; }
+      li.extra-head.x-line > span:not(.x-price):not(.hourglass) { white-space: nowrap; }
     }
     .pill {
       padding: 9px 20px;
