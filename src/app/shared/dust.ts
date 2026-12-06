@@ -911,11 +911,33 @@ function path3(out: Float32Array, q: number, o: Orbit3, mode: 'out' | 'in', hole
   out[1] = p[1];
   // nửa SAU của đĩa (xa máy quay hơn tâm hố) bị VÒNG SÁNG PHÍA TRÊN (ảnh bẻ cong của nửa sau đĩa) che hết — bị che
   // ngay khi vòng ra phía sau, trước khi tới quả cầu; ngoài mép đĩa thì chỉ bóng quả cầu che. Ra sau máy quay → không vẽ
-  // MỀM: không cắt cứng ở đúng mặt phẳng qua tâm hố mà mờ dần trong 1 dải (lastVis 1 → 0) quanh chỗ khuất / hiện lại
+  // Nửa SAU của đĩa: KHÔNG bị che mà đi theo ẢNH BẺ CONG của nó (như shader) — vòng LÊN TRÊN đỉnh quả cầu thành
+  // vòng sáng phía trên: giữa phía sau nằm ngay trên mép bóng đen (vòng trong sát mép, vòng ngoài cao hơn), 2 bên nối
+  // liền với đĩa phía trước. Chuyển dần từ vị trí thật sang ảnh bẻ cong khi bắt đầu vòng ra sau (không có mép cứng).
   const sn = Math.max(-1, Math.min(1, (zHole - z) / Math.max(1, r)));
-  const inDisk = r < DISK_OUT * 1.15 || Math.hypot(out[0] - hole.x, out[1] - hole.y) < hole.r;
-  lastVis = inDisk ? smooth(-OCC_BAND, OCC_BAND, sn) ** 1.5 : 1;
-  out[2] = z < 0.3 || (inDisk && sn < -OCC_BAND) ? 1 : 0;
+  const inDisk = r < DISK_OUT * 1.15;
+  lastVis = 1;
+  if (inDisk && sn < 0) {
+    const back = -sn; // 0 = 2 bên, 1 = giữa phía sau
+    const ring = hole.r * (1.04 + 0.62 * smooth(DISK_IN, DISK_OUT, r)); // độ cao của ảnh bẻ cong trên tâm hố
+    const w = smooth(0, 0.45, back);
+    const ty = hole.y - ring * back ** 0.6;
+    const tx = hole.x + (out[0] - hole.x) * (1 - 0.35 * w);
+    out[0] = out[0] + (tx - out[0]) * w;
+    out[1] = out[1] + (ty - out[1]) * w;
+    // ảnh bẻ cong luôn nằm NGOÀI mép bóng đen (không vắt ngang quả cầu)
+    const ddx = out[0] - hole.x;
+    const ddy = out[1] - hole.y;
+    const dd = Math.hypot(ddx, ddy);
+    const minD = hole.r * 1.03;
+    if (dd < minD && dd > 1e-3) {
+      const k = 1 + (minD / dd - 1) * w;
+      out[0] = hole.x + ddx * k;
+      out[1] = hole.y + ddy * k;
+    }
+    lastVis = 1 - 0.3 * w; // ảnh bẻ cong mờ hơn chút
+  }
+  out[2] = z < 0.3 || (!inDisk && z > zHole && Math.hypot(out[0] - hole.x, out[1] - hole.y) < hole.r) ? 1 : 0;
   out[3] = sn;
 }
 
