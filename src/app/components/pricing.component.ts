@@ -8,9 +8,7 @@ import { PricingCategory } from '../data/portfolio.data';
 import { loadGsap, prefersReducedMotion, useMotion } from '../animations/motion';
 import { BookingFormComponent, BookingState, serviceName } from './booking-form.component';
 import { useOrbitMode } from '../shared/orbit';
-import { burst } from '../shared/burst';
 
-const wait = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 
 /** Thẻ gói hẹp nhất còn dễ đọc + khoảng cách giữa các thẻ (khớp CSS .row gap). */
 const CARD_MIN = 250;
@@ -201,10 +199,10 @@ const GAP = 28;
     .btn { text-align: center; }
     .plan .btn[aria-disabled='true'] { cursor: default; }
     /* Đang đặt lịch: thẻ đặt lịch bên trái, gói đang chọn bên phải */
-    .book { display: grid; grid-template-columns: minmax(0, 560px) minmax(0, 360px); justify-content: center; align-items: start; gap: 28px; }
+    .book { display: grid; grid-template-columns: minmax(0, 560px) auto; justify-content: center; align-items: start; gap: 28px; }
     .book-form { display: block; min-width: 0; }
     .book-plan { display: flex; min-width: 0; }
-    .book-plan .plan { flex: 1; }
+    .book-plan .plan { flex: none; } /* rộng / cao đặt bằng JS = đúng cỡ thẻ lúc còn trong danh sách gói */
     .note { color: var(--muted); font-size: 0.9rem; margin-top: 32px; text-align: center; }
     @media (max-width: 760px) {
       .row { flex-direction: column; align-items: stretch; }
@@ -264,9 +262,9 @@ export class PricingComponent {
   }
   private readonly destroyRef = inject(DestroyRef);
 
-  /** Dây sáng chỉ chạy ở trang dạng slide (máy tính); điện thoại / giảm chuyển động: đổi nhanh. */
+  /** Có hiệu ứng (không bật "giảm chuyển động"). Gói chụp / thẻ đặt lịch KHÔNG bị hút: chỉ mờ đi / hiện ra. */
   private get fx(): boolean {
-    return this.orbit() && !prefersReducedMotion();
+    return !prefersReducedMotion();
   }
 
   private q<T extends HTMLElement>(sel: string): T[] {
@@ -278,131 +276,97 @@ export class PricingComponent {
     return new Promise((r) => afterNextRender(() => r(), { injector: this.injector }));
   }
 
-  /** Đổi loại gói: các gói (hoặc thẻ đặt lịch + gói đang chọn) bị hút, các gói của loại mới bay vào. */
+  /** Đổi loại gói: các gói đang hiện (hoặc thẻ đặt lịch + gói đang chọn) mờ đi, các gói của loại mới hiện ra. */
   async pick(i: number): Promise<void> {
     if (i === this.active() || this.busy) return;
-    if (!this.fx) {
-      this.picked.set(i);
-      this.bookIdx.set(null);
-      this.state.service.set('');
-      await this.rendered();
-      this.fadeIn(this.q('.plan'));
-      return;
-    }
     this.busy = true;
     try {
-      const old = this.bookIdx() === null ? this.q('.plan') : this.q('.book-form, .book-plan .plan');
-      await burst(old, 'out', 2);
+      await this.fadeOut(this.bookIdx() === null ? this.q('.plan') : this.q('.book-form, .book-plan .plan'));
       this.picked.set(i);
       this.bookIdx.set(null);
       this.state.service.set('');
       await this.rendered();
-      await burst(this.q('.plan'), 'in', 2.2);
+      await this.fadeIn(this.q('.plan'));
     } finally {
       this.busy = false;
     }
   }
 
-  /**
-   * "Chọn gói": các gói còn lại tan thành dây sáng bị hút vào hố đen → gói đang chọn dời sang bên PHẢI →
-   * thẻ đặt lịch bay vào từ bên TRÁI (dây sáng ghép thành hình).
-   */
+  /** "Chọn gói": các gói còn lại mờ đi → gói đang chọn dời sang bên PHẢI → thẻ đặt lịch hiện ra bên trái. */
   async choose(i: number): Promise<void> {
     const plan = this.current()?.plans[i];
     if (!plan || this.busy) return;
-    this.state.service.set(serviceName(plan, this.current()?.name));
-    if (!this.fx) {
-      this.bookIdx.set(i);
-      await this.rendered();
-      this.fadeIn(this.q('.book-form'));
-      this.host.nativeElement.querySelector('.book')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-      return;
-    }
     this.busy = true;
     try {
-      // CÙNG LÚC: các gói khác bị hút (bản sao giữ đúng chỗ cũ) + gói đang chọn dời sang phải + thẻ đặt lịch bay vào từ trái
+      this.state.service.set(serviceName(plan, this.current()?.name));
       const all = this.q('.plan');
       const mine = all.find((el) => el.dataset['plan'] === String(i));
-      const ghosts = this.ghost(all.filter((el) => el !== mine));
+      await this.fadeOut(all.filter((el) => el !== mine));
       const from = mine?.getBoundingClientRect();
       this.bookIdx.set(i);
       await this.rendered();
+      // giữ NGUYÊN kích thước + tỉ lệ thẻ gói như lúc còn trong danh sách (máy tính; điện thoại để thẻ tự giãn theo màn)
+      const picked = this.q('.book-plan .plan')[0];
+      if (picked && from && this.orbit()) {
+        picked.style.width = `${from.width}px`;
+        picked.style.height = `${from.height}px`;
+      }
       const form = this.q('.book-form');
-      form.forEach((el) => (el.style.opacity = '0'));
-      await Promise.all([
-        burst(ghosts, 'out', 2.2).then(() => ghosts.forEach((g) => g.remove())),
-        this.flip(this.q('.book-plan .plan')[0], from),
-        wait(500).then(() => burst(form, 'in', 2.2)),
-      ]);
+      if (this.fx) form.forEach((el) => (el.style.opacity = '0'));
+      await Promise.all([this.flip(this.q('.book-plan .plan')[0], from), this.fadeIn(form, 0.25)]);
+      if (!this.orbit()) this.host.nativeElement.querySelector('.book')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     } finally {
       this.busy = false;
     }
   }
 
-  /** "Chọn gói khác": CÙNG LÚC thẻ đặt lịch bị hút, gói đang chọn về chỗ cũ, các gói khác bay vào lại. */
+  /** "Chọn gói khác": thẻ đặt lịch mờ đi, gói đang chọn về chỗ cũ, các gói khác hiện ra lại. */
   async backToPlans(): Promise<void> {
     const idx = this.bookIdx();
     if (idx === null || this.busy) return;
-    if (!this.fx) {
-      this.bookIdx.set(null);
-      await this.rendered();
-      this.fadeIn(this.q('.plan'));
-      return;
-    }
     this.busy = true;
     try {
-      const ghosts = this.ghost(this.q('.book-form'));
+      await this.fadeOut(this.q('.book-form'));
       const from = this.q('.book-plan .plan')[0]?.getBoundingClientRect();
       this.bookIdx.set(null);
       await this.rendered();
       const all = this.q('.plan');
       const mine = all.find((el) => el.dataset['plan'] === String(idx));
       const others = all.filter((el) => el !== mine);
-      others.forEach((el) => (el.style.opacity = '0'));
-      await Promise.all([
-        burst(ghosts, 'out', 2).then(() => ghosts.forEach((g) => g.remove())),
-        this.flip(mine, from),
-        wait(300).then(() => burst(others, 'in', 2.2)),
-      ]);
+      if (this.fx) others.forEach((el) => (el.style.opacity = '0'));
+      await Promise.all([this.flip(mine, from), this.fadeIn(others, 0.2)]);
     } finally {
       this.busy = false;
     }
   }
 
-  /**
-   * Bản sao cố định đúng chỗ của các khối sắp bị gỡ (để chúng bị hút CÙNG LÚC với lúc bố cục đổi).
-   * Bản sao giữ thuộc tính style của component nên vẫn đúng giao diện; không bắt chuột.
-   */
-  private ghost(els: HTMLElement[]): HTMLElement[] {
-    return els.map((el) => {
-      const r = el.getBoundingClientRect();
-      const g = el.cloneNode(true) as HTMLElement;
-      g.removeAttribute('id');
-      g.querySelectorAll('[id]').forEach((n) => n.removeAttribute('id'));
-      g.setAttribute('aria-hidden', 'true');
-      Object.assign(g.style, {
-        position: 'fixed', left: `${r.left}px`, top: `${r.top}px`, width: `${r.width}px`, height: `${r.height}px`,
-        margin: '0', zIndex: '2', pointerEvents: 'none', boxSizing: 'border-box',
-      });
-      document.body.appendChild(g);
-      return g;
-    });
-  }
-
   /** Khối dời từ chỗ cũ (rect trước khi đổi bố cục) tới chỗ mới (GSAP, chỉ transform). */
   private async flip(el: HTMLElement | undefined, from: DOMRect | undefined): Promise<void> {
-    if (!el || !from) return;
+    if (!el || !from || !this.fx) return;
     const to = el.getBoundingClientRect();
+    if (Math.abs(from.left - to.left) < 1 && Math.abs(from.top - to.top) < 1) return;
     const { gsap } = await loadGsap();
-    await gsap.fromTo(el, { x: from.left - to.left, y: from.top - to.top }, { x: 0, y: 0, duration: 1.1, ease: 'power3.inOut', clearProps: 'transform' });
+    await gsap.fromTo(el, { x: from.left - to.left, y: from.top - to.top }, { x: 0, y: 0, duration: 0.8, ease: 'power3.inOut', clearProps: 'transform' });
   }
 
-  /** Điện thoại / không có dây sáng: khối mới hiện lần lượt. */
-  private fadeIn(els: HTMLElement[]): void {
-    if (prefersReducedMotion() || !els.length) return;
-    loadGsap().then(({ gsap }) => {
-      if (this.motion.destroyed) return;
-      this.motion.add(gsap.fromTo(els, { opacity: 0, y: 18 }, { opacity: 1, y: 0, duration: 0.45, stagger: 0.06, ease: 'power2.out', clearProps: 'transform,opacity' }));
-    });
+  /** Mờ đi (giữ opacity 0 tới khi Angular gỡ khối). */
+  private async fadeOut(els: HTMLElement[]): Promise<void> {
+    if (!this.fx || !els.length) return;
+    const { gsap } = await loadGsap();
+    gsap.killTweensOf(els);
+    await gsap.to(els, { opacity: 0, duration: 0.3, ease: 'power2.in' });
+  }
+
+  /** Hiện ra lần lượt. */
+  private async fadeIn(els: HTMLElement[], delay = 0): Promise<void> {
+    if (!els.length) return;
+    if (!this.fx) {
+      els.forEach((el) => (el.style.opacity = ''));
+      return;
+    }
+    const { gsap } = await loadGsap();
+    if (this.motion.destroyed) return;
+    gsap.killTweensOf(els);
+    await gsap.fromTo(els, { opacity: 0, y: 14 }, { opacity: 1, y: 0, duration: 0.45, delay, stagger: 0.06, ease: 'power2.out', clearProps: 'transform,opacity' });
   }
 }

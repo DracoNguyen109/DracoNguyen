@@ -631,7 +631,10 @@ const DOT_ALPHA = 0.6;
  * hạt chạy ra nửa SAU của đĩa (xa máy quay, sin góc < 0) cũng mờ hơn nửa trước.
  */
 function zoomOf(hole: Hole): number {
-  return 0.3 + 0.7 * smooth(18, 110, hole.r);
+  // cỡ hố so với chiều cao màn hình: Mở đầu ~0.18, Giới thiệu / Dự án ~0.3, Bảng giá (máy quay rất xa) ~0.07
+  const rel = hole.r / Math.max(1, innerHeight);
+  const t = smooth(0.06, 0.2, rel);
+  return 0.06 + 0.94 * t * t; // ở xa: chỉ còn ~6–8% độ sáng (dây chồng nhiều lớp kiểu "screen" rất dễ chói)
 }
 function depthK(sn: number): number {
   return 0.4 + 0.6 * (0.5 + 0.5 * Math.max(-1, Math.min(1, sn)));
@@ -710,7 +713,8 @@ function orbitPath(out: Float32Array, q: number, bx: number, by: number, hole: H
   const y = by + (oy - by) * jn;
   out[0] = x;
   out[1] = y;
-  out[2] = jn > 0.5 && sn < 0 && Math.hypot(x - hole.x, y - hole.y) < hole.r * 0.98 ? 1 : 0;
+  // đang đi về nửa SAU đĩa (kể cả lúc mới rời chỗ, vd chữ nằm đè lên hố) mà nằm trong bóng quả cầu → bị quả cầu che
+  out[2] = sn < 0 && Math.hypot(x - hole.x, y - hole.y) < hole.r ? 1 : 0;
   out[3] = sn * jn + (1 - jn); // độ gần (phối cảnh): 1 = phía trước, −1 = phía sau đĩa
 }
 

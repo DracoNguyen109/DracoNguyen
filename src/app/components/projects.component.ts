@@ -7,8 +7,7 @@ import { loadGsap, loadSplitText, prefersReducedMotion, useMotion } from '../ani
 import { tickHoleCam } from '../shared/hole-camera';
 import { unplace, useOrbitMode } from '../shared/orbit';
 import { deckTransition, slideState } from '../shared/deck';
-import { Swallow, applyWarp, holeNow, makeSeed, warpCss } from '../shared/spaghetti';
-import { Cloud, drawDust, dustActive, dustKeep, sampleCloud, sweepAt, warmImages } from '../shared/dust';
+import { Swallow, applyWarp, holeNow, warpCss } from '../shared/spaghetti';
 import { EDIT_PREVIEW } from '../shared/edit-mode';
 
 /** Album trôi vào: đà đẩy giảm theo hàm mũ với hằng số thời gian này (giây) → ~6 giây là vào chỗ (trôi từ từ). */
@@ -17,12 +16,15 @@ const BOOST_TAU = 2;
 const RING_SPEED = 70;
 /** Album ra khỏi mép phải → hiện lại ở mép trái sau ngần này giây (không phải đi hết 1 vòng). */
 const RING_GAP_S = 1.5;
-/** Album đang trôi nổi (đã kéo ra khỏi dãy) mà không được bấm / giữ trong ngần này giây → tan vào đĩa rồi về lại dãy. */
+/** Album đang trôi nổi (đã kéo ra khỏi dãy) mà không được bấm / giữ trong ngần này giây → mờ dần rồi về lại dãy. */
 const FLOAT_IDLE_S = 7;
-/** Thời gian tan vào đĩa (giây) — chậm hơn hẳn lúc chuyển phần: album tách dần thành dây sáng rồi mới bị hút. */
-const FLOAT_FADE_S = 7;
-/** Album trôi nổi để yên lâu: tách thành hạt hoà vào đĩa, vẽ PHÍA SAU mọi nội dung. */
-const FLOAT_DUST = { extra: 0, blend: true, back: true };
+/** Thời gian mờ dần của album trôi nổi (giây). */
+const FLOAT_FADE_S = 2;
+/** Album KHÔNG bị hút / phân rã: chỉ mờ dần rồi mất (rời phần: mờ hết trong 60% đầu của pha biến mất). */
+const fadeOut = (p: number) => {
+  const k = Math.min(1, Math.max(0, p));
+  return 1 - k * k * (3 - 2 * k);
+};
 
 /**
  * Album bị kéo ra khỏi dãy: trôi nổi tự do (kéo được, quăng được).
@@ -47,8 +49,6 @@ interface Float {
   lastT: number;
   moved: boolean;
 }
-/** Album rời phần: tách thành HẠT hoà vào đĩa sáng đang quay (đổi dần sang màu đĩa, mờ dần), không xoáy vào hố. */
-const DUST = { extra: 0, blend: true };
 const REST_W = { dx: 0, dy: 0, phi: 0, a: 1, b: 1, twist: 0, op: 1, blur: 0 };
 
 interface Roll {
@@ -538,11 +538,6 @@ export class ProjectsComponent implements AfterViewInit, OnDestroy {
   private readonly placed = new WeakMap<HTMLElement, { x: number; y: number; rot: number; sc: number }>();
   /** Bố cục quỹ đạo: góc pha + tốc độ quay của từng vòng; độ hiện của album khi đổi thể loại. */
   private readonly spin = { phase: [] as number[], speed: [] as number[], boost: [] as number[], appear: 1, fresh: true };
-  private readonly seeds = new WeakMap<HTMLElement, ReturnType<typeof makeSeed>>();
-  /** hình hạt bụi của từng album (lấy mẫu lần đầu bị hút; đổi cỡ thẻ thì lấy lại) */
-  private readonly clouds = new WeakMap<HTMLElement, { cloud: Cloud; cw: number }>();
-  /** album đã đọc sẵn màu ảnh (để hạt bụi đúng màu ảnh) */
-  private readonly warmed = new WeakSet<HTMLElement>();
   readonly albumRef = signal<AlbumRef | null>(null);
   readonly album = computed<Project | null>(() => {
     const r = this.albumRef();
@@ -620,21 +615,6 @@ export class ProjectsComponent implements AfterViewInit, OnDestroy {
       roll.target = Math.max(0, Math.min(roll.max, roll.target + e.deltaY * unit));
     };
     addEventListener('wheel', onWheel, { passive: true });
-    const seedOf = (el: HTMLElement) => {
-      let seed = this.seeds.get(el);
-      if (!seed) this.seeds.set(el, (seed = makeSeed()));
-      return seed;
-    };
-    /** Hình hạt bụi của thẻ (lấy mẫu lúc thẻ thẳng, đúng chỗ, cỡ thật; xoay khi vẽ hạt). */
-    const cloudOf = (el: HTMLElement, x: number, y: number, cw: number, ch: number) => {
-      let c = this.clouds.get(el);
-      if (!c || Math.abs(c.cw - cw) > 1) {
-        el.style.transform = `translate3d(${(x - cw / 2).toFixed(1)}px, ${(y - ch / 2).toFixed(1)}px, 0)`;
-        c = { cloud: sampleCloud(el), cw };
-        this.clouds.set(el, c);
-      }
-      return c.cloud;
-    };
     const tick = () => {
       const now = performance.now();
       const dt = Math.min(0.1, (now - last) / 1000);
@@ -780,31 +760,15 @@ export class ProjectsComponent implements AfterViewInit, OnDestroy {
           }
           const { x, y, rot, near } = pos;
           const off = x < -cw || x > W + cw || y < -ch || y > H + ch;
-          const seed = seedOf(el);
           // độ gần: phía trước (đáy vòng) = gần, rõ, to; vòng lên phía sau hố đen = xa, nhỏ, mờ dần
           const sc = 0.6 + 0.4 * near;
           const fade = 0.92 * near ** 1.6 + 0.08 * Math.min(1, near * 8);
           const rest = { ...REST_W, a: sc, b: sc };
           const base = warpCss(rest, x - cw / 2, y - ch / 2, rot * 0.5);
           this.placed.set(el, { x, y, rot: rot * 0.5, sc });
-          if (exit <= 0 && enter >= 1) {
-            // đang nghỉ: đọc sẵn màu ảnh album cho lần tan bụi sau
-            if (!off && !this.warmed.has(el)) {
-              this.warmed.add(el);
-              warmImages(el);
-            }
-            applyWarp(el, { ...rest, op: fade }, base, off);
-            return;
-          }
-          let op = 1;
-          if (exit > 0) {
-            // bị hút: album tan thành bụi tại chỗ trên quỹ đạo (phải trước), hạt xoáy vào vùng đen
-            const left = x - cw / 2;
-            const right = x + cw / 2;
-            if (!off && dustActive(left, right, exit, W)) drawDust(cloudOf(el, x, y, cw, ch), x, y, exit, seed, hole, rot * 0.5, DUST);
-            op = dustKeep(left, right, exit, W);
-          }
-          applyWarp(el, { ...rest, op: op * fade }, base, off);
+          // rời phần: chỉ mờ dần rồi mất (không bị hút / phân rã)
+          const op = exit > 0 ? fadeOut(exit / 0.6) : 1;
+          applyWarp(el, { ...rest, op: op * fade }, base, off || op <= 0);
         });
         // tên thể loại con: trên quỹ đạo, ngay trước album đầu tiên (cùng hướng chạy), mờ theo độ xa như album
         if (label) {
@@ -817,7 +781,7 @@ export class ProjectsComponent implements AfterViewInit, OnDestroy {
             const { x, y, rot, near } = pos;
             const off = x < -lw || x > W + lw || y < -40 || y > H + 40;
             const sc = 0.7 + 0.3 * near;
-            const op = (exit > 0 ? dustKeep(x - lw / 2, x + lw / 2, exit, W) : 1) * (0.92 * near ** 1.6 + 0.08 * Math.min(1, near * 8));
+            const op = (exit > 0 ? fadeOut(exit / 0.6) : 1) * (0.92 * near ** 1.6 + 0.08 * Math.min(1, near * 8));
             applyWarp(label, { ...REST_W, a: sc, b: sc, op }, warpCss({ ...REST_W, a: sc, b: sc }, x - lw / 2, y - lh / 2, rot * 0.5), off);
           }
         }
@@ -855,30 +819,17 @@ export class ProjectsComponent implements AfterViewInit, OnDestroy {
             f.fade = 0;
           }
         }
-        // rời phần Dự án: album trôi nổi cũng bị hút như các album khác
-        const leaving = exit > 0;
-        const p = leaving ? Math.max(exit, f.fade) : f.state === 'fade' ? f.fade : 0;
+        // để yên lâu / rời phần Dự án: chỉ mờ dần rồi mất
         if (f.state === 'fade') {
           f.fade = Math.min(1, f.fade + dt / FLOAT_FADE_S);
           f.x += f.vx * dt;
           f.y += f.vy * dt;
         }
-        const w = { ...REST_W, a: f.sc, b: f.sc };
+        const op = Math.min(f.state === 'fade' ? fadeOut(f.fade) : 1, exit > 0 ? fadeOut(exit / 0.6) : 1);
+        const w = { ...REST_W, a: f.sc, b: f.sc, op };
         const base = warpCss(w, f.x - cw / 2, f.y - ch / 2, f.rot);
-        if (p > 0) {
-          // tan thành dây sáng, trôi theo đĩa bồi tụ rồi khuất sau hố đen
-          const left = f.x - cw / 2;
-          const right = f.x + cw / 2;
-          if (dustActive(left, right, p, W)) drawDust(cloudOf(el, f.x, f.y, cw, ch), f.x, f.y, p, seedOf(el), hole, f.rot, leaving ? DUST : FLOAT_DUST);
-          let op: number;
-          if (leaving) op = dustKeep(left, right, p, W);
-          else {
-            // tách dần: thẻ mờ chậm trong lúc dây sáng rời ra từng phần
-            const st = Math.min(sweepAt(left, W), sweepAt(right, W));
-            const k = Math.min(1, Math.max(0, (p - st + 0.02) / 0.42));
-            op = 1 - k * k * (3 - 2 * k);
-          }
-          applyWarp(el, { ...w, op }, base);
+        if (op < 1) {
+          applyWarp(el, w, base, op <= 0);
           if (f.state === 'fade' && f.fade >= 1) f.state = 'wait';
         } else {
           applyWarp(el, w, base);

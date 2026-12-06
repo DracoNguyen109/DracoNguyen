@@ -60,7 +60,12 @@ export class PricingSlideComponent implements AfterViewInit {
     // Các mảnh bị hút / bay vào: tiêu đề + lời dẫn từng từ, mỗi khối (hàng nút, thẻ gói, khung form) 1 mảnh.
     const mark = () => {
       root.querySelectorAll<HTMLElement>('.section-title > span, .section-head .intro > span').forEach((el) => el.setAttribute('data-suck', 'chars'));
-      root.querySelectorAll<HTMLElement>('.pills, .cat, .plan, .glass, .note').forEach((el) => {
+      // gói chụp + thẻ đặt lịch (.plans) KHÔNG bị hút: chỉ mờ đi / hiện ra (đặt opacity ở tick bên dưới)
+      root.querySelectorAll<HTMLElement>('.pills, .cat, .glass, .note').forEach((el) => {
+        if (el.closest('.plans')) {
+          el.removeAttribute('data-suck');
+          return;
+        }
         if (!el.parentElement?.closest('[data-suck="whole"]')) el.setAttribute('data-suck', 'whole');
       });
     };
@@ -89,6 +94,13 @@ export class PricingSlideComponent implements AfterViewInit {
       tickHoleCam();
       // vị trí mảnh đo theo khung nhìn (đã tính phần đã cuộn bên trong lớp) → root ở (0, 0)
       sw.frame(0, 0, enter, exit, holeNow(), innerWidth, innerHeight);
+      const plans = root.querySelector<HTMLElement>('.plans');
+      if (plans) {
+        if (enter < 1 || exit > 0) {
+          const k = exit > 0 ? 1 - Math.min(1, exit / 0.5) : Math.min(1, Math.max(0, (enter - 0.2) / 0.6));
+          plans.style.opacity = (k * k * (3 - 2 * k)).toFixed(3);
+        } else if (plans.style.opacity) plans.style.opacity = '';
+      }
     };
     gsap.ticker.add(tick);
     this.motion.add({
