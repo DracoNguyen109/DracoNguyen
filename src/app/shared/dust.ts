@@ -51,6 +51,8 @@ export interface DustOpts {
    * chân trời) rồi chiếu ra màn hình bằng đúng máy quay đang vẽ hố đen; phía sau quả cầu thì bị che.
    */
   space?: SpaceRef;
+  /** tỉ lệ số dây / hạt được vẽ (0..1, mặc định 1) — phần có nhiều mảnh lớn (album Dự án) giảm để không giật */
+  density?: number;
 }
 const AUTO: DustOpts = { extra: -1 };
 
@@ -280,7 +282,7 @@ function inkBox(b: Builder, el: HTMLElement, r: DOMRect, cx: number, cy: number)
     const dh = nh * sc;
     const ox = ir.left + (ir.width - dw) / 2;
     const oy = ir.top + (ir.height - dh) / 2;
-    const gap = 5;
+    const gap = 7; // thưa hơn: ảnh album có rất nhiều điểm
     for (let x = gap / 2; x < W; x += gap) {
       for (let y = gap / 2; y < H; y += gap) {
         const sx = r.left + x + (Math.random() - 0.5) * 2;
@@ -928,6 +930,9 @@ function drawJob3D(c: CanvasRenderingContext2D, j: Job, W: number, H: number): v
   const pieceIn = DISK_IN + 0.7 + 1.1 * seed.r3;
   const turns = j.opt.extra >= 0 ? 1.1 + 0.35 * j.opt.extra : 1.6;
   const kep = 2 * Math.PI * turns * Math.pow(5, 1.5);
+  const den = j.opt.density ?? 1;
+  const cutStreak = STREAK_SHARE * den;
+  const cutSpark = cutStreak + SPARK_SHARE * den;
   c.lineCap = 'round';
   for (const L of cloud.layers) {
     const lines = buckets();
@@ -935,8 +940,8 @@ function drawJob3D(c: CanvasRenderingContext2D, j: Job, W: number, H: number): v
     const sz = L.size;
     for (let i = 0; i < L.n; i++) {
       const r3 = L.r3[i];
-      const streak = r3 < STREAK_SHARE;
-      const spark = !streak && r3 < STREAK_SHARE + SPARK_SHARE;
+      const streak = r3 < cutStreak;
+      const spark = !streak && r3 < cutSpark;
       if (!streak && !spark) continue;
       const bx = cx + L.x[i] * cos - L.y[i] * sin;
       const by = cy + L.x[i] * sin + L.y[i] * cos;
@@ -992,7 +997,7 @@ function drawJob3D(c: CanvasRenderingContext2D, j: Job, W: number, H: number): v
       if ((hx < -40 && P0[0] < -40) || (hx > W + 40 && P0[0] > W + 40) || (hy < -40 && P0[1] < -40) || (hy > H + 40 && P0[1] > H + 40)) continue;
       const b = lines[stage * LEVELS + level(a)];
       b.moveTo(P0[0], P0[1]);
-      const SEGS = q - qs > 0.06 ? 3 : 1;
+      const SEGS = q - qs > 0.06 ? (den < 1 ? 2 : 3) : 1;
       let px = P0[0];
       let py = P0[1];
       for (let k = 1; k <= SEGS; k++) {

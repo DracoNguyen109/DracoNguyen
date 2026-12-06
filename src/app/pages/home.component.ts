@@ -17,7 +17,7 @@ const ABOUT = POSE_ABOUT;
 const PROJECTS = POSE_PROJECTS;
 const OUTSIDE = POSE_PRICING;
 /** Intro: máy quay ở xa, nghiêng hơn, tiến dần về góc quen thuộc trong lúc vành vật chất hình thành. */
-const INTRO: HoleCam = { dist: 26, tilt: 0.42, yaw: -0.7, hx: 0.5, hy: 0.56, dim: 0 };
+const INTRO: HoleCam = { dist: 26, tilt: 0.42, yaw: 0.7, hx: 0.5, hy: 0.56, dim: 0 };
 const POSES = SLIDE_POSES;
 /** Dấu # trên địa chỉ → phần tương ứng (vd nút "Dự án", link từ trang khác). */
 const FRAGMENTS: Record<string, number> = { home: 0, about: 1, experience: 1, projects: 2, pricing: 3, booking: 3 };

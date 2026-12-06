@@ -22,9 +22,14 @@ export const POSE_HERO: HoleCam = { dist: 15, tilt: 0.13, yaw: 0, hx: 0.5, hy: 0
 /** Giới thiệu: lao lại gần, nhìn nửa TRÊN — tâm hố đen ngay dưới mép màn hình. */
 export const POSE_ABOUT: HoleCam = { dist: 8.5, tilt: 0.16, yaw: -0.3, hx: 0.5, hy: 1.04, dim: 0.3 };
 /** Dự án: lại gần, chúi xuống nửa DƯỚI sát đĩa sáng — tâm hố đen ở mép trên. */
-export const POSE_PROJECTS: HoleCam = { dist: 8.5, tilt: 0.42, yaw: 0.35, hx: 0.5, hy: -0.02, dim: 0.46 };
+export const POSE_PROJECTS: HoleCam = { dist: 8.5, tilt: 0.42, yaw: -0.9, hx: 0.5, hy: -0.02, dim: 0.46 };
 /** Bảng giá: lùi ra XA NHẤT, hố đen thành 1 đốm nhỏ. */
-export const POSE_PRICING: HoleCam = { dist: 40, tilt: 0.28, yaw: 0.9, hx: 0.5, hy: 0.32, dim: 0.5 };
+export const POSE_PRICING: HoleCam = { dist: 40, tilt: 0.28, yaw: -1.5, hx: 0.5, hy: 0.32, dim: 0.5 };
+/**
+ * Góc xoay (yaw) GIẢM DẦN theo thứ tự các phần (0 → −0.3 → −0.9 → −1.5; intro +0.7 → 0): khi đi tới, máy quay xoay
+ * theo chiều làm cảnh trôi sang PHẢI → phần mới luôn trôi vào từ bên TRÁI, phần cũ trôi ra bên phải (cùng chiều đĩa sáng).
+ * Đĩa đối xứng nên đổi yaw không làm hình hố đen khác đi.
+ */
 export const SLIDE_POSES = [POSE_HERO, POSE_ABOUT, POSE_PROJECTS, POSE_PRICING];
 /**
  * Độ sâu của tấm phẳng mỗi phần, tính từ máy quay lúc nghỉ của phần đó (đơn vị = bán kính chân trời).
@@ -34,9 +39,7 @@ export const SLIDE_POSES = [POSE_HERO, POSE_ABOUT, POSE_PROJECTS, POSE_PRICING];
  */
 export const SLIDE_DEPTHS = [5, 4, 4.4, 24];
 
-/** Độ xoay nhẹ theo chuột (shader dùng đúng các hệ số này). Các phần + dây sáng KHÔNG dùng (look = 0) để chữ không trôi theo chuột. */
-export const LOOK_TILT = 0.035;
-export const LOOK_YAW = 0.1;
+/* Shader còn xoay nhẹ theo chuột (uLook); các phần + dây sáng KHÔNG theo (để chữ không trôi theo chuột). */
 /** Tiêu cự của máy quay (shader: 1.05 * ww). */
 const FOCAL = 1.05;
 
@@ -59,11 +62,9 @@ const norm = (v: V3): V3 => {
 };
 const cross = (a: V3, b: V3): V3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 
-/** Hệ trục máy quay cho 1 góc máy (look = độ lệch theo chuột, -1..1). */
-export function camBasis(c: Readonly<HoleCam>, look = { x: 0, y: 0 }, W = innerWidth, H = innerHeight): Basis {
-  const tilt = c.tilt + look.y * LOOK_TILT;
-  const yaw = c.yaw + look.x * LOOK_YAW;
-  const d = c.dist;
+/** Hệ trục máy quay cho 1 góc máy. */
+export function camBasis(c: Readonly<HoleCam>, W = innerWidth, H = innerHeight): Basis {
+  const { tilt, yaw, dist: d } = c;
   const ro: V3 = [d * Math.sin(yaw) * Math.cos(tilt), d * Math.sin(tilt), -d * Math.cos(yaw) * Math.cos(tilt)];
   const ww = norm([-ro[0], -ro[1], -ro[2]]);
   const uu = norm(cross([0, 1, 0], ww));
@@ -105,11 +106,6 @@ export function unproject(b: Basis, sx: number, sy: number, z: number): V3 {
     b.ro[1] + x * b.uu[1] + y * b.vv[1] + z * b.ww[1],
     b.ro[2] + x * b.uu[2] + y * b.vv[2] + z * b.ww[2],
   ];
-}
-
-/** Số px của 1 đơn vị toạ độ ở độ sâu z. */
-export function pxPerUnit(b: Basis, z: number): number {
-  return (FOCAL * b.H) / (b.zoom * Math.max(1e-4, z));
 }
 
 /** Biến đổi phối cảnh (CSS matrix3d) đưa hình chữ nhật (0,0)-(W,H) về 4 điểm p0 (trên trái), p1 (trên phải), p2 (dưới phải), p3 (dưới trái). */
@@ -181,7 +177,7 @@ export class Panel {
     this.extra = extra;
     const W = innerWidth;
     const H = innerHeight;
-    const b0 = camBasis(this.pose(), { x: 0, y: 0 }, W, H);
+    const b0 = camBasis(this.pose(), W, H);
     const bc = liveBasis();
     const pts: number[][] = [];
     let zmin = Infinity;
@@ -193,7 +189,8 @@ export class Panel {
       pts.push([p[0], p[1]]);
     }
     this.behind = zmin < 0.15;
-    this.near = this.behind ? 0 : smooth(0.15, Math.min(1.6, this.depth * 0.4), zmin);
+    // tấm phẳng sâu (Bảng giá) mờ dần trong 1 khoảng dài hơn khi lại sát máy quay
+    this.near = this.behind ? 0 : smooth(0.15, Math.min(4, this.depth * 0.4), zmin);
     this.css = moved < 0.25 || this.behind ? '' : quadMatrix(W, H, pts);
     this.apply();
   }

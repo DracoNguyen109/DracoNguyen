@@ -119,7 +119,8 @@ export class PricingSlideComponent implements AfterViewInit {
       panel.update();
       root.style.visibility = panel.behind ? 'hidden' : 'visible';
       // sát máy quay thì mờ dần (vừa xuyên qua / sắp xuyên qua); cuối lúc rời phần tắt hẳn cho chắc
-      const op = panel.near * (exit > 0 ? 1 - smooth(0.6, 0.8, exit) : 1);
+      // vào phần: hiện dần (vừa từ sau máy quay ra phía trước); rời phần (lùi về phần trước): mờ dần trong lúc bay xuyên qua
+      const op = panel.near * (exit > 0 ? 1 - smooth(0.05, 0.55, exit) : smooth(0.05, 0.75, enter));
       if (op >= 0.999 && enter >= 1 && exit <= 0) {
         rest();
         return;

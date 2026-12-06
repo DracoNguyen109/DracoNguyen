@@ -20,6 +20,8 @@ const GAP = 28;
   template: `
     <section id="pricing" class="section" appEdit="pricing:intro,note" appEditLabel="mục Bảng giá" appEditAdd="pricing/categories" appEditAddLabel="Thêm loại gói">
       <div class="container">
+        <!-- đầu mục: tiêu đề + lời dẫn bên TRÁI, nút loại gói bên PHẢI (cùng hàng, giống Dự án) -->
+        <div class="top">
         <header class="section-head">
           <h2 class="section-title" appReveal><span [innerHTML]="pr().title | rich"></span></h2>
           @if (pr().intro) {
@@ -37,6 +39,7 @@ const GAP = 28;
         } @else if (current()?.name) {
           <h3 class="cat" appReveal [appEdit]="'pricing/categories/0'" appEditLabel="loại gói" appEditAdd="pricing/categories/0/plans" appEditAddLabel="Thêm gói chụp"><span [innerHTML]="current()!.name | rich"></span></h3>
         }
+        </div>
         <!-- Đặt lịch là 1 phần của Bảng giá: bấm "Chọn gói" → các gói khác bị hút vào hố đen, gói đang chọn dời sang PHẢI,
              thẻ đặt lịch bay vào từ TRÁI. "Chọn gói khác" → thẻ đặt lịch bị hút, các gói bay vào lại. -->
         <div class="plans" appReveal>
@@ -95,7 +98,13 @@ const GAP = 28;
   `,
   styles: `
     /* Nút loại gói (giống nút thể loại ở Dự án): 1 lần chỉ hiện các gói của 1 loại */
-    .pills { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin: 8px 0 48px; }
+    .top { display: flex; align-items: flex-start; justify-content: space-between; gap: 24px 40px; flex-wrap: wrap; margin-bottom: 48px; }
+    .top .section-head { text-align: left; margin: 0; max-width: 640px; }
+    .pills { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; margin: 6px 0 0; }
+    .top .cat { margin: 6px 0 0; }
+    @media (max-width: 720px) {
+      .top { flex-direction: column; }
+    }
     .pill {
       padding: 9px 20px;
       border-radius: 999px;

@@ -75,7 +75,8 @@ import { slidePanel } from '../shared/space';
     /* Trang dạng slide (máy tính): phần mở đầu là 1 lớp cố định chiếm trọn màn hình */
     :host(.deck) { position: fixed; inset: 0; z-index: 1; }
     :host(.deck) .hero { height: 100%; }
-    :host(.deck) .stage { min-height: 0; height: 100%; padding: 0; }
+    /* không viền: phần mở đầu là tấm phẳng trong không gian 3D, viền khung sẽ lộ ra khi máy quay bay (intro / chuyển phần) */
+    :host(.deck) .stage { min-height: 0; height: 100%; padding: 0; border-color: transparent; }
     /* Khối chữ (tên + "Photographer") canh giữa theo chiều dọc phần màn hình dưới thanh menu, trùng tâm hố đen (56%, HERO trong home.component.ts). */
     :host(.deck) .content { position: absolute; inset: 0; padding: 0; display: block; }
     :host(.deck) h1 { position: absolute; left: 50%; top: calc(46vh + 26px); translate: -50% -50%; }

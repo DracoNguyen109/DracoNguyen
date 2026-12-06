@@ -23,7 +23,7 @@ const FLOAT_IDLE_S = 7;
 /** Thời gian mờ dần của album trôi nổi (giây). */
 const FLOAT_FADE_S = 2;
 /** Album rời phần (chuyển phần): tan thành dây sáng như các phần khác (xoáy vào hố, số vòng tự tính). */
-const DUST = { extra: -1, outside: true };
+const DUST = { extra: -1, outside: true, density: 0.35 }; // album lớn + nhiều → chỉ vẽ ~1/3 số dây / hạt cho đỡ giật
 /** Album về lại dãy (sau khi biến mất): hiện dần trong ngần này giây ngay tại chỗ của nó. */
 const RETURN_S = 0.6;
 /** Album trôi nổi để yên lâu: KHÔNG dây sáng, chỉ mờ dần rồi mất. */
@@ -701,6 +701,7 @@ export class ProjectsComponent implements AfterViewInit, OnDestroy {
     const pin = this.pin().nativeElement;
     const head = this.headRef().nativeElement;
     const headSw = new Swallow(head, SplitText);
+    headSw.dust = { extra: -1, outside: true, density: 0.5 };
     // phần Dự án = tấm phẳng cố định trong không gian 3D chung: phía DƯỚI, sát mặt phẳng đĩa sáng (shared/space.ts)
     const panel = slidePanel(scene, 2);
     headSw.space = panel;
