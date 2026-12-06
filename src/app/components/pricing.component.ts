@@ -51,14 +51,14 @@ const GAP = 28;
           } @else {
             <div class="book">
               <app-booking-form class="book-form" (other)="backToPlans()" />
-              <div class="book-plan">
+              <div class="book-plan" [class.dense]="bookDense()">
                 <ng-container *ngTemplateOutlet="planTpl; context: { $implicit: current()!.plans[bookIdx()!], i: bookIdx()! }" />
               </div>
             </div>
           }
         </div>
         <ng-template #planTpl let-plan let-i="i">
-          <article class="plan glass" [attr.data-plan]="i" [class.highlighted]="plan.highlighted" [class.chosen]="bookIdx() === i" [appEdit]="'pricing/categories/' + active() + '/plans/' + i" appEditLabel="gói chụp">
+          <article class="plan glass" [attr.data-plan]="i" [class.highlighted]="plan.highlighted" [appEdit]="'pricing/categories/' + active() + '/plans/' + i" appEditLabel="gói chụp">
             @if (plan.badge) {
               <span class="badge"><span [innerHTML]="plan.badge | rich"></span></span>
             }
@@ -79,7 +79,7 @@ const GAP = 28;
               <p class="footnote"><span [innerHTML]="plan.footnote | rich"></span></p>
             }
             @if (bookIdx() === i) {
-              <button type="button" class="btn btn-primary" aria-disabled="true"><span [innerHTML]="d().booking.chosenLabel | rich"></span></button>
+              <button type="button" class="btn" [class.btn-primary]="plan.highlighted" [class.btn-light]="!plan.highlighted" aria-disabled="true"><span [innerHTML]="d().booking.chosenLabel | rich"></span></button>
             } @else {
               <button type="button" class="btn" [class.btn-primary]="plan.highlighted" [class.btn-light]="!plan.highlighted" (click)="choose(i)">
                 <span [innerHTML]="plan.buttonLabel | rich"></span>
@@ -138,7 +138,6 @@ const GAP = 28;
       border-color: var(--primary);
       box-shadow: var(--glass-shadow), var(--glow-strong), inset 0 0 0 1px var(--primary-soft);
     }
-    .plan.chosen { border-color: var(--primary-light); box-shadow: var(--glass-shadow), var(--glow-strong); }
     .badge {
       position: absolute;
       top: -13px;
@@ -153,9 +152,9 @@ const GAP = 28;
       color: #000;
     }
     /* hàng 4–5 gói: thẻ gọn hơn */
-    .row.dense .plan { padding: 36px 22px 26px; }
-    .row.dense .name { font-size: clamp(1.1rem, 1.4vw, 1.4rem); }
-    .row.dense .amount { font-size: clamp(1.3rem, 1.8vw, 1.7rem); }
+    .row.dense .plan, .book-plan.dense .plan { padding: 36px 22px 26px; }
+    .row.dense .name, .book-plan.dense .name { font-size: clamp(1.1rem, 1.4vw, 1.4rem); }
+    .row.dense .amount, .book-plan.dense .amount { font-size: clamp(1.3rem, 1.8vw, 1.7rem); }
     .plan.highlighted .badge { background: var(--primary); color: var(--text); box-shadow: var(--glow); }
     /* Tên gói: to, nổi */
     .name {
@@ -218,6 +217,11 @@ export class PricingComponent {
   private readonly orbit = useOrbitMode();
   /** Gói đang đặt lịch (vị trí trong loại đang xem); null = đang xem danh sách gói. */
   readonly bookIdx = signal<number | null>(null);
+  /** Gói đang chọn nằm trong hàng 4–5 gói (kiểu gọn) → bên phải vẫn giữ kiểu gọn, y hệt lúc trong danh sách. */
+  readonly bookDense = computed(() => {
+    const i = this.bookIdx();
+    return i !== null && this.rows().some((r) => r.includes(i) && r.length > 3);
+  });
   /** Đang chạy hiệu ứng đổi trạng thái → bỏ qua cú bấm mới. */
   private busy = false;
   private readonly state = inject(BookingState);
@@ -309,7 +313,7 @@ export class PricingComponent {
       const picked = this.q('.book-plan .plan')[0];
       if (picked && from && this.orbit()) {
         picked.style.width = `${from.width}px`;
-        picked.style.height = `${from.height}px`;
+        picked.style.minHeight = `${from.height}px`;
       }
       const form = this.q('.book-form');
       if (this.fx) form.forEach((el) => (el.style.opacity = '0'));

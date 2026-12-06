@@ -2,16 +2,15 @@ import { AfterViewInit, Component, ElementRef, inject, viewChild } from '@angula
 import { useOrbitMode } from '../shared/orbit';
 import { slideState } from '../shared/deck';
 import { tickHoleCam } from '../shared/hole-camera';
-import { Swallow, holeNow } from '../shared/spaghetti';
-import { loadGsap, loadSplitText, prefersReducedMotion, useMotion } from '../animations/motion';
+import { loadGsap, prefersReducedMotion, useMotion } from '../animations/motion';
 import { PricingComponent } from './pricing.component';
 import { FooterComponent } from './footer.component';
 
 /**
  * Phần cuối trang Home: Bảng giá. Đặt lịch là 1 PHẦN của Bảng giá (không cuộn xuống được): bấm "Chọn gói" thì
- * các gói khác bị hút, gói đang chọn dời sang phải, thẻ đặt lịch bay vào từ trái (components/pricing.component.ts).
+ * các gói khác mờ đi, gói đang chọn dời sang phải, thẻ đặt lịch hiện ra bên trái (components/pricing.component.ts).
  * Máy tính (trang dạng slide): lớp cố định trọn màn hình, nội dung dài nên CUỘN BÊN TRONG lớp này (lăn chuột);
- * vào phần thì các khối bay vào từ bên trái, rời phần thì bị hút vào hố đen (shared/spaghetti.ts).
+ * vào phần thì hiện ra như đang nằm sẵn trong không gian (máy quay lùi xa), rời phần thì màn hình xuyên qua nó.
  * Điện thoại: các mục nằm nối tiếp nhau như trang thường (hiện dần bằng appReveal).
  */
 @Component({
@@ -20,11 +19,14 @@ import { FooterComponent } from './footer.component';
   host: { '[class.deck]': 'deck()' },
   template: `
     <div class="slide" #root [attr.data-scroller]="deck() ? '' : null">
-      <app-pricing />
-      @if (deck()) {
-        <!-- trang dạng slide không có chân trang chung → chân trang gọn nằm cuối phần này -->
-        <app-footer class="compact" />
-      }
+      <!-- lớp "không gian": phóng to / thu nhỏ theo máy quay khi chuyển phần -->
+      <div class="space" #space>
+        <app-pricing />
+        @if (deck()) {
+          <!-- trang dạng slide không có chân trang chung → chân trang gọn nằm cuối phần này -->
+          <app-footer class="compact" />
+        }
+      </div>
     </div>
   `,
   styles: `
@@ -51,34 +53,38 @@ export class PricingSlideComponent implements AfterViewInit {
   private readonly motion = useMotion();
   readonly deck = useOrbitMode();
 
+  private readonly space = viewChild.required<ElementRef<HTMLElement>>('space');
+
+  /**
+   * Bảng giá KHÔNG dùng dây sáng: nó như đang nằm sẵn trong không gian. Vào phần (máy quay lùi ra xa) → thấy nó
+   * thu nhỏ từ rất to (đang ở sát / sau máy quay) về đúng cỡ và hiện dần; rời phần (máy quay tiến lại gần hố) →
+   * màn hình xuyên qua nó: phóng to vượt qua người xem rồi mờ mất. Chỉ transform + opacity.
+   */
   async ngAfterViewInit(): Promise<void> {
     if (prefersReducedMotion()) return;
-    const [{ gsap }, SplitText] = await Promise.all([loadGsap(), loadSplitText()]);
+    const { gsap } = await loadGsap();
     if (this.motion.destroyed) return;
     const root = this.root().nativeElement;
-
-    // Các mảnh bị hút / bay vào: tiêu đề + lời dẫn từng từ, mỗi khối (hàng nút, thẻ gói, khung form) 1 mảnh.
-    const mark = () => {
-      root.querySelectorAll<HTMLElement>('.section-title > span, .section-head .intro > span').forEach((el) => el.setAttribute('data-suck', 'chars'));
-      // gói chụp + thẻ đặt lịch (.plans) KHÔNG bị hút: chỉ mờ đi / hiện ra (đặt opacity ở tick bên dưới)
-      root.querySelectorAll<HTMLElement>('.pills, .cat, .glass, .note').forEach((el) => {
-        if (el.closest('.plans')) {
-          el.removeAttribute('data-suck');
-          return;
-        }
-        if (!el.parentElement?.closest('[data-suck="whole"]')) el.setAttribute('data-suck', 'whole');
-      });
+    const space = this.space().nativeElement;
+    const smooth = (a: number, b: number, v: number) => {
+      const t = Math.min(1, Math.max(0, (v - a) / (b - a)));
+      return t * t * (3 - 2 * t);
     };
-    const sw = new Swallow(root, SplitText);
-    sw.dust = { extra: 2, outside: true };
-    const onResize = () => sw.invalidate();
-    addEventListener('resize', onResize, { passive: true });
     let was = false;
     let wasOn = false;
+    let moving = false;
+    const rest = () => {
+      if (!moving) return;
+      moving = false;
+      space.style.transform = '';
+      space.style.transformOrigin = '';
+      space.style.opacity = '';
+      root.style.overflowY = '';
+    };
     const tick = () => {
       if (!this.deck()) {
         if (was) {
-          sw.destroy();
+          rest();
           root.style.visibility = '';
         }
         was = wasOn = false;
@@ -90,24 +96,27 @@ export class PricingSlideComponent implements AfterViewInit {
       if (on && !wasOn && enter < 1) root.scrollTop = 0; // mỗi lần vào phần: bắt đầu từ đầu bảng giá
       wasOn = on;
       if (!on) return;
-      if (enter < 1 || exit > 0) mark(); // gói / loại gói có thể đã đổi → đánh dấu lại mảnh (Swallow tự tách lại)
       tickHoleCam();
-      // vị trí mảnh đo theo khung nhìn (đã tính phần đã cuộn bên trong lớp) → root ở (0, 0)
-      sw.frame(0, 0, enter, exit, holeNow(), innerWidth, innerHeight);
-      const plans = root.querySelector<HTMLElement>('.plans');
-      if (plans) {
-        if (enter < 1 || exit > 0) {
-          const k = exit > 0 ? 1 - Math.min(1, exit / 0.5) : Math.min(1, Math.max(0, (enter - 0.2) / 0.6));
-          plans.style.opacity = (k * k * (3 - 2 * k)).toFixed(3);
-        } else if (plans.style.opacity) plans.style.opacity = '';
+      if (enter >= 1 && exit <= 0) {
+        rest();
+        return;
       }
+      // khoảng cách tới máy quay: 0 = đúng chỗ, 1 = sát / vượt qua máy quay (cùng nhịp máy quay đổi góc)
+      const z = exit > 0 ? exit : 1 - smooth(0, 0.75, enter);
+      const sc = 1 + 5 * z * z;
+      const op = exit > 0 ? 1 - smooth(0.25, 0.75, exit) : smooth(0.12, 0.6, 1 - z);
+      moving = true;
+      root.style.overflowY = 'hidden'; // phóng to không làm giãn vùng cuộn
+      const oy = root.scrollTop + innerHeight / 2 - space.offsetTop;
+      space.style.transformOrigin = `50% ${oy.toFixed(0)}px`;
+      space.style.transform = `scale(${sc.toFixed(4)})`;
+      space.style.opacity = op.toFixed(3);
     };
     gsap.ticker.add(tick);
     this.motion.add({
       kill: () => {
         gsap.ticker.remove(tick);
-        removeEventListener('resize', onResize);
-        sw.destroy();
+        rest();
       },
     });
   }
