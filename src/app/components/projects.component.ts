@@ -8,7 +8,8 @@ import { tickHoleCam } from '../shared/hole-camera';
 import { unplace, useOrbitMode } from '../shared/orbit';
 import { deckTransition, slideState } from '../shared/deck';
 import { Swallow, applyWarp, holeNow, makeSeed, warpCss } from '../shared/spaghetti';
-import { Cloud, drawDust, dustActive, dustKeep, sampleCloud, warmImages } from '../shared/dust';
+import { slidePanel } from '../shared/space';
+import { Cloud, DustOpts, drawDust, dustActive, dustKeep, sampleCloud, warmImages } from '../shared/dust';
 import { EDIT_PREVIEW } from '../shared/edit-mode';
 
 /** Album trôi vào: đà đẩy giảm theo hàm mũ với hằng số thời gian này (giây) → ~6 giây là vào chỗ (trôi từ từ). */
@@ -74,8 +75,8 @@ interface AlbumRef {
 /**
  * Dự án — "zoom xuống nửa dưới hố đen": tiêu đề + các nút thể loại (Tốt nghiệp · Concept · Sự kiện...).
  * Mặc định chọn thể loại đầu tiên. Máy tính (trang dạng slide, shared/deck.ts): lớp cố định trọn màn hình, mỗi thể loại con (vd: Lễ tốt nghiệp, Pre-graduation)
- * là 1 vòng quỹ đạo quanh vành hố đen; album trôi chậm từ mép TRÁI sang mép PHẢI (cùng chiều đĩa sáng), ra khỏi mép phải
- * thì ~1.5 giây sau vào lại ở mép trái; rê chuột vào album thì vòng đó dừng. Nắm kéo được từng album (trôi nổi, quăng đi;
+ * là 1 vòng quỹ đạo quanh vành hố đen; album trôi từ mép TRÁI sang mép PHẢI (cùng chiều đĩa sáng), ra khỏi mép phải
+ * thì ~1.5 giây sau vào lại ở mép trái; rê chuột lên album KHÔNG làm dừng. Nắm kéo được từng album (trôi nổi, quăng đi;
  * ra khỏi màn hình hoặc để yên 7 giây thì tan vào đĩa rồi về lại dãy — chỗ của nó trong dãy để trống tới lúc đó).
  * Nhiều thể loại con quá thì lăn chuột để xem thêm các vòng (chỉ cuộn các vòng, không chuyển phần).
  * Vào phần: bay vào từ bên trái; rời phần: bị hút từng từ / nút / album vào vùng đen (shared/spaghetti.ts).
@@ -535,8 +536,6 @@ export class ProjectsComponent implements AfterViewInit, OnDestroy {
     const c = this.chosen();
     return c && this.categories().includes(c) ? c : (this.categories()[0] ?? null);
   });
-  /** Rê chuột vào 1 album → vòng quỹ đạo (thể loại con) đó ngừng quay. Vị trí = thứ tự trong rolls(). */
-  ringPaused: boolean[] = [];
   /** Album vừa về lại dãy → thời gian đã hiện lại (giây). */
   private readonly returning = new Map<HTMLElement, number>();
   private readonly seeds = new WeakMap<HTMLElement, ReturnType<typeof makeSeed>>();
@@ -594,7 +593,6 @@ export class ProjectsComponent implements AfterViewInit, OnDestroy {
   choose(category: string): void {
     if (this.selected() === category) return;
     this.chosen.set(category);
-    this.ringPaused = [];
     this.dropFloats();
     this.animateRolls();
   }
@@ -602,7 +600,7 @@ export class ProjectsComponent implements AfterViewInit, OnDestroy {
   /**
    * Bố cục quỹ đạo (GSAP ticker): tiêu đề + nút thể loại ở trên; mỗi thể loại con là 1 vòng elip quanh tâm hố đen
    * (tâm ở mép trên màn hình). Album trôi đều (px/giây) qua cung dưới từ mép trái sang mép phải; ra khỏi mép phải thì
-   * sau RING_GAP_S giây vào lại ở mép trái. Rê chuột vào album → vòng đó dừng.
+   * sau RING_GAP_S giây vào lại ở mép trái.
    * Đầu cảnh: mọi thứ bay vào từ bên trái; cuối cảnh: tan thành dây sáng bị hút vào vùng đen.
    */
   async ngAfterViewInit(): Promise<void> {
@@ -613,6 +611,10 @@ export class ProjectsComponent implements AfterViewInit, OnDestroy {
     const pin = this.pin().nativeElement;
     const head = this.headRef().nativeElement;
     const headSw = new Swallow(head, SplitText);
+    // phần Dự án = tấm phẳng cố định trong không gian 3D chung: phía DƯỚI, sát mặt phẳng đĩa sáng (shared/space.ts)
+    const panel = slidePanel(scene, 2);
+    headSw.space = panel;
+    let dust: DustOpts = DUST;
     const onResize = () => headSw.invalidate();
     addEventListener('resize', onResize, { passive: true });
     let wasOrbit = false;
@@ -627,15 +629,6 @@ export class ProjectsComponent implements AfterViewInit, OnDestroy {
       roll.target = Math.max(0, Math.min(roll.max, roll.target + e.deltaY * unit));
     };
     addEventListener('wheel', onWheel, { passive: true });
-    // vị trí chuột (để dừng vòng khi rê chuột lên album: tự kiểm tra mỗi khung hình vì album di chuyển dưới chuột đứng yên)
-    const ptr = { x: -1e4, y: -1e4 };
-    const onPtr = (e: PointerEvent) => {
-      ptr.x = e.clientX;
-      ptr.y = e.clientY;
-    };
-    const onLeave = () => (ptr.x = ptr.y = -1e4);
-    addEventListener('pointermove', onPtr, { passive: true });
-    document.documentElement.addEventListener('pointerleave', onLeave);
     const seedOf = (el: HTMLElement) => {
       let seed = this.seeds.get(el);
       if (!seed) this.seeds.set(el, (seed = makeSeed()));
@@ -646,7 +639,7 @@ export class ProjectsComponent implements AfterViewInit, OnDestroy {
       let c = this.clouds.get(el);
       if (!c || Math.abs(c.cw - cw) > 1) {
         el.style.transform = `translate3d(${(x - cw / 2).toFixed(1)}px, ${(y - ch / 2).toFixed(1)}px, 0)`;
-        c = { cloud: sampleCloud(el), cw };
+        c = { cloud: panel.withRest(() => sampleCloud(el)), cw };
         this.clouds.set(el, c);
       }
       return c.cloud;
@@ -662,6 +655,7 @@ export class ProjectsComponent implements AfterViewInit, OnDestroy {
           this.dropFloats();
           unplace([head, ...cards]);
           pin.style.removeProperty('--cw');
+          panel.reset();
           scene.style.visibility = '';
         }
         wasOrbit = false;
@@ -669,7 +663,7 @@ export class ProjectsComponent implements AfterViewInit, OnDestroy {
       }
       wasOrbit = true;
       const { enter, exit, on } = slideState(2);
-      scene.style.visibility = on ? 'visible' : 'hidden';
+      if (!on) scene.style.visibility = 'hidden';
       if (!on) {
         roll.y = roll.target = 0; // vào lại phần Dự án thì bắt đầu từ vòng đầu
         this.spin.fresh = true; // và album lại trôi vào từ ngoài mép trái
@@ -677,6 +671,9 @@ export class ProjectsComponent implements AfterViewInit, OnDestroy {
         return;
       }
       tickHoleCam();
+      panel.update();
+      scene.style.visibility = panel.behind ? 'hidden' : 'visible';
+      if (exit > 0) dust = { ...DUST, space: panel.rest() };
       const hole = holeNow();
       const W = innerWidth;
       const H = innerHeight;
@@ -759,11 +756,11 @@ export class ProjectsComponent implements AfterViewInit, OnDestroy {
           this.spin.boost[k] = dist / BOOST_TAU;
         }
         // album chỉ bắt đầu trôi vào khi phần Dự án đã ỔN ĐỊNH (chuyển phần xong, máy quay đứng yên)
-        const target = this.ringPaused[k] || !settled ? 0 : speed;
-        // rê chuột lên album → dừng gần như ngay (hãm nhanh); bỏ chuột → tăng tốc lại từ từ
-        const ease = this.ringPaused[k] ? 14 : 3;
+        // album KHÔNG dừng khi rê chuột lên (luôn trôi)
+        const target = settled ? speed : 0;
+        const ease = 3;
         this.spin.speed[k] = settled ? this.spin.speed[k] + (target - this.spin.speed[k]) * Math.min(1, dt * ease) : exit > 0 ? this.spin.speed[k] * Math.max(0, 1 - dt * 4) : 0;
-        const b = settled && !this.ringPaused[k] ? this.spin.boost[k] ?? 0 : 0;
+        const b = settled ? this.spin.boost[k] ?? 0 : 0;
         if (b) {
           const decay = Math.exp(-dt / BOOST_TAU);
           this.spin.phase[k] += b * BOOST_TAU * (1 - decay);
@@ -784,7 +781,6 @@ export class ProjectsComponent implements AfterViewInit, OnDestroy {
           const rot = (Math.atan2(ry * Math.cos(th), rx * Math.sin(th)) * 180) / Math.PI;
           return { x, y, rot, near: Math.max(0, Math.sin(th)) };
         };
-        let hover = false;
         list.forEach((el, i) => {
           const pos = at(head0 - i * pitch);
           const fl = this.floats.get(el);
@@ -808,8 +804,6 @@ export class ProjectsComponent implements AfterViewInit, OnDestroy {
           const rest = { ...REST_W, a: sc, b: sc };
           const base = warpCss(rest, x - cw / 2, y - ch / 2, rot * 0.5);
           this.placed.set(el, { x, y, rot: rot * 0.5, sc });
-          // chuột đang nằm trên album này → cả vòng dừng
-          if (!off && Math.abs(ptr.x - x) < (cw * sc) / 2 && Math.abs(ptr.y - y) < (ch * sc) / 2) hover = true;
           let op = 1;
           const back = this.returning.get(el);
           if (back !== undefined) {
@@ -828,12 +822,11 @@ export class ProjectsComponent implements AfterViewInit, OnDestroy {
             // chuyển phần: album tan thành dây sáng tại chỗ trên quỹ đạo, xoáy vào hố đen
             const left = x - cw / 2;
             const right = x + cw / 2;
-            if (!off && dustActive(left, right, exit, W)) drawDust(cloudOf(el, x, y, cw, ch), x, y, exit, seedOf(el), hole, rot * 0.5, DUST);
+            if (!off && dustActive(left, right, exit, W)) drawDust(cloudOf(el, x, y, cw, ch), x, y, exit, seedOf(el), hole, rot * 0.5, dust);
             op *= dustKeep(left, right, exit, W);
           }
           applyWarp(el, { ...rest, op: op * fade }, base, off || op <= 0);
         });
-        this.ringPaused[k] = hover;
         // tên thể loại con: trên quỹ đạo, ngay trước album đầu tiên (cùng hướng chạy), mờ theo độ xa như album
         if (label) {
           const pos = at(head0 + lead);
@@ -894,7 +887,7 @@ export class ProjectsComponent implements AfterViewInit, OnDestroy {
           // chuyển phần: album trôi nổi cũng tan thành dây sáng
           const left = f.x - cw / 2;
           const right = f.x + cw / 2;
-          if (dustActive(left, right, exit, W)) drawDust(cloudOf(el, f.x, f.y, cw, ch), f.x, f.y, exit, seedOf(el), hole, f.rot, DUST);
+          if (dustActive(left, right, exit, W)) drawDust(cloudOf(el, f.x, f.y, cw, ch), f.x, f.y, exit, seedOf(el), hole, f.rot, dust);
           op *= dustKeep(left, right, exit, W);
         }
         const w = { ...REST_W, a: f.sc, b: f.sc, op };
@@ -914,9 +907,8 @@ export class ProjectsComponent implements AfterViewInit, OnDestroy {
         gsap.ticker.remove(tick);
         removeEventListener('resize', onResize);
         removeEventListener('wheel', onWheel);
-        removeEventListener('pointermove', onPtr);
-        document.documentElement.removeEventListener('pointerleave', onLeave);
         headSw.destroy();
+        panel.reset();
       },
     });
   }

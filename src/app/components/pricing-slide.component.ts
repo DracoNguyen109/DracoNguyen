@@ -2,6 +2,7 @@ import { AfterViewInit, Component, ElementRef, inject, viewChild } from '@angula
 import { useOrbitMode } from '../shared/orbit';
 import { slideState } from '../shared/deck';
 import { tickHoleCam } from '../shared/hole-camera';
+import { slidePanel } from '../shared/space';
 import { loadGsap, prefersReducedMotion, useMotion } from '../animations/motion';
 import { PricingComponent } from './pricing.component';
 import { FooterComponent } from './footer.component';
@@ -10,7 +11,8 @@ import { FooterComponent } from './footer.component';
  * Phần cuối trang Home: Bảng giá. Đặt lịch là 1 PHẦN của Bảng giá (không cuộn xuống được): bấm "Chọn gói" thì
  * các gói khác mờ đi, gói đang chọn dời sang phải, thẻ đặt lịch hiện ra bên trái (components/pricing.component.ts).
  * Máy tính (trang dạng slide): lớp cố định trọn màn hình, nội dung dài nên CUỘN BÊN TRONG lớp này (lăn chuột);
- * vào phần thì hiện ra như đang nằm sẵn trong không gian (máy quay lùi xa), rời phần thì màn hình xuyên qua nó.
+ * cả lớp là 1 tấm phẳng đặt cố định trong không gian 3D chung, xa hố đen nhất (shared/space.ts): vào phần thì máy quay
+ * lùi ra xuyên qua nó rồi thấy nó về đúng chỗ, rời phần thì màn hình xuyên qua nó lần nữa.
  * Điện thoại: các mục nằm nối tiếp nhau như trang thường (hiện dần bằng appReveal).
  */
 @Component({
@@ -19,7 +21,6 @@ import { FooterComponent } from './footer.component';
   host: { '[class.deck]': 'deck()' },
   template: `
     <div class="slide" #root [attr.data-scroller]="deck() ? '' : null">
-      <!-- lớp "không gian": phóng to / thu nhỏ theo máy quay khi chuyển phần -->
       <div class="space" #space>
         <app-pricing />
         @if (deck()) {
@@ -73,18 +74,34 @@ export class PricingSlideComponent implements AfterViewInit {
     let was = false;
     let wasOn = false;
     let moving = false;
+    /**
+     * Các khối nhận opacity: KHÔNG đặt opacity lên lớp cha (.space) vì khối cha mờ thì kính mờ (backdrop-filter) của các
+     * thẻ bên trong không làm mờ được nền hố đen → lúc xong hiệu ứng kính mờ bật lên đột ngột. Thay vào đó đặt opacity
+     * lên chính từng thẻ kính + các khối không chứa thẻ kính.
+     */
+    let faders: HTMLElement[] = [];
+    const collect = (el: HTMLElement, out: HTMLElement[]) => {
+      if (el.classList.contains('glass') || !el.querySelector('.glass')) {
+        out.push(el);
+        return;
+      }
+      for (const c of Array.from(el.children)) collect(c as HTMLElement, out);
+    };
+    // Bảng giá = tấm phẳng cố định trong không gian 3D chung, XA hố đen nhất (shared/space.ts): máy quay lùi ra thì
+    // bay xuyên qua nó rồi thấy nó nhỏ dần về đúng chỗ; tiến lại gần hố thì xuyên qua nó lần nữa
+    const panel = slidePanel(root, 3);
     const rest = () => {
       if (!moving) return;
       moving = false;
-      space.style.transform = '';
-      space.style.transformOrigin = '';
-      space.style.opacity = '';
+      faders.forEach((el) => (el.style.opacity = ''));
+      faders = [];
       root.style.overflowY = '';
     };
     const tick = () => {
       if (!this.deck()) {
         if (was) {
           rest();
+          panel.reset();
           root.style.visibility = '';
         }
         was = wasOn = false;
@@ -92,32 +109,38 @@ export class PricingSlideComponent implements AfterViewInit {
       }
       was = true;
       const { enter, exit, on } = slideState(3);
-      root.style.visibility = on ? 'visible' : 'hidden';
       if (on && !wasOn && enter < 1) root.scrollTop = 0; // mỗi lần vào phần: bắt đầu từ đầu bảng giá
       wasOn = on;
-      if (!on) return;
+      if (!on) {
+        root.style.visibility = 'hidden';
+        return;
+      }
       tickHoleCam();
-      if (enter >= 1 && exit <= 0) {
+      panel.update();
+      root.style.visibility = panel.behind ? 'hidden' : 'visible';
+      // sát máy quay thì mờ dần (vừa xuyên qua / sắp xuyên qua); cuối lúc rời phần tắt hẳn cho chắc
+      const op = panel.near * (exit > 0 ? 1 - smooth(0.6, 0.8, exit) : 1);
+      if (op >= 0.999 && enter >= 1 && exit <= 0) {
         rest();
         return;
       }
-      // khoảng cách tới máy quay: 0 = đúng chỗ, 1 = sát / vượt qua máy quay (cùng nhịp máy quay đổi góc)
-      // nhanh hơn máy quay: vào phần xong trong 40% đầu, rời phần xuyên qua trong 40% đầu (máy quay vẫn giữ tốc độ)
-      const z = exit > 0 ? smooth(0, 0.4, exit) : 1 - smooth(0, 0.4, enter);
-      const sc = 1 + 5 * z * z;
-      const op = exit > 0 ? 1 - smooth(0.08, 0.36, exit) : smooth(0.12, 0.6, 1 - z);
-      moving = true;
-      root.style.overflowY = 'hidden'; // phóng to không làm giãn vùng cuộn
-      const oy = root.scrollTop + innerHeight / 2 - space.offsetTop;
-      space.style.transformOrigin = `50% ${oy.toFixed(0)}px`;
-      space.style.transform = `scale(${sc.toFixed(4)})`;
-      space.style.opacity = op.toFixed(3);
+      moving = true; // (opacity đặt trên từng khối, xem collect)
+      root.style.overflowY = 'hidden'; // đang bay: không cuộn
+      const list: HTMLElement[] = [];
+      collect(space, list);
+      if (list.length !== faders.length || list.some((el, i) => el !== faders[i])) {
+        faders.forEach((el) => (el.style.opacity = ''));
+        faders = list;
+      }
+      const o = op.toFixed(3);
+      faders.forEach((el) => (el.style.opacity = o));
     };
     gsap.ticker.add(tick);
     this.motion.add({
       kill: () => {
         gsap.ticker.remove(tick);
         rest();
+        panel.reset();
       },
     });
   }

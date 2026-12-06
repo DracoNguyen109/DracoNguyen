@@ -7,20 +7,18 @@ import { PricingSlideComponent } from '../components/pricing-slide.component';
 import { DeckNavComponent } from '../components/deck-nav.component';
 import { HoleCam, holeForm, mixCam, setHoleDriver } from '../shared/hole-camera';
 import { useOrbitMode } from '../shared/orbit';
+import { POSE_ABOUT, POSE_HERO, POSE_PRICING, POSE_PROJECTS, SLIDE_POSES } from '../shared/space';
 import { CAM_END, CAM_START, DECK_DURATION, SLIDE_COUNT, deckBusy, deckIndex, deckTransition, setDeckRequester, setDeckTransition } from '../shared/deck';
 import { loadGsap, prefersReducedMotion } from '../animations/motion';
 
-/** Góc máy của hố đen ở từng phần của trang Home (hx, hy = vị trí tâm hố đen trên màn hình). */
-const HERO: HoleCam = { dist: 15, tilt: 0.13, yaw: 0, hx: 0.5, hy: 0.56, dim: 0 };
-/** Giới thiệu: lao vào nửa trên — tâm hố đen nằm ngay dưới mép màn hình, vòm sáng phủ kín. */
-const ABOUT: HoleCam = { dist: 8.5, tilt: 0.16, yaw: -0.3, hx: 0.5, hy: 1.04, dim: 0.3 };
-/** Dự án: chúi xuống nửa dưới — tâm hố đen ở mép trên, vành vật chất trải ngang phía dưới. */
-const PROJECTS: HoleCam = { dist: 8.5, tilt: 0.42, yaw: 0.35, hx: 0.5, hy: -0.02, dim: 0.46 };
-/** Bảng giá: bay ra khỏi hố đen, hố đen lùi xa thành 1 đốm nhỏ. */
-const OUTSIDE: HoleCam = { dist: 40, tilt: 0.28, yaw: 0.9, hx: 0.5, hy: 0.32, dim: 0.5 };
+/** Góc máy + vị trí các phần trong HỆ TOẠ ĐỘ 3D chung: shared/space.ts. */
+const HERO = POSE_HERO;
+const ABOUT = POSE_ABOUT;
+const PROJECTS = POSE_PROJECTS;
+const OUTSIDE = POSE_PRICING;
 /** Intro: máy quay ở xa, nghiêng hơn, tiến dần về góc quen thuộc trong lúc vành vật chất hình thành. */
 const INTRO: HoleCam = { dist: 26, tilt: 0.42, yaw: -0.7, hx: 0.5, hy: 0.56, dim: 0 };
-const POSES = [HERO, ABOUT, PROJECTS, OUTSIDE];
+const POSES = SLIDE_POSES;
 /** Dấu # trên địa chỉ → phần tương ứng (vd nút "Dự án", link từ trang khác). */
 const FRAGMENTS: Record<string, number> = { home: 0, about: 1, experience: 1, projects: 2, pricing: 3, booking: 3 };
 
@@ -28,6 +26,8 @@ const FRAGMENTS: Record<string, number> = { home: 0, about: 1, experience: 1, pr
  * Trang chủ (/): Mở đầu → Giới thiệu → Dự án → Bảng giá (gói + đặt lịch, components/pricing-slide.component.ts).
  *
  * Máy tính (màn ≥ 1100×660, có chuột, không giảm chuyển động): TRANG DẠNG SLIDE (shared/deck.ts) — trang không cuộn,
+ * mỗi phần là 1 tấm phẳng ĐẶT CỐ ĐỊNH trong không gian quanh hố đen (shared/space.ts); chuyển phần = máy quay bay tới
+ * chỗ của phần đó (phần cũ vẫn nằm yên chỗ cũ, ra khỏi khung nhìn / máy quay bay xuyên qua).
  * mỗi phần chiếm trọn màn hình, chỉ chuyển phần bằng nút ˄ / ˅ ở đáy (deck-nav). 1 lần chuyển ~3.4 giây:
  * phần cũ bị hút vào hố đen (hố đứng yên) → máy quay đổi góc → phần mới bay vào từ bên phải (Mở đầu: hiện ra tại chỗ).
  * Phần Dự án vẫn lăn chuột được nếu có nhiều thể loại con, nhưng chỉ để xem thêm các vòng album.

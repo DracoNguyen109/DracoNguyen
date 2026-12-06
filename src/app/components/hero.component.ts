@@ -6,6 +6,7 @@ import { introPending, onHoleReady, setHoleForm, setIntroNavShow, takeIntro, tic
 import { clamp01, useOrbitMode } from '../shared/orbit';
 import { deckGo, slideState } from '../shared/deck';
 import { Swallow, holeNow } from '../shared/spaghetti';
+import { slidePanel } from '../shared/space';
 
 
 /**
@@ -221,18 +222,42 @@ export class HeroComponent implements AfterViewInit {
 
     const sw = new Swallow(content, SplitText);
     sw.dust = { extra: 0, local: true }; // xoáy từ đúng chỗ, ~nửa vòng vào rồi khuất sau quả cầu (phần phía sau bị che)
-    const onResize = () => sw.invalidate();
+    // phần Mở đầu = tấm phẳng cố định trong không gian 3D chung, ngay chính diện hố đen (shared/space.ts)
+    const panel = slidePanel(hero, 0);
+    let restAt: { x: number; y: number } | null = null;
+    const onResize = () => {
+      sw.invalidate();
+      restAt = null;
+    };
     addEventListener('resize', onResize, { passive: true });
     const tick = () => {
       let enter = show.v;
       let exit = 0;
       if (this.deck()) {
         const st = slideState(0);
-        hero.style.visibility = st.on ? '' : 'hidden';
-        if (!st.on) return;
+        if (!st.on) {
+          hero.style.visibility = 'hidden';
+          return;
+        }
+        tickHoleCam();
+        panel.update();
+        hero.style.visibility = panel.behind ? 'hidden' : '';
+        sw.space = panel;
         enter = Math.min(enter, st.enter);
         exit = st.exit;
+        if (!restAt) {
+          const r = panel.withRest(() => content.getBoundingClientRect());
+          restAt = { x: r.left, y: r.top };
+        }
+        sw.frame(restAt.x, restAt.y, enter, exit, holeNow(), innerWidth, innerHeight, 'appear');
+        if (this.waiting()) this.waiting.set(false);
+        return;
       } else {
+        if (sw.space) {
+          sw.space = undefined;
+          panel.reset();
+          sw.invalidate();
+        }
         hero.style.visibility = '';
         const h = hero.offsetHeight || 1;
         if (scrollY > h * 1.6) return; // đã cuộn qua xa, mọi mảnh đã mất hẳn
@@ -250,6 +275,7 @@ export class HeroComponent implements AfterViewInit {
         gsap.ticker.remove(tick);
         removeEventListener('resize', onResize);
         sw.destroy();
+        panel.reset();
       },
     });
   }

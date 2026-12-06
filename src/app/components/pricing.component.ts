@@ -285,7 +285,7 @@ export class PricingComponent {
     if (i === this.active() || this.busy) return;
     this.busy = true;
     try {
-      await this.fadeOut(this.bookIdx() === null ? this.q('.plan') : this.q('.book-form, .book-plan .plan'));
+      await this.fadeOut(this.bookIdx() === null ? this.q('.plan') : this.q('.book-form .form, .book-plan .plan'));
       this.picked.set(i);
       this.bookIdx.set(null);
       this.state.service.set('');
@@ -315,7 +315,8 @@ export class PricingComponent {
         picked.style.width = `${from.width}px`;
         picked.style.minHeight = `${from.height}px`;
       }
-      const form = this.q('.book-form');
+      // đổi opacity trên CHÍNH thẻ kính (không phải khối cha) → kính mờ hiện dần cùng thẻ, không bật đột ngột
+      const form = this.q('.book-form .form');
       if (this.fx) form.forEach((el) => (el.style.opacity = '0'));
       await Promise.all([this.flip(this.q('.book-plan .plan')[0], from), this.fadeIn(form, 0.25)]);
       if (!this.orbit()) this.host.nativeElement.querySelector('.book')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -330,7 +331,7 @@ export class PricingComponent {
     if (idx === null || this.busy) return;
     this.busy = true;
     try {
-      await this.fadeOut(this.q('.book-form'));
+      await this.fadeOut(this.q('.book-form .form'));
       const from = this.q('.book-plan .plan')[0]?.getBoundingClientRect();
       this.bookIdx.set(null);
       await this.rendered();

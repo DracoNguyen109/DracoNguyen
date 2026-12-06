@@ -8,6 +8,7 @@ import { tickHoleCam } from '../shared/hole-camera';
 import { unplace, useOrbitMode } from '../shared/orbit';
 import { slideState } from '../shared/deck';
 import { Swallow, holeNow } from '../shared/spaghetti';
+import { slidePanel } from '../shared/space';
 
 /**
  * Giới thiệu — "zoom vào nửa trên hố đen": tiêu đề + 1 THẺ DUY NHẤT trôi trước vòm sáng:
@@ -411,7 +412,10 @@ export class AboutComponent implements AfterViewInit {
 
     // Bố cục quỹ đạo: mỗi khung hình đặt vị trí tiêu đề + thẻ, rồi các mảnh tự bay vào / bị hút (GSAP ticker).
     const swallows = [new Swallow(head, SplitText), new Swallow(card, SplitText)];
-    for (const s of swallows) s.dust = { extra: 0, local: true }; // xoáy từ đúng chỗ, ~nửa vòng vào rồi khuất sau quả cầu (phần phía sau bị che)
+    for (const s of swallows) s.dust = { extra: 0 }; // dây sáng rơi từ chỗ thật (phía trên hố) xuống mặt phẳng đĩa, ~nửa vòng rồi khuất sau quả cầu
+    // phần Giới thiệu = tấm phẳng cố định trong không gian 3D chung: phía TRÊN và gần hố đen (shared/space.ts)
+    const panel = slidePanel(scene, 1);
+    for (const s of swallows) s.space = panel;
     const onResize = () => swallows.forEach((s) => s.invalidate());
     addEventListener('resize', onResize, { passive: true });
     let wasOrbit = false;
@@ -423,6 +427,7 @@ export class AboutComponent implements AfterViewInit {
         if (wasOrbit) {
           swallows.forEach((s) => s.destroy());
           unplace(items);
+          panel.reset();
           scene.style.visibility = '';
         }
         wasOrbit = false;
@@ -430,9 +435,13 @@ export class AboutComponent implements AfterViewInit {
       }
       wasOrbit = true;
       const { enter, exit, on } = slideState(1);
-      scene.style.visibility = on ? 'visible' : 'hidden';
-      if (!on) return;
+      if (!on) {
+        scene.style.visibility = 'hidden';
+        return;
+      }
       tickHoleCam();
+      panel.update();
+      scene.style.visibility = panel.behind ? 'hidden' : 'visible';
       const hole = holeNow();
       const W = innerWidth;
       const H = innerHeight;
@@ -468,6 +477,7 @@ export class AboutComponent implements AfterViewInit {
         gsap.ticker.remove(tick);
         removeEventListener('resize', onResize);
         swallows.forEach((s) => s.destroy());
+        panel.reset();
       },
     });
   }

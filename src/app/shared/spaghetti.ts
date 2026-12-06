@@ -1,5 +1,6 @@
 import { holeCam, holeScreen } from './hole-camera';
 import { clamp01 } from './orbit';
+import type { Panel } from './space';
 import { Cloud, DustOpts, assembleActive, assembleShow, drawAssemble, drawDust, dustActive, dustKeep, dustTick, sampleCloud } from './dust';
 
 /**
@@ -244,6 +245,11 @@ export class Swallow {
   private count = -1;
   /** kiểu bị hút của phần này (số vòng quanh hố, bắt đầu từ ngoài đĩa…) — mặc định tự tính theo khoảng cách */
   dust: DustOpts = { extra: -1, outside: true };
+  /**
+   * Tấm phẳng trong không gian 3D chung chứa khối này (shared/space.ts). Có thì: đo / lấy mẫu hình dạng ở vị trí NGHỈ
+   * của phần (bỏ phối cảnh tạm thời), toạ độ truyền vào frame() là vị trí lúc nghỉ, dây sáng bay trong 3D.
+   */
+  space?: Panel;
 
   constructor(
     private readonly root: HTMLElement,
@@ -282,6 +288,11 @@ export class Swallow {
 
   /** Đo độ lệch tâm từng mảnh so với góc trên trái root (xoá transform trước khi đo; cùng khung hình nên không nháy). */
   private measure(): void {
+    if (this.space) return this.space.withRest(() => this.measureNow());
+    this.measureNow();
+  }
+
+  private measureNow(): void {
     for (const p of this.pieces) p.el.style.transform = '';
     const rr = this.root.getBoundingClientRect();
     for (const p of this.pieces) {
@@ -309,6 +320,9 @@ export class Swallow {
     if (!this.pieces.length || this.pieces.some((p) => !p.el.isConnected) || this.root.querySelectorAll('[data-suck]').length !== this.count) this.prepare();
     if (this.dirty || !this.moving) this.measure();
     this.moving = true;
+    const sp = this.space;
+    const opt: DustOpts = sp ? { ...this.dust, space: sp.rest() } : this.dust;
+    const sample = (el: HTMLElement) => (sp ? sp.withRest(() => sampleCloud(el)) : sampleCloud(el));
     for (const p of this.pieces) {
       const bx = rootX + p.ox;
       const by = rootY + p.oy;
@@ -318,8 +332,8 @@ export class Swallow {
       if (exit > 0) {
         // tan thành dây sáng, lần lượt từ phải sang trái; mảnh thật tắt khi hình bụi đã thế chỗ (shared/dust.ts)
         if (dustActive(left, right, exit, W)) {
-          p.cloud ??= sampleCloud(p.el);
-          drawDust(p.cloud, bx, by, exit, p.seed, hole, 0, this.dust);
+          p.cloud ??= sample(p.el);
+          drawDust(p.cloud, bx, by, exit, p.seed, hole, 0, opt);
         }
         w = { ...REST, op: dustKeep(left, right, exit, W) };
       } else if (mode === 'appear') {
@@ -327,8 +341,8 @@ export class Swallow {
       } else {
         // xuất hiện: dây sáng bay vào từ TRÁI ghép thành hình (phải trước), rồi mảnh thật hiện thế chỗ
         if (assembleActive(left, right, enter, W)) {
-          p.cloud ??= sampleCloud(p.el);
-          drawAssemble(p.cloud, bx, by, enter, p.seed);
+          p.cloud ??= sample(p.el);
+          drawAssemble(p.cloud, bx, by, enter, p.seed, 0, opt);
         }
         const op = assembleShow(left, right, enter, W);
         w = op >= 1 ? REST : { ...REST, op };

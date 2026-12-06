@@ -1,5 +1,6 @@
 import type { Hole, Seed } from './spaghetti';
 import { holeCam } from './hole-camera';
+import { Basis, SpaceRef, liveBasis, project, unproject } from './space';
 
 /**
  * BỤI: mọi thành phần trên trang Home "được tạo từ nhiều đốm nhỏ" — khi bị hố đen hút, mỗi mảnh (từ, nút, ô số, album...)
@@ -48,6 +49,12 @@ export interface DustOpts {
    * màu đĩa, mờ dần rồi tắt.
    */
   blend?: boolean;
+  /**
+   * Mảnh thuộc 1 phần đặt trong HỆ TOẠ ĐỘ 3D chung (shared/space.ts): toạ độ cx, cy là vị trí lúc nghỉ của phần đó
+   * → mỗi hạt có vị trí thật trong không gian; đường bay tính trong 3D (xoáy trên mặt phẳng đĩa y = 0, co dần vào
+   * chân trời) rồi chiếu ra màn hình bằng đúng máy quay đang vẽ hố đen; phía sau quả cầu thì bị che.
+   */
+  space?: SpaceRef;
 }
 const AUTO: DustOpts = { extra: -1 };
 
@@ -480,11 +487,11 @@ export function assembleActive(left: number, right: number, enter: number, W: nu
 }
 
 /** Xếp 1 mảnh đang ghép từ bụi vào lượt vẽ. enter = tiến độ xuất hiện CHUNG của cả phần (0..1). */
-export function drawAssemble(cloud: Cloud, cx: number, cy: number, enter: number, seed: Seed, rot = 0): void {
+export function drawAssemble(cloud: Cloud, cx: number, cy: number, enter: number, seed: Seed, rot = 0, opt: DustOpts = AUTO): void {
   if (enter <= 0 || enter >= 1 || !cloud.layers.length) return;
   const W = innerWidth;
   if (!assembleActive(cx + cloud.minX, cx + cloud.maxX, enter, W)) return;
-  jobs.push({ cloud, cx, cy, rot: (rot * Math.PI) / 180, mode: 'in', p: enter, seed, hole: { x: 0, y: 0, r: 0 }, opt: AUTO });
+  jobs.push({ cloud, cx, cy, rot: (rot * Math.PI) / 180, mode: 'in', p: enter, seed, hole: opt.space ? holeNowLite() : { x: 0, y: 0, r: 0 }, opt });
   if (!scheduled) {
     scheduled = true;
     queueMicrotask(flush);
@@ -499,6 +506,7 @@ function inPath(out: Float32Array, q: number, bx: number, by: number, sx: number
 }
 
 function drawIn(c: CanvasRenderingContext2D, j: Job, W: number, H: number): void {
+  if (j.opt.space) return drawIn3D(c, j, W, H);
   const { cloud, cx, cy, p: enter } = j;
   const cos = Math.cos(j.rot);
   const sin = Math.sin(j.rot);
@@ -540,6 +548,7 @@ function flush(): void {
   const W = innerWidth;
   const H = innerHeight;
   dirty = jobs.length > 0;
+  if (jobs.some((j) => j.opt.space)) live = liveBasis();
   for (const sf of [front, back]) {
     const mine = jobs.filter((j) => !!j.opt.back === (sf === back));
     if (!mine.length && !sf.dirty) continue;
@@ -723,6 +732,7 @@ const P1 = new Float32Array(4);
 const P2 = new Float32Array(4);
 
 function drawJob(c: CanvasRenderingContext2D, j: Job, W: number, H: number): void {
+  if (j.opt.space) return drawJob3D(c, j, W, H);
   const { cloud, cx, cy, p: exit, seed, hole } = j;
   const cos = Math.cos(j.rot);
   const sin = Math.sin(j.rot);
@@ -802,6 +812,176 @@ function drawJob(c: CanvasRenderingContext2D, j: Job, W: number, H: number): voi
       const b = lines[outStage(q, joinEnd || 0.16) * LEVELS + level(a)];
       b.moveTo(P0[0], P0[1]);
       b.quadraticCurveTo(2 * P1[0] - (P0[0] + hx) / 2, 2 * P1[1] - (P0[1] + hy) / 2, hx, hy);
+    }
+    flushBuckets(c, L, lines, Math.min(1.5, Math.max(0.8, sz * 0.55)));
+  }
+}
+
+/* ---------------- Dây sáng trong HỆ TOẠ ĐỘ 3D chung (shared/space.ts) ---------------- */
+
+/** Máy quay đang vẽ hố đen ở khung hình này (tính 1 lần mỗi lượt vẽ). */
+let live: Basis | null = null;
+
+/** Vị trí + bán kính bóng đen của hố đen lúc này (giống holeNow trong spaghetti.ts, tránh import vòng). */
+function holeNowLite(): Hole {
+  const b = liveBasis();
+  const c = holeCam();
+  const s = project(b, [0, 0, 0]);
+  const d = Math.max(3, c.dist);
+  return { x: s[0], y: s[1], r: ((b.H / b.zoom) * 1.05 * 2.6) / Math.sqrt(d * d - 6.76) };
+}
+
+/** Trạng thái tính sẵn của 1 hạt cho đường bay 3D. */
+interface Orbit3 {
+  /** bán kính ngang, góc trên mặt phẳng đĩa, độ cao lúc nghỉ */
+  r0: number;
+  f0: number;
+  y0: number;
+  /** điểm bắt đầu (bay vào) / số radian quay thêm */
+  rs: number;
+  fs: number;
+  sweep: number;
+}
+const O3: Orbit3 = { r0: 0, f0: 0, y0: 0, rs: 0, fs: 0, sweep: 0 };
+
+/**
+ * Điểm trên đường bay (q 0..1) → out = [x, y px, bị che (1/0), độ gần −1..1]; bị che cả khi ra sau máy quay.
+ * mode 'out': từ chỗ hạt xoáy theo chiều quay của đĩa (góc atan2(z, x) TĂNG = phía trước chạy sang PHẢI),
+ * độ cao về 0 (nằm lên mặt phẳng đĩa), bán kính co dần vào sát chân trời rồi khuất sau quả cầu.
+ * mode 'in': từ vòng ngoài của đĩa, phía TRÁI (góc nhỏ hơn), trôi theo chiều quay của đĩa, nhô lên đúng chỗ của hạt.
+ */
+function path3(out: Float32Array, q: number, o: Orbit3, mode: 'out' | 'in', hole: Hole, zHole: number): void {
+  let r: number;
+  let f: number;
+  let y: number;
+  if (mode === 'out') {
+    const e = 1 - (1 - q) ** 1.8; // co nhanh lúc đầu (không vắt ngang máy quay), chậm dần khi đã nằm trên đĩa
+    r = o.r0 + (0.92 - o.r0) * e;
+    f = o.f0 + o.sweep * q ** 1.3;
+    y = o.y0 * (1 - smooth(0, 0.55, q));
+  } else {
+    const e = 1 - (1 - q) ** 3;
+    r = o.rs + (o.r0 - o.rs) * e;
+    f = o.fs + (o.f0 - o.fs) * e;
+    y = o.y0 * smooth(0.15, 1, e);
+  }
+  const p = project(live!, [r * Math.cos(f), y, r * Math.sin(f)], out);
+  const z = p[2];
+  out[0] = p[0];
+  out[1] = p[1];
+  // nửa SAU (xa máy quay hơn tâm hố) mà nằm trong bóng quả cầu → bị che; ra sau máy quay → không vẽ
+  out[2] = z < 0.3 || (z > zHole && Math.hypot(out[0] - hole.x, out[1] - hole.y) < hole.r) ? 1 : 0;
+  out[3] = Math.max(-1, Math.min(1, (zHole - z) / Math.max(1, r)));
+}
+
+/** Đặt O3 cho hạt có vị trí lúc nghỉ (bx, by) trên màn hình của phần (sp). */
+function orbitOf(sp: SpaceRef, bx: number, by: number): void {
+  const w = unproject(sp.b, bx, by, sp.depth);
+  O3.r0 = Math.max(1.05, Math.hypot(w[0], w[2]));
+  O3.f0 = Math.atan2(w[2], w[0]);
+  O3.y0 = w[1];
+}
+
+function drawJob3D(c: CanvasRenderingContext2D, j: Job, W: number, H: number): void {
+  const { cloud, cx, cy, p: exit, hole } = j;
+  const sp = j.opt.space!;
+  if (!live) return;
+  const zHole = project(live, [0, 0, 0], P1)[2];
+  const cos = Math.cos(j.rot);
+  const sin = Math.sin(j.rot);
+  const dimK = 1 - 0.6 * holeCam().dim;
+  const st0 = firstOut(cx + cloud.minX, cx + cloud.maxX, W);
+  const show = smooth(st0 - 0.07, st0, exit);
+  const zoomK = zoomOf(hole);
+  c.lineCap = 'round';
+  for (const L of cloud.layers) {
+    const lines = buckets();
+    const sz = L.size;
+    for (let i = 0; i < L.n; i++) {
+      if (L.r3[i] > STREAK_SHARE) continue;
+      const bx = cx + L.x[i] * cos - L.y[i] * sin;
+      const by = cy + L.x[i] * sin + L.y[i] * cos;
+      const d = sweepAt(bx, W) + JITTER * L.r1[i];
+      const q = Math.min(1, Math.max(0, (exit - d) / WINDOW));
+      if (q <= 0) continue;
+      orbitOf(sp, bx, by);
+      // số vòng: xa hố nhiều vòng hơn (theo khoảng cách THẬT trong không gian)
+      const far = Math.min(1, Math.max(0, (O3.r0 - 2) / 8));
+      const turns = j.opt.extra >= 0 ? j.opt.extra + 0.5 + 0.5 * L.r1[i] : 0.8 + 1.4 * far + 0.5 * L.r1[i];
+      O3.sweep = 2 * Math.PI * turns;
+      path3(P2, q, O3, 'out', hole, zHole);
+      if (P2[2]) continue;
+      const tail = Math.max(0, q - (0.03 + 0.05 * q));
+      let qs = tail;
+      path3(P0, qs, O3, 'out', hole, zHole);
+      if (P0[2]) {
+        let lo = tail;
+        let hi = q;
+        for (let it = 0; it < 7; it++) {
+          const m = (lo + hi) / 2;
+          path3(P1, m, O3, 'out', hole, zHole);
+          if (P1[2]) lo = m;
+          else hi = m;
+        }
+        qs = hi;
+        path3(P0, qs, O3, 'out', hole, zHole);
+      }
+      path3(P1, (q + qs) / 2, O3, 'out', hole, zHole);
+      if (P1[2]) {
+        P1[0] = (P0[0] + P2[0]) / 2;
+        P1[1] = (P0[1] + P2[1]) / 2;
+      }
+      let a = L.a[i] * show * smooth(0, 0.08, q) * (1 - smooth(0.88, 1, q)) * (q > 0.15 ? dimK : 1);
+      // càng vào gần hố (khoảng cách thật) càng mờ: sát quả cầu gần như không thấy
+      const rr = O3.r0 + (0.92 - O3.r0) * (1 - (1 - q) ** 1.8);
+      a *= 0.04 + 0.96 * smooth(1.1, 3, rr) * (1 - 0.55 * q);
+      a *= zoomK * depthK(P2[3]);
+      if (a < 0.03) continue;
+      const hx = P2[0];
+      const hy = P2[1];
+      if ((hx < -40 && P0[0] < -40) || (hx > W + 40 && P0[0] > W + 40) || (hy < -40 && P0[1] < -40) || (hy > H + 40 && P0[1] > H + 40)) continue;
+      const b = lines[outStage(q, 0.16) * LEVELS + level(a)];
+      b.moveTo(P0[0], P0[1]);
+      b.quadraticCurveTo(2 * P1[0] - (P0[0] + hx) / 2, 2 * P1[1] - (P0[1] + hy) / 2, hx, hy);
+    }
+    flushBuckets(c, L, lines, Math.min(1.5, Math.max(0.8, sz * 0.55)));
+  }
+}
+
+function drawIn3D(c: CanvasRenderingContext2D, j: Job, W: number, H: number): void {
+  const { cloud, cx, cy, p: enter, hole } = j;
+  const sp = j.opt.space!;
+  if (!live) return;
+  const zHole = project(live, [0, 0, 0], P1)[2];
+  const cos = Math.cos(j.rot);
+  const sin = Math.sin(j.rot);
+  const fade = 1 - assembleShow(cx + cloud.minX, cx + cloud.maxX, enter, W);
+  const zoomK = zoomOf(hole);
+  c.lineCap = 'round';
+  for (const L of cloud.layers) {
+    const lines = buckets();
+    const sz = L.size;
+    for (let i = 0; i < L.n; i++) {
+      if (L.r3[i] > STREAK_SHARE) continue;
+      const bx = cx + L.x[i] * cos - L.y[i] * sin;
+      const by = cy + L.x[i] * sin + L.y[i] * cos;
+      const d = inStart(bx, W) + JITTER * L.r1[i];
+      const q = Math.min(1, Math.max(0, (enter - d) / IN_WINDOW));
+      if (q <= 0 || q >= 0.995) continue;
+      const a = L.a[i] * Math.min(1, q * 4) * (1 - smooth(0.85, 1, q)) * fade * zoomK;
+      if (a < 0.03) continue;
+      orbitOf(sp, bx, by);
+      // bắt đầu trên mặt phẳng đĩa, vòng ngoài hơn + lùi về phía TRÁI (ngược chiều quay), trôi theo đĩa tới chỗ hạt
+      O3.rs = O3.r0 * (1.15 + 0.45 * L.r3[i]) + 1.2;
+      O3.fs = O3.f0 - (0.8 + 0.9 * L.r2[i]);
+      path3(P2, q, O3, 'in', hole, zHole);
+      if (P2[2]) continue;
+      path3(P0, Math.max(0, q - 0.06 * (1 - q)), O3, 'in', hole, zHole);
+      if (P0[2]) continue;
+      if (P2[0] < -40 && P0[0] < -40) continue;
+      const b = lines[inStage(q) * LEVELS + level(a * depthK(P2[3]))];
+      b.moveTo(P0[0], P0[1]);
+      b.lineTo(P2[0], P2[1]);
     }
     flushBuckets(c, L, lines, Math.min(1.5, Math.max(0.8, sz * 0.55)));
   }
