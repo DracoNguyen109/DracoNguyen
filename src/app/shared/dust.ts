@@ -841,8 +841,14 @@ interface Orbit3 {
   rs: number;
   fs: number;
   sweep: number;
+  /** bị hút: bán kính vòng đầu trên đĩa → bán kính vòng trong cùng (vẫn TRONG đĩa sáng, không chạm quả cầu) */
+  orb: number;
+  rin: number;
 }
-const O3: Orbit3 = { r0: 0, f0: 0, y0: 0, rs: 0, fs: 0, sweep: 0 };
+const O3: Orbit3 = { r0: 0, f0: 0, y0: 0, rs: 0, fs: 0, sweep: 0, orb: 0, rin: 0 };
+/** Đĩa sáng trong shader: từ bán kính 2.4 (mép trong) tới ~10 (mép ngoài mờ hẳn). */
+const DISK_IN = 2.4;
+const DISK_OUT = 10;
 
 /**
  * Điểm trên đường bay (q 0..1) → out = [x, y px, bị che (1/0), độ gần −1..1]; bị che cả khi ra sau máy quay.
@@ -855,10 +861,13 @@ function path3(out: Float32Array, q: number, o: Orbit3, mode: 'out' | 'in', hole
   let f: number;
   let y: number;
   if (mode === 'out') {
-    const e = 1 - (1 - q) ** 1.8; // co nhanh lúc đầu (không vắt ngang máy quay), chậm dần khi đã nằm trên đĩa
-    r = o.r0 + (0.92 - o.r0) * e;
-    f = o.f0 + o.sweep * q ** 1.3;
-    y = o.y0 * (1 - smooth(0, 0.55, q));
+    // rời chỗ → hạ xuống MẶT PHẲNG ĐĨA và nhập vào vòng của đĩa (30% đầu), rồi xoáy theo đĩa co dần vào vòng trong
+    // (vẫn nằm trong đĩa sáng, KHÔNG bao giờ lao thẳng vào quả cầu đen) và hoà vào đĩa
+    const jn = smooth(0, 0.3, q);
+    const spiral = o.orb + (o.rin - o.orb) * smooth(0.1, 1, q) ** 1.1;
+    r = o.r0 + (spiral - o.r0) * jn;
+    f = o.f0 + o.sweep * q ** 1.15;
+    y = o.y0 * (1 - smooth(0, 0.32, q));
   } else {
     const e = 1 - (1 - q) ** 3;
     r = o.rs + (o.r0 - o.rs) * e;
@@ -869,8 +878,10 @@ function path3(out: Float32Array, q: number, o: Orbit3, mode: 'out' | 'in', hole
   const z = p[2];
   out[0] = p[0];
   out[1] = p[1];
-  // nửa SAU (xa máy quay hơn tâm hố) mà nằm trong bóng quả cầu → bị che; ra sau máy quay → không vẽ
-  out[2] = z < 0.3 || (z > zHole && Math.hypot(out[0] - hole.x, out[1] - hole.y) < hole.r) ? 1 : 0;
+  // nửa SAU của đĩa (xa máy quay hơn tâm hố) bị VÒNG SÁNG PHÍA TRÊN (ảnh bẻ cong của nửa sau đĩa) che hết — bị che
+  // ngay khi vòng ra phía sau, trước khi tới quả cầu; ngoài mép đĩa thì chỉ bóng quả cầu che. Ra sau máy quay → không vẽ
+  const back = z > zHole && (r < DISK_OUT * 1.15 || Math.hypot(out[0] - hole.x, out[1] - hole.y) < hole.r);
+  out[2] = z < 0.3 || back ? 1 : 0;
   out[3] = Math.max(-1, Math.min(1, (zHole - z) / Math.max(1, r)));
 }
 
@@ -907,8 +918,11 @@ function drawJob3D(c: CanvasRenderingContext2D, j: Job, W: number, H: number): v
       orbitOf(sp, bx, by);
       // số vòng: xa hố nhiều vòng hơn (theo khoảng cách THẬT trong không gian)
       const far = Math.min(1, Math.max(0, (O3.r0 - 2) / 8));
-      const turns = j.opt.extra >= 0 ? j.opt.extra + 0.5 + 0.5 * L.r1[i] : 0.8 + 1.4 * far + 0.5 * L.r1[i];
+      const turns = j.opt.extra >= 0 ? j.opt.extra + 1 + 0.5 * L.r1[i] : 1.2 + far + 0.5 * L.r1[i];
       O3.sweep = 2 * Math.PI * turns;
+      // vòng đầu: phần ở gần hố thì văng ra vòng giữa đĩa; vòng cuối: vùng sáng phía trong đĩa
+      O3.orb = Math.min(DISK_OUT - 1, Math.max(O3.r0, 4.2 + 2.2 * L.r2[i]));
+      O3.rin = DISK_IN + 0.6 + 0.9 * L.r3[i] / STREAK_SHARE;
       path3(P2, q, O3, 'out', hole, zHole);
       if (P2[2]) continue;
       const tail = Math.max(0, q - (0.03 + 0.05 * q));
@@ -932,9 +946,8 @@ function drawJob3D(c: CanvasRenderingContext2D, j: Job, W: number, H: number): v
         P1[1] = (P0[1] + P2[1]) / 2;
       }
       let a = L.a[i] * show * smooth(0, 0.08, q) * (1 - smooth(0.88, 1, q)) * (q > 0.15 ? dimK : 1);
-      // càng vào gần hố (khoảng cách thật) càng mờ: sát quả cầu gần như không thấy
-      const rr = O3.r0 + (0.92 - O3.r0) * (1 - (1 - q) ** 1.8);
-      a *= 0.04 + 0.96 * smooth(1.1, 3, rr) * (1 - 0.55 * q);
+      // đã nằm trên đĩa: mờ dần, hoà vào đĩa sáng
+      a *= 1 - 0.65 * smooth(0.35, 1, q);
       a *= zoomK * depthK(P2[3]);
       if (a < 0.03) continue;
       const hx = P2[0];
