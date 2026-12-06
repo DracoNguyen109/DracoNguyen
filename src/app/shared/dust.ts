@@ -40,6 +40,8 @@ export interface DustOpts {
   outside?: boolean;
   /** xoáy từ ĐÚNG CHỖ của mảnh (vòng sát mép quả cầu), không bay ra vòng ngoài đĩa */
   local?: boolean;
+  /** vẽ dây sáng PHÍA SAU mọi nội dung (canvas riêng nằm ngay trên nền hố đen), vd album trôi nổi tan vào đĩa */
+  back?: boolean;
 }
 const AUTO: DustOpts = { extra: -1 };
 
@@ -387,22 +389,28 @@ export function dustKeep(left: number, right: number, exit: number, W: number): 
   return 1 - smooth(st - 0.02, st + 0.16, exit);
 }
 
-let canvas: HTMLCanvasElement | null = null;
-let ctx: CanvasRenderingContext2D | null = null;
+/** 2 lớp vẽ: front = trên các phần của trang (z 5, dưới thanh menu z 20); back = ngay trên nền hố đen (z 0), dưới mọi nội dung. */
+interface Surface {
+  canvas: HTMLCanvasElement | null;
+  ctx: CanvasRenderingContext2D | null;
+  dirty: boolean;
+  dpr: number;
+  z: number;
+}
+const front: Surface = { canvas: null, ctx: null, dirty: false, dpr: 1, z: 5 };
+const back: Surface = { canvas: null, ctx: null, dirty: false, dpr: 1, z: 0 };
 let jobs: Job[] = [];
 let scheduled = false;
 let dirty = false;
-let dpr = 1;
 
-function ensureCanvas(): CanvasRenderingContext2D | null {
-  if (ctx) return ctx;
-  canvas = document.createElement('canvas');
-  canvas.setAttribute('aria-hidden', 'true');
-  // trên các phần của trang (z 1), dưới thanh menu (z 20)
-  canvas.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:5';
-  document.body.appendChild(canvas);
-  ctx = canvas.getContext('2d');
-  return ctx;
+function ensureCanvas(sf: Surface): CanvasRenderingContext2D | null {
+  if (sf.ctx) return sf.ctx;
+  sf.canvas = document.createElement('canvas');
+  sf.canvas.setAttribute('aria-hidden', 'true');
+  sf.canvas.style.cssText = `position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:${sf.z}`;
+  document.body.appendChild(sf.canvas);
+  sf.ctx = sf.canvas.getContext('2d');
+  return sf.ctx;
 }
 
 /** Mảnh này đang tan (cần vẽ / cần lấy mẫu)? */
@@ -523,22 +531,27 @@ function drawIn(c: CanvasRenderingContext2D, j: Job, W: number, H: number): void
 
 function flush(): void {
   scheduled = false;
-  const c = ensureCanvas();
-  if (!c || !canvas) return;
   const W = innerWidth;
   const H = innerHeight;
-  const want = Math.min(2, devicePixelRatio || 1);
-  if (canvas.width !== Math.round(W * want) || canvas.height !== Math.round(H * want) || dpr !== want) {
-    dpr = want;
-    canvas.width = Math.round(W * dpr);
-    canvas.height = Math.round(H * dpr);
-  }
-  c.setTransform(dpr, 0, 0, dpr, 0, 0);
-  c.clearRect(0, 0, W, H);
   dirty = jobs.length > 0;
-  for (const j of jobs) (j.mode === 'in' ? drawIn : drawJob)(c, j, W, H);
-  c.globalAlpha = 1;
-  c.globalCompositeOperation = 'source-over';
+  for (const sf of [front, back]) {
+    const mine = jobs.filter((j) => !!j.opt.back === (sf === back));
+    if (!mine.length && !sf.dirty) continue;
+    const c = ensureCanvas(sf);
+    if (!c || !sf.canvas) continue;
+    const want = Math.min(2, devicePixelRatio || 1);
+    if (sf.canvas.width !== Math.round(W * want) || sf.canvas.height !== Math.round(H * want) || sf.dpr !== want) {
+      sf.dpr = want;
+      sf.canvas.width = Math.round(W * want);
+      sf.canvas.height = Math.round(H * want);
+    }
+    c.setTransform(sf.dpr, 0, 0, sf.dpr, 0, 0);
+    c.clearRect(0, 0, W, H);
+    sf.dirty = mine.length > 0;
+    for (const j of mine) (j.mode === 'in' ? drawIn : drawJob)(c, j, W, H);
+    c.globalAlpha = 1;
+    c.globalCompositeOperation = 'source-over';
+  }
   jobs = [];
 }
 

@@ -8,19 +8,21 @@ import { tickHoleCam } from '../shared/hole-camera';
 import { unplace, useOrbitMode } from '../shared/orbit';
 import { deckTransition, slideState } from '../shared/deck';
 import { Swallow, applyWarp, holeNow, makeSeed, warpCss } from '../shared/spaghetti';
-import { Cloud, drawDust, dustActive, dustKeep, sampleCloud, warmImages } from '../shared/dust';
+import { Cloud, drawDust, dustActive, dustKeep, sampleCloud, sweepAt, warmImages } from '../shared/dust';
 import { EDIT_PREVIEW } from '../shared/edit-mode';
 
 /** Album trôi vào: đà đẩy giảm theo hàm mũ với hằng số thời gian này (giây) → ~6 giây là vào chỗ (trôi từ từ). */
 const BOOST_TAU = 2;
 /** Tốc độ trôi của đoàn album trên cung nhìn thấy (px/giây, đo dọc đường đi). */
-const RING_SPEED = 24;
+const RING_SPEED = 42;
 /** Album ra khỏi mép phải → hiện lại ở mép trái sau ngần này giây (không phải đi hết 1 vòng). */
 const RING_GAP_S = 1.5;
 /** Album đang trôi nổi (đã kéo ra khỏi dãy) mà không được bấm / giữ trong ngần này giây → tan vào đĩa rồi về lại dãy. */
 const FLOAT_IDLE_S = 7;
-/** Thời gian tan vào đĩa (giây). */
-const FLOAT_FADE_S = 2.6;
+/** Thời gian tan vào đĩa (giây) — chậm hơn hẳn lúc chuyển phần: album tách dần thành dây sáng rồi mới bị hút. */
+const FLOAT_FADE_S = 7;
+/** Dây sáng của album trôi nổi tan vào đĩa: vẽ PHÍA SAU mọi nội dung, xoáy thêm 1 vòng. */
+const FLOAT_DUST = { extra: 1, outside: true, back: true };
 
 /**
  * Album bị kéo ra khỏi dãy: trôi nổi tự do (kéo được, quăng được).
@@ -753,7 +755,9 @@ export class ProjectsComponent implements AfterViewInit, OnDestroy {
         const head0 = this.spin.phase[k];
         /** Vị trí trên quỹ đạo của điểm cách đầu đoàn v px (null = đang ở đoạn khuất). */
         const at = (v: number) => {
-          const u = ((v % loop) + loop) % loop;
+          // v < 0: album còn đang xếp hàng chờ NGOÀI mép trái (chưa vào lần nào) → ẩn, không được quấn sang cuối cung
+          if (v < 0) return null;
+          const u = v % loop;
           if (u > visLen) return null;
           const th = thetaAt(u);
           const x = cx - rx * Math.cos(th);
@@ -852,7 +856,8 @@ export class ProjectsComponent implements AfterViewInit, OnDestroy {
           }
         }
         // rời phần Dự án: album trôi nổi cũng bị hút như các album khác
-        const p = exit > 0 ? Math.max(exit, f.fade) : f.state === 'fade' ? f.fade : 0;
+        const leaving = exit > 0;
+        const p = leaving ? Math.max(exit, f.fade) : f.state === 'fade' ? f.fade : 0;
         if (f.state === 'fade') {
           f.fade = Math.min(1, f.fade + dt / FLOAT_FADE_S);
           f.x += f.vx * dt;
@@ -864,8 +869,16 @@ export class ProjectsComponent implements AfterViewInit, OnDestroy {
           // tan thành dây sáng, trôi theo đĩa bồi tụ rồi khuất sau hố đen
           const left = f.x - cw / 2;
           const right = f.x + cw / 2;
-          if (dustActive(left, right, p, W)) drawDust(cloudOf(el, f.x, f.y, cw, ch), f.x, f.y, p, seedOf(el), hole, f.rot, DUST);
-          applyWarp(el, { ...w, op: dustKeep(left, right, p, W) }, base);
+          if (dustActive(left, right, p, W)) drawDust(cloudOf(el, f.x, f.y, cw, ch), f.x, f.y, p, seedOf(el), hole, f.rot, leaving ? DUST : FLOAT_DUST);
+          let op: number;
+          if (leaving) op = dustKeep(left, right, p, W);
+          else {
+            // tách dần: thẻ mờ chậm trong lúc dây sáng rời ra từng phần
+            const st = Math.min(sweepAt(left, W), sweepAt(right, W));
+            const k = Math.min(1, Math.max(0, (p - st + 0.02) / 0.42));
+            op = 1 - k * k * (3 - 2 * k);
+          }
+          applyWarp(el, { ...w, op }, base);
           if (f.state === 'fade' && f.fade >= 1) f.state = 'wait';
         } else {
           applyWarp(el, w, base);
