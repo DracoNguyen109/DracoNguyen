@@ -1,5 +1,5 @@
 import { largeImageUrl } from '../shared/drive';
-import { AfterViewInit, Component, ElementRef, HostListener, OnDestroy, computed, inject, signal, viewChild } from '@angular/core';
+import { AfterViewInit, Component, ElementRef, HostListener, OnDestroy, computed, effect, inject, signal, viewChild } from '@angular/core';
 import { Project } from '../data/portfolio.data';
 import { PortfolioService } from '../services/portfolio.service';
 import { RichPipe, PlainPipe } from '../shared/rich-text';
@@ -84,8 +84,12 @@ interface AlbumRef {
  * Bấm 1 album → cửa sổ xem ảnh (lưới ảnh), bấm 1 ảnh → xem phóng to toàn màn hình.
  */
 import { EditedImgComponent } from '../shared/edited-img.component';
-import { baseImageUrl } from '../shared/image-edit';
+import { baseImageUrl, editAspect, parseImage } from '../shared/image-edit';
 import { EditTargetDirective } from '../shared/edit-target.directive';
+
+/** Tỉ lệ rộng / cao của ảnh album đã đọc được (nhớ trong tab) + ảnh đang tải để đọc. */
+const RATIOS = new Map<string, number>();
+const PROBING = new Set<string>();
 @Component({
   selector: 'app-projects',
   imports: [RichPipe, PlainPipe, EditedImgComponent, EditTargetDirective],
@@ -206,11 +210,16 @@ import { EditTargetDirective } from '../shared/edit-target.directive';
           </header>
           <div class="album-body" #albumBody>
             @if (photos().length) {
+              <!-- các cột rộng hẹp khác nhau chút ít để ĐÁY CÁC CỘT LUÔN BẰNG NHAU (ảnh tự phóng to / thu nhỏ theo cột) -->
               <div class="masonry">
-                @for (url of photos(); track url; let i = $index) {
-                  <button type="button" class="tile" (click)="openViewer(i)">
-                    <app-img [src]="url" [alt]="(a.title | plain) + ' ' + (i + 1)" fit="natural" loading="lazy" />
-                  </button>
+                @for (col of grid(); track $index) {
+                  <div class="col" [style.width.px]="col.w">
+                    @for (t of col.items; track t.url) {
+                      <button type="button" class="tile" [style.aspect-ratio]="t.r" (click)="openViewer(t.i)">
+                        <app-img [src]="t.url" [alt]="(a.title | plain) + ' ' + (t.i + 1)" fit="cover" loading="lazy" />
+                      </button>
+                    }
+                  </div>
                 }
               </div>
             } @else {
@@ -456,13 +465,13 @@ import { EditTargetDirective } from '../shared/edit-target.directive';
       overscroll-behavior: contain;
       padding: clamp(12px, 2vw, 18px);
     }
-    /* Lưới ảnh kiểu masonry: ảnh dọc/ngang xếp tự nhiên theo cột */
-    .masonry { columns: 2; column-gap: 10px; }
-    @media (min-width: 760px) { .masonry { columns: 3; } }
+    /* Lưới ảnh theo cột (grid() tính bề rộng từng cột để mọi cột cao bằng nhau) */
+    .masonry { display: flex; align-items: flex-start; gap: 10px; }
+    .col { display: flex; flex-direction: column; gap: 10px; flex: none; min-width: 0; }
     .tile {
       display: block;
       width: 100%;
-      margin: 0 0 10px;
+      margin: 0;
       padding: 0;
       border: 1px solid var(--border);
       border-radius: 12px;
@@ -473,7 +482,7 @@ import { EditTargetDirective } from '../shared/edit-target.directive';
       transition: border-color var(--ease-ui);
     }
     .tile:hover { border-color: var(--border-ghost); }
-    .tile app-img { min-height: 80px; }
+    .tile app-img { width: 100%; height: 100%; }
 
     .round {
       border: 1px solid var(--border);
@@ -555,6 +564,22 @@ export class ProjectsComponent implements AfterViewInit, OnDestroy {
     return r ? (this.d().projects.categories[r.ci]?.groups[r.gi]?.albums[r.ai] ?? null) : null;
   });
   private readonly albumBody = viewChild<ElementRef<HTMLElement>>('albumBody');
+  private readonly bodyWatch = effect((onCleanup) => {
+    const el = this.albumBody()?.nativeElement;
+    if (!el) return;
+    const pad = () => {
+      const st = getComputedStyle(el);
+      return el.clientWidth - parseFloat(st.paddingLeft) - parseFloat(st.paddingRight);
+    };
+    this.bodyW.set(pad());
+    const ro = new ResizeObserver(() => this.bodyW.set(pad()));
+    ro.observe(el);
+    onCleanup(() => ro.disconnect());
+  });
+  private readonly ratioWatch = effect(() => {
+    const list = this.photos();
+    if (list.length) queueMicrotask(() => this.probeRatios(list));
+  });
   /** Vị trí ảnh đang phóng to (null = đóng). */
   readonly viewer = signal<number | null>(null);
 
@@ -580,6 +605,71 @@ export class ProjectsComponent implements AfterViewInit, OnDestroy {
     const a = this.album();
     return a ? this.photosOf(a) : [];
   });
+
+  /** Bề rộng vùng lưới ảnh của cửa sổ album (px, không tính lề trong). */
+  private readonly bodyW = signal(0);
+  /** Tỉ lệ rộng / cao đã biết của ảnh (tăng version → tính lại lưới). */
+  private readonly ratioVer = signal(0);
+
+  /**
+   * Lưới ảnh album: chia ảnh (theo thứ tự) vào cột đang thấp nhất, rồi tính BỀ RỘNG từng cột sao cho mọi cột cao
+   * bằng nhau (ảnh hiện đủ tỉ lệ, cột ít ảnh / ảnh ngang thì rộng ra → ảnh to lên). Cột i rộng w: cao = w·Σ(1/tỉ lệ) + khe.
+   */
+  readonly grid = computed(() => {
+    this.ratioVer();
+    const list = this.photos();
+    const W = this.bodyW();
+    const GAP = 10;
+    if (!list.length || W <= 0) return [];
+    const K = Math.max(1, Math.min(list.length, W >= 640 ? 3 : 2));
+    const cols = Array.from({ length: K }, () => ({ s: 0, items: [] as { url: string; i: number; r: number }[] }));
+    list.forEach((url, i) => {
+      const r = RATIOS.get(url) ?? 1.5; // chưa biết tỉ lệ: tạm 3:2, biết rồi thì tính lại
+      let k = 0;
+      for (let j = 1; j < K; j++) if (cols[j].s < cols[k].s) k = j;
+      cols[k].s += 1 / r;
+      cols[k].items.push({ url, i, r });
+    });
+    const used = cols.filter((c) => c.items.length);
+    const Wt = W - 1 - GAP * (used.length - 1); // chừa 1px tránh làm tròn tràn dòng
+    // cao chung H: Σ w_k = Wt với w_k = (H − GAP·(n_k − 1)) / S_k
+    const inv = used.reduce((a, c) => a + 1 / c.s, 0);
+    const H = (Wt + used.reduce((a, c) => a + (GAP * (c.items.length - 1)) / c.s, 0)) / inv;
+    return used.map((c) => ({ w: Math.max(40, (H - GAP * (c.items.length - 1)) / c.s), items: c.items }));
+  });
+
+  /** Đọc tỉ lệ ảnh album (ảnh đã căn khung: lấy từ thông số; ảnh thường: tải trước ở mức ưu tiên thấp, 6 ảnh cùng lúc). */
+  private probeRatios(list: string[]): void {
+    const todo: string[] = [];
+    for (const url of list) {
+      if (RATIOS.has(url) || PROBING.has(url)) continue;
+      const e = parseImage(url).edit;
+      if (e) RATIOS.set(url, editAspect(e));
+      else todo.push(url);
+    }
+    this.ratioVer.update((v) => v + 1);
+    let next = 0;
+    const run = () => {
+      if (next >= todo.length) return;
+      const url = todo[next++];
+      PROBING.add(url);
+      const im = new Image();
+      im.decoding = 'async';
+      (im as HTMLImageElement & { fetchPriority?: string }).fetchPriority = 'low';
+      const done = () => {
+        PROBING.delete(url);
+        if (im.naturalWidth && im.naturalHeight) {
+          RATIOS.set(url, im.naturalWidth / im.naturalHeight);
+          this.ratioVer.update((v) => v + 1);
+        }
+        run();
+      };
+      im.onload = done;
+      im.onerror = done;
+      im.src = parseImage(url).url;
+    };
+    for (let k = 0; k < 6; k++) run();
+  }
 
   /** Ảnh của album: ảnh bìa + các ảnh trong album (không trùng). */
   photosOf(p: Project): string[] {

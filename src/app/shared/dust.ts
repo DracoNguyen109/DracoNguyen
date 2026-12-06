@@ -865,6 +865,10 @@ const DISK_IN = 2.4;
 let lastR = 0;
 /** khoảng cách (theo trục nhìn) từ máy quay tới điểm vừa tính bằng path3 */
 let lastZ = 1;
+/** độ hiện của điểm vừa tính (dải che mềm ở chỗ vòng ra / vòng về phía sau đĩa) */
+let lastVis = 1;
+/** bề dày dải che mềm (theo độ gần: sin góc so với mặt phẳng qua tâm hố) */
+const OCC_BAND = 0.32;
 /**
  * Phối cảnh như ngoài đời: vật càng XA máy quay càng mờ nhạt. Gần (≤ NEAR_Z) = đủ sáng; xa hơn giảm theo (NEAR_Z / z)^1.4
  * (Dự án / Giới thiệu ~0.5–0.8, đang lùi ra Bảng giá ~0.05–0.15).
@@ -907,9 +911,12 @@ function path3(out: Float32Array, q: number, o: Orbit3, mode: 'out' | 'in', hole
   out[1] = p[1];
   // nửa SAU của đĩa (xa máy quay hơn tâm hố) bị VÒNG SÁNG PHÍA TRÊN (ảnh bẻ cong của nửa sau đĩa) che hết — bị che
   // ngay khi vòng ra phía sau, trước khi tới quả cầu; ngoài mép đĩa thì chỉ bóng quả cầu che. Ra sau máy quay → không vẽ
-  const back = z > zHole && (r < DISK_OUT * 1.15 || Math.hypot(out[0] - hole.x, out[1] - hole.y) < hole.r);
-  out[2] = z < 0.3 || back ? 1 : 0;
-  out[3] = Math.max(-1, Math.min(1, (zHole - z) / Math.max(1, r)));
+  // MỀM: không cắt cứng ở đúng mặt phẳng qua tâm hố mà mờ dần trong 1 dải (lastVis 1 → 0) quanh chỗ khuất / hiện lại
+  const sn = Math.max(-1, Math.min(1, (zHole - z) / Math.max(1, r)));
+  const inDisk = r < DISK_OUT * 1.15 || Math.hypot(out[0] - hole.x, out[1] - hole.y) < hole.r;
+  lastVis = inDisk ? smooth(-OCC_BAND, OCC_BAND * 0.6, sn) : 1;
+  out[2] = z < 0.3 || (inDisk && sn < -OCC_BAND) ? 1 : 0;
+  out[3] = sn;
 }
 
 /** Đặt O3 cho hạt có vị trí lúc nghỉ (bx, by) trên màn hình của phần (sp). */
@@ -957,6 +964,7 @@ function drawJob3D(c: CanvasRenderingContext2D, j: Job, W: number, H: number): v
       // màu: đang nhập vào đĩa thì pha dần sang màu vòng ngoài của đĩa; đã nằm trên đĩa thì lấy đúng màu của đĩa ở bán kính đó
       const headR = lastR;
       const headZ = lastZ;
+      const headVis = lastVis;
       const stage = joinStage(smooth(0.03, 0.34, q), smooth(DISK_OUT - 3, DISK_IN + 1, headR));
       const tail = Math.max(0, q - (0.03 + 0.05 * q));
       let qs = tail;
@@ -981,7 +989,7 @@ function drawJob3D(c: CanvasRenderingContext2D, j: Job, W: number, H: number): v
       let a = L.a[i] * show * smooth(0, 0.08, q) * (1 - smooth(0.88, 1, q)) * (q > 0.15 ? dimK : 1);
       // đã nằm trên đĩa: mờ dần, mỗi sợi tắt hẳn ở lúc riêng của nó (hoà vào đĩa sáng)
       a *= (1 - 0.5 * smooth(0.35, 1, q)) * (1 - smooth(qEnd - 0.14, qEnd, q));
-      a *= distK(headZ) * depthK(P2[3]);
+      a *= distK(headZ) * depthK(P2[3]) * headVis;
       if (a < 0.03) continue;
       const hx = P2[0];
       const hy = P2[1];
@@ -1021,7 +1029,7 @@ function drawIn3D(c: CanvasRenderingContext2D, j: Job, W: number, H: number): vo
       O3.fs = O3.f0 - (0.8 + 0.9 * L.r2[i]);
       path3(P2, q, O3, 'in', hole, zHole);
       if (P2[2]) continue;
-      const fz = distK(lastZ);
+      const fz = distK(lastZ) * lastVis;
       path3(P0, Math.max(0, q - 0.06 * (1 - q)), O3, 'in', hole, zHole);
       if (P0[2]) continue;
       if (P2[0] < -40 && P0[0] < -40) continue;
