@@ -26,6 +26,20 @@ export function useOrbitMode() {
   return on.asReadonly();
 }
 
+/**
+ * true = giao diện ĐIỆN THOẠI / màn nhỏ (không đủ điều kiện màn hình cho bố cục quỹ đạo, KHÔNG tính "giảm chuyển động"
+ * để máy tính bật giảm chuyển động vẫn giữ giao diện máy tính): hố đen chỉ nằm sau phần Mở đầu ở Home, các phần / trang
+ * khác là nền gradient vũ trụ tĩnh, không kính mờ (html.m-ui trong styles.css).
+ */
+export function useMobileUi() {
+  const mq = matchMedia(QUERY);
+  const on = signal(!mq.matches);
+  const fn = () => on.set(!mq.matches);
+  mq.addEventListener('change', fn);
+  inject(DestroyRef).onDestroy(() => mq.removeEventListener('change', fn));
+  return on.asReadonly();
+}
+
 export const clamp01 = (v: number) => (v < 0 ? 0 : v > 1 ? 1 : v);
 
 /** Bỏ vị trí đã ghi (khi chuyển sang bố cục xếp chồng). */

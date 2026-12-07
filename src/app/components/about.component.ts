@@ -401,11 +401,11 @@ export class AboutComponent implements AfterViewInit {
     const head = this.headRef().nativeElement;
     const card = this.cardRef().nativeElement;
 
-    // Bố cục xếp chồng: tiêu đề + thẻ bay vào từ bên TRÁI khi cuộn tới.
+    // Bố cục xếp chồng (điện thoại): tiêu đề + thẻ hiện dần, trượt lên nhẹ khi cuộn tới (nhẹ, không bay xoay).
     const mm = gsap.matchMedia();
     mm.add('(max-width: 1099px), (max-height: 659px), (hover: none), (pointer: coarse)', () => {
       [head, card].forEach((el) =>
-        gsap.from(el, { opacity: 0, x: () => -innerWidth * 0.5, rotate: -4, duration: 0.9, ease: 'power3.out', scrollTrigger: { trigger: el, start: 'top 90%', once: true } }),
+        gsap.from(el, { opacity: 0, y: 28, duration: 0.7, ease: 'power2.out', scrollTrigger: { trigger: el, start: 'top 90%', once: true } }),
       );
     });
     this.motion.add(mm);

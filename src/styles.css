@@ -56,6 +56,12 @@
     linear-gradient(180deg, rgba(255, 255, 255, 0.045), rgba(255, 255, 255, 0.015));
   --glass-blur: blur(12px) saturate(140%);
   --glass-lite: rgba(10, 7, 20, 0.86); /* nền thẻ ở chế độ nhẹ (không kính mờ) */
+  /* Nền vũ trụ tĩnh của giao diện điện thoại (html.m-ui): tinh vân tím + sao */
+  --space-neb-1: rgba(76, 29, 149, 0.34);
+  --space-neb-2: rgba(124, 58, 237, 0.16);
+  --space-neb-3: rgba(26, 13, 51, 0.85);
+  --space-star: rgba(236, 230, 255, 0.55);
+  --space-star-dim: rgba(236, 230, 255, 0.28);
   --glass-shadow: inset 0 1px 0 rgba(221, 214, 254, 0.12), 0 20px 60px -30px rgba(124, 58, 237, 0.45);
   --border-lit: rgba(167, 139, 250, 0.2); /* viền thẻ: tím mảnh */
 
@@ -298,10 +304,14 @@ app-site-layout :is(app-about, app-projects, app-schedule, app-contact, app-book
 
 /* Chế độ nhẹ (máy chậm: black-hole.component.ts measure() thêm html.perf-lite): bỏ kính mờ — làm mờ lại nền hố đen
    đang chuyển động mỗi khung hình rất nặng với card đồ hoạ yếu — thay bằng nền tối gần đặc, chữ vẫn rõ. */
-html.perf-lite { --nav-bg: rgba(12, 11, 20, 0.92); }
-html.perf-lite .glass { background: var(--glass), var(--glass-lite); }
+html.perf-lite,
+html.m-ui { --nav-bg: rgba(12, 11, 20, 0.92); }
+html.perf-lite .glass,
+html.m-ui app-site-layout .glass { background: var(--glass), var(--glass-lite); }
 html.perf-lite app-site-layout *,
-html.perf-lite app-site-layout .glass {
+html.perf-lite app-site-layout .glass,
+html.m-ui app-site-layout *,
+html.m-ui app-site-layout .glass {
   backdrop-filter: none !important;
   -webkit-backdrop-filter: none !important;
 }
@@ -485,3 +495,22 @@ app-site-layout select option { background: var(--surface); }
   transition: color var(--ease-ui), text-decoration-color var(--ease-ui);
 }
 .rich-link:hover { color: var(--text); text-decoration-color: currentColor; }
+
+/* ===== Giao diện ĐIỆN THOẠI / màn nhỏ (html.m-ui do site-layout bật; máy tính không bị ảnh hưởng) =====
+   Nhẹ tối đa: hố đen CHỈ nằm sau phần Mở đầu ở Home (black-hole :host(.m-hero)); mọi chỗ khác là nền vũ trụ TĨNH
+   vẽ 1 lần (tinh vân tím + 2 lớp sao lặp ô), trải theo chiều dài trang; không kính mờ (quy tắc ở trên). */
+html.m-ui body {
+  background:
+    radial-gradient(1px 1px at 23px 41px, var(--space-star), transparent 1.5px),
+    radial-gradient(1px 1px at 131px 97px, var(--space-star-dim), transparent 1.5px),
+    radial-gradient(1.5px 1.5px at 187px 23px, var(--space-star), transparent 2px),
+    radial-gradient(1px 1px at 71px 173px, var(--space-star-dim), transparent 1.5px),
+    radial-gradient(1px 1px at 211px 151px, var(--space-star-dim), transparent 1.5px),
+    radial-gradient(120% 40% at 88% 12%, var(--space-neb-1), transparent 65%),
+    radial-gradient(90% 30% at 8% 42%, var(--space-neb-2), transparent 70%),
+    radial-gradient(110% 35% at 92% 68%, var(--space-neb-2), transparent 70%),
+    radial-gradient(130% 40% at 30% 96%, var(--space-neb-3), transparent 72%),
+    var(--bg);
+  background-size: 240px 240px, 240px 240px, 240px 240px, 240px 240px, 240px 240px, 100% 100%, 100% 100%, 100% 100%, 100% 100%;
+  background-repeat: repeat, repeat, repeat, repeat, repeat, no-repeat, no-repeat, no-repeat, no-repeat;
+}

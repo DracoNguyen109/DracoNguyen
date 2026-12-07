@@ -9,7 +9,7 @@ import { holeCovered, holeForm, holeZoom, markHoleReady, tickHoleCam } from '../
  *
  * Hiệu năng (giữ LCP / INP):
  *  - Chỉ khởi động khi trình duyệt rảnh, sau khi trang đã hiện; canvas hiện dần lên trên lớp nền CSS dự phòng.
- *  - Vẽ ở độ phân giải thấp hơn màn hình (quầng sáng vốn mờ), tự hạ độ phân giải nếu máy chạy chậm.
+ *  - Vẽ đủ độ phân giải màn hình (máy tính tối đa 2x, điện thoại 1.5x).
  *  - Dừng vẽ khi cuộn khỏi tầm nhìn hoặc chuyển tab. "Giảm chuyển động": chỉ vẽ 1 khung hình đứng yên.
  *  - Không có WebGL → chỉ còn nền tối (không có vòng sáng dự phòng).
  *  - uForm (hole-camera: holeForm) = hố đen đang hình thành: vật chất xoáy từ ngoài vào tạo thành vành sáng (intro trang Home).
@@ -26,6 +26,15 @@ import { holeCovered, holeForm, holeZoom, markHoleReady, tickHoleCam } from '../
     canvas { position: absolute; inset: 0; display: block; width: 100%; height: 100%; opacity: 0; }
     /* Lớp làm tối: tăng dần khi cuộn qua phần mở đầu để chữ các mục bên dưới dễ đọc */
     .dim { position: absolute; inset: 0; background: var(--bg); opacity: var(--dim, 0); }
+    /* Điện thoại: chỉ nằm sau phần Mở đầu (đầu trang Home), cuộn đi cùng trang, đáy mờ dần vào nền gradient vũ trụ.
+       100svh: thanh địa chỉ co / giãn không làm đổi cỡ canvas (không phải vẽ lại cỡ mới) */
+    :host(.m-hero) {
+      position: absolute;
+      inset: 0 0 auto 0;
+      height: max(100svh, 636px); /* cao bằng phần Mở đầu (tối thiểu 620px + lề) */
+      -webkit-mask-image: linear-gradient(#000 72%, transparent);
+      mask-image: linear-gradient(#000 72%, transparent);
+    }
   `,
 })
 export class BlackHoleComponent implements AfterViewInit, OnDestroy {
@@ -91,7 +100,8 @@ export class BlackHoleComponent implements AfterViewInit, OnDestroy {
     gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
     for (const name of ['uRes', 'uTime', 'uLook', 'uDist', 'uTilt', 'uYaw', 'uZoom', 'uCenter', 'uForm']) this.u[name] = gl.getUniformLocation(program, name);
 
-    this.scale = Math.min(window.devicePixelRatio || 1, 2);
+    // điện thoại: tối đa 1.5x (màn 3x vẽ đủ 2x thì quá nặng; 1.5x vẫn mịn, không răng cưa)
+    this.scale = Math.min(window.devicePixelRatio || 1, this.mobile ? 1.5 : 2);
     const host = this.host.nativeElement;
     const ro = new ResizeObserver(() => this.resize());
     ro.observe(host);
@@ -108,7 +118,17 @@ export class BlackHoleComponent implements AfterViewInit, OnDestroy {
     if (this.reduced) window.addEventListener('scroll', onScroll, { passive: true });
     if (!this.mobile && !this.reduced) window.addEventListener('pointermove', onPointer, { passive: true });
     document.addEventListener('visibilitychange', onVis);
+    // cuộn khỏi tầm nhìn (điện thoại: hố đen chỉ ở đầu trang Home) → dừng vẽ hẳn
+    const io = new IntersectionObserver(([e]) => {
+      this.visible = e.isIntersecting;
+      if (this.visible) {
+        this.lastDraw = 0;
+        this.loop();
+      }
+    });
+    io.observe(host);
     this.cleanups.push(
+      () => io.disconnect(),
       () => ro.disconnect(),
       () => window.removeEventListener('scroll', onScroll),
       () => window.removeEventListener('pointermove', onPointer),

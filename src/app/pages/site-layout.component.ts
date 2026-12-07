@@ -1,4 +1,5 @@
-import { Component, DestroyRef, effect, inject } from '@angular/core';
+import { Component, DestroyRef, computed, effect, inject, signal } from '@angular/core';
+import { useMobileUi } from '../shared/orbit';
 import { applyMoves } from '../shared/layout-moves';
 import { NavigationEnd, Router, RouterOutlet } from '@angular/router';
 import { EDIT_PREVIEW, onAdminMessage, postToAdmin } from '../shared/edit-mode';
@@ -17,8 +18,11 @@ import { BlackHoleComponent } from '../components/black-hole.component';
   selector: 'app-site-layout',
   imports: [RouterOutlet, NavbarComponent, FooterComponent, ChatbotComponent, BlackHoleComponent],
   template: `
-    <!-- Nền hố đen 3D cố định, dùng chung cho mọi trang (nằm ngoài @if để hiện vòng sáng dự phòng ngay từ đầu) -->
-    <app-black-hole />
+    <!-- Nền hố đen 3D cố định, dùng chung cho mọi trang (nằm ngoài @if để hiện ngay từ đầu).
+         Điện thoại: CHỈ ở Home, nằm sau phần Mở đầu và cuộn đi cùng trang; các phần / trang khác là nền gradient vũ trụ (html.m-ui) -->
+    @if (!mobile() || onHome()) {
+      <app-black-hole [class.m-hero]="mobile()" />
+    }
     @if (portfolio.loaded()) {
       <app-navbar />
       <main>
@@ -36,13 +40,25 @@ import { BlackHoleComponent } from '../components/black-hole.component';
 })
 export class SiteLayoutComponent {
   readonly portfolio = inject(PortfolioService);
+  readonly mobile = useMobileUi();
+  private readonly router = inject(Router);
+  private readonly path = signal(this.router.url);
+  readonly onHome = computed(() => this.path().split(/[?#]/)[0] === '/');
 
   constructor() {
+    effect(() => document.documentElement.classList.toggle('m-ui', this.mobile()));
+    const nav = this.router.events.subscribe((e) => {
+      if (e instanceof NavigationEnd) this.path.set(e.urlAfterRedirects);
+    });
+    inject(DestroyRef).onDestroy(() => {
+      nav.unsubscribe();
+      document.documentElement.classList.remove('m-ui');
+    });
     // vị trí các chi tiết đã kéo lệch ở /admin → 1 thẻ <style>
     effect(() => applyMoves(this.portfolio.data().layout?.moves));
     if (!EDIT_PREVIEW) return;
     // Khung xem trước trong /admin: nhận lệnh chuyển trang, báo trang đang xem, bật lớp nút "Sửa".
-    const router = inject(Router);
+    const router = this.router;
     const stop = onAdminMessage((msg) => {
       if (msg.type === 'navigate') router.navigateByUrl(msg.url);
     });

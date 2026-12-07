@@ -3,7 +3,7 @@ import { PortfolioService } from '../services/portfolio.service';
 import { RichPipe, stripRich } from '../shared/rich-text';
 import { loadGsap, loadSplitText, prefersReducedMotion, useMotion } from '../animations/motion';
 import { introPending, onHoleReady, setHoleForm, setIntroNavShow, takeIntro, tickHoleCam } from '../shared/hole-camera';
-import { clamp01, useOrbitMode } from '../shared/orbit';
+import { useOrbitMode } from '../shared/orbit';
 import { deckGo, slideState } from '../shared/deck';
 import { Swallow, holeNow } from '../shared/spaghetti';
 import { slidePanel } from '../shared/space';
@@ -184,7 +184,7 @@ export class HeroComponent implements AfterViewInit {
    * - Intro (1 lần mỗi lần mở web): đợi nền hố đen vẽ được khung đầu → luồng ánh sáng từ bên phải xoáy vào tạo thành vành (~4.6 giây)
    *   → từ giây ~2.6 (hố đen vẫn đang hình thành, máy quay vẫn đang tiến lại) toàn bộ chữ hiện ra ĐỒNG LOẠT tại chỗ (mờ nhoè → rõ).
    *   Vào lại Home từ trang khác: chỉ hiện ra nhanh (~1.3 giây).
-   * - Rời phần mở đầu (bấm mũi tên phải / cuộn xuống trên điện thoại): từng từ bị hố đen hút riêng ("mì ống").
+   * - Rời phần mở đầu (máy tính, bấm mũi tên phải): từng từ bị hố đen hút riêng ("mì ống"). Điện thoại: không hút, chỉ hiện dần.
    */
   async ngAfterViewInit(): Promise<void> {
     if (prefersReducedMotion()) return;
@@ -235,6 +235,10 @@ export class HeroComponent implements AfterViewInit {
       let enter = show.v;
       let exit = 0;
       if (this.deck()) {
+        if (mobileDone || content.style.opacity) {
+          mobileDone = false;
+          content.style.opacity = '';
+        }
         const st = slideState(0);
         if (!st.on) {
           hero.style.visibility = 'hidden';
@@ -254,22 +258,21 @@ export class HeroComponent implements AfterViewInit {
         if (this.waiting()) this.waiting.set(false);
         return;
       } else {
+        // điện thoại / màn nhỏ: KHÔNG hút, không tách chữ — cả khối chữ chỉ hiện dần theo intro rồi thôi (nhẹ tối đa)
         if (sw.space) {
           sw.space = undefined;
           panel.reset();
-          sw.invalidate();
+          sw.destroy();
+          hero.style.visibility = '';
         }
-        hero.style.visibility = '';
-        const h = hero.offsetHeight || 1;
-        if (scrollY > h * 1.6) return; // đã cuộn qua xa, mọi mảnh đã mất hẳn
-        exit = clamp01((scrollY / h - 0.06) / 0.8);
+        if (mobileDone) return;
+        content.style.opacity = enter >= 1 ? '' : enter.toFixed(3);
+        if (this.waiting()) this.waiting.set(false);
+        if (enter >= 1) mobileDone = true;
+        return;
       }
-      tickHoleCam();
-      const r = content.getBoundingClientRect();
-      sw.frame(r.left, r.top, enter, exit, holeNow(), innerWidth, innerHeight, 'appear');
-      // từng mảnh đã tự giữ độ mờ của nó → bỏ lớp mờ chung
-      if (this.waiting()) this.waiting.set(false);
     };
+    let mobileDone = false;
     gsap.ticker.add(tick);
     this.motion.add({
       kill: () => {

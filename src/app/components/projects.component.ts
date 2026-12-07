@@ -108,21 +108,6 @@ import { EditTargetDirective } from '../shared/edit-target.directive';
 /** Tỉ lệ rộng / cao của ảnh album đã đọc được (nhớ trong tab) + ảnh đang tải để đọc. */
 const RATIOS = new Map<string, number>();
 const PROBING = new Set<string>();
-/** Dãy album bố cục thường: tốc độ trôi (px/giây, sang PHẢI như chiều đĩa) + thời gian đà quăng chậm dần về tốc độ thường. */
-const STRIP_SPEED = 26;
-const STRIP_RELAX_S = 0.9;
-interface StripState {
-  /** độ dịch hiện tại (px, trong [-set, 0)) */
-  x: number;
-  /** tốc độ (px/giây) */
-  v: number;
-  /** bề rộng 1 bộ album (0 = chưa đo) */
-  set: number;
-  drag: boolean;
-  /** bề rộng khung lúc đo */
-  w: number;
-}
-
 @Component({
   selector: 'app-projects',
   imports: [RichPipe, PlainPipe, EditedImgComponent, EditTargetDirective],
@@ -185,17 +170,14 @@ interface StripState {
                 <div class="film">
                   <button type="button" class="arrow prev" (click)="scrollRoll($event, -1)" aria-label="Cuộn sang trái">‹</button>
                   <!-- rê chuột vào 1 album → cả vòng (thể loại con) đó ngừng quay -->
-                  <!-- điện thoại / màn nhỏ: dãy tự trôi chậm thành vòng kín (lặp album), kéo ngang để đi ngược / nhanh hơn (stripDown) -->
-                  <div class="strip" (pointerdown)="stripDown($event)">
-                    <div class="track" [attr.data-n]="r.items.length">
-                    @for (project of orbit() ? r.items : loopOf(r.items); track $index) {
+                  <div class="strip">
+                    @for (project of r.items; track $index) {
                       <button
                         type="button"
                         class="card"
-                        [attr.tabindex]="$index >= r.items.length ? -1 : null"
-                        (click)="cardClick($event, { ci: r.ci, gi: r.gi, ai: $index % r.items.length })"
+                        (click)="cardClick($event, { ci: r.ci, gi: r.gi, ai: $index })"
                         (pointerdown)="grab($event)"
-                        [appEdit]="'projects/categories/' + r.ci + '/groups/' + r.gi + '/albums/' + ($index % r.items.length)"
+                        [appEdit]="'projects/categories/' + r.ci + '/groups/' + r.gi + '/albums/' + $index"
                         appEditLabel="album"
                       >
                         @if (project.cover || project.images[0]) {
@@ -214,7 +196,6 @@ interface StripState {
                         </span>
                       </button>
                     }
-                    </div>
                   </div>
                   <button type="button" class="arrow next" (click)="scrollRoll($event, 1)" aria-label="Cuộn sang phải">›</button>
                 </div>
@@ -307,7 +288,7 @@ interface StripState {
     :host(.orbit) .film { position: absolute; inset: 0; margin: 0; display: block; pointer-events: none; }
     :host(.orbit) .roll-title,
     :host(.orbit) .arrow { display: none; }
-    :host(.orbit) .strip { display: block; overflow: visible; padding: 0; touch-action: auto; cursor: auto; }
+    :host(.orbit) .strip { display: block; overflow: visible; padding: 0; }
     :host(.orbit) .card { position: absolute; left: 0; top: 0; width: var(--cw, 300px); pointer-events: auto; scroll-snap-align: none; touch-action: none; }
     :host(.orbit) .card.floating { z-index: 3; cursor: grab; }
     :host(.orbit) .card.dragging { cursor: grabbing; }
@@ -358,20 +339,20 @@ interface StripState {
       letter-spacing: 0.08em;
       text-transform: uppercase;
     }
-    /* Hàng album tràn hết chiều ngang, tự trôi thành vòng kín (track dịch bằng transform, xem stripTick); vuốt dọc vẫn cuộn trang */
+    /* Hàng album tràn hết chiều ngang, vuốt/cuộn ngang */
     .strip {
-      overflow: hidden;
-      padding: 6px 0;
-      touch-action: pan-y;
-      cursor: grab;
-    }
-    .track {
+      --edge: max(20px, calc((100vw - var(--max-width)) / 2 + 24px));
       display: flex;
       gap: 16px;
-      width: max-content;
-      will-change: transform;
+      overflow-x: auto;
+      overscroll-behavior-x: contain;
+      scroll-snap-type: x mandatory;
+      scroll-padding-inline: var(--edge);
+      padding: 6px var(--edge);
+      scrollbar-width: none;
+      -webkit-overflow-scrolling: touch;
     }
-    :host(.orbit) .track { display: block; width: auto; will-change: auto; }
+    .strip::-webkit-scrollbar { display: none; }
 
     /* Thẻ album bo 20px: ngày góc trên, tên đè lên ảnh dưới lớp gradient đen */
     .card {
@@ -388,6 +369,7 @@ interface StripState {
       font: inherit;
       text-align: left;
       cursor: pointer;
+      scroll-snap-align: start;
       transition: border-color var(--ease-ui);
     }
     .card:hover { border-color: var(--border-ghost); }
@@ -771,8 +753,6 @@ export class ProjectsComponent implements AfterViewInit, OnDestroy {
    * Đầu cảnh: mọi thứ bay vào từ bên trái; cuối cảnh: tan thành dây sáng bị hút vào vùng đen.
    */
   async ngAfterViewInit(): Promise<void> {
-    addEventListener('resize', this.stripResize, { passive: true });
-    this.startStrips();
     if (prefersReducedMotion()) return;
     const [{ gsap }, SplitText] = await Promise.all([loadGsap(), loadSplitText()]);
     if (this.motion.destroyed) return;
@@ -821,7 +801,6 @@ export class ProjectsComponent implements AfterViewInit, OnDestroy {
       const cards = Array.from(pin.querySelectorAll<HTMLElement>('.ring .card'));
       if (!this.orbit()) {
         if (wasOrbit) {
-          this.startStrips();
           headSw.destroy();
           this.dropFloats();
           unplace([head, ...cards]);
@@ -1150,11 +1129,6 @@ export class ProjectsComponent implements AfterViewInit, OnDestroy {
   /** Bấm album: mở cửa sổ ảnh (trừ khi vừa kéo thả album đó). */
   cardClick(e: Event, ref: AlbumRef): void {
     const el = e.currentTarget as HTMLElement;
-    // vừa kéo dãy album (điện thoại) → không mở album
-    if (this.stripDragged) {
-      this.stripDragged = false;
-      return;
-    }
     if (this.dragged === el) {
       this.dragged = null;
       return;
@@ -1179,137 +1153,23 @@ export class ProjectsComponent implements AfterViewInit, OnDestroy {
   }
 
   /** Nút ‹ › trên hàng album (bố cục thường): trượt khoảng 80% bề ngang bằng GSAP. */
-  scrollRoll(event: Event, dir: 1 | -1): void {
+  async scrollRoll(event: Event, dir: 1 | -1): Promise<void> {
     const strip = (event.currentTarget as HTMLElement).parentElement?.querySelector<HTMLElement>('.strip');
     if (!strip) return;
-    // đẩy dãy 1 cú (nhanh rồi chậm dần về tốc độ trôi thường); › = xem tiếp bên phải = dãy dịch sang trái
-    const st = this.stripState(strip);
-    st.v = -dir * strip.clientWidth * 1.6;
-    this.startStrips();
-  }
-
-  // ===== Dãy album bố cục thường (điện thoại / màn nhỏ): tự trôi thành vòng kín, kéo được =====
-
-  /** Lặp album đủ dài để dãy nối vòng liền (≥ 2 lần, tổng ≥ 8 thẻ). */
-  loopOf<T>(items: T[]): T[] {
-    if (!items.length) return items;
-    const reps = Math.max(2, Math.ceil(8 / items.length));
-    return Array.from({ length: reps }, () => items).flat();
-  }
-
-  private stripDragged = false;
-  private readonly strips = new WeakMap<HTMLElement, StripState>();
-  private stripRaf = 0;
-  private stripLast = 0;
-
-  private stripState(strip: HTMLElement): StripState {
-    let st = this.strips.get(strip);
-    if (!st) this.strips.set(strip, (st = { x: 0, v: STRIP_SPEED, set: 0, drag: false, w: 0 }));
-    return st;
-  }
-
-  /** Bề rộng 1 bộ album (từ thẻ đầu tới thẻ đầu của bản lặp kế). */
-  private measureStrip(strip: HTMLElement, st: StripState): void {
-    const track = strip.firstElementChild as HTMLElement | null;
-    const n = this.rollLength(strip);
-    const cards = track?.children;
-    st.w = strip.clientWidth;
-    st.set = cards && n && cards.length > n ? (cards[n] as HTMLElement).offsetLeft - (cards[0] as HTMLElement).offsetLeft : 0;
-  }
-
-  /** Số album thật của dãy (data-n trên track). */
-  private rollLength(strip: HTMLElement): number {
-    return Number((strip.firstElementChild as HTMLElement | null)?.dataset['n']) || 0;
-  }
-
-  /** Kéo ngang dãy album: dãy đi theo tay; thả ra thì trôi tiếp theo đà rồi chậm dần về tốc độ thường. */
-  stripDown(e: PointerEvent): void {
-    if (this.orbit() || EDIT_PREVIEW || (e.pointerType === 'mouse' && e.button !== 0)) return;
-    const strip = e.currentTarget as HTMLElement;
-    const st = this.stripState(strip);
-    this.stripDragged = false;
-    const x0 = e.clientX;
-    const y0 = e.clientY;
-    let lastX = x0;
-    let lastT = performance.now();
-    let vel = 0;
-    let active = false;
-    const move = (ev: PointerEvent) => {
-      if (ev.pointerId !== e.pointerId) return;
-      if (!active) {
-        if (Math.abs(ev.clientX - x0) < 6 || Math.abs(ev.clientX - x0) < Math.abs(ev.clientY - y0)) return;
-        active = true;
-        st.drag = true;
-        this.stripDragged = true;
-        strip.style.cursor = 'grabbing';
-        try { strip.setPointerCapture(ev.pointerId); } catch { /* bỏ qua */ }
-        lastX = ev.clientX;
-        lastT = performance.now();
-        return;
-      }
-      const now = performance.now();
-      const dx = ev.clientX - lastX;
-      const dt = Math.max(1, now - lastT) / 1000;
-      st.x += dx;
-      vel = vel * 0.7 + (dx / dt) * 0.3;
-      lastX = ev.clientX;
-      lastT = now;
-    };
-    const up = (ev: PointerEvent) => {
-      if (ev.pointerId !== e.pointerId) return;
-      strip.removeEventListener('pointermove', move);
-      strip.removeEventListener('pointerup', up);
-      strip.removeEventListener('pointercancel', up);
-      if (!active) return;
-      st.drag = false;
-      strip.style.cursor = '';
-      // ngừng tay trước khi thả → không quăng
-      st.v = performance.now() - lastT > 90 ? 0 : Math.max(-3000, Math.min(3000, vel));
-      // bấm thả không kéo thì cú click vẫn mở album; kéo rồi thì click ngay sau đó bị bỏ
-      setTimeout(() => (this.stripDragged = false), 50);
-    };
-    strip.addEventListener('pointermove', move);
-    strip.addEventListener('pointerup', up);
-    strip.addEventListener('pointercancel', up);
-    this.startStrips();
-  }
-
-  private readonly stripResize = () => {
-    for (const strip of this.host.nativeElement.querySelectorAll<HTMLElement>('.strip')) {
-      const st = this.strips.get(strip);
-      if (st) st.set = 0; // đo lại ở khung kế
+    const target = Math.max(0, Math.min(strip.scrollWidth - strip.clientWidth, strip.scrollLeft + dir * strip.clientWidth * 0.8));
+    if (prefersReducedMotion()) {
+      strip.scrollLeft = target;
+      return;
     }
-  };
-
-  /** Vòng vẽ dãy album (chỉ ở bố cục thường; dừng khi bố cục quỹ đạo / tab ẩn / mở album). */
-  startStrips(): void {
-    if (this.stripRaf || this.motion.destroyed) return;
-    this.stripLast = performance.now();
-    const tick = (now: number) => {
-      this.stripRaf = 0;
-      if (this.motion.destroyed || this.orbit()) return;
-      const dt = Math.min(0.1, (now - this.stripLast) / 1000);
-      this.stripLast = now;
-      const base = prefersReducedMotion() ? 0 : STRIP_SPEED;
-      const H = innerHeight;
-      const paused = !!this.albumRef();
-      for (const strip of this.host.nativeElement.querySelectorAll<HTMLElement>('.strip')) {
-        const st = this.stripState(strip);
-        const r = strip.getBoundingClientRect();
-        if (r.bottom < -50 || r.top > H + 50 || paused) continue; // ngoài màn hình: đứng yên
-        if (!st.set || st.w !== strip.clientWidth) this.measureStrip(strip, st);
-        if (!st.set) continue;
-        if (!st.drag) {
-          st.v += (base - st.v) * (1 - Math.exp(-dt / STRIP_RELAX_S)); // đà quăng chậm dần về tốc độ thường
-          st.x += st.v * dt;
-        }
-        // vòng kín: x luôn trong [-1 bộ, 0)
-        st.x = ((st.x % st.set) + st.set) % st.set - st.set;
-        (strip.firstElementChild as HTMLElement).style.transform = `translate3d(${st.x.toFixed(1)}px, 0, 0)`;
-      }
-      this.stripRaf = requestAnimationFrame(tick);
-    };
-    this.stripRaf = requestAnimationFrame(tick);
+    const { gsap } = await loadGsap();
+    strip.style.scrollSnapType = 'none'; // tắt hít khung trong lúc trượt để không giật
+    gsap.killTweensOf(strip);
+    gsap.to(strip, {
+      scrollLeft: target,
+      duration: 0.6,
+      ease: 'power3.out',
+      onComplete: () => (strip.style.scrollSnapType = ''),
+    });
   }
 
   openAlbum(ref: AlbumRef): void {
@@ -1422,8 +1282,6 @@ export class ProjectsComponent implements AfterViewInit, OnDestroy {
   }
 
   ngOnDestroy(): void {
-    cancelAnimationFrame(this.stripRaf);
-    removeEventListener('resize', this.stripResize);
     if (this.albumRef()) document.body.style.overflow = '';
   }
 }
