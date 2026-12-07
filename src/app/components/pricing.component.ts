@@ -378,7 +378,9 @@ export class PricingComponent {
       const mine = all.find((el) => el.dataset['plan'] === String(idx));
       const others = all.filter((el) => el !== mine);
       if (this.fx) others.forEach((el) => (el.style.opacity = '0'));
-      await Promise.all([this.flip(mine, from), this.fadeIn(others, 0.2)]);
+      // gói đang chọn về hẳn chỗ cũ rồi các gói khác mới hiện ra (tránh chồng lên nhau lúc đang trượt)
+      await this.flip(mine, from);
+      await this.fadeIn(others);
     } finally {
       this.busy = false;
     }

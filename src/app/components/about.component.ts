@@ -462,9 +462,9 @@ export class AboutComponent implements AfterViewInit {
       const cw = card.offsetWidth * sc;
       const ch = card.offsetHeight * sc;
       const hy = TOP + Math.max(0, (avail - ch) / 2);
-      const bob = Math.sin(t * 0.5 + 1) * 6;
-      const cx = (W - cw) / 2 + Math.sin(t * 0.35) * 8;
-      const cy = hy + headH + GAP + bob;
+      // thẻ đứng yên (không trôi lên xuống / qua lại)
+      const cx = (W - cw) / 2;
+      const cy = hy + headH + GAP;
       head.style.transform = `translate3d(${hx.toFixed(1)}px, ${hy.toFixed(1)}px, 0)`;
       card.style.transformOrigin = '0 0';
       card.style.transform = `translate3d(${cx.toFixed(1)}px, ${cy.toFixed(1)}px, 0)` + (sc < 1 ? ` scale(${sc.toFixed(3)})` : '');
