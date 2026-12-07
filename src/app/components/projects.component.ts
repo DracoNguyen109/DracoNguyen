@@ -5,7 +5,7 @@ import { PortfolioService } from '../services/portfolio.service';
 import { RichPipe, PlainPipe } from '../shared/rich-text';
 import { loadGsap, loadSplitText, prefersReducedMotion, useMotion } from '../animations/motion';
 import { coverHole, tickHoleCam } from '../shared/hole-camera';
-import { unplace, useOrbitMode } from '../shared/orbit';
+import { unplace, useMobileUi, useOrbitMode } from '../shared/orbit';
 import { deckTransition, slideState } from '../shared/deck';
 import { Swallow, applyWarp, holeNow, makeSeed, warpCss } from '../shared/spaghetti';
 import { slidePanel } from '../shared/space';
@@ -104,13 +104,14 @@ interface AlbumRef {
 import { EditedImgComponent } from '../shared/edited-img.component';
 import { baseImageUrl, editAspect, parseImage } from '../shared/image-edit';
 import { EditTargetDirective } from '../shared/edit-target.directive';
+import { FitTextDirective } from '../shared/fit-text.directive';
 
 /** Tỉ lệ rộng / cao của ảnh album đã đọc được (nhớ trong tab) + ảnh đang tải để đọc. */
 const RATIOS = new Map<string, number>();
 const PROBING = new Set<string>();
 @Component({
   selector: 'app-projects',
-  imports: [RichPipe, PlainPipe, EditedImgComponent, EditTargetDirective],
+  imports: [RichPipe, PlainPipe, EditedImgComponent, EditTargetDirective, FitTextDirective],
   host: { '[class.orbit]': 'orbit()' },
   template: `
     <section id="projects-scene" class="scene" [class.section]="!orbit()" [class.section-alt]="!orbit()" #scene>
@@ -122,13 +123,14 @@ const PROBING = new Set<string>();
             <!-- tiêu đề + lời dẫn chung 1 cột: lời dẫn nằm ngay dưới tiêu đề (không bị đẩy xuống theo khối nút thể loại) -->
             <div class="lead">
               <h2 class="section-title"><span data-suck="chars" [innerHTML]="d().projects.title | rich"></span></h2>
-              @if (d().projects.intro) {
+              @if (d().projects.intro && !mobile()) {
                 <p class="intro"><span data-suck="chars" [innerHTML]="d().projects.intro | rich"></span></p>
               }
             </div>
             @if (categories().length) {
               <div class="filters">
-                <div class="pills" role="tablist">
+                <!-- điện thoại: các nút thể loại luôn 1 hàng vừa trang; tên dài thì cả hàng cùng co chữ (appFit) -->
+                <div class="pills" role="tablist" appFit="row" [fitOn]="mobile()">
                   @for (c of categories(); track c) {
                     <button
                       type="button"
@@ -146,7 +148,7 @@ const PROBING = new Set<string>();
                     </button>
                   }
                 </div>
-                @if (d().projects.chooseHint) {
+                @if (d().projects.chooseHint && !mobile()) {
                   <span class="hint"><span data-suck="chars" [innerHTML]="d().projects.chooseHint | rich"></span></span>
                 }
               </div>
@@ -155,7 +157,8 @@ const PROBING = new Set<string>();
         </div>
 
         @if (selected()) {
-          <div class="rings" id="project-rolls" role="tabpanel">
+          <!-- tên album luôn 1 dòng: 1 tên dài quá thì mọi tên cùng co chữ (appFit, cả máy tính) -->
+          <div class="rings" id="project-rolls" role="tabpanel" appFit>
             @for (r of rolls(); track $index; let ri = $index) {
               <div
                 class="ring"
@@ -192,13 +195,17 @@ const PROBING = new Set<string>();
                           <span class="date"><span [innerHTML]="project.date | rich"></span></span>
                         }
                         <span class="foot">
-                          <span class="name" [attr.title]="project.title | plain"><span [innerHTML]="project.title | rich"></span></span>
+                          <span class="name" data-fit [attr.title]="project.title | plain"><span [innerHTML]="project.title | rich"></span></span>
                         </span>
                       </button>
                     }
                   </div>
                   <button type="button" class="arrow next" (click)="scrollRoll($event, 1)" aria-label="Cuộn sang phải">›</button>
                 </div>
+                <!-- điện thoại: lời dẫn "Bấm vào album..." nhỏ, xám, dưới mỗi dãy, canh phải -->
+                @if (mobile() && d().projects.intro) {
+                  <p class="roll-hint"><span [innerHTML]="d().projects.intro | rich"></span></p>
+                }
               </div>
             } @empty {
               <div class="empty-wrap" [appEdit]="'projects/categories/' + categoryIndex(selected()!)" appEditLabel="thể loại" [appEditAdd]="'projects/categories/' + categoryIndex(selected()!) + '/groups'" appEditAddLabel="Thêm thể loại con">
@@ -219,8 +226,8 @@ const PROBING = new Set<string>();
           appEditLabel="album"
           role="dialog" aria-modal="true" [attr.aria-label]="a.title | plain" (click)="$event.stopPropagation()">
           <header class="album-head">
-            <div class="album-name">
-              <h3><span [innerHTML]="a.title | rich"></span></h3>
+            <div class="album-name" appFit>
+              <h3 data-fit><span [innerHTML]="a.title | rich"></span></h3>
             </div>
             <div class="album-right">
               @if (a.date) {
@@ -253,7 +260,7 @@ const PROBING = new Set<string>();
 
     <!-- Xem 1 ảnh phóng to -->
     @if (viewer() !== null) {
-      <div class="lightbox" (click)="closeViewer()">
+      <div class="lightbox" (click)="closeViewer()" (touchstart)="swipeStart($event)" (touchmove)="swipeMove($event)" (touchend)="swipeEnd($event)" (touchcancel)="swipeEnd($event)">
         <button type="button" class="round lb-close" (click)="closeViewer()" [attr.aria-label]="d().projects.closeLabel | plain">✕</button>
         <div class="lb-title">{{ (viewer() ?? 0) + 1 }}/{{ photos().length }}</div>
         @if (photos().length > 1) {
@@ -420,7 +427,7 @@ const PROBING = new Set<string>();
       padding: 16px 18px;
     }
     /* tên album luôn 1 dòng (dài quá thì "…", rê chuột xem đủ tên) */
-    .name { min-width: 0; flex: 1; font-weight: 500; font-size: 1rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .name { min-width: 0; flex: 1; font-weight: 500; font-size: calc(1rem * var(--fit, 1)); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
     .arrow {
       position: absolute;
@@ -479,7 +486,7 @@ const PROBING = new Set<string>();
       border-bottom: 1px solid var(--border);
     }
     .album-name { display: grid; gap: 2px; min-width: 0; }
-    .album-name h3 { margin: 0; font-family: var(--font-display); font-size: clamp(1.2rem, 2.8vw, 1.75rem); font-weight: 400; letter-spacing: 0.06em; text-transform: uppercase; }
+    .album-name h3 { margin: 0; font-family: var(--font-display); font-size: calc(clamp(1.2rem, 2.8vw, 1.75rem) * var(--fit, 1)); font-weight: 400; letter-spacing: 0.06em; text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .album-right { display: flex; align-items: center; gap: 14px; }
     .album-date { font-size: clamp(0.95rem, 2.2vw, 1.25rem); font-weight: 400; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
     .album-body {
@@ -544,6 +551,24 @@ const PROBING = new Set<string>();
     .lb-nav.prev { left: 8px; }
     .lb-nav.next { right: 8px; }
 
+    /* ===== Giao diện điện thoại (html.m-ui) ===== */
+    :host-context(html.m-ui) .head { flex-direction: column; align-items: stretch; gap: 16px; }
+    :host-context(html.m-ui) .lead { text-align: center; }
+    :host-context(html.m-ui) .filters { width: 100%; max-width: 100%; align-items: center; padding: 0; }
+    :host-context(html.m-ui) .pills { width: 100%; flex-wrap: nowrap; overflow: hidden; justify-content: center; gap: calc(6px * var(--fit, 1)); padding: 0; }
+    :host-context(html.m-ui) .pill { flex: none; white-space: nowrap; padding: calc(8px * var(--fit, 1)) calc(16px * var(--fit, 1)); font-size: calc(0.85rem * var(--fit, 1)); }
+    :host-context(html.m-ui) .head-wrap,
+    :host-context(html.m-ui) .roll-title { width: calc(100% - 32px); }
+    :host-context(html.m-ui) .rings { gap: 22px; margin-top: 22px; }
+    :host-context(html.m-ui) .roll-title { margin-bottom: 10px; font-size: 0.85rem; }
+    /* 2.5 album vừa 1 màn hình */
+    :host-context(html.m-ui) .strip { --edge: 16px; gap: 10px; }
+    :host-context(html.m-ui) .card { width: calc((100vw - 16px - 20px) / 2.5); border-radius: 14px; }
+    :host-context(html.m-ui) .date { top: 9px; left: 10px; font-size: 8px; letter-spacing: 0.12em; }
+    :host-context(html.m-ui) .foot { padding: 8px 10px; }
+    :host-context(html.m-ui) .name { font-size: calc(0.8rem * var(--fit, 1)); }
+    .roll-hint { width: calc(100% - 32px); margin: 8px auto 0; text-align: right; font-size: 0.72rem; color: var(--faint); }
+
     @media (max-width: 720px) {
       .filters { align-items: flex-start; max-width: 100%; }
       /* nhiều thể loại: 1 hàng vuốt ngang (không rớt dòng lộn xộn) */
@@ -561,6 +586,7 @@ export class ProjectsComponent implements AfterViewInit, OnDestroy {
   private readonly motion = useMotion();
 
   readonly orbit = useOrbitMode();
+  readonly mobile = useMobileUi();
   private readonly scene = viewChild.required<ElementRef<HTMLElement>>('scene');
   private readonly pin = viewChild.required<ElementRef<HTMLElement>>('pin');
   private readonly headRef = viewChild.required<ElementRef<HTMLElement>>('head');
@@ -1204,6 +1230,33 @@ export class ProjectsComponent implements AfterViewInit, OnDestroy {
     if (this.viewer() === null) return;
     await this.animate('close');
     this.viewer.set(null);
+  }
+
+  /** Ảnh phóng to: vuốt trái / phải (điện thoại) để xem ảnh bên cạnh — ảnh đi theo ngón tay, thả ra thì chuyển ảnh. */
+  private swipe: { x: number; y: number; dx: number; on: boolean } | null = null;
+  swipeStart(e: TouchEvent): void {
+    const t = e.touches[0];
+    this.swipe = e.touches.length === 1 && t ? { x: t.clientX, y: t.clientY, dx: 0, on: false } : null;
+  }
+  swipeMove(e: TouchEvent): void {
+    const t = e.touches[0];
+    const sw = this.swipe;
+    if (!sw || !t || this.photos().length < 2) return;
+    const dx = t.clientX - sw.x;
+    if (!sw.on && Math.abs(dx) > 8 && Math.abs(dx) > Math.abs(t.clientY - sw.y)) sw.on = true;
+    if (!sw.on) return;
+    sw.dx = dx;
+    const img = this.host.nativeElement.querySelector<HTMLElement>('.lb-img');
+    if (img) img.style.transform = `translate3d(${dx.toFixed(0)}px, 0, 0)`;
+  }
+  swipeEnd(e: Event): void {
+    const sw = this.swipe;
+    this.swipe = null;
+    if (!sw?.on) return;
+    e.preventDefault(); // không để cú chạm thành cú bấm đóng ảnh
+    const img = this.host.nativeElement.querySelector<HTMLElement>('.lb-img');
+    if (img) img.style.transform = '';
+    if (Math.abs(sw.dx) > 50) this.step(sw.dx < 0 ? 1 : -1);
   }
 
   step(delta: number, event?: Event): void {

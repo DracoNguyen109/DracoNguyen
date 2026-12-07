@@ -26,15 +26,9 @@ import { holeCovered, holeForm, holeZoom, markHoleReady, tickHoleCam } from '../
     canvas { position: absolute; inset: 0; display: block; width: 100%; height: 100%; opacity: 0; }
     /* Lớp làm tối: tăng dần khi cuộn qua phần mở đầu để chữ các mục bên dưới dễ đọc */
     .dim { position: absolute; inset: 0; background: var(--bg); opacity: var(--dim, 0); }
-    /* Điện thoại: chỉ nằm sau phần Mở đầu (đầu trang Home), cuộn đi cùng trang, đáy mờ dần vào nền gradient vũ trụ.
-       100svh: thanh địa chỉ co / giãn không làm đổi cỡ canvas (không phải vẽ lại cỡ mới) */
-    :host(.m-hero) {
-      position: absolute;
-      inset: 0 0 auto 0;
-      height: max(100svh, 636px); /* cao bằng phần Mở đầu (tối thiểu 620px + lề) */
-      -webkit-mask-image: linear-gradient(#000 72%, transparent);
-      mask-image: linear-gradient(#000 72%, transparent);
-    }
+    /* Điện thoại: chỉ có trên TẤM BÌA (hero) của Home (shared/cover.ts) — trang không cuộn, nên cố định trọn màn.
+       100svh: thanh địa chỉ co / giãn không làm đổi cỡ canvas */
+    :host(.m-hero) { inset: 0 0 auto 0; height: 100svh; }
   `,
 })
 export class BlackHoleComponent implements AfterViewInit, OnDestroy {

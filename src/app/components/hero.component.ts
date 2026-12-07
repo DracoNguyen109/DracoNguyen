@@ -3,7 +3,8 @@ import { PortfolioService } from '../services/portfolio.service';
 import { RichPipe, stripRich } from '../shared/rich-text';
 import { loadGsap, loadSplitText, prefersReducedMotion, useMotion } from '../animations/motion';
 import { introPending, onHoleReady, setHoleForm, setIntroNavShow, takeIntro, tickHoleCam } from '../shared/hole-camera';
-import { useOrbitMode } from '../shared/orbit';
+import { useMobileUi, useOrbitMode } from '../shared/orbit';
+import { closeCover } from '../shared/cover';
 import { deckGo, slideState } from '../shared/deck';
 import { Swallow, holeNow } from '../shared/spaghetti';
 import { slidePanel } from '../shared/space';
@@ -154,6 +155,9 @@ import { slidePanel } from '../shared/space';
       line-height: 1.3;
       color: var(--text);
     }
+    /* Điện thoại: tấm bìa trọn 1 màn hình (trang không cuộn); chừa đáy cho "Đặt lịch ngay" */
+    :host-context(html.m-cover) .hero { padding: 0; }
+    :host-context(html.m-cover) .stage { min-height: 0; height: 100svh; padding: 60px 0 96px; border: 0; border-radius: 0; }
     @media (max-width: 767px) {
       .stage { padding: 104px 0 56px; border-color: transparent; } /* điện thoại: không viền khung (lộ thành đường mảnh quanh màn hình) */
       /* điện thoại: tên 48–72px, được xuống dòng giữa 2 từ (không cắt giữa từ) */
@@ -165,8 +169,11 @@ import { slidePanel } from '../shared/space';
 export class HeroComponent implements AfterViewInit {
   /** "Khám phá": máy tính (slide) → sang phần Giới thiệu; điện thoại → cuộn tới Giới thiệu. */
   explore(): void {
-    if (!deckGo(1)) document.getElementById('about')?.scrollIntoView({ behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
+    if (deckGo(1)) return;
+    if (this.mobile()) closeCover(); // điện thoại: rời tấm bìa, vào trang ở phần Giới thiệu
+    else document.getElementById('about')?.scrollIntoView({ behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
   }
+  private readonly mobile = useMobileUi();
 
   readonly d = inject(PortfolioService).data;
   /** Số ký tự của tên / của từ dài nhất → CSS tự co cỡ chữ cho vừa bề ngang. */

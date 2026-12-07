@@ -7,7 +7,8 @@ import { PricingSlideComponent } from '../components/pricing-slide.component';
 import { BookNowComponent } from '../components/book-now.component';
 import { DeckNavComponent } from '../components/deck-nav.component';
 import { HoleCam, holeForm, mixCam, setHoleDriver } from '../shared/hole-camera';
-import { useOrbitMode } from '../shared/orbit';
+import { useMobileUi, useOrbitMode } from '../shared/orbit';
+import { coverOn, leaveCover } from '../shared/cover';
 import { POSE_ABOUT, POSE_HERO, POSE_PRICING, POSE_PROJECTS, SLIDE_POSES } from '../shared/space';
 import { CAM_END, CAM_START, DECK_DURATION, SLIDE_COUNT, deckBusy, deckIndex, deckTransition, setDeckRequester, setDeckTransition } from '../shared/deck';
 import { loadGsap, prefersReducedMotion } from '../animations/motion';
@@ -39,12 +40,20 @@ const FRAGMENTS: Record<string, number> = { home: 0, about: 1, experience: 1, pr
   selector: 'app-home',
   imports: [HeroComponent, AboutComponent, ProjectsComponent, PricingSlideComponent, DeckNavComponent, BookNowComponent],
   template: `
-    <app-hero />
-    <app-about />
-    <app-projects />
-    <app-pricing-slide />
-    <!-- "Đặt lịch ngay" góc dưới trái (chỉ ở trang Home) → phần Bảng giá -->
-    <app-book-now />
+    <!-- Điện thoại: hero là TẤM BÌA (shared/cover.ts) — đang hiện bìa thì chỉ có hero + "Đặt lịch ngay";
+         vào trang rồi thì không còn hero (không cuộn ngược về được, bấm logo mới mở lại bìa) -->
+    @if (!mobile() || cover()) {
+      <app-hero />
+    }
+    @if (!mobile() || !cover()) {
+      <app-about />
+      <app-projects />
+      <app-pricing-slide />
+    }
+    <!-- "Đặt lịch ngay" (chỉ ở trang Home; điện thoại: chỉ trên bìa, canh giữa) → phần Bảng giá -->
+    @if (!mobile() || cover()) {
+      <app-book-now />
+    }
     @if (deck()) {
       <app-deck-nav />
     }
@@ -52,6 +61,8 @@ const FRAGMENTS: Record<string, number> = { home: 0, about: 1, experience: 1, pr
 })
 export class HomeComponent implements AfterViewInit, OnDestroy {
   readonly deck = useOrbitMode();
+  readonly mobile = useMobileUi();
+  readonly cover = coverOn;
   private tween?: { kill(): unknown };
   /** Phần xin chuyển tới trong lúc intro chưa xong (vd mở thẳng /#projects). */
   private pending: number | null = null;
@@ -72,6 +83,11 @@ export class HomeComponent implements AfterViewInit, OnDestroy {
     const sub = inject(ActivatedRoute).fragment.subscribe((f) => {
       const i = f ? FRAGMENTS[f] : undefined;
       if (i !== undefined && this.deck()) this.go(i);
+      // điện thoại: mở thẳng /#mục → bỏ qua bìa, nhảy tới mục đó
+      if (i !== undefined && this.mobile() && f) {
+        if (coverOn()) leaveCover();
+        setTimeout(() => document.getElementById(f === 'booking' ? 'pricing' : f === 'home' ? 'about' : f)?.scrollIntoView({ block: 'start', behavior: 'instant' }), 60);
+      }
     });
     inject(DestroyRef).onDestroy(() => sub.unsubscribe());
   }

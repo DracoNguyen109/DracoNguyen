@@ -1,5 +1,6 @@
 import { Component, DestroyRef, computed, effect, inject, signal } from '@angular/core';
 import { useMobileUi } from '../shared/orbit';
+import { coverOn } from '../shared/cover';
 import { applyMoves } from '../shared/layout-moves';
 import { NavigationEnd, Router, RouterOutlet } from '@angular/router';
 import { EDIT_PREVIEW, onAdminMessage, postToAdmin } from '../shared/edit-mode';
@@ -20,7 +21,7 @@ import { BlackHoleComponent } from '../components/black-hole.component';
   template: `
     <!-- Nền hố đen 3D cố định, dùng chung cho mọi trang (nằm ngoài @if để hiện ngay từ đầu).
          Điện thoại: CHỈ ở Home, nằm sau phần Mở đầu và cuộn đi cùng trang; các phần / trang khác là nền gradient vũ trụ (html.m-ui) -->
-    @if (!mobile() || onHome()) {
+    @if (!mobile() || atCover()) {
       <app-black-hole [class.m-hero]="mobile()" />
     }
     @if (portfolio.loaded()) {
@@ -28,7 +29,9 @@ import { BlackHoleComponent } from '../components/black-hole.component';
       <main>
         <router-outlet />
       </main>
-      <app-footer />
+      @if (!atCover()) {
+        <app-footer />
+      }
       <!-- Chatbot tải sau cùng (lúc trình duyệt rảnh) để không ảnh hưởng LCP -->
       @if (portfolio.data().chatbot.enabled) {
         @defer (on idle) {
@@ -44,15 +47,18 @@ export class SiteLayoutComponent {
   private readonly router = inject(Router);
   private readonly path = signal(this.router.url);
   readonly onHome = computed(() => this.path().split(/[?#]/)[0] === '/');
+  /** Điện thoại đang ở tấm bìa (hero) của Home: khoá cuộn, ẩn chân trang (shared/cover.ts). */
+  readonly atCover = computed(() => this.mobile() && this.onHome() && coverOn());
 
   constructor() {
     effect(() => document.documentElement.classList.toggle('m-ui', this.mobile()));
+    effect(() => document.documentElement.classList.toggle('m-cover', this.atCover()));
     const nav = this.router.events.subscribe((e) => {
       if (e instanceof NavigationEnd) this.path.set(e.urlAfterRedirects);
     });
     inject(DestroyRef).onDestroy(() => {
       nav.unsubscribe();
-      document.documentElement.classList.remove('m-ui');
+      document.documentElement.classList.remove('m-ui', 'm-cover');
     });
     // vị trí các chi tiết đã kéo lệch ở /admin → 1 thẻ <style>
     effect(() => applyMoves(this.portfolio.data().layout?.moves));

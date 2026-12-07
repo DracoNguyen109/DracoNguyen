@@ -7,7 +7,8 @@ import { EditTargetDirective } from '../shared/edit-target.directive';
 import { PricingCategory } from '../data/portfolio.data';
 import { loadGsap, prefersReducedMotion, useMotion } from '../animations/motion';
 import { BookingFormComponent, BookingState, extraPrice, serviceName } from './booking-form.component';
-import { useOrbitMode } from '../shared/orbit';
+import { useMobileUi, useOrbitMode } from '../shared/orbit';
+import { FitTextDirective } from '../shared/fit-text.directive';
 
 
 /** Thẻ gói hẹp nhất còn dễ đọc + khoảng cách giữa các thẻ (khớp CSS .row gap). */
@@ -16,7 +17,7 @@ const GAP = 28;
 
 @Component({
   selector: 'app-pricing',
-  imports: [EditTargetDirective, RichPipe, RevealDirective, NgTemplateOutlet, BookingFormComponent],
+  imports: [EditTargetDirective, RichPipe, RevealDirective, NgTemplateOutlet, BookingFormComponent, FitTextDirective],
   template: `
     <section id="pricing" class="section" appEdit="pricing:intro,note" appEditLabel="mục Bảng giá" appEditAdd="pricing/categories" appEditAddLabel="Thêm loại gói">
       <div class="container">
@@ -24,12 +25,13 @@ const GAP = 28;
         <div class="top">
         <header class="section-head">
           <h2 class="section-title" appReveal><span [innerHTML]="pr().title | rich"></span></h2>
-          @if (pr().intro) {
+          @if (pr().intro && !mobile()) {
             <p class="intro" appReveal [revealDelay]="0.1"><span [innerHTML]="pr().intro | rich"></span></p>
           }
         </header>
         @if (cats().length > 1) {
-          <div class="pills" role="tablist" appReveal>
+          <!-- điện thoại: luôn 1 hàng vừa trang, tên dài thì cả hàng cùng co chữ (giống Dự án) -->
+          <div class="pills" role="tablist" appReveal appFit="row" [fitOn]="mobile()">
             @for (c of cats(); track $index) {
               <button type="button" class="pill" role="tab" [class.active]="$index === active()" [attr.aria-selected]="$index === active()"
                 [appEdit]="'pricing/categories/' + $index" appEditLabel="loại gói" [appEditAdd]="'pricing/categories/' + $index + '/plans'" appEditAddLabel="Thêm gói chụp"
@@ -39,10 +41,14 @@ const GAP = 28;
         } @else if (current()?.name) {
           <h3 class="cat" appReveal [appEdit]="'pricing/categories/0'" appEditLabel="loại gói" appEditAdd="pricing/categories/0/plans" appEditAddLabel="Thêm gói chụp"><span [innerHTML]="current()!.name | rich"></span></h3>
         }
+        <!-- điện thoại: lời dẫn nằm DƯỚI hàng nút loại gói, nhỏ, 1 dòng, canh giữa -->
+        @if (mobile() && pr().intro) {
+          <div class="m-intro" appFit><p data-fit><span [innerHTML]="pr().intro | rich"></span></p></div>
+        }
         </div>
         <!-- Đặt lịch là 1 phần của Bảng giá: bấm "Chọn gói" → các gói khác bị hút vào hố đen, gói đang chọn dời sang PHẢI,
              thẻ đặt lịch bay vào từ TRÁI. "Chọn gói khác" → thẻ đặt lịch bị hút, các gói bay vào lại. -->
-        <div class="plans" appReveal>
+        <div class="plans" appReveal appFit [fitOn]="mobile()">
           @if (bookIdx() === null) {
             @for (row of rows(); track $index) {
               <div class="row" [class.dense]="row.length > 3">
@@ -53,10 +59,16 @@ const GAP = 28;
             }
           } @else {
             <div class="book">
+              @if (mobile()) {
+                <!-- điện thoại: không hiện lại gói đang chọn, chỉ có thẻ đặt lịch + chữ "Chọn gói khác" phía trên -->
+                <button type="button" class="back" (click)="backToPlans()">‹ <span [innerHTML]="d().booking.chosenLabel | rich"></span></button>
+              }
               <app-booking-form class="book-form" [plan]="current()!.plans[bookIdx()!]" />
-              <div class="book-plan" [class.dense]="bookDense()">
-                <ng-container *ngTemplateOutlet="planTpl; context: { $implicit: current()!.plans[bookIdx()!], i: bookIdx()! }" />
-              </div>
+              @if (!mobile()) {
+                <div class="book-plan" [class.dense]="bookDense()">
+                  <ng-container *ngTemplateOutlet="planTpl; context: { $implicit: current()!.plans[bookIdx()!], i: bookIdx()! }" />
+                </div>
+              }
             </div>
           }
         </div>
@@ -65,7 +77,7 @@ const GAP = 28;
             @if (plan.badge) {
               <span class="badge"><span [innerHTML]="plan.badge | rich"></span></span>
             }
-            <h3 class="name"><span [innerHTML]="plan.name | rich"></span></h3>
+            <h3 class="name" data-fit><span [innerHTML]="plan.name | rich"></span></h3>
             <div class="price">
               <span class="amount"><span [innerHTML]="plan.price | rich"></span></span>
               <span class="unit"><span [innerHTML]="plan.unit | rich"></span></span>
@@ -241,6 +253,43 @@ const GAP = 28;
     .book-plan { display: flex; min-width: 0; }
     .book-plan .plan { flex: none; } /* rộng / cao đặt bằng JS = đúng cỡ thẻ lúc còn trong danh sách gói */
     .note { color: var(--muted); font-size: 0.9rem; margin-top: 32px; text-align: center; }
+
+    /* ===== Giao diện điện thoại (html.m-ui) =====
+       Tiêu đề canh giữa · nút loại gói 1 hàng (co chữ chung) · lời dẫn nhỏ 1 dòng dưới hàng nút · gói xếp 2-2, chữ nhỏ
+       để 1 hàng 2 gói vừa 1 màn hình · chọn gói → chỉ còn thẻ đặt lịch + "Chọn gói khác" phía trên. */
+    :host-context(html.m-ui) .top { flex-direction: column; align-items: stretch; gap: 14px; margin-bottom: 22px; }
+    :host-context(html.m-ui) .top .section-head { text-align: center; max-width: none; }
+    :host-context(html.m-ui) .pills { width: 100%; flex-wrap: nowrap; overflow: hidden; justify-content: center; gap: calc(6px * var(--fit, 1)); margin: 0; padding: 0; }
+    :host-context(html.m-ui) .pill { flex: none; white-space: nowrap; padding: calc(8px * var(--fit, 1)) calc(16px * var(--fit, 1)); font-size: calc(0.85rem * var(--fit, 1)); }
+    .m-intro { width: 100%; }
+    .m-intro p { margin: 0; text-align: center; white-space: nowrap; overflow: hidden; color: var(--muted); font-size: calc(0.8rem * var(--fit, 1)); }
+    :host-context(html.m-ui) .plans { gap: 14px; }
+    :host-context(html.m-ui) .row { flex-direction: row; align-items: stretch; justify-content: center; gap: 10px; }
+    :host-context(html.m-ui) .plan { flex: 0 1 calc(50% - 5px); /* gói lẻ ở hàng cuối vẫn rộng bằng nửa hàng */ padding: 22px 11px 12px; font-size: 0.72rem; line-height: 1.45; border-radius: 18px; }
+    :host-context(html.m-ui) .badge { top: -9px; left: 10px; padding: 3px 9px; font-size: 8px; letter-spacing: 0.1em; }
+    :host-context(html.m-ui) .name { margin-bottom: 8px; font-size: calc(1rem * var(--fit, 1)); white-space: nowrap; overflow: hidden; }
+    :host-context(html.m-ui) .amount { font-size: 1.05rem; }
+    :host-context(html.m-ui) .unit { font-size: 0.68rem; }
+    :host-context(html.m-ui) .price { gap: 3px; }
+    :host-context(html.m-ui) .desc { margin-top: 6px; }
+    :host-context(html.m-ui) ul { padding-top: 10px; margin: 10px 0 12px; gap: 5px; }
+    :host-context(html.m-ui) li { padding-left: 14px; }
+    :host-context(html.m-ui) li.extra-head { margin-top: 0.8em; }
+    :host-context(html.m-ui) li.x-line { flex-wrap: wrap; gap: 2px 6px; }
+    :host-context(html.m-ui) .plan .btn { height: 34px; padding: 0 10px; font-size: 0.72rem; }
+    :host-context(html.m-ui) .book { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+    .back {
+      justify-self: start;
+      padding: 6px 2px;
+      border: 0;
+      background: none;
+      color: var(--muted);
+      font: inherit;
+      font-size: 0.85rem;
+      cursor: pointer;
+      transition: color var(--ease-ui);
+    }
+    .back:hover { color: var(--text); }
     @media (max-width: 760px) {
       .row { flex-direction: column; align-items: stretch; }
       .plan { flex: none; }
@@ -253,6 +302,7 @@ export class PricingComponent {
   readonly d = inject(PortfolioService).data;
   private readonly injector = inject(Injector);
   private readonly orbit = useOrbitMode();
+  readonly mobile = useMobileUi();
   /** Gói đang đặt lịch (vị trí trong loại đang xem); null = đang xem danh sách gói. */
   readonly bookIdx = signal<number | null>(null);
   /** Gói đang chọn nằm trong hàng 4–5 gói (kiểu gọn) → bên phải vẫn giữ kiểu gọn, y hệt lúc trong danh sách. */
@@ -280,6 +330,8 @@ export class PricingComponent {
    */
   readonly rows = computed(() => {
     const n = this.current()?.plans.length ?? 0;
+    // điện thoại: luôn 2 gói 1 hàng (2-2-…)
+    if (this.mobile()) return Array.from({ length: Math.ceil(n / 2) }, (_, r) => Array.from({ length: Math.min(2, n - r * 2) }, (_, k) => r * 2 + k));
     const fit = Math.max(1, Math.floor((this.width() + GAP) / (CARD_MIN + GAP)));
     if (n <= 5 && n <= fit) return [Array.from({ length: n }, (_, k) => k)];
     const per = Math.min(3, fit);
@@ -324,7 +376,7 @@ export class PricingComponent {
     if (i === this.active() || this.busy) return;
     this.busy = true;
     try {
-      await this.fadeOut(this.bookIdx() === null ? this.q('.plan') : this.q('.book-form .form, .book-plan .plan'));
+      await this.fadeOut(this.bookIdx() === null ? this.q('.plan') : this.q('.book-form .form, .book-plan .plan, .book > .back'));
       this.picked.set(i);
       this.bookIdx.set(null);
       this.state.service.set('');
@@ -355,7 +407,7 @@ export class PricingComponent {
         picked.style.minHeight = `${from.height}px`;
       }
       // đổi opacity trên CHÍNH thẻ kính (không phải khối cha) → kính mờ hiện dần cùng thẻ, không bật đột ngột
-      const form = this.q('.book-form .form');
+      const form = this.q('.book-form .form, .book > .back');
       if (this.fx) form.forEach((el) => (el.style.opacity = '0'));
       await Promise.all([this.flip(this.q('.book-plan .plan')[0], from), this.fadeIn(form, 0.25)]);
       if (!this.orbit()) this.host.nativeElement.querySelector('.book')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -370,7 +422,7 @@ export class PricingComponent {
     if (idx === null || this.busy) return;
     this.busy = true;
     try {
-      await this.fadeOut(this.q('.book-form .form'));
+      await this.fadeOut(this.q('.book-form .form, .book > .back'));
       const from = this.q('.book-plan .plan')[0]?.getBoundingClientRect();
       this.bookIdx.set(null);
       await this.rendered();

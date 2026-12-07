@@ -2,6 +2,8 @@ import { AfterViewInit, Component, DestroyRef, ElementRef, computed, inject, sig
 import { introNavShow, onIntroNav } from '../shared/hole-camera';
 import { NavigationEnd, Router, RouterLink } from '@angular/router';
 import { deckGo } from '../shared/deck';
+import { useMobileUi } from '../shared/orbit';
+import { openCover } from '../shared/cover';
 import { PortfolioService } from '../services/portfolio.service';
 import { PlainPipe } from '../shared/rich-text';
 import { loadGsap, prefersReducedMotion, useMotion } from '../animations/motion';
@@ -15,7 +17,7 @@ import { EditTargetDirective } from '../shared/edit-target.directive';
     <header class="navbar" [style.opacity]="introHidden ? 0 : null" [style.visibility]="introHidden ? 'hidden' : null" appEdit="site:logo" appEditLabel="logo">
       <div class="container inner">
         <!-- Logo chỉ là ảnh (admin → menu & logo); chưa có ảnh thì để trống (vẫn giữ chỗ, bấm về Home) -->
-        <a routerLink="/" class="logo" [attr.aria-label]="d().profile.name | plain">
+        <a routerLink="/" class="logo" [attr.aria-label]="d().profile.name | plain" (click)="logo()">
           @if (d().site.logo) {
             <!-- Logo ngang (tỉ lệ ~4.6:1): giữ chỗ bằng width/height để không nhảy bố cục -->
             <app-img class="logo-img" [src]="d().site.logo" [alt]="d().profile.name | plain" fit="natural" [width]="120" [height]="26" [priority]="true" />
@@ -126,6 +128,22 @@ import { EditTargetDirective } from '../shared/edit-target.directive';
       cursor: pointer;
     }
     .toggle img { display: block; margin: auto; }
+    /* Giao diện điện thoại (html.m-ui): thanh NGANG trọn màn hình dính mép trên (không còn viên thuốc), logo nhỏ,
+       2 tab hiện luôn (không giấu trong ☰), tab đang xem sáng như máy tính */
+    :host-context(html.m-ui) .navbar { top: 0; left: 0; right: 0; border-radius: 0; border-width: 0 0 1px; }
+    :host-context(html.m-ui) .inner { height: 52px; padding: 0 8px 0 16px; grid-template-columns: auto 1fr; column-gap: 12px; }
+    :host-context(html.m-ui) .logo-img { height: 15px; --img-h: 15px; max-width: 34vw; }
+    :host-context(html.m-ui) .toggle { display: none !important; }
+    :host-context(html.m-ui) nav {
+      display: flex !important;
+      position: static;
+      flex-direction: row;
+      gap: 2px;
+      padding: 3px;
+      border-radius: 999px;
+      background: var(--card);
+    }
+    :host-context(html.m-ui) .tab { padding: 6px 12px; font-size: 0.7rem; }
     @media (max-width: 767px) {
       .inner { grid-template-columns: 1fr auto; padding: 0 8px 0 18px; }
       .toggle { display: block; grid-column: 2; }
@@ -151,6 +169,7 @@ import { EditTargetDirective } from '../shared/edit-target.directive';
 export class NavbarComponent implements AfterViewInit {
   readonly d = inject(PortfolioService).data;
   readonly open = signal(false);
+  private readonly mobile = useMobileUi();
   private readonly motion = useMotion();
   private readonly router = inject(Router);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
@@ -199,6 +218,13 @@ export class NavbarComponent implements AfterViewInit {
       if (e instanceof NavigationEnd) this.url.set(e.urlAfterRedirects);
     });
     inject(DestroyRef).onDestroy(() => sub.unsubscribe());
+  }
+
+  /** Bấm logo: điện thoại → mở lại tấm bìa (hero) của Home (shared/cover.ts). */
+  logo(): void {
+    this.open.set(false);
+    if (this.mobile()) openCover();
+    else if (this.router.url.split(/[?#]/)[0] === '/') deckGo(0);
   }
 
   /** Bấm tab: đang ở Home dạng slide mà bấm "Home" thì về phần Mở đầu. */

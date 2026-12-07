@@ -3,9 +3,10 @@ import { PortfolioService } from '../services/portfolio.service';
 import { RichPipe, PlainPipe } from '../shared/rich-text';
 import { CountUpDirective } from '../animations/count-up.directive';
 import { loadGsap, loadSplitText, prefersReducedMotion, useMotion } from '../animations/motion';
+import { FitTextDirective } from '../shared/fit-text.directive';
 import { EditTargetDirective } from '../shared/edit-target.directive';
 import { tickHoleCam } from '../shared/hole-camera';
-import { unplace, useOrbitMode } from '../shared/orbit';
+import { unplace, useMobileUi, useOrbitMode } from '../shared/orbit';
 import { slideState } from '../shared/deck';
 import { Swallow, holeNow } from '../shared/spaghetti';
 import { slidePanel } from '../shared/space';
@@ -20,7 +21,7 @@ import { slidePanel } from '../shared/space';
  */
 @Component({
   selector: 'app-about',
-  imports: [RichPipe, PlainPipe, CountUpDirective, EditTargetDirective],
+  imports: [RichPipe, PlainPipe, CountUpDirective, EditTargetDirective, FitTextDirective],
   host: { '[class.orbit]': 'orbit()' },
   template: `
     <section id="about" class="scene" [class.section]="!orbit()" #scene appEdit="about|profile:bio,location,email,phone" appEditLabel="mục Giới thiệu">
@@ -38,7 +39,7 @@ import { slidePanel } from '../shared/space';
             <div class="ident">
               @if (p().name) {
                 <!-- mỗi từ 1 dòng: DRACO / NGUYEN / PHOTOGRAPHER -->
-                <p class="ident-name">
+                <p class="ident-name" appFit="row" [fitOn]="mobile()">
                   @for (w of nameWords(); track $index) {
                     <span class="word" data-suck="chars" [innerHTML]="w | rich"></span>
                   }
@@ -112,13 +113,14 @@ import { slidePanel } from '../shared/space';
                 <h3 class="block-title"><span class="tick" data-suck="whole"></span><span data-suck="chars" [innerHTML]="xpTitle() | rich"></span></h3>
               }
             </div>
-            <div class="stats" [style.--n]="statCount()">
-              <div class="stat main" data-suck="whole">
+            <!-- điện thoại: các ô xếp dọc, mỗi ô 1 dòng; 1 dòng dài quá thì cả nhóm cùng co chữ (appFit) -->
+            <div class="stats" [style.--n]="statCount()" appFit [fitOn]="mobile()">
+              <div class="stat main" data-suck="whole" data-fit>
                 <span class="value" [appCountUp]="e().years"></span>
                 <span class="eyebrow"><span [innerHTML]="e().yearsLabel | rich"></span></span>
               </div>
               @for (h of e().highlights; track $index) {
-                <div class="stat" data-suck="whole" [appEdit]="'experience/highlights/' + $index" appEditLabel="ô số">
+                <div class="stat" data-suck="whole" data-fit [appEdit]="'experience/highlights/' + $index" appEditLabel="ô số">
                   <span class="value" [appCountUp]="h.value"></span>
                   <span class="eyebrow"><span [innerHTML]="h.label | rich"></span></span>
                 </div>
@@ -318,6 +320,59 @@ import { slidePanel } from '../shared/space';
       pointer-events: none;
     }
 
+    /* ===== Giao diện điện thoại (html.m-ui): gọn trong 1 màn hình =====
+       Không tiêu đề "Giới thiệu"; DRACO NGUYEN 1 hàng + PHOTOGRAPHER bên dưới (canh giữa); Tiểu sử trọn hàng;
+       Thông tin (kèm email · điện thoại · địa điểm) | Thiết bị chia 2 cột; Kinh nghiệm bên dưới, các ô xếp dọc 1 dòng. */
+    :host-context(html.m-ui) .scene.section { padding-top: 68px; padding-bottom: 28px; }
+    :host-context(html.m-ui) .pin { width: calc(100% - 24px); }
+    :host-context(html.m-ui) .head { display: none; }
+    :host-context(html.m-ui) .about-card {
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      grid-template-areas: 'ident ident' 'bio bio' 'info gear' 'contact gear' 'xp xp';
+      grid-template-rows: auto auto auto 1fr auto; /* Thiết bị cao hơn → phần dư dồn xuống hàng liên hệ, không tạo khe dưới Thông tin */
+      gap: 14px 16px;
+      padding: 18px 16px;
+    }
+    :host-context(html.m-ui) .story { display: contents; }
+    :host-context(html.m-ui) .ident { grid-area: ident; padding: 0; text-align: center; }
+    :host-context(html.m-ui) .ident-rule { display: none; }
+    :host-context(html.m-ui) .ident-name {
+      display: flex;
+      justify-content: center;
+      gap: 0.4em;
+      white-space: nowrap;
+      font-size: calc(clamp(1.5rem, 7.2vw, 2.2rem) * var(--fit, 1));
+      letter-spacing: 0.08em;
+    }
+    :host-context(html.m-ui) .ident-role { margin-top: 6px; font-size: 0.78rem; letter-spacing: 0.34em; }
+    :host-context(html.m-ui) .bio { grid-area: bio; }
+    :host-context(html.m-ui) .extra { grid-area: info; margin: 0; }
+    :host-context(html.m-ui) .gear { grid-area: gear; }
+    :host-context(html.m-ui) .xp { grid-area: xp; }
+    :host-context(html.m-ui) .contact { grid-area: contact; flex-direction: column; align-items: flex-start; justify-content: flex-start; align-self: start; gap: 4px; padding: 0; margin-top: -8px; }
+    :host-context(html.m-ui) .contact-rule,
+    :host-context(html.m-ui) .contact .eyebrow { display: none; }
+    :host-context(html.m-ui) .item { font-size: 0.8rem; white-space: normal; overflow-wrap: anywhere; }
+    :host-context(html.m-ui) .copy { min-height: 0; text-align: left; color: var(--text); }
+    :host-context(html.m-ui) .item { min-height: 0; }
+    :host-context(html.m-ui) .block-title { margin-bottom: 8px; font-size: 10px; gap: 8px; }
+    :host-context(html.m-ui) .tick { width: 16px; }
+    :host-context(html.m-ui) .lead,
+    :host-context(html.m-ui) .lead:first-of-type { font-size: 0.82rem; line-height: 1.5; }
+    :host-context(html.m-ui) .info-line { font-size: 0.8rem; margin-bottom: 4px; }
+    :host-context(html.m-ui) .rows li { padding: 6px 0; font-size: 0.8rem; }
+    :host-context(html.m-ui) .stats { grid-template-columns: minmax(0, 1fr); gap: 6px; }
+    :host-context(html.m-ui) .stat {
+      display: flex;
+      align-items: baseline;
+      gap: calc(12px * var(--fit, 1));
+      padding: 10px 14px;
+      white-space: nowrap;
+      overflow: hidden;
+    }
+    :host-context(html.m-ui) .stat .value { font-size: calc(1.5rem * var(--fit, 1)); }
+    :host-context(html.m-ui) .stat .eyebrow { font-size: calc(0.8rem * var(--fit, 1)); }
+
     @media (max-width: 900px) {
       .about-card { grid-template-columns: minmax(0, 1fr); }
       .ident { padding: 0 0 14px; }
@@ -341,6 +396,7 @@ export class AboutComponent implements AfterViewInit {
   readonly xpTitle = computed(() => this.e().title);
   readonly statCount = computed(() => Math.min(6, 1 + this.e().highlights.length));
   readonly orbit = useOrbitMode();
+  readonly mobile = useMobileUi();
 
   readonly extraText = computed(() => (this.d().about.extraText ?? '').trim());
   /** Các cột của thẻ: chỉ cột có nội dung. */

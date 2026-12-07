@@ -6,7 +6,8 @@ import { EXIT_END, deckGo, deckIndex, deckTransition, slideState } from '../shar
 import { Swallow, holeNow } from '../shared/spaghetti';
 import { slidePanel } from '../shared/space';
 import { DustOpts } from '../shared/dust';
-import { useOrbitMode } from '../shared/orbit';
+import { useMobileUi, useOrbitMode } from '../shared/orbit';
+import { closeCover, coverOn } from '../shared/cover';
 import { introNavShow, onIntroNav } from '../shared/hole-camera';
 import { loadGsap, loadSplitText, prefersReducedMotion, useMotion } from '../animations/motion';
 
@@ -73,6 +74,8 @@ const STYLE: Record<number, { mode: 'appear' | 'fly'; dust: DustOpts }> = {
     .book-now:hover { text-shadow: 0 0 16px var(--primary), 0 0 6px var(--primary-light), 0 0 2px var(--halo-core); }
     .book-now:hover::after { opacity: 1; }
     .book-now:focus-visible { outline: 2px solid var(--text); outline-offset: 3px; border-radius: 8px; }
+    /* điện thoại: chỉ có trên tấm bìa, canh giữa trái phải */
+    :host-context(html.m-ui) .book-now { left: 50%; bottom: calc(92px + env(safe-area-inset-bottom)); /* trên hàng nút chatbot */ translate: -50% 0; white-space: nowrap; }
     @media (max-width: 720px) {
       .book-now { left: 12px; bottom: 16px; letter-spacing: 0.24em; }
       .book-now::after { right: calc(14px + 0.24em); }
@@ -84,6 +87,7 @@ export class BookNowComponent implements AfterViewInit, OnDestroy {
   readonly d = inject(PortfolioService).data;
   private readonly router = inject(Router);
   private readonly deck = useOrbitMode();
+  private readonly mobile = useMobileUi();
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
   private offIntro?: () => void;
   private intro = introNavShow();
@@ -211,6 +215,11 @@ export class BookNowComponent implements AfterViewInit, OnDestroy {
 
   go(): void {
     if (deckGo(PRICING_SLIDE)) return;
+    // điện thoại: rời tấm bìa, vào THẲNG phần Bảng giá (không cuộn dần)
+    if (this.mobile() && coverOn()) {
+      closeCover('pricing');
+      return;
+    }
     const path = this.router.url.split(/[?#]/)[0];
     const el = document.getElementById('pricing');
     if (path === '/' && el) el.scrollIntoView({ behavior: prefersReducedMotion() ? 'auto' : 'smooth' });

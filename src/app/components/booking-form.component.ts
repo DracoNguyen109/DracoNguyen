@@ -3,6 +3,9 @@ import { PortfolioService } from '../services/portfolio.service';
 import { RichPipe, stripRich } from '../shared/rich-text';
 import { loadAnime, prefersReducedMotion, useMotion } from '../animations/motion';
 import { PricingPlan } from '../data/portfolio.data';
+import { NgTemplateOutlet } from '@angular/common';
+import { useMobileUi } from '../shared/orbit';
+import { FitTextDirective } from '../shared/fit-text.directive';
 
 /** Gói khách đang chọn (nút "Chọn gói" ở bảng giá → gói của thẻ đặt lịch). */
 @Injectable({ providedIn: 'root' })
@@ -52,10 +55,45 @@ const MAX_EXTRA = 120;
  */
 @Component({
   selector: 'app-booking-form',
-  imports: [RichPipe],
+  imports: [RichPipe, NgTemplateOutlet, FitTextDirective],
   template: `
     @let b = d().booking;
     <div id="booking" class="glass box form">
+      @if (mobile()) {
+        <!-- điện thoại: chỉ tên gói (không nhãn "Tên gói"), canh giữa, co chữ cho vừa 1 dòng -->
+        <div class="m-name" appFit><h3 data-fit><span [innerHTML]="plan().name | rich"></span></h3></div>
+        @if (single()) {
+          <!-- 1 tuỳ chọn, không ghi chú: "Thêm giờ" · số giờ · nút giảm / tăng cùng 1 hàng, tiền bên dưới -->
+          <div class="m-x">
+            <div class="m-row">
+              <span class="lbl"><span [innerHTML]="b.extraLabel | rich"></span></span>
+              <ng-container *ngTemplateOutlet="ctrl; context: { k: 0 }" />
+            </div>
+            <span class="m-cost">{{ costOf(0) }}</span>
+          </div>
+        } @else if (plan().extraTimes.length) {
+          <!-- nhiều tuỳ chọn / có ghi chú: "Thêm giờ" trên cùng; mỗi tuỳ chọn: ghi chú · (số giờ + nút) ở giữa · tiền dưới cùng -->
+          <div class="m-xs">
+            <span class="lbl m-lbl"><span [innerHTML]="b.extraLabel | rich"></span></span>
+            @for (x of plan().extraTimes; track $index; let k = $index) {
+              <div class="m-x">
+                @if (x.note) {
+                  <span class="note m-note"><span [innerHTML]="x.note | rich"></span></span>
+                }
+                <div class="m-row m-center"><ng-container *ngTemplateOutlet="ctrl; context: { k: k }" /></div>
+                <span class="m-cost">{{ costOf(k) }}</span>
+              </div>
+            }
+          </div>
+        }
+        <ng-template #ctrl let-k="k">
+          <span class="m-ctrl">
+            <button type="button" (click)="step(k, -1)" [disabled]="mins(k) <= 0" aria-label="Bớt 30 phút">▼</button>
+            <span class="dur" aria-live="polite">{{ duration(mins(k)) }}</span>
+            <button type="button" (click)="step(k, 1)" [disabled]="mins(k) >= max" aria-label="Thêm 30 phút">▲</button>
+          </span>
+        </ng-template>
+      } @else {
       <div class="line">
         <span class="lbl"><span [innerHTML]="b.planLabel | rich"></span></span>
         <span class="val">{{ state.service() }}</span>
@@ -76,6 +114,7 @@ const MAX_EXTRA = 120;
             </div>
           }
         </div>
+      }
       }
       <div class="rule" aria-hidden="true"></div>
       <div class="line total">
@@ -131,6 +170,40 @@ const MAX_EXTRA = 120;
     @media (max-width: 720px) {
       .box { padding: 20px 16px; }
     }
+    /* ----- điện thoại ----- */
+    .m-name h3 {
+      margin: 0;
+      text-align: center;
+      white-space: nowrap;
+      overflow: hidden;
+      font-family: var(--font-display);
+      font-size: calc(1.35rem * var(--fit, 1));
+      font-weight: 400;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+    }
+    .m-xs { display: grid; gap: 14px; }
+    .m-lbl { text-align: center; }
+    .m-x { display: grid; gap: 6px; }
+    .m-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+    .m-center { justify-content: center; }
+    .m-note { text-align: center; }
+    .m-cost { text-align: right; font-variant-numeric: tabular-nums; color: var(--muted); }
+    .m-ctrl { display: inline-flex; align-items: center; gap: 10px; }
+    .m-ctrl .dur { min-width: 6.5em; text-align: center; }
+    .m-ctrl button {
+      width: 34px;
+      height: 34px;
+      padding: 0;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: transparent;
+      color: var(--text);
+      font-size: 0.7rem;
+      line-height: 1;
+      cursor: pointer;
+    }
+    .m-ctrl button:disabled { color: var(--faint); cursor: default; }
   `,
 })
 export class BookingFormComponent {
@@ -139,6 +212,9 @@ export class BookingFormComponent {
   private readonly motion = useMotion();
   /** Gói đang chọn. */
   readonly plan = input.required<PricingPlan>();
+  readonly mobile = useMobileUi();
+  /** Gói chỉ có 1 tuỳ chọn thêm giờ và không ghi chú → gọn 1 hàng. */
+  readonly single = computed(() => this.plan().extraTimes.length === 1 && !stripRich(this.plan().extraTimes[0].note).trim());
 
   readonly max = MAX_EXTRA;
   readonly duration = durationText;

@@ -514,3 +514,9 @@ html.m-ui body {
   background-size: 240px 240px, 240px 240px, 240px 240px, 240px 240px, 240px 240px, 100% 100%, 100% 100%, 100% 100%, 100% 100%;
   background-repeat: repeat, repeat, repeat, repeat, repeat, no-repeat, no-repeat, no-repeat, no-repeat;
 }
+
+/* Điện thoại: đang ở tấm bìa (hero) của Home → trang không cuộn được (shared/cover.ts) */
+html.m-cover,
+html.m-cover body { overflow: hidden; overscroll-behavior: none; }
+/* Điện thoại: các mục gọn hơn (đầu mục sát menu hơn) */
+html.m-ui app-site-layout .section { padding-top: 64px; padding-bottom: 48px; }
