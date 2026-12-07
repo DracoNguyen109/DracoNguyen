@@ -42,17 +42,10 @@ export class BlackHoleComponent implements AfterViewInit, OnDestroy {
   private visible = true;
   private destroyed = false;
   private scale = 1;
-  /** Tỉ lệ đang vẽ thật (sau giới hạn số điểm ảnh). */
-  private drawScale = 1;
   private readonly reduced = prefersReducedMotion();
   private readonly mobile = matchMedia('(max-width: 767px), (pointer: coarse)').matches;
   private look = { x: 0, y: 0, tx: 0, ty: 0 };
   private start = performance.now();
-  /** Thời gian trung bình giữa 2 khung đã vẽ (ms, trung bình trượt) + số khung đã đo từ lần hạ chất lượng trước. */
-  private avg = 0;
-  private measured = 0;
-  /** Máy yếu (ít nhân CPU / ít RAM): bắt đầu ở mức nhẹ hơn. */
-  private readonly weak = (navigator.hardwareConcurrency || 8) <= 4 || ((navigator as Navigator & { deviceMemory?: number }).deviceMemory ?? 8) <= 4;
   private cleanups: (() => void)[] = [];
 
   ngAfterViewInit(): void {
@@ -154,11 +147,8 @@ export class BlackHoleComponent implements AfterViewInit, OnDestroy {
     const w = canvas.clientWidth;
     const h = canvas.clientHeight;
     if (!w || !h) return;
-    // Giới hạn số điểm ảnh phải tính (quầng sáng mờ nên vẽ thấp rồi phóng lên vẫn đẹp).
-    // máy chậm tự hạ tiếp (loop); quầng sáng mờ nên vẽ thấp rồi phóng lên gần như không khác
-    const budget = (this.mobile ? 420_000 : 1_250_000) * (this.weak ? 0.6 : 1);
-    const s = Math.min(this.scale, Math.sqrt(budget / (w * h)));
-    this.drawScale = s;
+    // Vẽ đủ độ phân giải màn hình (dpr tối đa 2) để mép hố đen / đĩa không răng cưa.
+    const s = this.scale;
     canvas.width = Math.max(1, Math.round(w * s));
     canvas.height = Math.max(1, Math.round(h * s));
     this.gl?.viewport(0, 0, canvas.width, canvas.height);
@@ -177,7 +167,6 @@ export class BlackHoleComponent implements AfterViewInit, OnDestroy {
       // tối đa ~60 khung hình/giây trên máy tính (màn 120–144Hz không phải vẽ gấp đôi), ~30 trên điện thoại
       const gap = this.mobile ? 31 : 15.5;
       if (this.lastDraw && now - this.lastDraw < gap) return this.loop();
-      if (this.lastDraw) this.measure(now - this.lastDraw);
       this.lastDraw = now;
       this.look.x += (this.look.tx - this.look.x) * 0.04;
       this.look.y += (this.look.ty - this.look.y) * 0.04;
@@ -185,28 +174,6 @@ export class BlackHoleComponent implements AfterViewInit, OnDestroy {
       this.loop();
     });
   };
-
-  /**
-   * Đo độ mượt: trung bình khung chậm hơn mục tiêu (máy tính < ~45 khung/giây, điện thoại < ~24) trong ~1 giây →
-   * hạ độ phân giải 20% (tối thiểu 0.3); đã hạ nhiều mà vẫn chậm → bật chế độ nhẹ cho cả trang (html.perf-lite:
-   * bỏ kính mờ backdrop-filter, xem styles.css). Khung quá dài (tab vừa quay lại, đang tải) thì bỏ qua.
-   */
-  private measure(dt: number): void {
-    if (dt > 1500) return; // tab vừa quay lại / máy vừa ngủ
-    dt = Math.min(dt, 250);
-    this.avg = this.avg ? this.avg * 0.9 + dt * 0.1 : dt;
-    this.measured += dt;
-    if (this.measured < 1000) return; // đo đủ ~1 giây rồi mới quyết
-    const limit = this.mobile ? 42 : 22;
-    this.measured = 0;
-    if (this.avg <= limit) return;
-    this.avg = 0;
-    if (this.scale > 0.3) {
-      this.scale = Math.max(0.3, Math.min(this.scale, this.drawScale) * 0.8); // hạ từ đúng mức đang vẽ
-      this.resize();
-    }
-    if (this.drawScale < 0.62) document.documentElement.classList.add('perf-lite');
-  }
 
   private draw(time: number, instant = false): void {
     const cam = tickHoleCam(performance.now(), instant);
