@@ -19,20 +19,30 @@ export function openCover(): void {
 
 /** Rời bìa vào trang; target = id phần muốn tới (không có = đầu trang, tức phần Giới thiệu). */
 export async function closeCover(target?: string): Promise<void> {
-  if (!coverOn()) return;
-  const hero = document.querySelector<HTMLElement>('app-hero');
-  if (hero && !prefersReducedMotion()) {
-    const { gsap } = await loadGsap();
-    await gsap.to(hero, { opacity: 0, duration: 0.35, ease: 'power2.in' });
+  if (!coverOn() || leaving) return;
+  leaving = true;
+  try {
+    const fx = !prefersReducedMotion();
+    const gsap = fx ? (await loadGsap()).gsap : null;
+    // 1) bìa (chữ, hố đen, "Đặt lịch ngay") mờ dần
+    const cover = ['app-hero', 'app-book-now', 'app-black-hole'].map((s) => document.querySelector<HTMLElement>(s)).filter((e): e is HTMLElement => !!e);
+    if (gsap && cover.length) await gsap.to(cover, { opacity: 0, duration: 0.6, ease: 'power2.inOut' });
+    // 2) vẽ các phần (đang ẩn) rồi nhảy thẳng tới đích (không cuộn dần)
+    const main = document.querySelector<HTMLElement>('app-site-layout main');
+    if (gsap && main) main.style.opacity = '0';
+    leaveCover();
+    await new Promise(requestAnimationFrame);
+    await new Promise(requestAnimationFrame);
+    const el = target ? document.getElementById(target) : null;
+    if (el) el.scrollIntoView({ block: 'start', behavior: 'instant' });
+    else window.scrollTo({ top: 0, behavior: 'instant' });
+    // 3) phần sau hiện dần
+    if (gsap && main) await gsap.fromTo(main, { opacity: 0 }, { opacity: 1, duration: 0.7, ease: 'power2.out', clearProps: 'opacity' });
+  } finally {
+    leaving = false;
   }
-  leaveCover();
-  // chờ Angular vẽ các phần rồi nhảy thẳng tới đích (không cuộn dần)
-  await new Promise(requestAnimationFrame);
-  await new Promise(requestAnimationFrame);
-  const el = target ? document.getElementById(target) : null;
-  if (el) el.scrollIntoView({ block: 'start', behavior: 'instant' });
-  else window.scrollTo({ top: 0, behavior: 'instant' });
 }
+let leaving = false;
 
 /** Tắt bìa ngay (vd mở thẳng /#pricing): intro coi như xong để menu không chờ chữ hero. */
 export function leaveCover(): void {

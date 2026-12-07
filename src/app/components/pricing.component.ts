@@ -61,7 +61,7 @@ const GAP = 28;
             <div class="book">
               @if (mobile()) {
                 <!-- điện thoại: không hiện lại gói đang chọn, chỉ có thẻ đặt lịch + chữ "Chọn gói khác" phía trên -->
-                <button type="button" class="back" (click)="backToPlans()">‹ <span [innerHTML]="d().booking.chosenLabel | rich"></span></button>
+                <button type="button" class="back" (click)="backToPlans()"><span class="chev" aria-hidden="true">‹</span> <span [innerHTML]="d().booking.chosenLabel | rich"></span></button>
               }
               <app-booking-form class="book-form" [plan]="current()!.plans[bookIdx()!]" />
               @if (!mobile()) {
@@ -132,10 +132,13 @@ const GAP = 28;
       li.x-line { flex-wrap: wrap; row-gap: 4px; }
       li.extra-head.x-line > span:not(.x-price):not(.hourglass) { white-space: nowrap; }
     }
+    /* nút loại gói: chỉ chữ (không viên nang); đang chọn = chữ sáng nhấp nháy + gạch dưới */
     .pill {
-      padding: 9px 20px;
-      border-radius: 999px;
-      border: 1px solid var(--border);
+      --pad-x: 20px;
+      position: relative;
+      padding: 9px var(--pad-x);
+      border-radius: 8px;
+      border: 0;
       background: transparent;
       color: var(--muted);
       font: inherit;
@@ -145,7 +148,8 @@ const GAP = 28;
       transition: border-color var(--ease-ui), color var(--ease-ui), box-shadow var(--ease-ui);
     }
     .pill:hover { color: var(--text); border-color: var(--border-ghost); }
-    .pill.active { border-color: var(--pill-active-border); color: var(--text); box-shadow: var(--pill-active-glow); }
+    .pill.active { color: var(--text); text-shadow: var(--neon); }
+    .pill.active::after { content: ''; position: absolute; left: var(--pad-x); right: var(--pad-x); bottom: 2px; height: 1px; background: var(--toggle-line); box-shadow: var(--toggle-line-glow); }
     .cat {
       margin: 8px 0 40px;
       text-align: center;
@@ -212,7 +216,8 @@ const GAP = 28;
       list-style: none;
       padding: 20px 0 0;
       margin: 20px 0 28px;
-      display: grid;
+      display: flex;
+      flex-direction: column;
       gap: 10px;
       flex: 1;
       border-top: 1px solid var(--border);
@@ -234,8 +239,11 @@ const GAP = 28;
     /* dòng thêm giờ: ghi chú canh trái, giá canh phải */
     li.x-line { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
     .x-price { margin-left: auto; text-align: right; white-space: nowrap; }
-    li.extra-head { margin-top: 1.5em; }
-    li.extra-head:first-child { margin-top: 0; }
+    /* thêm giờ chụp dồn xuống ĐÁY thẻ (ngay trên nút); quyền lợi dài chạm tới thì vẫn cách 1 dòng */
+    li.extra-head { margin-top: auto; padding-top: 1.5em; }
+    li.extra-head:first-child { padding-top: 0; }
+    li.extra-head .hourglass { top: 1.7em; }
+    li.extra-head:first-child .hourglass { top: 0.2em; }
     .hourglass {
       position: absolute;
       left: 0;
@@ -248,7 +256,7 @@ const GAP = 28;
     }
     .btn { text-align: center; }
     /* Đang đặt lịch: thẻ đặt lịch bên trái, gói đang chọn bên phải */
-    .book { display: grid; grid-template-columns: minmax(0, 560px) auto; justify-content: center; align-items: start; gap: 28px; }
+    .book { display: grid; grid-template-columns: minmax(0, 560px) auto; justify-content: center; align-items: stretch; gap: 28px; } /* thẻ đặt lịch cao bằng thẻ gói */
     .book-form { display: block; min-width: 0; }
     .book-plan { display: flex; min-width: 0; }
     .book-plan .plan { flex: none; } /* rộng / cao đặt bằng JS = đúng cỡ thẻ lúc còn trong danh sách gói */
@@ -260,36 +268,27 @@ const GAP = 28;
     :host-context(html.m-ui) .top { flex-direction: column; align-items: stretch; gap: 14px; margin-bottom: 22px; }
     :host-context(html.m-ui) .top .section-head { text-align: center; max-width: none; }
     :host-context(html.m-ui) .pills { width: 100%; flex-wrap: nowrap; overflow: hidden; justify-content: center; gap: calc(6px * var(--fit, 1)); margin: 0; padding: 0; }
-    :host-context(html.m-ui) .pill { flex: none; white-space: nowrap; padding: calc(8px * var(--fit, 1)) calc(16px * var(--fit, 1)); font-size: calc(0.85rem * var(--fit, 1)); }
+    :host-context(html.m-ui) .pill { --pad-x: calc(14px * var(--fit, 1)); flex: none; white-space: nowrap; padding: calc(8px * var(--fit, 1)) var(--pad-x); font-size: calc(0.85rem * var(--fit, 1)); }
     .m-intro { width: 100%; }
     .m-intro p { margin: 0; text-align: center; white-space: nowrap; overflow: hidden; color: var(--muted); font-size: calc(0.8rem * var(--fit, 1)); }
-    :host-context(html.m-ui) .plans { gap: 14px; }
-    :host-context(html.m-ui) .row { flex-direction: row; align-items: stretch; justify-content: center; gap: 10px; }
-    :host-context(html.m-ui) .plan { flex: 0 1 calc(50% - 5px); /* gói lẻ ở hàng cuối vẫn rộng bằng nửa hàng */ padding: 22px 11px 12px; font-size: 0.72rem; line-height: 1.45; border-radius: 18px; }
-    :host-context(html.m-ui) .badge { top: -9px; left: 10px; padding: 3px 9px; font-size: 8px; letter-spacing: 0.1em; }
-    :host-context(html.m-ui) .name { margin-bottom: 8px; font-size: calc(1rem * var(--fit, 1)); white-space: nowrap; overflow: hidden; }
-    :host-context(html.m-ui) .amount { font-size: 1.05rem; }
-    :host-context(html.m-ui) .unit { font-size: 0.68rem; }
-    :host-context(html.m-ui) .price { gap: 3px; }
-    :host-context(html.m-ui) .desc { margin-top: 6px; }
-    :host-context(html.m-ui) ul { padding-top: 10px; margin: 10px 0 12px; gap: 5px; }
-    :host-context(html.m-ui) li { padding-left: 14px; }
-    :host-context(html.m-ui) li.extra-head { margin-top: 0.8em; }
-    :host-context(html.m-ui) li.x-line { flex-wrap: wrap; gap: 2px 6px; }
-    :host-context(html.m-ui) .plan .btn { height: 34px; padding: 0 10px; font-size: 0.72rem; }
+    :host-context(html.m-ui) .plans { gap: 20px; }
     :host-context(html.m-ui) .book { grid-template-columns: minmax(0, 1fr); gap: 10px; }
     .back {
       justify-self: start;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
       padding: 6px 2px;
       border: 0;
       background: none;
-      color: var(--muted);
+      color: var(--text);
       font: inherit;
-      font-size: 0.85rem;
+      font-size: 1.05rem;
+      font-weight: 500;
       cursor: pointer;
       transition: color var(--ease-ui);
     }
-    .back:hover { color: var(--text); }
+    .chev { display: inline-block; font-size: 1.4em; line-height: 1; }
     @media (max-width: 760px) {
       .row { flex-direction: column; align-items: stretch; }
       .plan { flex: none; }
@@ -330,8 +329,8 @@ export class PricingComponent {
    */
   readonly rows = computed(() => {
     const n = this.current()?.plans.length ?? 0;
-    // điện thoại: luôn 2 gói 1 hàng (2-2-…)
-    if (this.mobile()) return Array.from({ length: Math.ceil(n / 2) }, (_, r) => Array.from({ length: Math.min(2, n - r * 2) }, (_, k) => r * 2 + k));
+    // điện thoại: mỗi gói 1 hàng (1 gói vừa 1 màn hình, dễ đọc)
+    if (this.mobile()) return Array.from({ length: n }, (_, k) => [k]);
     const fit = Math.max(1, Math.floor((this.width() + GAP) / (CARD_MIN + GAP)));
     if (n <= 5 && n <= fit) return [Array.from({ length: n }, (_, k) => k)];
     const per = Math.min(3, fit);
@@ -375,6 +374,7 @@ export class PricingComponent {
   async pick(i: number): Promise<void> {
     if (i === this.active() || this.busy) return;
     this.busy = true;
+    this.wiggle?.kill();
     try {
       await this.fadeOut(this.bookIdx() === null ? this.q('.plan') : this.q('.book-form .form, .book-plan .plan, .book > .back'));
       this.picked.set(i);
@@ -411,9 +411,27 @@ export class PricingComponent {
       if (this.fx) form.forEach((el) => (el.style.opacity = '0'));
       await Promise.all([this.flip(this.q('.book-plan .plan')[0], from), this.fadeIn(form, 0.25)]);
       if (!this.orbit()) this.host.nativeElement.querySelector('.book')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      this.startWiggle();
     } finally {
       this.busy = false;
     }
+  }
+
+  /** Điện thoại: 5 giây sau khi hiện thẻ đặt lịch, dấu ‹ của "Chọn gói khác" nhúc nhích (lặp) để khách để ý. */
+  private wiggle?: { kill(): unknown };
+  private async startWiggle(): Promise<void> {
+    this.wiggle?.kill();
+    if (!this.mobile() || !this.fx) return;
+    const { gsap } = await loadGsap();
+    const el = this.host.nativeElement.querySelector('.back .chev');
+    if (!el || this.motion.destroyed || this.bookIdx() === null) return;
+    const tl = gsap.timeline({ delay: 5, repeat: -1, repeatDelay: 1.6 });
+    tl.to(el, { x: -6, duration: 0.18, ease: 'power2.out' })
+      .to(el, { x: 0, duration: 0.18, ease: 'power2.in' })
+      .to(el, { x: -6, duration: 0.18, ease: 'power2.out' })
+      .to(el, { x: 0, duration: 0.3, ease: 'power2.out' });
+    this.wiggle = tl;
+    this.motion.add(tl);
   }
 
   /** "Chọn gói khác": thẻ đặt lịch mờ đi, gói đang chọn về chỗ cũ, các gói khác hiện ra lại. */
@@ -421,6 +439,7 @@ export class PricingComponent {
     const idx = this.bookIdx();
     if (idx === null || this.busy) return;
     this.busy = true;
+    this.wiggle?.kill();
     try {
       await this.fadeOut(this.q('.book-form .form, .book > .back'));
       const from = this.q('.book-plan .plan')[0]?.getBoundingClientRect();

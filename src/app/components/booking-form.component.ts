@@ -1,7 +1,6 @@
 import { Component, Injectable, computed, inject, input, signal } from '@angular/core';
 import { PortfolioService } from '../services/portfolio.service';
 import { RichPipe, stripRich } from '../shared/rich-text';
-import { loadAnime, prefersReducedMotion, useMotion } from '../animations/motion';
 import { PricingPlan } from '../data/portfolio.data';
 import { NgTemplateOutlet } from '@angular/common';
 import { useMobileUi } from '../shared/orbit';
@@ -62,8 +61,17 @@ const MAX_EXTRA = 120;
       @if (mobile()) {
         <!-- điện thoại: chỉ tên gói (không nhãn "Tên gói"), canh giữa, co chữ cho vừa 1 dòng -->
         <div class="m-name" appFit><h3 data-fit><span [innerHTML]="plan().name | rich"></span></h3></div>
+      } @else {
+        <div class="line">
+          <span class="lbl"><span [innerHTML]="b.planLabel | rich"></span></span>
+          <span class="val">{{ state.service() }}</span>
+        </div>
+      }
+      <!-- gạch ngang dưới tên gói -->
+      <div class="rule" aria-hidden="true"></div>
+      @if (mobile()) {
         @if (single()) {
-          <!-- 1 tuỳ chọn, không ghi chú: "Thêm giờ" · số giờ · nút giảm / tăng cùng 1 hàng, tiền bên dưới -->
+          <!-- 1 tuỳ chọn, không ghi chú: "Thêm giờ" (trái) · ◀ số giờ ▶ (phải) cùng hàng, tiền bên dưới -->
           <div class="m-x">
             <div class="m-row">
               <span class="lbl"><span [innerHTML]="b.extraLabel | rich"></span></span>
@@ -72,15 +80,15 @@ const MAX_EXTRA = 120;
             <span class="m-cost">{{ costOf(0) }}</span>
           </div>
         } @else if (plan().extraTimes.length) {
-          <!-- nhiều tuỳ chọn / có ghi chú: "Thêm giờ" trên cùng; mỗi tuỳ chọn: ghi chú · (số giờ + nút) ở giữa · tiền dưới cùng -->
+          <!-- "Thêm giờ" canh trái; mỗi tuỳ chọn: ghi chú (trái) · ◀ số giờ ▶ (phải), tiền bên dưới -->
           <div class="m-xs">
-            <span class="lbl m-lbl"><span [innerHTML]="b.extraLabel | rich"></span></span>
+            <span class="lbl"><span [innerHTML]="b.extraLabel | rich"></span></span>
             @for (x of plan().extraTimes; track $index; let k = $index) {
               <div class="m-x">
-                @if (x.note) {
-                  <span class="note m-note"><span [innerHTML]="x.note | rich"></span></span>
-                }
-                <div class="m-row m-center"><ng-container *ngTemplateOutlet="ctrl; context: { k: k }" /></div>
+                <div class="m-row">
+                  <span class="note"><span [innerHTML]="x.note | rich"></span></span>
+                  <ng-container *ngTemplateOutlet="ctrl; context: { k: k }" />
+                </div>
                 <span class="m-cost">{{ costOf(k) }}</span>
               </div>
             }
@@ -88,18 +96,13 @@ const MAX_EXTRA = 120;
         }
         <ng-template #ctrl let-k="k">
           <span class="m-ctrl">
-            <button type="button" (click)="step(k, -1)" [disabled]="mins(k) <= 0" aria-label="Bớt 30 phút">▼</button>
+            <button type="button" (click)="step(k, -1)" [disabled]="mins(k) <= 0" aria-label="Bớt 30 phút">◀</button>
             <span class="dur" aria-live="polite">{{ duration(mins(k)) }}</span>
-            <button type="button" (click)="step(k, 1)" [disabled]="mins(k) >= max" aria-label="Thêm 30 phút">▲</button>
+            <button type="button" (click)="step(k, 1)" [disabled]="mins(k) >= max" aria-label="Thêm 30 phút">▶</button>
           </span>
         </ng-template>
-      } @else {
-      <div class="line">
-        <span class="lbl"><span [innerHTML]="b.planLabel | rich"></span></span>
-        <span class="val">{{ state.service() }}</span>
-      </div>
-      <!-- Thêm giờ: tiêu đề + mỗi tuỳ chọn 1 hàng: ghi chú · thời gian · mũi tên · tiền của phần thêm đó -->
-      @if (plan().extraTimes.length) {
+      } @else if (plan().extraTimes.length) {
+        <!-- Thêm giờ: tiêu đề + mỗi tuỳ chọn 1 hàng: ghi chú · thời gian · mũi tên · tiền của phần thêm đó -->
         <div class="extras">
           <span class="lbl"><span [innerHTML]="b.extraLabel | rich"></span></span>
           @for (x of plan().extraTimes; track $index; let k = $index) {
@@ -115,29 +118,36 @@ const MAX_EXTRA = 120;
           }
         </div>
       }
-      }
       <div class="rule" aria-hidden="true"></div>
       <div class="line total">
         <span class="lbl"><span [innerHTML]="b.totalLabel | rich"></span></span>
         <span class="val sum">{{ total() }}</span>
       </div>
-      <div class="send">
-        @if (b.messengerUrl) {
-          <button type="button" class="btn btn-light" (click)="send('messenger')"><span [innerHTML]="b.messengerLabel | rich"></span></button>
-        }
-        @if (b.zaloUrl) {
-          <button type="button" class="btn btn-primary" (click)="send('zalo')"><span [innerHTML]="b.zaloLabel | rich"></span></button>
-        }
+      <!-- cụm gửi nằm DƯỚI CÙNG thẻ: "Đặt qua" (trái) + lời nhắc sao chép (phải, nhỏ, luôn hiện) → 2 nút -->
+      <div class="send-wrap">
+        <div class="send-head">
+          <span class="lbl"><span [innerHTML]="b.sendViaLabel | rich"></span></span>
+          @if (b.copiedNotice) {
+            <span class="notice"><span [innerHTML]="b.copiedNotice | rich"></span></span>
+          }
+        </div>
+        <div class="send">
+          @if (b.messengerUrl) {
+            <button type="button" class="btn btn-light" (click)="send('messenger')"><span [innerHTML]="b.messengerLabel | rich"></span></button>
+          }
+          @if (b.zaloUrl) {
+            <button type="button" class="btn btn-primary" (click)="send('zalo')"><span [innerHTML]="b.zaloLabel | rich"></span></button>
+          }
+        </div>
       </div>
-      @if (copied() && b.copiedNotice) {
-        <p class="copied" role="status"><span [innerHTML]="b.copiedNotice | rich"></span></p>
-      }
     </div>
   `,
   styles: `
     #booking { scroll-margin-top: 72px; }
     .box { padding: 28px; }
-    .form { display: grid; gap: 18px; }
+    /* flex dọc: cụm gửi dồn xuống đáy; cao bằng khung (máy tính: kéo dài bằng thẻ gói bên cạnh) */
+    :host { display: block; }
+    .form { display: flex; flex-direction: column; gap: 18px; height: 100%; box-sizing: border-box; }
     .line { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 40px; }
     .lbl { font-size: 11px; font-weight: 500; letter-spacing: 0.18em; text-transform: uppercase; color: var(--label); }
     .val { text-align: right; overflow-wrap: anywhere; }
@@ -164,9 +174,12 @@ const MAX_EXTRA = 120;
     .arrows button:disabled { color: var(--faint); cursor: default; }
     .rule { height: 1px; background: var(--border); }
     .sum { font-family: var(--font-display); font-size: clamp(1.15rem, 1.8vw, 1.4rem); font-weight: 300; letter-spacing: 0.02em; }
+    .send-wrap { margin-top: auto; display: grid; gap: 10px; }
+    .send-head { display: flex; align-items: baseline; justify-content: space-between; gap: 6px 14px; }
+    .send-head .lbl { flex: none; }
+    .notice { font-size: 0.72rem; line-height: 1.4; color: var(--muted); text-align: right; }
     .send { display: flex; flex-wrap: wrap; gap: 10px; }
     .send .btn { flex: 1 1 140px; justify-content: center; }
-    .copied { margin: 0; font-size: 0.85rem; color: var(--muted); }
     @media (max-width: 720px) {
       .box { padding: 20px 16px; }
     }
@@ -183,14 +196,12 @@ const MAX_EXTRA = 120;
       text-transform: uppercase;
     }
     .m-xs { display: grid; gap: 14px; }
-    .m-lbl { text-align: center; }
-    .m-x { display: grid; gap: 6px; }
-    .m-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-    .m-center { justify-content: center; }
-    .m-note { text-align: center; }
+    .m-x { display: grid; gap: 4px; }
+    .m-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 36px; }
+    .m-row .note { flex: 1; text-align: left; }
     .m-cost { text-align: right; font-variant-numeric: tabular-nums; color: var(--muted); }
-    .m-ctrl { display: inline-flex; align-items: center; gap: 10px; }
-    .m-ctrl .dur { min-width: 6.5em; text-align: center; }
+    .m-ctrl { display: inline-flex; align-items: center; gap: 8px; flex: none; }
+    .m-ctrl .dur { min-width: 6.2em; text-align: center; font-variant-numeric: tabular-nums; }
     .m-ctrl button {
       width: 34px;
       height: 34px;
@@ -209,7 +220,6 @@ const MAX_EXTRA = 120;
 export class BookingFormComponent {
   readonly d = inject(PortfolioService).data;
   readonly state = inject(BookingState);
-  private readonly motion = useMotion();
   /** Gói đang chọn. */
   readonly plan = input.required<PricingPlan>();
   readonly mobile = useMobileUi();
@@ -220,7 +230,6 @@ export class BookingFormComponent {
   readonly duration = durationText;
   /** Số phút thêm của từng tuỳ chọn thêm giờ (theo thứ tự trong gói). */
   private readonly extra = signal<number[]>([]);
-  readonly copied = signal(false);
 
   mins(k: number): number {
     return this.extra()[k] ?? 0;
@@ -286,18 +295,5 @@ export class BookingFormComponent {
     if (!/^https:\/\//i.test(url)) return;
     if (kind === 'messenger') url += `${url.includes('?') ? '&' : '?'}text=${encodeURIComponent(text)}`;
     window.open(url, '_blank', 'noopener');
-    const first = !this.copied();
-    this.copied.set(true);
-    if (first) this.popNotice();
-  }
-
-  /** Thông báo "đã lưu vào bộ nhớ tạm" hiện ra nhẹ (anime.js). */
-  private async popNotice(): Promise<void> {
-    if (prefersReducedMotion()) return;
-    const { animate } = await loadAnime();
-    await new Promise((r) => requestAnimationFrame(r)); // chờ thông báo được vẽ ra
-    const el = document.querySelector<HTMLElement>('#booking .copied');
-    if (!el || this.motion.destroyed) return;
-    this.motion.add(animate(el, { opacity: [0, 1], translateY: [6, 0], duration: 260, ease: 'outQuart' }));
   }
 }

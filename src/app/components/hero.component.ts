@@ -98,8 +98,8 @@ import { slidePanel } from '../shared/space';
       letter-spacing: 0.34em;
       text-transform: uppercase;
       cursor: pointer;
-      /* phát sáng nhẹ (ánh tím) để nổi trên nền hố đen */
-      text-shadow: 0 0 10px var(--primary), 0 0 2px var(--halo-core);
+      /* phát sáng tím NHẤP NHÁY như đèn neon (--neon, shared/flicker.ts) để nổi trên nền hố đen */
+      text-shadow: var(--neon);
       transition: text-shadow var(--ease-ui);
     }
     /* gạch dưới (vạch riêng vì chữ được tách thành từng khối từ): chỉ hiện khi rê chuột, có ánh tím */
@@ -116,7 +116,10 @@ import { slidePanel } from '../shared/space';
       transition: opacity var(--ease-ui);
     }
     /* rê chuột: sáng hơn + gạch dưới */
-    .explore:hover { text-shadow: 0 0 16px var(--primary), 0 0 6px var(--primary-light), 0 0 2px var(--halo-core); }
+    .explore:hover { text-shadow: var(--neon-strong); }
+    /* điện thoại: "Khám phá" to + sáng hơn, dễ thấy (là 1 trong 2 lối vào trang) */
+    :host-context(html.m-ui) .explore { margin-top: 34px; padding: 12px 20px; font-size: 1.02rem; font-weight: 600; letter-spacing: 0.4em; }
+    :host-context(html.m-ui) .explore::after { left: 20px; right: calc(20px + 0.4em); }
     .explore:hover::after { opacity: 1; }
     .explore:focus-visible { outline: 2px solid var(--text); outline-offset: 3px; border-radius: 8px; }
     /* chờ intro (hố đen đang hình thành): chữ mờ còn 1% + nhoè (mắt không thấy, vẫn tính LCP) — JS tự bỏ khi bắt đầu cho từng từ hiện ra */

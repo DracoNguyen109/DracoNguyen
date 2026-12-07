@@ -1,6 +1,6 @@
 import { AfterViewInit, Component, ElementRef, computed, inject, viewChild } from '@angular/core';
 import { PortfolioService } from '../services/portfolio.service';
-import { RichPipe, PlainPipe } from '../shared/rich-text';
+import { RichPipe, PlainPipe, stripRich } from '../shared/rich-text';
 import { CountUpDirective } from '../animations/count-up.directive';
 import { loadGsap, loadSplitText, prefersReducedMotion, useMotion } from '../animations/motion';
 import { FitTextDirective } from '../shared/fit-text.directive';
@@ -72,14 +72,17 @@ import { slidePanel } from '../shared/space';
               @if (d().about.extraTab) {
                 <h3 class="block-title"><span class="tick" data-suck="whole"></span><span data-suck="chars" [innerHTML]="d().about.extraTab | rich"></span></h3>
               }
-              <!-- mỗi dòng gõ ở admin = 1 dòng; dòng trống = khoảng cách đoạn -->
-              @for (line of extraLines(); track $index) {
-                @if (line) {
-                  <p class="info-line"><span data-suck="chars" [innerHTML]="line | rich"></span></p>
-                } @else {
-                  <span class="gap" aria-hidden="true"></span>
+              <!-- mỗi dòng gõ ở admin = 1 dòng; dòng trống = khoảng cách đoạn.
+                   Điện thoại: 2 dòng ngắn liền nhau nằm chung 1 hàng (vd "Năm sinh: 2005 · Giới tính: Nam"), dòng dài trọn hàng -->
+              <div class="info-grid">
+                @for (line of extraItems(); track $index) {
+                  @if (line.text) {
+                    <p class="info-line" [class.wide]="line.wide"><span data-suck="chars" [innerHTML]="line.text | rich"></span></p>
+                  } @else {
+                    <span class="gap" aria-hidden="true"></span>
+                  }
                 }
-              }
+              </div>
             </section>
           }
           </div>
@@ -327,9 +330,8 @@ import { slidePanel } from '../shared/space';
     :host-context(html.m-ui) .pin { width: calc(100% - 24px); }
     :host-context(html.m-ui) .head { display: none; }
     :host-context(html.m-ui) .about-card {
-      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-      grid-template-areas: 'ident ident' 'bio bio' 'info gear' 'contact gear' 'xp xp';
-      grid-template-rows: auto auto auto 1fr auto; /* Thiết bị cao hơn → phần dư dồn xuống hàng liên hệ, không tạo khe dưới Thông tin */
+      grid-template-columns: minmax(0, 1fr);
+      grid-template-areas: 'ident' 'bio' 'info' 'contact' 'gear' 'xp'; /* Thông tin (kèm liên hệ) ở trên, Thiết bị bên dưới */
       gap: 14px 16px;
       padding: 18px 16px;
     }
@@ -350,8 +352,14 @@ import { slidePanel } from '../shared/space';
     :host-context(html.m-ui) .gear { grid-area: gear; }
     :host-context(html.m-ui) .xp { grid-area: xp; }
     :host-context(html.m-ui) .contact { grid-area: contact; flex-direction: column; align-items: flex-start; justify-content: flex-start; align-self: start; gap: 4px; padding: 0; margin-top: -8px; }
-    :host-context(html.m-ui) .contact-rule,
-    :host-context(html.m-ui) .contact .eyebrow { display: none; }
+    :host-context(html.m-ui) .contact-rule { display: none; }
+    /* nhãn Email / Điện thoại viết như các dòng Thông tin: "Email: ..." */
+    :host-context(html.m-ui) .contact .eyebrow { font-size: inherit; font-weight: 400; letter-spacing: 0; text-transform: none; color: var(--text); }
+    :host-context(html.m-ui) .contact .eyebrow::after { content: ':'; }
+    :host-context(html.m-ui) .contact .item { gap: 6px; }
+    :host-context(html.m-ui) .info-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 16px; }
+    :host-context(html.m-ui) .info-grid .wide,
+    :host-context(html.m-ui) .info-grid .gap { grid-column: 1 / -1; }
     :host-context(html.m-ui) .item { font-size: 0.8rem; white-space: normal; overflow-wrap: anywhere; }
     :host-context(html.m-ui) .copy { min-height: 0; text-align: left; color: var(--text); }
     :host-context(html.m-ui) .item { min-height: 0; }
@@ -411,6 +419,20 @@ export class AboutComponent implements AfterViewInit {
   });
   /** Các dòng của cột Thông tin (dòng trống giữa đoạn giữ lại 1 lần để làm khoảng cách). */
   readonly extraLines = computed(() => this.extraText().split(/\r?\n/).map((l) => l.trim()).filter((l, i, a) => l || (i > 0 && a[i - 1])));
+  /** Dòng Thông tin + dòng nào chiếm trọn hàng (điện thoại ghép 2 dòng ngắn liền nhau vào 1 hàng). */
+  readonly extraItems = computed(() => {
+    const lines = this.extraLines();
+    const short = (t: string | undefined) => !!t && stripRich(t).length <= 22;
+    const out: { text: string; wide: boolean }[] = [];
+    for (let i = 0; i < lines.length; i++) {
+      const t = lines[i];
+      if (short(t) && short(lines[i + 1])) {
+        out.push({ text: t, wide: false }, { text: lines[i + 1], wide: false });
+        i++;
+      } else out.push({ text: t, wide: true });
+    }
+    return out;
+  });
   /** Thiết bị: mỗi mục = nhãn + các dòng nội dung (bỏ mục trống). */
   readonly equipment = computed(() =>
     this.p()

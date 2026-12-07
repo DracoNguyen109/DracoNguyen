@@ -481,11 +481,14 @@ interface Flag {
     .error { margin: -8px 0 0; color: var(--danger); font-size: 0.9rem; }
 
     /* tab Ảnh / Gắn cờ: nhóm viên giống thanh menu — tab đang xem là viên trắng, chữ tối */
-    .vtabs { display: inline-flex; gap: 4px; padding: 4px; margin: 4px 0 10px; border-radius: 999px; border: 1px solid var(--border); background: var(--card); }
+    /* tab Ảnh / Gắn cờ: chỉ chữ (không viên nang); tab đang xem = chữ sáng nhấp nháy + gạch dưới */
+    .vtabs { display: inline-flex; gap: 4px; margin: 4px 0 10px; }
     .vtab {
-      padding: 9px 22px;
+      --pad-x: 22px;
+      position: relative;
+      padding: 9px var(--pad-x);
       border: 0;
-      border-radius: 999px;
+      border-radius: 8px;
       background: none;
       color: var(--muted);
       font: inherit;
@@ -495,7 +498,8 @@ interface Flag {
       transition: color var(--ease-ui), background-color var(--ease-ui);
     }
     .vtab:hover { color: var(--text); }
-    .vtab.active { background: transparent; color: var(--text); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.6), 0 0 18px rgba(139, 92, 246, 0.35); }
+    .vtab.active { color: var(--text); text-shadow: var(--neon); }
+    .vtab.active::after { content: ''; position: absolute; left: var(--pad-x); right: var(--pad-x); bottom: 2px; height: 1px; background: var(--toggle-line); box-shadow: var(--toggle-line-glow); }
     .folder-block { display: grid; gap: 6px; margin: 2px 0 20px; }
     .folder-line { display: flex; align-items: center; gap: 6px 20px; flex-wrap: wrap; }
     /* tên thư mục đang vào: chữ lớn, IN HOA */

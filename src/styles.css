@@ -402,58 +402,42 @@ html.m-ui app-site-layout .glass {
 }
 
 /* ---------------------------------------------------------------------
-   Trang web khách xem: nút VIÊN TRONG SUỐT cao 44px (không có nền),
-   chỉ có đường viền mảnh phát sáng (vẽ bằng ::before + mask nên bên trong vẫn trong suốt).
-   - Chính (primary): viền gradient trắng → tím, chữ trắng
-   - Phụ (light): viền tím điện, chữ tím nhạt, ánh tím
-   - Ghost (outline): viền trắng mờ
-   Rê chuột: viền sáng hơn + ánh tím loang nhẹ bên trong/ngoài (160ms).
+   Trang web khách xem: nút KHÔNG còn viên nang / viền — chỉ là CHỮ PHÁT SÁNG TÍM, ánh sáng NHẤP NHÁY như đèn neon
+   (--flick do shared/flicker.ts đặt lên <html> theo từng đợt ngắn). Rê chuột: sáng hơn.
+   - Chính (primary): chữ trắng · Phụ (light): chữ tím nhạt · Ghost (outline): chữ xám
+   Nút / tab giữ trạng thái (menu, thể loại, loại gói, Ảnh / Gắn cờ): đang chọn = chữ sáng + GẠCH DƯỚI (--toggle-line).
    --------------------------------------------------------------------- */
+html {
+  --flick: 1;
+  --neon: 0 0 calc(3px + 9px * var(--flick)) color-mix(in srgb, var(--primary) calc(var(--flick) * 95%), transparent),
+    0 0 2px color-mix(in srgb, var(--halo-core) calc(var(--flick) * 100%), transparent);
+  --neon-strong: 0 0 18px var(--primary), 0 0 6px var(--primary-light), 0 0 2px var(--halo-core);
+  --toggle-line: var(--halo-core);
+  --toggle-line-glow: 0 0 8px var(--primary);
+}
 app-site-layout .btn:not(.keep-pill) {
   position: relative;
-  isolation: isolate;
   min-height: 44px;
-  padding: 0 24px;
-  border-radius: 999px;
+  padding: 0 16px;
+  border-radius: 10px;
   border: 0;
   background: transparent;
   box-shadow: none;
   color: var(--text);
   font-size: 0.95rem;
   font-weight: 500;
-  letter-spacing: 0.02em;
+  letter-spacing: 0.06em;
   line-height: 1.2;
-  --btn-edge: linear-gradient(var(--btn-line), var(--btn-line));
+  text-shadow: var(--neon);
+  transition: text-shadow var(--ease-ui), color var(--ease-ui);
 }
-app-site-layout .btn:not(.keep-pill)::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  padding: 1px;
-  border-radius: inherit;
-  background: var(--btn-edge);
-  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
-  -webkit-mask-composite: xor;
-  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
-  opacity: 0.85;
-  transition: opacity var(--ease-ui);
-  pointer-events: none;
-}
-app-site-layout .btn:not(.keep-pill):hover:not(:disabled)::before { opacity: 1; }
-app-site-layout .btn-primary:not(.keep-pill) {
-  --btn-edge: linear-gradient(110deg, var(--text) 0%, var(--primary-light) 45%, var(--electric) 100%);
-}
-app-site-layout .btn-primary:not(.keep-pill):hover:not(:disabled) { box-shadow: var(--btn-halo); }
-app-site-layout .btn-light:not(.keep-pill) {
-  --btn-edge: linear-gradient(110deg, var(--electric), var(--primary-light) 55%, var(--electric));
-  color: var(--primary-light);
-  text-shadow: 0 0 18px rgba(139, 92, 246, 0.7);
-}
-app-site-layout .btn-light:not(.keep-pill):hover:not(:disabled) { color: var(--text); box-shadow: var(--btn-halo); }
+app-site-layout .btn:not(.keep-pill)::before { content: none; }
+app-site-layout .btn:not(.keep-pill):hover:not(:disabled) { box-shadow: none; text-shadow: var(--neon-strong); }
+app-site-layout .btn-light:not(.keep-pill) { color: var(--primary-light); }
+app-site-layout .btn-light:not(.keep-pill):hover:not(:disabled) { color: var(--text); }
 app-site-layout .btn-outline:not(.keep-pill) { color: var(--muted); }
-app-site-layout .btn-outline:not(.keep-pill):hover:not(:disabled) { color: var(--text); --btn-line: rgba(255, 255, 255, 0.55); }
-app-site-layout .btn:not(.keep-pill):disabled { opacity: 0.4; cursor: not-allowed; box-shadow: none; }
+app-site-layout .btn-outline:not(.keep-pill):hover:not(:disabled) { color: var(--text); }
+app-site-layout .btn:not(.keep-pill):disabled { opacity: 0.4; cursor: not-allowed; box-shadow: none; text-shadow: none; }
 
 /* Nội dung trang khách: cắt phần bay ra ngoài 2 mép (chữ bay vào từ bên phải, mảnh bị hút) để điện thoại không bị
    nới rộng trang. "clip" không tạo khung cuộn nên position: sticky của các cảnh ghim vẫn chạy. */
@@ -520,3 +504,15 @@ html.m-cover,
 html.m-cover body { overflow: hidden; overscroll-behavior: none; }
 /* Điện thoại: các mục gọn hơn (đầu mục sát menu hơn) */
 html.m-ui app-site-layout .section { padding-top: 64px; padding-bottom: 48px; }
+/* Điện thoại: đường kẻ ngăn giữa Dự án và Bảng giá (giống giữa Giới thiệu và Dự án) */
+html.m-ui app-site-layout app-pricing .section::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 50%;
+  width: min(calc(var(--max-width) - 48px), calc(100% - 48px));
+  height: 1px;
+  transform: translateX(-50%);
+  background: var(--divider);
+  pointer-events: none;
+}

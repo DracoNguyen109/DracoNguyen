@@ -55,7 +55,7 @@ const STYLE: Record<number, { mode: 'appear' | 'fly'; dust: DustOpts }> = {
       letter-spacing: 0.34em;
       text-transform: uppercase;
       cursor: pointer;
-      text-shadow: 0 0 10px var(--primary), 0 0 2px var(--halo-core);
+      text-shadow: var(--neon); /* sáng nhấp nháy như đèn neon (shared/flicker.ts) */
       transition: text-shadow var(--ease-ui);
     }
     /* gạch dưới chỉ hiện khi rê chuột, có ánh tím (giống "Khám phá") */
@@ -71,7 +71,7 @@ const STYLE: Record<number, { mode: 'appear' | 'fly'; dust: DustOpts }> = {
       opacity: 0;
       transition: opacity var(--ease-ui);
     }
-    .book-now:hover { text-shadow: 0 0 16px var(--primary), 0 0 6px var(--primary-light), 0 0 2px var(--halo-core); }
+    .book-now:hover { text-shadow: var(--neon-strong); }
     .book-now:hover::after { opacity: 1; }
     .book-now:focus-visible { outline: 2px solid var(--text); outline-offset: 3px; border-radius: 8px; }
     /* điện thoại: chỉ có trên tấm bìa, canh giữa trái phải */
@@ -128,6 +128,8 @@ export class BookNowComponent implements AfterViewInit, OnDestroy {
    * Tới Bảng giá: tan rồi ẩn hẳn; rời Bảng giá: hiện ra theo phần mới.
    */
   async ngAfterViewInit(): Promise<void> {
+    // điện thoại (tấm bìa): hiện SAU mọi thứ 3 giây
+    if (this.mobile() && coverOn() && !prefersReducedMotion()) this.revealLater();
     if (prefersReducedMotion()) return;
     const [{ gsap }, SplitText] = await Promise.all([loadGsap(), loadSplitText()]);
     if (this.motion.destroyed) return;
@@ -211,6 +213,29 @@ export class BookNowComponent implements AfterViewInit, OnDestroy {
         gsap.set(btn, { clearProps: 'opacity' });
       },
     });
+  }
+
+  /** Điện thoại: ẩn tới khi chữ hero đã hiện xong + 3 giây rồi mới hiện dần (intro: lúc menu hiện đủ; vào lại bìa: ~1.3 giây chữ hiện). */
+  private revealLater(): void {
+    const btn = this.host.querySelector<HTMLElement>('.book-now');
+    if (!btn) return;
+    btn.style.opacity = '0';
+    btn.style.visibility = 'hidden';
+    const reveal = async (delay: number) => {
+      const { gsap } = await loadGsap();
+      if (this.motion.destroyed) return;
+      this.motion.add(gsap.to(btn, { autoAlpha: 1, duration: 0.8, delay, ease: 'power2.out' }));
+    };
+    if (this.intro >= 1) {
+      reveal(4.3);
+      return;
+    }
+    const off = onIntroNav((v) => {
+      if (v < 1) return;
+      off();
+      reveal(3);
+    });
+    this.motion.add({ kill: off });
   }
 
   go(): void {

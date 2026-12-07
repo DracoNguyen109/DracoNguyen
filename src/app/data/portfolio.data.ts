@@ -137,6 +137,8 @@ export interface PortfolioData {
     zaloLabel: string;
     messengerLabel: string;
     copiedNotice: string;
+    /** Nhãn trên 2 nút Messenger / Zalo (chữ cố định). */
+    sendViaLabel: string;
     /** Nút của gói đang chọn: bấm để quay lại chọn gói khác. */
     chosenLabel: string;
     /** Chữ "Đặt lịch ngay" cố định ở góc dưới trái mọi trang (→ Bảng giá). */
@@ -419,7 +421,8 @@ export const DEFAULT_DATA: PortfolioData = {
     extraUnit: 'đ/30 phút',
     zaloLabel: 'Zalo',
     messengerLabel: 'Messenger',
-    copiedNotice: 'Đã lưu thông tin vào bảng nhớ tạm',
+    copiedNotice: 'Thông tin sẽ được copy vào bộ nhớ tạm sau khi bạn chọn nơi gửi',
+    sendViaLabel: 'Đặt qua',
     chosenLabel: 'Chọn gói khác',
     bookNowLabel: 'Đặt lịch ngay',
     zaloUrl: 'https://zalo.me/0900000000',
@@ -580,7 +583,7 @@ const FIXED: Partial<Record<keyof PortfolioData, readonly string[] | '*'>> = {
   experience: ['title', 'yearsLabel'],
   projects: ['title', 'intro', 'viewLabel', 'chooseHint', 'emptyCategory', 'emptyAlbum', 'closeLabel'],
   pricing: ['title'],
-  booking: ['planLabel', 'extraLabel', 'totalLabel', 'extraTitle', 'extraUnit', 'zaloLabel', 'messengerLabel', 'copiedNotice', 'chosenLabel', 'bookNowLabel'],
+  booking: ['planLabel', 'extraLabel', 'totalLabel', 'extraTitle', 'extraUnit', 'zaloLabel', 'messengerLabel', 'copiedNotice', 'sendViaLabel', 'chosenLabel', 'bookNowLabel'],
   gallery: '*',
   site: ['updateMessage', 'updateButton'],
   footer: ['text'],

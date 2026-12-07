@@ -93,15 +93,14 @@ import { EditTargetDirective } from '../shared/edit-target.directive';
       display: flex;
       align-items: center;
       gap: 4px;
-      padding: 4px;
-      border-radius: 999px;
-      background: var(--card);
-      border: 1px solid var(--border);
     }
+    /* tab: chỉ chữ (không viên nang); tab đang xem = chữ sáng nhấp nháy + gạch dưới */
     .tab {
+      --pad-x: 18px;
+      position: relative;
       display: flex;
       align-items: center;
-      padding: 7px 18px;
+      padding: 7px var(--pad-x);
       border-radius: 999px;
       color: var(--muted);
       font-family: var(--font-display); /* chữ công nghệ (Unbounded) */
@@ -113,7 +112,8 @@ import { EditTargetDirective } from '../shared/edit-target.directive';
     }
     .tab:hover { color: var(--text); }
     /* trang đang xem: viên trong suốt, viền sáng */
-    .tab.active { background: transparent; color: var(--text); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.6), 0 0 18px rgba(139, 92, 246, 0.35); }
+    .tab.active { color: var(--text); text-shadow: var(--neon); }
+    .tab.active::after { content: ''; position: absolute; left: var(--pad-x); right: var(--pad-x); bottom: 2px; height: 1px; background: var(--toggle-line); box-shadow: var(--toggle-line-glow); }
     .toggle {
       display: none;
       justify-self: end;
@@ -139,11 +139,12 @@ import { EditTargetDirective } from '../shared/edit-target.directive';
       position: static;
       flex-direction: row;
       gap: 2px;
-      padding: 3px;
-      border-radius: 999px;
-      background: var(--card);
+      padding: 0;
+      border-radius: 0;
+      background: none;
+      border: 0;
     }
-    :host-context(html.m-ui) .tab { padding: 6px 12px; font-size: 0.7rem; }
+    :host-context(html.m-ui) .tab { --pad-x: 12px; padding: 8px var(--pad-x); font-size: 0.72rem; }
     @media (max-width: 767px) {
       .inner { grid-template-columns: 1fr auto; padding: 0 8px 0 18px; }
       .toggle { display: block; grid-column: 2; }
