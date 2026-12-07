@@ -11,6 +11,8 @@ import { useOrbitMode } from '../shared/orbit';
 import { POSE_ABOUT, POSE_HERO, POSE_PRICING, POSE_PROJECTS, SLIDE_POSES } from '../shared/space';
 import { CAM_END, CAM_START, DECK_DURATION, SLIDE_COUNT, deckBusy, deckIndex, deckTransition, setDeckRequester, setDeckTransition } from '../shared/deck';
 import { loadGsap, prefersReducedMotion } from '../animations/motion';
+import { MobileSnap } from '../shared/mobile-snap';
+import { EDIT_PREVIEW } from '../shared/edit-mode';
 
 /** Góc máy + vị trí các phần trong HỆ TOẠ ĐỘ 3D chung: shared/space.ts. */
 const HERO = POSE_HERO;
@@ -33,7 +35,7 @@ const FRAGMENTS: Record<string, number> = { home: 0, about: 1, experience: 1, pr
  * phần cũ bị hút vào hố đen (hố đứng yên) → máy quay đổi góc → phần mới bay vào từ bên phải (Mở đầu: hiện ra tại chỗ).
  * Phần Dự án vẫn lăn chuột được nếu có nhiều thể loại con, nhưng chỉ để xem thêm các vòng album.
  *
- * Điện thoại / màn nhỏ: cuộn bình thường; góc máy đổi theo vị trí cuộn.
+ * Điện thoại / màn nhỏ: cuộn trong từng phần, giữa 4 phần thì tự chuyển chậm rãi (shared/mobile-snap.ts); góc máy đổi theo vị trí cuộn.
  */
 @Component({
   selector: 'app-home',
@@ -59,6 +61,7 @@ export class HomeComponent implements AfterViewInit, OnDestroy {
   private ro?: ResizeObserver;
   private readonly onResize = () => (this.dirty = true);
   private tween?: { kill(): unknown };
+  private snap?: MobileSnap;
   /** Phần xin chuyển tới trong lúc intro chưa xong (vd mở thẳng /#projects). */
   private pending: number | null = null;
 
@@ -74,6 +77,9 @@ export class HomeComponent implements AfterViewInit, OnDestroy {
         this.tween?.kill();
         setDeckRequester(null);
       }
+      // điện thoại / màn nhỏ: chia 4 phần, chuyển phần chậm rãi + chặn thao tác trong lúc chuyển (shared/mobile-snap.ts)
+      this.snap?.destroy();
+      this.snap = !on && !prefersReducedMotion() && !EDIT_PREVIEW ? new MobileSnap() : undefined;
     });
     const sub = inject(ActivatedRoute).fragment.subscribe((f) => {
       const i = f ? FRAGMENTS[f] : undefined;
@@ -96,6 +102,7 @@ export class HomeComponent implements AfterViewInit, OnDestroy {
     this.ro?.disconnect();
     removeEventListener('resize', this.onResize);
     this.tween?.kill();
+    this.snap?.destroy();
   }
 
   /** Chuyển sang phần i: phần đang xem bị hút → máy quay đổi góc → phần i bay vào. Đang chuyển thì bỏ qua. */
