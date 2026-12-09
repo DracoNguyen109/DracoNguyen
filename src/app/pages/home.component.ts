@@ -6,7 +6,7 @@ import { ProjectsComponent } from '../components/projects.component';
 import { PricingSlideComponent } from '../components/pricing-slide.component';
 import { BookNowComponent } from '../components/book-now.component';
 import { DeckNavComponent } from '../components/deck-nav.component';
-import { HoleCam, holeForm, mixCam, releaseHoleDriver, setHoleDriver } from '../shared/hole-camera';
+import { HoleCam, holeForm, holeTransit, mixCam, releaseHoleDriver, setHoleDriver } from '../shared/hole-camera';
 import { useMobileUi, useOrbitMode } from '../shared/orbit';
 import { coverOn, leaveCover } from '../shared/cover';
 import { POSE_ABOUT, POSE_HERO, galleryPose, POSE_PRICING, POSE_PROJECTS, SLIDE_POSES } from '../shared/space';
@@ -22,6 +22,8 @@ const OUTSIDE = POSE_PRICING;
 /** Intro: máy quay ở xa, nghiêng hơn, tiến dần về góc quen thuộc trong lúc vành vật chất hình thành. */
 const INTRO: HoleCam = { dist: 26, tilt: 0.42, yaw: 0.7, hx: 0.5, hy: 0.56, dim: 0 };
 const POSES = SLIDE_POSES;
+/** Rời Home sang Ảnh của bạn: máy quay bay tiếp sau khi phần đang xem tan xong (giây). */
+const GALLERY_IN_S = 1.6;
 /** Dấu # trên địa chỉ → phần tương ứng (vd nút "Dự án", link từ trang khác). */
 const FRAGMENTS: Record<string, number> = { home: 0, about: 1, experience: 1, projects: 2, pricing: 3, booking: 3 };
 
@@ -150,6 +152,9 @@ export class HomeComponent implements AfterViewInit, OnDestroy {
     }
     const from = deckIndex();
     deckBusy.set(true);
+    // máy quay bay THẲNG vào tâm hố đen 1 mạch, xuyên qua lúc đổi trang (trang Ảnh của bạn giữ nguyên đích này)
+    holeTransit(galleryPose(POSES[from]), LEAVE_DURATION + GALLERY_IN_S);
+    import('./gallery-page.component'); // tải sẵn trang kế trong lúc đang tan → đổi trang không khựng
     this.leaving = loadGsap().then(
       ({ gsap }) =>
         new Promise<boolean>((resolve) => {
@@ -172,7 +177,7 @@ export class HomeComponent implements AfterViewInit, OnDestroy {
     let c: HoleCam;
     if (this.deck()) {
       const { from, to, t } = deckTransition();
-      if (to === DECK_LEAVE) c = mixCam(POSES[from], galleryPose(POSES[from]), 0.5 * Math.min(1, t / EXIT_END)); // rời Home: bắt đầu đi thẳng vào tâm
+      if (to === DECK_LEAVE) c = POSES[from]; // rời Home: chuyến bay (holeTransit) điều khiển máy quay
       else if (from === to || t >= 1) c = POSES[to];
       else if (t < CAM_START) c = POSES[from]; // hố đen đứng yên trong lúc phần cũ mờ đi
       else c = mixCam(POSES[from], POSES[to], Math.min(1, (t - CAM_START) / (CAM_END - CAM_START)));

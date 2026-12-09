@@ -35,7 +35,7 @@ export const SLIDE_POSES = [POSE_HERO, POSE_ABOUT, POSE_PROJECTS, POSE_PRICING];
  * Ảnh của bạn (máy tính): máy quay đi THẲNG vào tâm hố đen — giữ nguyên góc nhìn (tilt, yaw) của góc máy đang có,
  * chỉ lại gần + đưa tâm hố về giữa màn hình; dừng khi quả cầu đen còn chưa phủ kín màn hình (vẫn thấy đĩa sáng quanh).
  */
-export const GALLERY_DIST = 10;
+export const GALLERY_DIST = 8;
 export function galleryPose(from: Readonly<HoleCam>): HoleCam {
   return { ...from, dist: GALLERY_DIST, hx: 0.5, hy: 0.5, dim: 0.4 };
 }

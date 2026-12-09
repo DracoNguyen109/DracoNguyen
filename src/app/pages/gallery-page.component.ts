@@ -1,7 +1,7 @@
-import { coverHole, holeCam, holeScreen, mixCam, releaseHoleDriver, setHoleDriver } from '../shared/hole-camera';
-import { galleryPose } from '../shared/space';
+import { coverHole, holeCam, holeScreen, holeTransit, releaseHoleDriver, setHoleDriver, transitTarget } from '../shared/hole-camera';
+import { POSE_HERO, galleryPose } from '../shared/space';
 import { useOrbitMode } from '../shared/orbit';
-import { Component, DestroyRef, ElementRef, HostListener, Injectable, computed, effect, inject, input, signal, untracked, viewChild } from '@angular/core';
+import { Component, DestroyRef, ElementRef, HostListener, computed, effect, inject, input, signal, untracked, viewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
@@ -15,26 +15,8 @@ import { VideoPlayerComponent } from '../components/video-player.component';
 import { justify } from '../shared/justify';
 import { loadGsap, prefersReducedMotion, useMotion } from '../animations/motion';
 
-/**
- * Nhớ mã khách + thư mục đang mở trong bộ nhớ của tab (không lưu vào trình duyệt): sang Home / Bảng giá rồi quay lại
- * "Ảnh của bạn" thì vào thẳng kho ảnh, không phải nhập lại mã. Tải lại trang (F5) thì quên, phải nhập lại.
- */
-@Injectable({ providedIn: 'root' })
-export class GalleryMemory {
-  code = '';
-  p = '';
-  forget(): void {
-    this.code = '';
-    this.p = '';
-  }
-}
+import { Gallery, GalleryMemory } from '../shared/gallery-memory';
 
-/** Kho ảnh như /api/gallery trả về (folder = mã thư mục Drive gốc của khách). */
-interface Gallery {
-  code: string;
-  name: string;
-  folder: string;
-}
 type State = { status: 'idle' | 'loading' | 'notfound' | 'error' } | { status: 'ok'; gallery: Gallery };
 
 /** 1 ảnh / video khách đã gắn cờ (/api/flags). */
@@ -908,6 +890,7 @@ export class GalleryPageComponent {
   /** Máy tính (màn lớn, có chuột): trang nằm TRONG tâm hố đen — đổi nội dung = hút vào tâm / đi từ sau màn hình ra. */
   readonly fx = computed(() => this.orbit() && !EDIT_PREVIEW && !prefersReducedMotion());
   private swapping = false;
+  private leaving: Promise<boolean> | null = null;
   /** Mã khách hàng lấy từ địa chỉ /anh-cua-ban/:code (withComponentInputBinding). */
   readonly code = input<string>('');
   /** Thư mục đang mở: ?p=ID1.ID2 (mã thư mục con từng cấp). */
@@ -1034,10 +1017,14 @@ export class GalleryPageComponent {
     // Máy tính: máy quay lao sát vào tâm hố đen (phần đen bên trong phủ gần kín màn hình), từ góc đang có (vd lúc rời Home).
     effect((onCleanup) => {
       if (!this.orbit() || EDIT_PREVIEW) return;
-      const from = { ...holeCam() };
-      const t0 = performance.now();
-      const to = galleryPose(from);
-      const drive = () => mixCam(from, to, Math.min(1, (performance.now() - t0) / (CAM_IN_S * 1000)));
+      // đang bay tới đây (vd từ Home, chuyến bay bắt đầu lúc rời Home) → giữ đích đó; chưa bay → tự bay thẳng vào từ góc đang có
+      let pose = transitTarget();
+      if (!pose) {
+        pose = galleryPose(holeCam());
+        holeTransit(pose, CAM_IN_S);
+      }
+      const fixed = pose;
+      const drive = () => fixed;
       setHoleDriver(drive);
       onCleanup(() => releaseHoleDriver(drive));
     });
@@ -1051,14 +1038,6 @@ export class GalleryPageComponent {
       first = false;
       untracked(() => requestAnimationFrame(() => this.emerge(hasCode && status === 'ok' ? `.title-row, .vtabs, ${SWAP_ALL}` : '.entry', delay)));
     });
-    // Vào /anh-cua-ban (chưa có mã) mà trong tab này đã nhập mã rồi → vào thẳng kho ảnh đó.
-    effect(() => {
-      const code = (this.code() ?? '').trim();
-      if (code || EDIT_PREVIEW || !this.memory.code) return;
-      untracked(() =>
-        this.router.navigate(['/anh-cua-ban', this.memory.code], { queryParams: { p: this.memory.p || null }, replaceUrl: true }),
-      );
-    });
     // Mở kho ảnh thành công → nhớ mã + thư mục đang mở; sai mã thì quên.
     effect(() => {
       const st = this.state();
@@ -1067,6 +1046,7 @@ export class GalleryPageComponent {
       if (st.status === 'ok') {
         this.memory.code = st.gallery.code;
         this.memory.p = p;
+        this.memory.gallery = st.gallery;
       } else if (st.status === 'notfound') {
         this.memory.forget();
       }
@@ -1109,6 +1089,12 @@ export class GalleryPageComponent {
   }
 
   private async loadGallery(code: string): Promise<void> {
+    // quay lại kho ảnh đã mở trong tab này → hiện ngay, không chờ tải lại
+    const known = this.memory.gallery;
+    if (known && known.code.trim().toUpperCase() === code.toUpperCase()) {
+      this.fetched.set({ status: 'ok', gallery: known });
+      return;
+    }
     this.fetched.set({ status: 'loading' });
     try {
       const res = await fetch(`/api/gallery?code=${encodeURIComponent(code)}`, { signal: AbortSignal.timeout(20000) });
@@ -1171,6 +1157,27 @@ export class GalleryPageComponent {
     if (!this.flagView()) return;
     this.confirmAll.set(false);
     this.swapTo(() => this.router.navigate([], { queryParams: { co: null }, queryParamsHandling: 'merge' }));
+  }
+
+  /**
+   * Rời trang Ảnh của bạn (canDeactivate; đổi mã / thư mục trong trang thì bỏ qua): máy tính → mọi thứ đang thấy bị hút thẳng
+   * vào tâm hố đen, máy quay đồng thời bay thẳng ra về góc của phần Mở đầu; hút xong mới chuyển trang (Home hiện ra tiếp).
+   */
+  leave(next: string): Promise<boolean> {
+    if (!this.fx() || next.startsWith('/anh-cua-ban')) return Promise.resolve(true);
+    if (this.leaving) return this.leaving;
+    this.viewer.set(null);
+    holeTransit(POSE_HERO, SUCK_S + 0.25 + HOME_OUT_S);
+    this.leaving = this.suckIn(LEAVE_ALL).then(() => {
+      // chuyển trang bị huỷ (hiếm) → trả lại nội dung
+      setTimeout(() => {
+        if (this.motion.destroyed) return;
+        this.leaving = null;
+        this.emerge(LEAVE_ALL);
+      }, 1500);
+      return true;
+    });
+    return this.leaving;
   }
 
   /** Đổi thư mục / tab: máy tính → những gì sắp đổi bị hút thẳng vào tâm hố đen, rồi nội dung mới đi từ sau màn hình ra. */
@@ -1702,9 +1709,13 @@ const CAM_IN_S = 1.8;
 /** Thời gian 1 mảnh bị hút vào tâm / đi từ sau màn hình ra (giây). */
 const SUCK_S = 0.6;
 const EMERGE_S = 1.1;
+/** Rời Ảnh của bạn về Home: máy quay bay ra tiếp sau khi hút xong (giây). */
+const HOME_OUT_S = 1.4;
 /** Lúc bắt đầu xuất hiện: to gấp NEAR lần (đang ở sát máy quay). */
 const NEAR = 3;
 /** Những gì đổi khi đổi thư mục / tab (bên trong .swap). */
 const SWAP_ALL = '.swap .flag-head, .swap .state, .swap .fcell, .swap .bar-wrap, .swap .folder-line, .swap .folder-block > .eyebrow, .swap .folder, .swap .sk-row, .swap .tile';
+/** Mọi thứ đang thấy khi rời trang. */
+const LEAVE_ALL = `.title-row, .vtabs, .entry-card, ${SWAP_ALL}`;
 /** Hiện khi danh sách ảnh của thư mục tải xong. */
 const TILES = '.swap .folder-line, .swap .folder-block > .eyebrow, .swap .folder, .swap .state, .swap .tile';

@@ -47,9 +47,35 @@ function defaultCam(): HoleCam {
   return { dist: 15 - 2 * s, tilt: 0.12 + s * 0.14 + page * 0.22, yaw: page * 0.9, hx: 0.5, hy: 0.62, dim: 0.46 };
 }
 
+/**
+ * CHUYẾN BAY của máy quay giữa 2 trang (vd Home → Ảnh của bạn): chạy liên tục theo thời gian, KHÔNG phụ thuộc trang nào
+ * đang mở → lúc đổi trang (trang cũ huỷ, trang mới chưa gắn người điều khiển) máy quay không khựng / giật.
+ * Trong lúc bay, chuyến bay được ưu tiên hơn người điều khiển.
+ */
+let transit: { from: HoleCam; to: HoleCam; t0: number; dur: number } | null = null;
+/** Góc máy mong muốn của khung hình trước: chưa có người điều khiển (đang đổi trang) thì giữ nguyên góc này. */
+let held: HoleCam | null = null;
+
+export function holeTransit(to: HoleCam, seconds: number): void {
+  transit = { from: { ...cur }, to: { ...to }, t0: performance.now(), dur: Math.max(1, seconds * 1000) };
+}
+
+/** Đích của chuyến bay đang chạy (null = không bay). */
+export function transitTarget(): HoleCam | null {
+  return transit ? transit.to : null;
+}
+
 /** Cập nhật góc máy (mượt dần về góc mong muốn). instant = nhảy thẳng tới (giảm chuyển động). */
 export function tickHoleCam(now = performance.now(), instant = false): HoleCam {
-  const target = driver ? driver() : defaultCam();
+  let target: HoleCam;
+  if (transit) {
+    const t = (now - transit.t0) / transit.dur;
+    target = t >= 1 ? transit.to : mixCam(transit.from, transit.to, t);
+    if (t >= 1) transit = null;
+  } else {
+    target = driver ? driver() : (held ?? defaultCam());
+  }
+  held = target;
   const dt = lastTick ? Math.max(0, Math.min(0.1, (now - lastTick) / 1000)) : 1;
   lastTick = now;
   const k = instant ? 1 : 1 - Math.exp(-dt * 6);

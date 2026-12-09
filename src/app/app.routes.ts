@@ -1,5 +1,16 @@
 import { inject } from '@angular/core';
-import { Router, Routes } from '@angular/router';
+import { Router, Routes, UrlMatcher } from '@angular/router';
+import { GalleryMemory } from './shared/gallery-memory';
+import { EDIT_PREVIEW } from './shared/edit-mode';
+
+/**
+ * /anh-cua-ban và /anh-cua-ban/:code là CÙNG 1 route → đổi qua lại (nhập mã, "Nhập mã khác", quay lại từ Home) không dựng lại
+ * trang (không giật, máy quay không zoom lại từ đầu).
+ */
+const galleryMatcher: UrlMatcher = (segs) =>
+  segs.length >= 1 && segs.length <= 2 && segs[0].path === 'anh-cua-ban'
+    ? { consumed: segs, posParams: segs[1] ? { code: segs[1] } : ({} as Record<string, never>) }
+    : null;
 import { SiteLayoutComponent } from './pages/site-layout.component';
 import { HomeComponent } from './pages/home.component';
 
@@ -14,12 +25,18 @@ export const routes: Routes = [
       // Bảng giá đã dời vào phần cuối trang Home → link cũ /bang-gia chuyển tới đó.
       { path: 'bang-gia', redirectTo: () => inject(Router).createUrlTree(['/'], { fragment: 'pricing' }) },
       {
-        path: 'anh-cua-ban',
+        matcher: galleryMatcher,
         loadComponent: () => import('./pages/gallery-page.component').then((m) => m.GalleryPageComponent),
-      },
-      {
-        path: 'anh-cua-ban/:code',
-        loadComponent: () => import('./pages/gallery-page.component').then((m) => m.GalleryPageComponent),
+        // đã nhập mã trong tab này → vào THẲNG kho ảnh (chuyển ngay từ route, không hiện thẻ nhập mã)
+        canActivate: [
+          (route: { params: Record<string, string> }) => {
+            const mem = inject(GalleryMemory);
+            if (route.params['code'] || !mem.code || EDIT_PREVIEW) return true;
+            return inject(Router).createUrlTree(['/anh-cua-ban', mem.code], { queryParams: mem.p ? { p: mem.p } : {} });
+          },
+        ],
+        // rời sang trang khác (máy tính): nội dung bị hút vào tâm hố đen trước
+        canDeactivate: [(page: { leave(next: string): Promise<boolean> }, _r: unknown, _s: unknown, next: { url: string }) => page.leave(next.url)],
       },
     ],
   },
