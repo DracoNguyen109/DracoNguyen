@@ -31,6 +31,7 @@ const cur: HoleCam = { dist: 15, tilt: 0.13, yaw: 0, hx: 0.5, hy: 0.58, dim: 0 }
 /** Trang Home gắn người điều khiển góc máy; truyền null khi rời trang. */
 export function setHoleDriver(d: Driver | null): void {
   driver = d;
+  parked = false; // trang mới nhận điều khiển máy quay
 }
 
 /** Bỏ người điều khiển d (chỉ khi nó vẫn đang điều khiển — trang mới có thể đã gắn người khác). */
@@ -55,6 +56,11 @@ function defaultCam(): HoleCam {
 let transit: { from: HoleCam; to: HoleCam; t0: number; dur: number } | null = null;
 /** Góc máy mong muốn của khung hình trước: chưa có người điều khiển (đang đổi trang) thì giữ nguyên góc này. */
 let held: HoleCam | null = null;
+/**
+ * Chuyến bay vừa xong: máy quay ĐỨNG YÊN ở đích cho tới khi trang mới gắn người điều khiển (setHoleDriver) — trang cũ (đang
+ * chờ đổi trang) không được kéo máy quay quay ngược về góc của nó (nếu không: tới nơi → lùi lại → trang mới bay vào lần nữa).
+ */
+let parked = false;
 
 export function holeTransit(to: HoleCam, seconds: number): void {
   transit = { from: { ...cur }, to: { ...to }, t0: performance.now(), dur: Math.max(1, seconds * 1000) };
@@ -71,9 +77,12 @@ export function tickHoleCam(now = performance.now(), instant = false): HoleCam {
   if (transit) {
     const t = (now - transit.t0) / transit.dur;
     target = t >= 1 ? transit.to : mixCam(transit.from, transit.to, t);
-    if (t >= 1) transit = null;
+    if (t >= 1) {
+      transit = null;
+      parked = true;
+    }
   } else {
-    target = driver ? driver() : (held ?? defaultCam());
+    target = driver && !parked ? driver() : (held ?? defaultCam());
   }
   held = target;
   const dt = lastTick ? Math.max(0, Math.min(0.1, (now - lastTick) / 1000)) : 1;
