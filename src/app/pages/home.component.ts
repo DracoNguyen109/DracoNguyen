@@ -23,7 +23,9 @@ const OUTSIDE = POSE_PRICING;
 const INTRO: HoleCam = { dist: 26, tilt: 0.42, yaw: 0.7, hx: 0.5, hy: 0.56, dim: 0 };
 const POSES = SLIDE_POSES;
 /** Rời Home sang Ảnh của bạn: máy quay bay tiếp sau khi phần đang xem tan xong (giây). */
-const GALLERY_IN_S = 1.6;
+const GALLERY_IN_S = 1.2;
+/** Máy quay còn trễ một chút sau đích (làm mượt trong tickHoleCam) → chờ thêm rồi mới đổi trang. */
+const CAM_SETTLE_S = 0.35;
 /** Dấu # trên địa chỉ → phần tương ứng (vd nút "Dự án", link từ trang khác). */
 const FRAGMENTS: Record<string, number> = { home: 0, about: 1, experience: 1, projects: 2, pricing: 3, booking: 3 };
 
@@ -153,11 +155,12 @@ export class HomeComponent implements AfterViewInit, OnDestroy {
     const from = deckIndex();
     deckBusy.set(true);
     // máy quay bay THẲNG vào tâm hố đen 1 mạch, xuyên qua lúc đổi trang (trang Ảnh của bạn giữ nguyên đích này)
-    holeTransit(galleryPose(POSES[from]), LEAVE_DURATION + GALLERY_IN_S);
+    const flight = LEAVE_DURATION + GALLERY_IN_S;
+    holeTransit(galleryPose(POSES[from]), flight);
     import('./gallery-page.component'); // tải sẵn trang kế trong lúc đang tan → đổi trang không khựng
-    this.leaving = loadGsap().then(
+    const exit = loadGsap().then(
       ({ gsap }) =>
-        new Promise<boolean>((resolve) => {
+        new Promise<void>((resolve) => {
           const p = { t: 0 };
           this.tween?.kill();
           this.tween = gsap.to(p, {
@@ -165,10 +168,13 @@ export class HomeComponent implements AfterViewInit, OnDestroy {
             duration: LEAVE_DURATION,
             ease: 'none',
             onUpdate: () => setDeckTransition(from, DECK_LEAVE, p.t),
-            onComplete: () => resolve(true),
+            onComplete: () => resolve(),
           });
         }),
     );
+    // chỉ đổi trang khi máy quay ĐÃ TỚI đúng chỗ của trang Ảnh của bạn (2 trang không chồng / giật nhau)
+    const arrived = new Promise<void>((r) => setTimeout(r, (flight + CAM_SETTLE_S) * 1000));
+    this.leaving = Promise.all([exit, arrived]).then(() => true);
     return this.leaving;
   }
 

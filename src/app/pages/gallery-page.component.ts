@@ -1,5 +1,5 @@
 import { coverHole, holeCam, holeScreen, holeTransit, releaseHoleDriver, setHoleDriver, transitTarget } from '../shared/hole-camera';
-import { POSE_HERO, galleryPose } from '../shared/space';
+import { GALLERY_DIST, POSE_HERO, galleryPose } from '../shared/space';
 import { useOrbitMode } from '../shared/orbit';
 import { Component, DestroyRef, ElementRef, HostListener, computed, effect, inject, input, signal, untracked, viewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
@@ -41,6 +41,7 @@ interface Flag {
  */
 @Component({
   selector: 'app-gallery-page',
+  host: { '[class.fx-wait]': 'fxWait()' },
   imports: [FormsModule, RouterLink, RichPipe, PlainPipe, RevealDirective, EditedImgComponent, VideoPlayerComponent],
   template: `
     <section class="section page arc-top" (click)="backgroundClick($event)">
@@ -411,6 +412,8 @@ interface Flag {
   styles: `
     /* chừa chỗ cho header cố định (72px) và đủ cao để chân trang không nhảy lên giữa màn hình */
     .page { padding-top: calc(72px + 40px); min-height: 80vh; min-height: 80svh; }
+    /* máy tính: ẩn cho tới khi hiệu ứng xuất hiện đặt xong trạng thái ban đầu (lớp do JS gắn, có hẹn giờ gỡ phòng lỗi) */
+    :host(.fx-wait) .page { opacity: 0; }
     .narrow { max-width: 620px; }
     /* kho ảnh rộng gần hết màn hình, lề co theo độ rộng cửa sổ */
     .container.wide { max-width: none; padding-inline: clamp(16px, 3vw, 56px); }
@@ -890,6 +893,8 @@ export class GalleryPageComponent {
   /** Máy tính (màn lớn, có chuột): trang nằm TRONG tâm hố đen — đổi nội dung = hút vào tâm / đi từ sau màn hình ra. */
   readonly fx = computed(() => this.orbit() && !EDIT_PREVIEW && !prefersReducedMotion());
   private swapping = false;
+  /** Máy tính: trang mới dựng thì ẨN từ khung hình đầu cho tới khi hiệu ứng xuất hiện đặt xong trạng thái ban đầu (không nháy). */
+  readonly fxWait = signal(this.fx());
   private leaving: Promise<boolean> | null = null;
   /** Mã khách hàng lấy từ địa chỉ /anh-cua-ban/:code (withComponentInputBinding). */
   readonly code = input<string>('');
@@ -1021,20 +1026,26 @@ export class GalleryPageComponent {
       let pose = transitTarget();
       if (!pose) {
         pose = galleryPose(holeCam());
-        holeTransit(pose, CAM_IN_S);
+        if (Math.abs(holeCam().dist - pose.dist) > 0.5) holeTransit(pose, CAM_IN_S); // mở thẳng trang này: tự bay vào
       }
       const fixed = pose;
       const drive = () => fixed;
       setHoleDriver(drive);
       onCleanup(() => releaseHoleDriver(drive));
     });
+    if (this.fxWait()) {
+      const t = setTimeout(() => this.fxWait.set(false), 4000); // hiệu ứng lỗi: không để trang ẩn mãi
+      inject(DestroyRef).onDestroy(() => clearTimeout(t));
+    }
     // Máy tính: thẻ nhập mã / kho ảnh đi từ sau màn hình ra (lần đầu chờ máy quay lao vào tâm hố đen)
     let first = true;
     effect(() => {
       const hasCode = !!(this.code() ?? '').trim();
       const status = this.state().status;
       if (!untracked(this.fx)) return;
-      const delay = first ? CAM_IN_S * 0.6 : status === 'loading' ? 0.35 : 0.05;
+      // lần đầu: máy quay còn đang bay vào (mở thẳng trang này) thì chờ; đã tới nơi (đổi trang từ Home) thì hiện ngay
+      const flying = Math.abs(holeCam().dist - GALLERY_DIST) > 0.5;
+      const delay = first && flying ? CAM_IN_S * 0.6 : status === 'loading' ? 0.35 : 0.05;
       first = false;
       untracked(() => requestAnimationFrame(() => this.emerge(hasCode && status === 'ok' ? `.title-row, .vtabs, ${SWAP_ALL}` : '.entry', delay)));
     });
@@ -1167,8 +1178,10 @@ export class GalleryPageComponent {
     if (!this.fx() || next.startsWith('/anh-cua-ban')) return Promise.resolve(true);
     if (this.leaving) return this.leaving;
     this.viewer.set(null);
-    holeTransit(POSE_HERO, SUCK_S + 0.25 + HOME_OUT_S);
-    this.leaving = this.suckIn(LEAVE_ALL).then(() => {
+    const flight = SUCK_S + 0.25 + HOME_OUT_S;
+    holeTransit(POSE_HERO, flight);
+    // chỉ đổi trang khi đã hút xong VÀ máy quay đã tới đúng chỗ của phần Mở đầu
+    this.leaving = Promise.all([this.suckIn(LEAVE_ALL), sleep((flight + 0.35) * 1000)]).then(() => {
       // chuyển trang bị huỷ (hiếm) → trả lại nội dung
       setTimeout(() => {
         if (this.motion.destroyed) return;
@@ -1633,6 +1646,7 @@ export class GalleryPageComponent {
       // sát máy quay thì mờ, lùi ra xa mới rõ
       this.motion.add(gsap.to(el, { opacity: 1, duration: EMERGE_S * 0.75, delay: at + EMERGE_S * 0.1, ease: 'power1.inOut', clearProps: 'opacity' }));
     }
+    this.fxWait.set(false);
   }
 
   /** Ảnh trong lưới hiện lần lượt. */

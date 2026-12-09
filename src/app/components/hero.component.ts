@@ -2,7 +2,7 @@ import { AfterViewInit, Component, ElementRef, computed, inject, signal, viewChi
 import { PortfolioService } from '../services/portfolio.service';
 import { RichPipe, stripRich } from '../shared/rich-text';
 import { loadGsap, loadSplitText, prefersReducedMotion, useMotion } from '../animations/motion';
-import { introPending, onHoleReady, setHoleForm, setIntroNavShow, takeIntro, tickHoleCam } from '../shared/hole-camera';
+import { onHoleReady, setHoleForm, setIntroNavShow, takeIntro, tickHoleCam } from '../shared/hole-camera';
 import { useMobileUi, useOrbitMode } from '../shared/orbit';
 import { closeCover } from '../shared/cover';
 import { deckGo, slideState } from '../shared/deck';
@@ -186,8 +186,11 @@ export class HeroComponent implements AfterViewInit {
   private readonly content = viewChild.required<ElementRef<HTMLElement>>('content');
   private readonly motion = useMotion();
   readonly deck = useOrbitMode();
-  /** Intro đang chờ: chữ mờ hẳn ngay từ khung hình đầu (không nháy chữ rõ rồi mới mờ). */
-  readonly waiting = signal(introPending() && !prefersReducedMotion());
+  /**
+   * Chữ mờ hẳn ngay từ khung hình đầu cho tới khung hình đầu của hiệu ứng (intro, hoặc vào lại Home từ trang khác)
+   * → không nháy chữ rõ rồi mới mờ.
+   */
+  readonly waiting = signal(!prefersReducedMotion());
 
   /**
    * Hiệu ứng hero (GSAP):
