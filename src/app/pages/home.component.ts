@@ -11,6 +11,7 @@ import { useMobileUi, useOrbitMode } from '../shared/orbit';
 import { coverOn, leaveCover } from '../shared/cover';
 import { POSE_ABOUT, POSE_HERO, galleryPose, POSE_PRICING, POSE_PROJECTS, SLIDE_POSES } from '../shared/space';
 import { EDIT_PREVIEW } from '../shared/edit-mode';
+import { lockFor, restoreFooter } from '../shared/page-transition';
 import { CAM_END, CAM_START, DECK_DURATION, DECK_LEAVE, EXIT_END, LEAVE_DURATION, SLIDE_COUNT, deckBusy, deckIndex, deckTransition, setDeckRequester, setDeckTransition } from '../shared/deck';
 import { loadGsap, prefersReducedMotion } from '../animations/motion';
 
@@ -79,6 +80,7 @@ export class HomeComponent implements AfterViewInit, OnDestroy {
     effect(() => {
       const on = this.deck();
       document.documentElement.classList.toggle('deck-mode', on);
+      restoreFooter(); // chân trang bị mờ khi rời Ảnh của bạn: đã ẩn bằng deck-mode / về lại bình thường
       if (on) {
         window.scrollTo({ top: 0, behavior: 'instant' });
         setDeckRequester((i) => this.go(i));
@@ -123,6 +125,8 @@ export class HomeComponent implements AfterViewInit, OnDestroy {
     if (document.body.style.overflow === 'hidden') return;
     deckBusy.set(true);
     deckIndex.set(i);
+    // khoá bấm (menu, logo, mọi nút) trong lúc chuyển phần
+    if (!prefersReducedMotion()) lockFor(DECK_DURATION);
     if (prefersReducedMotion()) {
       setDeckTransition(i, i, 1);
       deckBusy.set(false);
@@ -156,6 +160,7 @@ export class HomeComponent implements AfterViewInit, OnDestroy {
     deckBusy.set(true);
     // máy quay bay THẲNG vào tâm hố đen 1 mạch, xuyên qua lúc đổi trang (trang Ảnh của bạn giữ nguyên đích này)
     const flight = LEAVE_DURATION + GALLERY_IN_S;
+    lockFor(flight + CAM_SETTLE_S + 1.4); // khoá bấm tới khi trang Ảnh của bạn hiện xong
     holeTransit(galleryPose(POSES[from]), flight);
     import('./gallery-page.component'); // tải sẵn trang kế trong lúc đang tan → đổi trang không khựng
     const exit = loadGsap().then(

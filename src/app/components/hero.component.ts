@@ -2,7 +2,7 @@ import { AfterViewInit, Component, ElementRef, computed, inject, signal, viewChi
 import { PortfolioService } from '../services/portfolio.service';
 import { RichPipe, stripRich } from '../shared/rich-text';
 import { loadGsap, loadSplitText, prefersReducedMotion, useMotion } from '../animations/motion';
-import { onHoleReady, setHoleForm, setIntroNavShow, takeIntro, tickHoleCam } from '../shared/hole-camera';
+import { introNavShow, onHoleReady, setHoleForm, setIntroNavShow, takeIntro, tickHoleCam } from '../shared/hole-camera';
 import { useMobileUi, useOrbitMode } from '../shared/orbit';
 import { closeCover } from '../shared/cover';
 import { deckGo, slideState } from '../shared/deck';
@@ -231,7 +231,9 @@ export class HeroComponent implements AfterViewInit {
       const safety = setTimeout(start, 10000); // nền lỗi hẳn: vẫn hiện nội dung (không có WebGL thì nền báo sẵn sàng ngay)
       this.motion.add({ kill: () => (clearTimeout(safety), setHoleForm(1)) });
     } else {
-      this.motion.add(gsap.to(show, { v: 1, duration: 1.3, ease: 'none' }));
+      // vào lại Home sau khi menu bị ẩn (rời Ảnh của bạn): menu hiện lại cùng nhịp với chữ hero
+      const navHidden = introNavShow() < 1;
+      this.motion.add(gsap.to(show, { v: 1, duration: 1.3, ease: 'none', onUpdate: () => navHidden && setIntroNavShow(show.v) }));
     }
 
     const sw = new Swallow(content, SplitText);

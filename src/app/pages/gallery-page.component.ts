@@ -1,6 +1,7 @@
 import { coverHole, holeCam, holeScreen, holeTransit, releaseHoleDriver, setHoleDriver, transitTarget } from '../shared/hole-camera';
 import { GALLERY_DIST, POSE_HERO, galleryPose } from '../shared/space';
 import { useOrbitMode } from '../shared/orbit';
+import { hideChrome, lockFor, restoreFooter, showChrome } from '../shared/page-transition';
 import { Component, DestroyRef, ElementRef, HostListener, computed, effect, inject, input, signal, untracked, viewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
@@ -1033,6 +1034,7 @@ export class GalleryPageComponent {
       setHoleDriver(drive);
       onCleanup(() => releaseHoleDriver(drive));
     });
+    restoreFooter();
     if (this.fxWait()) {
       const t = setTimeout(() => this.fxWait.set(false), 4000); // hiệu ứng lỗi: không để trang ẩn mãi
       inject(DestroyRef).onDestroy(() => clearTimeout(t));
@@ -1148,6 +1150,7 @@ export class GalleryPageComponent {
       return;
     }
     // máy tính: thẻ nhập mã nhỏ dần, đi thẳng vào tâm hố đen rồi mới vào kho ảnh
+    if (this.fx()) lockFor(SUCK_S + 0.25 + EMERGE_S + 0.8);
     if (this.fx()) this.suckIn('.entry-card').then(() => this.router.navigate(['/anh-cua-ban', code]));
     else this.router.navigate(['/anh-cua-ban', code]);
   }
@@ -1179,13 +1182,16 @@ export class GalleryPageComponent {
     if (this.leaving) return this.leaving;
     this.viewer.set(null);
     const flight = SUCK_S + 0.25 + HOME_OUT_S;
+    lockFor(flight + 0.35 + 1.4); // khoá bấm tới khi chữ hero hiện xong
     holeTransit(POSE_HERO, flight);
+    hideChrome(SUCK_S + 0.25); // menu + chân trang cũng mờ dần rồi biến mất (Home hiện ra trang trọng như lúc mới mở web)
     // chỉ đổi trang khi đã hút xong VÀ máy quay đã tới đúng chỗ của phần Mở đầu
     this.leaving = Promise.all([this.suckIn(LEAVE_ALL), sleep((flight + 0.35) * 1000)]).then(() => {
       // chuyển trang bị huỷ (hiếm) → trả lại nội dung
       setTimeout(() => {
         if (this.motion.destroyed) return;
         this.leaving = null;
+        showChrome();
         this.emerge(LEAVE_ALL);
       }, 1500);
       return true;
@@ -1201,6 +1207,7 @@ export class GalleryPageComponent {
     }
     if (this.swapping) return;
     this.swapping = true;
+    lockFor(SUCK_S + 0.25 + EMERGE_S + 0.5);
     try {
       await this.suckIn(SWAP_ALL);
       await nav();

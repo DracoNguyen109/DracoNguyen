@@ -178,7 +178,8 @@ export class NavbarComponent implements AfterViewInit {
   readonly introHidden = introNavShow() < 1;
 
   async ngAfterViewInit(): Promise<void> {
-    if (this.introHidden) {
+    // luôn theo tín hiệu hiện / ẩn menu: intro trang Home, và lúc rời Ảnh của bạn về Home (shared/page-transition.ts)
+    {
       const bar = this.host.nativeElement.querySelector<HTMLElement>('.navbar');
       // hero đẩy tiến độ theo timeline GSAP của intro → menu mờ nhoè → rõ, trượt xuống nhẹ, đồng nhịp với chữ hero
       const apply = (v: number) => {

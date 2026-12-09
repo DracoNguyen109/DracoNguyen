@@ -2,6 +2,7 @@ import { Component, DestroyRef, computed, effect, inject, signal } from '@angula
 import { useMobileUi } from '../shared/orbit';
 import { coverOn } from '../shared/cover';
 import { applyMoves } from '../shared/layout-moves';
+import { pageLocked } from '../shared/page-transition';
 import { NavigationEnd, Router, RouterOutlet } from '@angular/router';
 import { EDIT_PREVIEW, onAdminMessage, postToAdmin } from '../shared/edit-mode';
 import { PortfolioService } from '../services/portfolio.service';
@@ -32,6 +33,10 @@ import { BlackHoleComponent } from '../components/black-hole.component';
       @if (!atCover()) {
         <app-footer />
       }
+      @if (locked()) {
+        <!-- đang chuyển cảnh giữa 2 trang: chặn mọi cú bấm (tránh bấm chồng lệnh) -->
+        <div class="page-lock" aria-hidden="true"></div>
+      }
       <!-- Chatbot tải sau cùng (lúc trình duyệt rảnh) để không ảnh hưởng LCP -->
       @if (portfolio.data().chatbot.enabled) {
         @defer (on idle) {
@@ -40,8 +45,19 @@ import { BlackHoleComponent } from '../components/black-hole.component';
       }
     }
   `,
+  styles: `
+    .page-lock { position: fixed; inset: 0; z-index: 2147483000; background: transparent; }
+  `,
 })
 export class SiteLayoutComponent {
+  readonly locked = pageLocked;
+  /** Đang chuyển cảnh: chặn phím bấm nút / chuyển phần (bắt ở pha capture, trước mọi trình nghe phím khác). */
+  private readonly blockKeys = (e: KeyboardEvent): void => {
+    if (pageLocked() && ['Enter', ' ', 'Escape', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(e.key)) {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+    }
+  };
   readonly portfolio = inject(PortfolioService);
   readonly mobile = useMobileUi();
   private readonly router = inject(Router);
@@ -56,7 +72,9 @@ export class SiteLayoutComponent {
     const nav = this.router.events.subscribe((e) => {
       if (e instanceof NavigationEnd) this.path.set(e.urlAfterRedirects);
     });
+    addEventListener('keydown', this.blockKeys, true);
     inject(DestroyRef).onDestroy(() => {
+      removeEventListener('keydown', this.blockKeys, true);
       nav.unsubscribe();
       document.documentElement.classList.remove('m-ui', 'm-cover');
     });
