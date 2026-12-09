@@ -9,7 +9,7 @@ import { DeckNavComponent } from '../components/deck-nav.component';
 import { HoleCam, holeForm, mixCam, releaseHoleDriver, setHoleDriver } from '../shared/hole-camera';
 import { useMobileUi, useOrbitMode } from '../shared/orbit';
 import { coverOn, leaveCover } from '../shared/cover';
-import { POSE_ABOUT, POSE_GALLERY, POSE_HERO, POSE_PRICING, POSE_PROJECTS, SLIDE_POSES } from '../shared/space';
+import { POSE_ABOUT, POSE_HERO, galleryPose, POSE_PRICING, POSE_PROJECTS, SLIDE_POSES } from '../shared/space';
 import { EDIT_PREVIEW } from '../shared/edit-mode';
 import { CAM_END, CAM_START, DECK_DURATION, DECK_LEAVE, EXIT_END, LEAVE_DURATION, SLIDE_COUNT, deckBusy, deckIndex, deckTransition, setDeckRequester, setDeckTransition } from '../shared/deck';
 import { loadGsap, prefersReducedMotion } from '../animations/motion';
@@ -172,7 +172,7 @@ export class HomeComponent implements AfterViewInit, OnDestroy {
     let c: HoleCam;
     if (this.deck()) {
       const { from, to, t } = deckTransition();
-      if (to === DECK_LEAVE) c = mixCam(POSES[from], POSE_GALLERY, 0.5 * Math.min(1, t / EXIT_END)); // rời Home: bắt đầu lao vào tâm
+      if (to === DECK_LEAVE) c = mixCam(POSES[from], galleryPose(POSES[from]), 0.5 * Math.min(1, t / EXIT_END)); // rời Home: bắt đầu đi thẳng vào tâm
       else if (from === to || t >= 1) c = POSES[to];
       else if (t < CAM_START) c = POSES[from]; // hố đen đứng yên trong lúc phần cũ mờ đi
       else c = mixCam(POSES[from], POSES[to], Math.min(1, (t - CAM_START) / (CAM_END - CAM_START)));

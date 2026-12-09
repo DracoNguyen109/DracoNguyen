@@ -1,5 +1,5 @@
 import { coverHole, holeCam, holeScreen, mixCam, releaseHoleDriver, setHoleDriver } from '../shared/hole-camera';
-import { POSE_GALLERY } from '../shared/space';
+import { galleryPose } from '../shared/space';
 import { useOrbitMode } from '../shared/orbit';
 import { Component, DestroyRef, ElementRef, HostListener, Injectable, computed, effect, inject, input, signal, untracked, viewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
@@ -1036,7 +1036,8 @@ export class GalleryPageComponent {
       if (!this.orbit() || EDIT_PREVIEW) return;
       const from = { ...holeCam() };
       const t0 = performance.now();
-      const drive = () => mixCam(from, POSE_GALLERY, Math.min(1, (performance.now() - t0) / (CAM_IN_S * 1000)));
+      const to = galleryPose(from);
+      const drive = () => mixCam(from, to, Math.min(1, (performance.now() - t0) / (CAM_IN_S * 1000)));
       setHoleDriver(drive);
       onCleanup(() => releaseHoleDriver(drive));
     });
@@ -1607,18 +1608,18 @@ export class GalleryPageComponent {
     if (shown.length) await sleep((SUCK_S + 0.25) * 1000);
   }
 
-  /** Đi từ SAU màn hình ra trước: từ nhỏ, sát tâm hố đen, mờ → đúng chỗ, rõ (gần tâm ra trước). */
+  /** Đi từ SAU màn hình ra trước: lớn dần + rõ dần NGAY TẠI CHỖ (không bay ra từ hố đen; gần giữa màn hình ra trước). */
   private async emerge(sel: string, delay = 0): Promise<void> {
     const { gsap } = await loadGsap();
     if (this.motion.destroyed) return;
     const { shown, hidden, far } = this.around(sel);
     gsap.killTweensOf([...hidden, ...shown.map((s) => s.el)]);
     gsap.set(hidden, { clearProps: 'transform,opacity' });
-    for (const { el, dx, dy, d } of shown) {
+    for (const { el, d } of shown) {
       this.motion.add(
         gsap.fromTo(
           el,
-          { x: dx * 0.6, y: dy * 0.6, scale: 0.3, opacity: 0 },
+          { x: 0, y: 0, scale: 0.4, opacity: 0 },
           { x: 0, y: 0, scale: 1, opacity: 1, duration: EMERGE_S, delay: delay + (d / far) * 0.3, ease: 'power3.out', clearProps: 'transform,opacity' },
         ),
       );

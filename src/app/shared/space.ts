@@ -31,8 +31,14 @@ export const POSE_PRICING: HoleCam = { dist: 40, tilt: 0.28, yaw: -1.5, hx: 0.5,
  * Đĩa đối xứng nên đổi yaw không làm hình hố đen khác đi.
  */
 export const SLIDE_POSES = [POSE_HERO, POSE_ABOUT, POSE_PROJECTS, POSE_PRICING];
-/** Ảnh của bạn (máy tính): lao sát vào TÂM hố đen, nhìn chếch từ trên → phần đen bên trong phủ gần kín màn hình. */
-export const POSE_GALLERY: HoleCam = { dist: 3.3, tilt: 1.0, yaw: -1.5, hx: 0.5, hy: 0.5, dim: 0.35 };
+/**
+ * Ảnh của bạn (máy tính): máy quay đi THẲNG vào tâm hố đen — giữ nguyên góc nhìn (tilt, yaw) của góc máy đang có,
+ * chỉ lại gần + đưa tâm hố về giữa màn hình; dừng khi quả cầu đen còn chưa phủ kín màn hình (vẫn thấy đĩa sáng quanh).
+ */
+export const GALLERY_DIST = 10;
+export function galleryPose(from: Readonly<HoleCam>): HoleCam {
+  return { ...from, dist: GALLERY_DIST, hx: 0.5, hy: 0.5, dim: 0.4 };
+}
 /**
  * Độ sâu của tấm phẳng mỗi phần, tính từ máy quay lúc nghỉ của phần đó (đơn vị = bán kính chân trời).
  * → khoảng cách tới hố đen: Mở đầu ~10 (chính diện, máy quay bay XUYÊN qua khi sang Giới thiệu);
