@@ -1608,21 +1608,23 @@ export class GalleryPageComponent {
     if (shown.length) await sleep((SUCK_S + 0.25) * 1000);
   }
 
-  /** Đi từ SAU màn hình ra trước: lớn dần + rõ dần NGAY TẠI CHỖ (không bay ra từ hố đen; gần giữa màn hình ra trước). */
+  /**
+   * Đi từ SAU màn hình ra trước (như phần Bảng giá ở Home: máy quay lùi ra xuyên qua tấm phẳng): bắt đầu ở SÁT / SAU máy quay
+   * = phóng rất to quanh giữa màn hình (thứ ở xa giữa thì văng ra ngoài mép) + trong suốt → lùi ra xa, thu về đúng chỗ, rõ dần.
+   */
   private async emerge(sel: string, delay = 0): Promise<void> {
     const { gsap } = await loadGsap();
     if (this.motion.destroyed) return;
     const { shown, hidden, far } = this.around(sel);
     gsap.killTweensOf([...hidden, ...shown.map((s) => s.el)]);
     gsap.set(hidden, { clearProps: 'transform,opacity' });
-    for (const { el, d } of shown) {
-      this.motion.add(
-        gsap.fromTo(
-          el,
-          { x: 0, y: 0, scale: 0.4, opacity: 0 },
-          { x: 0, y: 0, scale: 1, opacity: 1, duration: EMERGE_S, delay: delay + (d / far) * 0.3, ease: 'power3.out', clearProps: 'transform,opacity' },
-        ),
-      );
+    for (const { el, dx, dy, d } of shown) {
+      const at = delay + (d / far) * 0.15;
+      // phóng quanh tâm màn hình: điểm cách tâm v → cách tâm v·NEAR (dx, dy = tâm màn hình − tâm phần tử)
+      gsap.set(el, { x: -dx * (NEAR - 1), y: -dy * (NEAR - 1), scale: NEAR, opacity: 0 });
+      this.motion.add(gsap.to(el, { x: 0, y: 0, scale: 1, duration: EMERGE_S, delay: at, ease: 'power3.out', clearProps: 'transform' }));
+      // sát máy quay thì mờ, lùi ra xa mới rõ
+      this.motion.add(gsap.to(el, { opacity: 1, duration: EMERGE_S * 0.75, delay: at + EMERGE_S * 0.1, ease: 'power1.inOut', clearProps: 'opacity' }));
     }
   }
 
@@ -1699,7 +1701,9 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const CAM_IN_S = 1.8;
 /** Thời gian 1 mảnh bị hút vào tâm / đi từ sau màn hình ra (giây). */
 const SUCK_S = 0.6;
-const EMERGE_S = 0.8;
+const EMERGE_S = 1.1;
+/** Lúc bắt đầu xuất hiện: to gấp NEAR lần (đang ở sát máy quay). */
+const NEAR = 3;
 /** Những gì đổi khi đổi thư mục / tab (bên trong .swap). */
 const SWAP_ALL = '.swap .flag-head, .swap .state, .swap .fcell, .swap .bar-wrap, .swap .folder-line, .swap .folder-block > .eyebrow, .swap .folder, .swap .sk-row, .swap .tile';
 /** Hiện khi danh sách ảnh của thư mục tải xong. */
