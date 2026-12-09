@@ -1,4 +1,6 @@
-import { coverHole } from '../shared/hole-camera';
+import { coverHole, holeCam, holeScreen, mixCam, releaseHoleDriver, setHoleDriver } from '../shared/hole-camera';
+import { POSE_GALLERY } from '../shared/space';
+import { useOrbitMode } from '../shared/orbit';
 import { Component, DestroyRef, ElementRef, HostListener, Injectable, computed, effect, inject, input, signal, untracked, viewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
@@ -91,6 +93,8 @@ interface Flag {
               </button>
             </nav>
 
+            <!-- vùng đổi khi đổi thư mục / tab (máy tính: bị hút vào tâm hố đen, nội dung mới đi từ sau màn hình ra) -->
+            <div class="swap">
             @if (flagView()) {
               <!-- Tab Gắn cờ: 1 hàng gọn — số ảnh (trái), Gỡ toàn bộ cờ (phải); bấm thì hỏi xác nhận ngay trên hàng này -->
               @if (flags().size) {
@@ -211,7 +215,7 @@ interface Flag {
             </div>
 
             @if (children().length) {
-              <div class="folders" appReveal="stagger">
+              <div class="folders">
                 @for (f of children(); track f.id) {
                   <button type="button" class="folder glass" (click)="openChild(f.id)">
                     <span class="folder-name">{{ f.name }}</span>
@@ -307,6 +311,7 @@ interface Flag {
               </div>
             }
             }
+            </div>
 
             @if (notice()) {
               <div class="toast glass" role="status">{{ notice() }}</div>
@@ -899,6 +904,10 @@ export class GalleryPageComponent {
   private readonly motion = useMotion();
   private readonly data = inject(PortfolioService).data;
   readonly g = computed(() => this.data().gallery);
+  private readonly orbit = useOrbitMode();
+  /** Máy tính (màn lớn, có chuột): trang nằm TRONG tâm hố đen — đổi nội dung = hút vào tâm / đi từ sau màn hình ra. */
+  readonly fx = computed(() => this.orbit() && !EDIT_PREVIEW && !prefersReducedMotion());
+  private swapping = false;
   /** Mã khách hàng lấy từ địa chỉ /anh-cua-ban/:code (withComponentInputBinding). */
   readonly code = input<string>('');
   /** Thư mục đang mở: ?p=ID1.ID2 (mã thư mục con từng cấp). */
@@ -1022,6 +1031,25 @@ export class GalleryPageComponent {
   private noticeTimer: ReturnType<typeof setTimeout> | undefined;
 
   constructor() {
+    // Máy tính: máy quay lao sát vào tâm hố đen (phần đen bên trong phủ gần kín màn hình), từ góc đang có (vd lúc rời Home).
+    effect((onCleanup) => {
+      if (!this.orbit() || EDIT_PREVIEW) return;
+      const from = { ...holeCam() };
+      const t0 = performance.now();
+      const drive = () => mixCam(from, POSE_GALLERY, Math.min(1, (performance.now() - t0) / (CAM_IN_S * 1000)));
+      setHoleDriver(drive);
+      onCleanup(() => releaseHoleDriver(drive));
+    });
+    // Máy tính: thẻ nhập mã / kho ảnh đi từ sau màn hình ra (lần đầu chờ máy quay lao vào tâm hố đen)
+    let first = true;
+    effect(() => {
+      const hasCode = !!(this.code() ?? '').trim();
+      const status = this.state().status;
+      if (!untracked(this.fx)) return;
+      const delay = first ? CAM_IN_S * 0.6 : status === 'loading' ? 0.35 : 0.05;
+      first = false;
+      untracked(() => requestAnimationFrame(() => this.emerge(hasCode && status === 'ok' ? `.title-row, .vtabs, ${SWAP_ALL}` : '.entry', delay)));
+    });
     // Vào /anh-cua-ban (chưa có mã) mà trong tab này đã nhập mã rồi → vào thẳng kho ảnh đó.
     effect(() => {
       const code = (this.code() ?? '').trim();
@@ -1121,23 +1149,45 @@ export class GalleryPageComponent {
       this.error.set(true);
       return;
     }
-    this.router.navigate(['/anh-cua-ban', code]);
+    // máy tính: thẻ nhập mã nhỏ dần, đi thẳng vào tâm hố đen rồi mới vào kho ảnh
+    if (this.fx()) this.suckIn('.entry-card').then(() => this.router.navigate(['/anh-cua-ban', code]));
+    else this.router.navigate(['/anh-cua-ban', code]);
   }
 
   /** Mở thư mục theo đường dẫn (rỗng = thư mục gốc của khách). */
   go(path: string[]): void {
-    this.router.navigate([], { queryParams: { p: path.length ? path.join('.') : null } });
+    this.swapTo(() => this.router.navigate([], { queryParams: { p: path.length ? path.join('.') : null } }));
   }
 
   /** Vào / ra "thư mục" ảnh đã gắn cờ (giữ nguyên thư mục đang xem để Quay lại về đúng chỗ). */
   openFlagged(): void {
+    if (this.flagView()) return;
     this.confirmAll.set(false);
-    this.router.navigate([], { queryParams: { co: 1 }, queryParamsHandling: 'merge' });
+    this.swapTo(() => this.router.navigate([], { queryParams: { co: 1 }, queryParamsHandling: 'merge' }));
   }
 
   closeFlagged(): void {
+    if (!this.flagView()) return;
     this.confirmAll.set(false);
-    this.router.navigate([], { queryParams: { co: null }, queryParamsHandling: 'merge' });
+    this.swapTo(() => this.router.navigate([], { queryParams: { co: null }, queryParamsHandling: 'merge' }));
+  }
+
+  /** Đổi thư mục / tab: máy tính → những gì sắp đổi bị hút thẳng vào tâm hố đen, rồi nội dung mới đi từ sau màn hình ra. */
+  private async swapTo(nav: () => Promise<boolean>): Promise<void> {
+    if (!this.fx()) {
+      nav();
+      return;
+    }
+    if (this.swapping) return;
+    this.swapping = true;
+    try {
+      await this.suckIn(SWAP_ALL);
+      await nav();
+      await new Promise(requestAnimationFrame);
+      this.emerge(SWAP_ALL);
+    } finally {
+      this.swapping = false;
+    }
   }
 
   openChild(id: string): void {
@@ -1522,13 +1572,70 @@ export class GalleryPageComponent {
 
   // ---------------- Hiệu ứng (GSAP, chỉ transform + opacity) ----------------
 
+  /** Các phần tử đang thấy trên màn hình trong số sel + khoảng cách tới tâm hố đen (tâm màn hình). */
+  private around(sel: string) {
+    const all = Array.from(this.host.nativeElement.querySelectorAll<HTMLElement>(sel));
+    const { x: cx, y: cy } = holeScreen();
+    const H = innerHeight;
+    const shown: { el: HTMLElement; dx: number; dy: number; d: number }[] = [];
+    const hidden: HTMLElement[] = [];
+    for (const el of all) {
+      const r = el.getBoundingClientRect();
+      if (!r.width || r.bottom < 0 || r.top > H) {
+        hidden.push(el);
+        continue;
+      }
+      const dx = cx - (r.left + r.width / 2);
+      const dy = cy - (r.top + r.height / 2);
+      shown.push({ el, dx, dy, d: Math.hypot(dx, dy) });
+    }
+    const far = Math.max(1, ...shown.map((s) => s.d));
+    return { shown, hidden, far };
+  }
+
+  /** Bị hút THẲNG vào tâm hố đen: thu nhỏ dần + trôi về tâm + mờ đi (gần tâm bị hút trước). */
+  private async suckIn(sel: string): Promise<void> {
+    const { gsap } = await loadGsap();
+    if (this.motion.destroyed) return;
+    const { shown, hidden, far } = this.around(sel);
+    gsap.killTweensOf(shown.map((s) => s.el));
+    gsap.set(hidden, { opacity: 0 });
+    for (const { el, dx, dy, d } of shown) {
+      this.motion.add(gsap.to(el, { x: dx, y: dy, scale: 0.03, opacity: 0, duration: SUCK_S, delay: (d / far) * 0.25, ease: 'power3.in' }));
+    }
+    // chờ theo thời gian (tween bị huỷ giữa chừng cũng không treo)
+    if (shown.length) await sleep((SUCK_S + 0.25) * 1000);
+  }
+
+  /** Đi từ SAU màn hình ra trước: từ nhỏ, sát tâm hố đen, mờ → đúng chỗ, rõ (gần tâm ra trước). */
+  private async emerge(sel: string, delay = 0): Promise<void> {
+    const { gsap } = await loadGsap();
+    if (this.motion.destroyed) return;
+    const { shown, hidden, far } = this.around(sel);
+    gsap.killTweensOf([...hidden, ...shown.map((s) => s.el)]);
+    gsap.set(hidden, { clearProps: 'transform,opacity' });
+    for (const { el, dx, dy, d } of shown) {
+      this.motion.add(
+        gsap.fromTo(
+          el,
+          { x: dx * 0.6, y: dy * 0.6, scale: 0.3, opacity: 0 },
+          { x: 0, y: 0, scale: 1, opacity: 1, duration: EMERGE_S, delay: delay + (d / far) * 0.3, ease: 'power3.out', clearProps: 'transform,opacity' },
+        ),
+      );
+    }
+  }
+
   /** Ảnh trong lưới hiện lần lượt. */
   private async animateTiles(): Promise<void> {
     if (prefersReducedMotion()) return;
+    if (this.fx()) {
+      await new Promise(requestAnimationFrame);
+      return this.emerge(TILES);
+    }
     const { gsap } = await loadGsap();
     await new Promise(requestAnimationFrame);
     if (this.motion.destroyed) return;
-    const tiles = this.host.nativeElement.querySelectorAll('.tile');
+    const tiles = this.host.nativeElement.querySelectorAll('.tile, .folder');
     if (tiles.length) this.motion.add(gsap.fromTo(tiles, { opacity: 0, y: 16 }, { opacity: 1, y: 0, duration: 0.45, stagger: { each: 0.03, amount: 0.8 }, ease: 'power2.out', clearProps: 'transform,opacity' }));
   }
 
@@ -1586,3 +1693,13 @@ export class GalleryPageComponent {
 }
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+/** Máy tính: thời gian máy quay lao vào tâm hố đen khi vào trang (giây). */
+const CAM_IN_S = 1.8;
+/** Thời gian 1 mảnh bị hút vào tâm / đi từ sau màn hình ra (giây). */
+const SUCK_S = 0.6;
+const EMERGE_S = 0.8;
+/** Những gì đổi khi đổi thư mục / tab (bên trong .swap). */
+const SWAP_ALL = '.swap .flag-head, .swap .state, .swap .fcell, .swap .bar-wrap, .swap .folder-line, .swap .folder-block > .eyebrow, .swap .folder, .swap .sk-row, .swap .tile';
+/** Hiện khi danh sách ảnh của thư mục tải xong. */
+const TILES = '.swap .folder-line, .swap .folder-block > .eyebrow, .swap .folder, .swap .state, .swap .tile';

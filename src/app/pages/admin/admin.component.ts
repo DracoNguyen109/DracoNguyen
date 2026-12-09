@@ -884,6 +884,18 @@ export class AdminComponent {
     return true;
   }
 
+  /** "Chuyển sang…": dời mục sang cuối danh sách khác (vd album → thể loại con khác); trong khung sửa thì mở lại đúng chỗ mới. */
+  moveToList(def: ListDef, items: any[], index: number, path: string, block: Extract<DrawerBlock, { kind: 'item' }> | null): void {
+    const dest = def.moveTargets?.(this.draft).find((t) => t.path === path);
+    const item = items[index];
+    if (!dest || dest.items === items || !item) return;
+    items.splice(index, 1);
+    dest.items.push(item);
+    this.markDirty();
+    this.showToast(`Đã chuyển ${def.itemName} sang "${dest.label}".`);
+    if (block) this.openDrawer(`${path}/${dest.items.length - 1}`);
+  }
+
   moveItem(items: any[], index: number, delta: number): void {
     const target = index + delta;
     if (target < 0 || target >= items.length) return;

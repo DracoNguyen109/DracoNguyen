@@ -6,11 +6,12 @@ import { ProjectsComponent } from '../components/projects.component';
 import { PricingSlideComponent } from '../components/pricing-slide.component';
 import { BookNowComponent } from '../components/book-now.component';
 import { DeckNavComponent } from '../components/deck-nav.component';
-import { HoleCam, holeForm, mixCam, setHoleDriver } from '../shared/hole-camera';
+import { HoleCam, holeForm, mixCam, releaseHoleDriver, setHoleDriver } from '../shared/hole-camera';
 import { useMobileUi, useOrbitMode } from '../shared/orbit';
 import { coverOn, leaveCover } from '../shared/cover';
-import { POSE_ABOUT, POSE_HERO, POSE_PRICING, POSE_PROJECTS, SLIDE_POSES } from '../shared/space';
-import { CAM_END, CAM_START, DECK_DURATION, SLIDE_COUNT, deckBusy, deckIndex, deckTransition, setDeckRequester, setDeckTransition } from '../shared/deck';
+import { POSE_ABOUT, POSE_GALLERY, POSE_HERO, POSE_PRICING, POSE_PROJECTS, SLIDE_POSES } from '../shared/space';
+import { EDIT_PREVIEW } from '../shared/edit-mode';
+import { CAM_END, CAM_START, DECK_DURATION, DECK_LEAVE, EXIT_END, LEAVE_DURATION, SLIDE_COUNT, deckBusy, deckIndex, deckTransition, setDeckRequester, setDeckTransition } from '../shared/deck';
 import { loadGsap, prefersReducedMotion } from '../animations/motion';
 
 /** Góc máy + vị trí các phần trong HỆ TOẠ ĐỘ 3D chung: shared/space.ts. */
@@ -66,6 +67,8 @@ export class HomeComponent implements AfterViewInit, OnDestroy {
   private tween?: { kill(): unknown };
   /** Phần xin chuyển tới trong lúc intro chưa xong (vd mở thẳng /#projects). */
   private pending: number | null = null;
+  private readonly driver = () => this.cam();
+  private leaving: Promise<boolean> | null = null;
 
   constructor() {
     // Bật / tắt chế độ slide theo kích thước màn hình: khoá cuộn cả trang, ẩn chân trang chung (đã nằm trong phần cuối).
@@ -93,11 +96,11 @@ export class HomeComponent implements AfterViewInit, OnDestroy {
   }
 
   ngAfterViewInit(): void {
-    setHoleDriver(() => this.cam());
+    setHoleDriver(this.driver);
   }
 
   ngOnDestroy(): void {
-    setHoleDriver(null);
+    releaseHoleDriver(this.driver);
     setDeckRequester(null);
     document.documentElement.classList.remove('deck-mode');
     this.tween?.kill();
@@ -136,12 +139,41 @@ export class HomeComponent implements AfterViewInit, OnDestroy {
     });
   }
 
+  /**
+   * Rời trang Home (canDeactivate, vd bấm "Ảnh của bạn"): máy tính dạng slide → phần đang xem tan thành dây sáng như lúc
+   * chuyển phần, máy quay bắt đầu lao vào tâm hố đen (trang Ảnh của bạn lao tiếp); xong mới chuyển trang.
+   */
+  leave(): Promise<boolean> {
+    if (this.leaving) return this.leaving;
+    if (!this.deck() || EDIT_PREVIEW || prefersReducedMotion() || holeForm() < 1 || document.body.style.overflow === 'hidden') {
+      return Promise.resolve(true);
+    }
+    const from = deckIndex();
+    deckBusy.set(true);
+    this.leaving = loadGsap().then(
+      ({ gsap }) =>
+        new Promise<boolean>((resolve) => {
+          const p = { t: 0 };
+          this.tween?.kill();
+          this.tween = gsap.to(p, {
+            t: EXIT_END,
+            duration: LEAVE_DURATION,
+            ease: 'none',
+            onUpdate: () => setDeckTransition(from, DECK_LEAVE, p.t),
+            onComplete: () => resolve(true),
+          });
+        }),
+    );
+    return this.leaving;
+  }
+
   /** Góc máy mong muốn lúc này (nền hố đen làm mượt dần về đó). */
   private cam(): HoleCam {
     let c: HoleCam;
     if (this.deck()) {
       const { from, to, t } = deckTransition();
-      if (from === to || t >= 1) c = POSES[to];
+      if (to === DECK_LEAVE) c = mixCam(POSES[from], POSE_GALLERY, 0.5 * Math.min(1, t / EXIT_END)); // rời Home: bắt đầu lao vào tâm
+      else if (from === to || t >= 1) c = POSES[to];
       else if (t < CAM_START) c = POSES[from]; // hố đen đứng yên trong lúc phần cũ mờ đi
       else c = mixCam(POSES[from], POSES[to], Math.min(1, (t - CAM_START) / (CAM_END - CAM_START)));
     } else {

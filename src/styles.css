@@ -56,6 +56,9 @@
     linear-gradient(180deg, rgba(255, 255, 255, 0.045), rgba(255, 255, 255, 0.015));
   --glass-blur: blur(12px) saturate(140%);
   --glass-lite: rgba(10, 7, 20, 0.86); /* nền thẻ ở chế độ nhẹ (không kính mờ) */
+  /* Thẻ gói nổi bật: gradient tím tối ở trên → tím sáng dần xuống đáy */
+  --plan-hot-bg: linear-gradient(180deg, rgba(26, 13, 51, 0.55) 0%, rgba(76, 29, 149, 0.42) 55%, rgba(124, 58, 237, 0.5) 100%);
+  --plan-hot-border: rgba(167, 139, 250, 0.75);
   /* Nền vũ trụ tĩnh của giao diện điện thoại (html.m-ui): tinh vân tím + sao */
   --space-neb-1: rgba(76, 29, 149, 0.34);
   --space-neb-2: rgba(124, 58, 237, 0.16);
@@ -402,15 +405,12 @@ html.m-ui app-site-layout .glass {
 }
 
 /* ---------------------------------------------------------------------
-   Trang web khách xem: nút KHÔNG còn viên nang / viền — chỉ là CHỮ PHÁT SÁNG TÍM, ánh sáng NHẤP NHÁY như đèn neon
-   (--flick do shared/flicker.ts đặt lên <html> theo từng đợt ngắn). Rê chuột: sáng hơn.
+   Trang web khách xem: nút KHÔNG còn viên nang / viền — chỉ là CHỮ PHÁT SÁNG TÍM đều (không nhấp nháy). Rê chuột: sáng hơn.
    - Chính (primary): chữ trắng · Phụ (light): chữ tím nhạt · Ghost (outline): chữ xám
    Nút / tab giữ trạng thái (menu, thể loại, loại gói, Ảnh / Gắn cờ): đang chọn = chữ sáng + GẠCH DƯỚI (--toggle-line).
    --------------------------------------------------------------------- */
 html {
-  --flick: 1;
-  --neon: 0 0 calc(3px + 9px * var(--flick)) color-mix(in srgb, var(--primary) calc(var(--flick) * 95%), transparent),
-    0 0 2px color-mix(in srgb, var(--halo-core) calc(var(--flick) * 100%), transparent);
+  --neon: 0 0 12px color-mix(in srgb, var(--primary) 95%, transparent), 0 0 2px var(--halo-core);
   --neon-strong: 0 0 18px var(--primary), 0 0 6px var(--primary-light), 0 0 2px var(--halo-core);
   --toggle-line: var(--halo-core);
   --toggle-line-glow: 0 0 8px var(--primary);
@@ -438,6 +438,21 @@ app-site-layout .btn-light:not(.keep-pill):hover:not(:disabled) { color: var(--t
 app-site-layout .btn-outline:not(.keep-pill) { color: var(--muted); }
 app-site-layout .btn-outline:not(.keep-pill):hover:not(:disabled) { color: var(--text); }
 app-site-layout .btn:not(.keep-pill):disabled { opacity: 0.4; cursor: not-allowed; box-shadow: none; text-shadow: none; }
+/* Ngoại lệ: nút hành động trong thẻ gói + Messenger / Zalo = VIÊN NANG trong suốt, viền mảnh, cùng 1 màu (không dùng kèm btn-primary / btn-light) */
+app-site-layout .btn.keep-pill {
+  min-height: 44px;
+  padding: 0 26px;
+  border-radius: 999px;
+  border: 1px solid var(--btn-line);
+  background: transparent;
+  color: var(--text);
+  font-size: 0.95rem;
+  font-weight: 500;
+  letter-spacing: 0.06em;
+  line-height: 1.2;
+  text-shadow: var(--neon);
+}
+app-site-layout .btn.keep-pill:hover:not(:disabled) { border-color: var(--border-strong); box-shadow: var(--btn-halo); text-shadow: var(--neon-strong); }
 
 /* Nội dung trang khách: cắt phần bay ra ngoài 2 mép (chữ bay vào từ bên phải, mảnh bị hút) để điện thoại không bị
    nới rộng trang. "clip" không tạo khung cuộn nên position: sticky của các cảnh ghim vẫn chạy. */

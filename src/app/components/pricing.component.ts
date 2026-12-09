@@ -102,9 +102,9 @@ const GAP = 28;
             </ul>
             @if (bookIdx() === i) {
               <!-- gói đang chọn: bấm để quay lại chọn gói khác -->
-              <button type="button" class="btn" [class.btn-primary]="plan.highlighted" [class.btn-light]="!plan.highlighted" (click)="backToPlans()"><span [innerHTML]="d().booking.chosenLabel | rich"></span></button>
+              <button type="button" class="btn keep-pill" (click)="backToPlans()"><span [innerHTML]="d().booking.chosenLabel | rich"></span></button>
             } @else {
-              <button type="button" class="btn" [class.btn-primary]="plan.highlighted" [class.btn-light]="!plan.highlighted" (click)="choose(i)">
+              <button type="button" class="btn keep-pill" (click)="choose(i)">
                 <span [innerHTML]="plan.buttonLabel | rich"></span>
               </button>
             }
@@ -173,9 +173,10 @@ const GAP = 28;
       flex-direction: column;
       padding: 40px 32px 32px;
     }
-    /* Gói nổi bật: viền tím + quầng tím rõ */
+    /* Gói nổi bật: nền gradient tím (tối trên → sáng dưới) + viền tím + quầng tím rõ */
     .plan.highlighted {
-      border-color: var(--primary);
+      background: var(--plan-hot-bg), var(--glass-lite);
+      border-color: var(--plan-hot-border);
       box-shadow: var(--glass-shadow), var(--glow-strong), inset 0 0 0 1px var(--primary-soft);
     }
     .badge {
@@ -215,7 +216,9 @@ const GAP = 28;
     ul {
       list-style: none;
       padding: 20px 0 0;
-      margin: 20px 0 28px;
+      margin: 20px 0 24px;
+      padding-bottom: 24px;
+      border-bottom: 1px solid var(--border); /* đường ngang giữa quyền lợi và nút chọn gói */
       display: flex;
       flex-direction: column;
       gap: 10px;

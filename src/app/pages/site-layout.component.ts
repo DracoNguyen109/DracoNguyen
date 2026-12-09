@@ -1,7 +1,6 @@
 import { Component, DestroyRef, computed, effect, inject, signal } from '@angular/core';
 import { useMobileUi } from '../shared/orbit';
 import { coverOn } from '../shared/cover';
-import { startFlicker } from '../shared/flicker';
 import { applyMoves } from '../shared/layout-moves';
 import { NavigationEnd, Router, RouterOutlet } from '@angular/router';
 import { EDIT_PREVIEW, onAdminMessage, postToAdmin } from '../shared/edit-mode';
@@ -57,9 +56,7 @@ export class SiteLayoutComponent {
     const nav = this.router.events.subscribe((e) => {
       if (e instanceof NavigationEnd) this.path.set(e.urlAfterRedirects);
     });
-    const stopFlicker = startFlicker();
     inject(DestroyRef).onDestroy(() => {
-      stopFlicker();
       nav.unsubscribe();
       document.documentElement.classList.remove('m-ui', 'm-cover');
     });

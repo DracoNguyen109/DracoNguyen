@@ -12,6 +12,10 @@ import { clamp01 } from './orbit';
  * Lùi về phần trước cũng vậy.
  */
 export const SLIDE_COUNT = 4;
+/** "Phần" giả khi RỜI trang Home (vd sang Ảnh của bạn): phần đang xem tan như lúc chuyển phần, không phần nào vào. */
+export const DECK_LEAVE = -1;
+/** Thời gian tan khi rời Home (giây, chạy t 0 → EXIT_END nhanh hơn lúc chuyển phần). */
+export const LEAVE_DURATION = 2.4;
 export const EXIT_END = 0.8;
 export const CAM_START = 0;
 export const CAM_END = 0.8;

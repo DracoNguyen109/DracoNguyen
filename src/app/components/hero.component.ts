@@ -98,7 +98,7 @@ import { slidePanel } from '../shared/space';
       letter-spacing: 0.34em;
       text-transform: uppercase;
       cursor: pointer;
-      /* phát sáng tím NHẤP NHÁY như đèn neon (--neon, shared/flicker.ts) để nổi trên nền hố đen */
+      /* phát sáng tím đều (--neon) để nổi trên nền hố đen */
       text-shadow: var(--neon);
       transition: text-shadow var(--ease-ui);
     }

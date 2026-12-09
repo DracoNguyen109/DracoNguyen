@@ -9,7 +9,8 @@ export const routes: Routes = [
     path: '',
     component: SiteLayoutComponent,
     children: [
-      { path: '', component: HomeComponent },
+      // rời Home (máy tính dạng slide): phần đang xem tan thành dây sáng trước rồi mới chuyển trang
+      { path: '', component: HomeComponent, canDeactivate: [(home: HomeComponent) => home.leave()] },
       // Bảng giá đã dời vào phần cuối trang Home → link cũ /bang-gia chuyển tới đó.
       { path: 'bang-gia', redirectTo: () => inject(Router).createUrlTree(['/'], { fragment: 'pricing' }) },
       {

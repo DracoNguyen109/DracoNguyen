@@ -129,6 +129,9 @@
                       <div class="panel">
                         @for (f of b.def.fields; track f.key) {
                           <ng-container *ngTemplateOutlet="field; context: { $implicit: f, obj: b.item }" />
+                          @if (f.key === b.def.titleKey && b.def.moveTargets) {
+                            <ng-container *ngTemplateOutlet="moveTo; context: { $implicit: b.def, items: b.items, index: b.index, drawer: b }" />
+                          }
                         }
                       </div>
                       @for (sub of b.def.lists ?? []; track sub.key) {
@@ -320,6 +323,9 @@
         @if (open) {
           @for (f of l.fields; track f.key) {
             <ng-container *ngTemplateOutlet="field; context: { $implicit: f, obj: item }" />
+            @if (f.key === l.titleKey && l.moveTargets) {
+              <ng-container *ngTemplateOutlet="moveTo; context: { $implicit: l, items: items, index: i, drawer: null }" />
+            }
           }
           @for (sub of l.lists ?? []; track sub.key) {
             <div class="sub-list">
@@ -336,6 +342,19 @@
     }
     <button type="button" class="btn btn-outline add" [class.small]="depth > 0" (click)="addItem(items, l)">+ Thêm {{ l.itemName }}</button>
   </div>
+</ng-template>
+
+<!-- "Chuyển sang…": dời 1 mục (album / gói chụp) sang danh sách khác, nằm ngay dưới ô tên -->
+<ng-template #moveTo let-l let-items="items" let-index="index" let-drawer="drawer">
+  <label class="field">
+    <span class="label">Chuyển sang</span>
+    <select (change)="moveToList(l, items, index, valueOf($event), drawer); $any($event.target).value = ''">
+      <option value="" selected>— Giữ nguyên chỗ hiện tại —</option>
+      @for (t of l.moveTargets(draft); track t.path) {
+        <option [value]="t.path" [disabled]="t.items === items">{{ t.label }}@if (t.items === items) { (đang ở đây)}</option>
+      }
+    </select>
+  </label>
 </ng-template>
 
 <!-- Một ô nhập liệu (dùng chung cho mọi mục) -->

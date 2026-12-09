@@ -62,6 +62,9 @@ export interface ListDef {
   accordion?: boolean;
   /** Có thanh tìm kiếm phía trên danh sách: tìm trong các ô này (không phân biệt hoa thường, dấu). */
   searchKeys?: string[];
+  /** Ô "Chuyển sang…" ngay dưới tên mục: dời mục sang danh sách khác (vd album → thể loại con khác, gói → loại gói khác).
+   *  path = đích danh sách theo cú pháp appEdit (để mở lại khung sửa đúng chỗ mới). */
+  moveTargets?: (d: PortfolioData) => { label: string; path: string; items: any[] }[];
 }
 
 export interface SectionDef {
@@ -175,6 +178,14 @@ export const SECTIONS: SectionDef[] = [
                 thumbKey: 'cover',
                 imagesKey: 'images',
                 summary: (a) => a.date,
+                moveTargets: (d) =>
+                  d.projects.categories.flatMap((c, ci) =>
+                    c.groups.map((g, gi) => ({
+                      label: `${c.name || '(chưa đặt tên)'} · ${g.name || '(chưa đặt tên)'}`,
+                      path: `projects/categories/${ci}/groups/${gi}/albums`,
+                      items: g.albums,
+                    })),
+                  ),
                 fields: [
                   { key: 'title', label: 'Tên album', type: 'text' },
                   { key: 'date', label: 'Góc trái', type: 'text' },
@@ -234,6 +245,8 @@ export const SECTIONS: SectionDef[] = [
             titleKey: 'name',
             collapsible: true,
             summary: (p) => [p.price, p.highlighted ? 'nổi bật' : ''].filter(Boolean).join(' · '),
+            moveTargets: (d) =>
+              d.pricing.categories.map((c, ci) => ({ label: c.name || '(chưa đặt tên)', path: `pricing/categories/${ci}/plans`, items: c.plans })),
             fields: [
               { key: 'name', label: 'Tên gói', type: 'text' },
               { key: 'price', label: 'Giá', type: 'text', hint: 'Ghi tự do, vd: 1.500.000đ hoặc "Liên hệ".' },

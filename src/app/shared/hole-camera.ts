@@ -33,6 +33,11 @@ export function setHoleDriver(d: Driver | null): void {
   driver = d;
 }
 
+/** Bỏ người điều khiển d (chỉ khi nó vẫn đang điều khiển — trang mới có thể đã gắn người khác). */
+export function releaseHoleDriver(d: Driver): void {
+  if (driver === d) driver = null;
+}
+
 /** Góc máy ở các trang không có người điều khiển (Bảng giá, Ảnh của bạn): cuộn thì xoay chậm quanh hố đen. */
 function defaultCam(): HoleCam {
   const vh = innerHeight || 1;

@@ -133,10 +133,10 @@ const MAX_EXTRA = 120;
         </div>
         <div class="send">
           @if (b.messengerUrl) {
-            <button type="button" class="btn btn-light" (click)="send('messenger')"><span [innerHTML]="b.messengerLabel | rich"></span></button>
+            <button type="button" class="btn keep-pill" (click)="send('messenger')"><span [innerHTML]="b.messengerLabel | rich"></span></button>
           }
           @if (b.zaloUrl) {
-            <button type="button" class="btn btn-primary" (click)="send('zalo')"><span [innerHTML]="b.zaloLabel | rich"></span></button>
+            <button type="button" class="btn keep-pill" (click)="send('zalo')"><span [innerHTML]="b.zaloLabel | rich"></span></button>
           }
         </div>
       </div>
@@ -175,6 +175,8 @@ const MAX_EXTRA = 120;
     .rule { height: 1px; background: var(--border); }
     .sum { font-family: var(--font-display); font-size: clamp(1.15rem, 1.8vw, 1.4rem); font-weight: 300; letter-spacing: 0.02em; }
     .send-wrap { margin-top: auto; display: grid; gap: 10px; }
+    /* đường ngang giữa "Đặt qua" và 2 nút Messenger / Zalo */
+    .send { border-top: 1px solid var(--border); padding-top: 14px; margin-top: 4px; }
     .send-head { display: flex; align-items: baseline; justify-content: space-between; gap: 6px 14px; }
     .send-head .lbl { flex: none; }
     .notice { font-size: 0.72rem; line-height: 1.4; color: var(--muted); text-align: right; }

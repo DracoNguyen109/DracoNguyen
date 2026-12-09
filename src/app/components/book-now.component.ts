@@ -55,7 +55,7 @@ const STYLE: Record<number, { mode: 'appear' | 'fly'; dust: DustOpts }> = {
       letter-spacing: 0.34em;
       text-transform: uppercase;
       cursor: pointer;
-      text-shadow: var(--neon); /* sáng nhấp nháy như đèn neon (shared/flicker.ts) */
+      text-shadow: var(--neon); /* phát sáng tím đều */
       transition: text-shadow var(--ease-ui);
     }
     /* gạch dưới chỉ hiện khi rê chuột, có ánh tím (giống "Khám phá") */
@@ -176,7 +176,7 @@ export class BookNowComponent implements AfterViewInit, OnDestroy {
         run(from, 1, out.exit);
         return;
       }
-      if (to === PRICING_SLIDE) return setHidden(true);
+      if (to === PRICING_SLIDE || to < 0) return setHidden(true); // tới Bảng giá / rời trang Home
       // phần cũ đã tan xong (hoặc đi từ Bảng giá): hiện ra theo kiểu phần mới
       const start = from === PRICING_SLIDE ? 0.25 : EXIT_END;
       const enter = Math.min(1, Math.max(0, (t - start) / (1 - start)));
