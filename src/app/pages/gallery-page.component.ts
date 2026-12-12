@@ -1,4 +1,4 @@
-import { HoleCam, coverHole, holeCam,holeScreen, holeTransit, releaseHoleDriver, setHoleDriver, transitTarget } from '../shared/hole-camera';
+import { coverHole, holeCam, holeScreen, holeTransit, releaseHoleDriver, setHoleDriver, transitTarget } from '../shared/hole-camera';
 import { GALLERY_DIST, POSE_HERO, galleryPose } from '../shared/space';
 import { useOrbitMode } from '../shared/orbit';
 import { hideChrome, lockFor, restoreFooter, showChrome } from '../shared/page-transition';
@@ -1044,14 +1044,8 @@ export class GalleryPageComponent {
     // Máy tính: máy quay lao sát vào tâm hố đen (phần đen bên trong phủ gần kín màn hình), từ góc đang có (vd lúc rời Home).
     effect((onCleanup) => {
       if (!this.orbit() || EDIT_PREVIEW) return;
-      if (!GALLERY_FX) {
-        // giao diện đơn giản: máy quay đứng yên ở góc đang có, chỉ làm tối nền cho dễ xem ảnh
-        const fixed: HoleCam = { ...untracked(holeCam), dim: 0.46 };
-        const drive = () => fixed;
-        setHoleDriver(drive);
-        onCleanup(() => releaseHoleDriver(drive));
-        return;
-      }
+      // giao diện đơn giản: trang dùng nền sao riêng (app-star-field, site-layout), hố đen ẩn → không điều khiển máy quay
+      if (!GALLERY_FX) return;
       // đang bay tới đây (vd từ Home, chuyến bay bắt đầu lúc rời Home) → giữ đích đó; chưa bay → tự bay thẳng vào từ góc đang có
       let pose = transitTarget();
       if (!pose) {

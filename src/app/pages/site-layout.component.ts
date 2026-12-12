@@ -10,6 +10,7 @@ import { NavbarComponent } from '../components/navbar.component';
 import { FooterComponent } from '../components/footer.component';
 import { ChatbotComponent } from '../components/chatbot.component';
 import { BlackHoleComponent } from '../components/black-hole.component';
+import { StarFieldComponent } from '../components/star-field.component';
 
 /**
  * Khung chung của các trang công khai (Home, Bảng giá, Ảnh của bạn):
@@ -18,12 +19,19 @@ import { BlackHoleComponent } from '../components/black-hole.component';
  */
 @Component({
   selector: 'app-site-layout',
-  imports: [RouterOutlet, NavbarComponent, FooterComponent, ChatbotComponent, BlackHoleComponent],
+  imports: [RouterOutlet, NavbarComponent, FooterComponent, ChatbotComponent, BlackHoleComponent, StarFieldComponent],
   template: `
     <!-- Nền hố đen 3D cố định, dùng chung cho mọi trang (nằm ngoài @if để hiện ngay từ đầu).
          Điện thoại: CHỈ ở Home, nằm sau phần Mở đầu và cuộn đi cùng trang; các phần / trang khác là nền gradient vũ trụ (html.m-ui) -->
     @if (!mobile() || atCover()) {
-      <app-black-hole [class.m-hero]="mobile()" />
+      <!-- trang Ảnh của bạn: hố đen ẨN + dừng vẽ (giữ lại để về Home hiện lại ngay, không phải khởi động lại) -->
+      <app-black-hole [class.m-hero]="mobile()" [class.off]="onGallery()" />
+    }
+    @if (onGallery()) {
+      <!-- Ảnh của bạn: nền không gian sao RIÊNG, độc lập với hố đen (tải riêng, không làm nặng bundle đầu) -->
+      @defer (on immediate) {
+        <app-star-field />
+      }
     }
     @if (portfolio.loaded()) {
       <app-navbar />
@@ -63,6 +71,7 @@ export class SiteLayoutComponent {
   private readonly router = inject(Router);
   private readonly path = signal(this.router.url);
   readonly onHome = computed(() => this.path().split(/[?#]/)[0] === '/');
+  readonly onGallery = computed(() => this.path().split(/[?#]/)[0].startsWith('/anh-cua-ban'));
   /** Điện thoại đang ở tấm bìa (hero) của Home: khoá cuộn, ẩn chân trang (shared/cover.ts). */
   readonly atCover = computed(() => this.mobile() && this.onHome() && coverOn());
 

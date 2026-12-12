@@ -29,6 +29,8 @@ import { holeCovered, holeForm, holeZoom, markHoleReady, tickHoleCam } from '../
     /* Điện thoại: chỉ có trên TẤM BÌA (hero) của Home (shared/cover.ts) — trang không cuộn, nên cố định trọn màn.
        100svh: thanh địa chỉ co / giãn không làm đổi cỡ canvas */
     :host(.m-hero) { inset: 0 0 auto 0; height: 100svh; }
+    /* Trang Ảnh của bạn (site-layout): ẩn hẳn → IntersectionObserver báo khuất → dừng vẽ */
+    :host(.off) { display: none; }
   `,
 })
 export class BlackHoleComponent implements AfterViewInit, OnDestroy {
