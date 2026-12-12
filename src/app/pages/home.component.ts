@@ -6,7 +6,8 @@ import { ProjectsComponent } from '../components/projects.component';
 import { PricingSlideComponent } from '../components/pricing-slide.component';
 import { BookNowComponent } from '../components/book-now.component';
 import { DeckNavComponent } from '../components/deck-nav.component';
-import { HoleCam, holeForm, mixCam, releaseHoleDriver, setHoleDriver } from '../shared/hole-camera';
+import { HoleCam, holeForm, mixCam, releaseHoleDriver, setHoleDriver, snapHoleCam } from '../shared/hole-camera';
+import { EDIT_PREVIEW } from '../shared/edit-mode';
 import { useMobileUi, useOrbitMode } from '../shared/orbit';
 import { coverOn, leaveCover } from '../shared/cover';
 import { POSE_ABOUT, POSE_HERO, POSE_PRICING, POSE_PROJECTS, SLIDE_POSES } from '../shared/space';
@@ -70,6 +71,8 @@ export class HomeComponent implements AfterViewInit, OnDestroy {
   private readonly driver = () => this.cam();
 
   constructor() {
+    // Vào lại Home từ trang khác (không phải intro lúc mới mở web): máy quay ĐÃ Ở SẴN góc Mở đầu, không bay từ góc cũ về.
+    if (holeForm() >= 1 && !EDIT_PREVIEW) snapHoleCam(this.cam());
     // Bật / tắt chế độ slide theo kích thước màn hình: khoá cuộn cả trang, ẩn chân trang chung (đã nằm trong phần cuối).
     effect(() => {
       const on = this.deck();

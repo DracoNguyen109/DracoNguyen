@@ -66,6 +66,18 @@ export function holeTransit(to: HoleCam, seconds: number): void {
   transit = { from: { ...cur }, to: { ...to }, t0: performance.now(), dur: Math.max(1, seconds * 1000) };
 }
 
+/**
+ * Đặt máy quay NGAY tại góc c (không bay, không làm mượt), huỷ chuyến bay đang chạy.
+ * Dùng khi vào lại Home từ trang khác: máy quay đã ở sẵn góc Mở đầu, chỉ chữ hiện lên.
+ */
+export function snapHoleCam(c: HoleCam): void {
+  transit = null;
+  parked = false;
+  held = { ...c };
+  for (const key of HOLE_KEYS) cur[key] = c[key];
+  lastTick = 0;
+}
+
 /** Đích của chuyến bay đang chạy (null = không bay). */
 export function transitTarget(): HoleCam | null {
   return transit ? transit.to : null;
