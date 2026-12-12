@@ -6,13 +6,12 @@ import { ProjectsComponent } from '../components/projects.component';
 import { PricingSlideComponent } from '../components/pricing-slide.component';
 import { BookNowComponent } from '../components/book-now.component';
 import { DeckNavComponent } from '../components/deck-nav.component';
-import { HoleCam, holeForm, holeTransit, mixCam, releaseHoleDriver, setHoleDriver } from '../shared/hole-camera';
+import { HoleCam, holeForm, mixCam, releaseHoleDriver, setHoleDriver } from '../shared/hole-camera';
 import { useMobileUi, useOrbitMode } from '../shared/orbit';
 import { coverOn, leaveCover } from '../shared/cover';
-import { POSE_ABOUT, POSE_HERO, galleryPose, POSE_PRICING, POSE_PROJECTS, SLIDE_POSES } from '../shared/space';
-import { EDIT_PREVIEW } from '../shared/edit-mode';
+import { POSE_ABOUT, POSE_HERO, POSE_PRICING, POSE_PROJECTS, SLIDE_POSES } from '../shared/space';
 import { lockFor, restoreFooter } from '../shared/page-transition';
-import { CAM_END, CAM_START, DECK_DURATION, DECK_LEAVE, EXIT_END, LEAVE_DURATION, SLIDE_COUNT, deckBusy, deckIndex, deckTransition, setDeckRequester, setDeckTransition } from '../shared/deck';
+import { CAM_END, CAM_START, DECK_DURATION, DECK_LEAVE, SLIDE_COUNT, deckBusy, deckIndex, deckTransition, setDeckRequester, setDeckTransition } from '../shared/deck';
 import { loadGsap, prefersReducedMotion } from '../animations/motion';
 
 /** Góc máy + vị trí các phần trong HỆ TOẠ ĐỘ 3D chung: shared/space.ts. */
@@ -23,10 +22,6 @@ const OUTSIDE = POSE_PRICING;
 /** Intro: máy quay ở xa, nghiêng hơn, tiến dần về góc quen thuộc trong lúc vành vật chất hình thành. */
 const INTRO: HoleCam = { dist: 26, tilt: 0.42, yaw: 0.7, hx: 0.5, hy: 0.56, dim: 0 };
 const POSES = SLIDE_POSES;
-/** Rời Home sang Ảnh của bạn: máy quay bay tiếp sau khi phần đang xem tan xong (giây). */
-const GALLERY_IN_S = 1.2;
-/** Máy quay còn trễ một chút sau đích (làm mượt trong tickHoleCam) → chờ thêm rồi mới đổi trang. */
-const CAM_SETTLE_S = 0.35;
 /** Dấu # trên địa chỉ → phần tương ứng (vd nút "Dự án", link từ trang khác). */
 const FRAGMENTS: Record<string, number> = { home: 0, about: 1, experience: 1, projects: 2, pricing: 3, booking: 3 };
 
@@ -73,7 +68,6 @@ export class HomeComponent implements AfterViewInit, OnDestroy {
   /** Phần xin chuyển tới trong lúc intro chưa xong (vd mở thẳng /#projects). */
   private pending: number | null = null;
   private readonly driver = () => this.cam();
-  private leaving: Promise<boolean> | null = null;
 
   constructor() {
     // Bật / tắt chế độ slide theo kích thước màn hình: khoá cuộn cả trang, ẩn chân trang chung (đã nằm trong phần cuối).
@@ -148,39 +142,11 @@ export class HomeComponent implements AfterViewInit, OnDestroy {
   }
 
   /**
-   * Rời trang Home (canDeactivate, vd bấm "Ảnh của bạn"): máy tính dạng slide → phần đang xem tan thành dây sáng như lúc
-   * chuyển phần, máy quay bắt đầu lao vào tâm hố đen (trang Ảnh của bạn lao tiếp); xong mới chuyển trang.
+   * Rời trang Home (canDeactivate, vd bấm "Ảnh của bạn"): chuyển trang ngay — trang Ảnh của bạn dùng giao diện đơn giản,
+   * không còn hiệu ứng tan thành dây sáng / máy quay lao vào tâm hố đen.
    */
   leave(): Promise<boolean> {
-    if (this.leaving) return this.leaving;
-    if (!this.deck() || EDIT_PREVIEW || prefersReducedMotion() || holeForm() < 1 || document.body.style.overflow === 'hidden') {
-      return Promise.resolve(true);
-    }
-    const from = deckIndex();
-    deckBusy.set(true);
-    // máy quay bay THẲNG vào tâm hố đen 1 mạch, xuyên qua lúc đổi trang (trang Ảnh của bạn giữ nguyên đích này)
-    const flight = LEAVE_DURATION + GALLERY_IN_S;
-    lockFor(flight + CAM_SETTLE_S + 1.4); // khoá bấm tới khi trang Ảnh của bạn hiện xong
-    holeTransit(galleryPose(POSES[from]), flight);
-    import('./gallery-page.component'); // tải sẵn trang kế trong lúc đang tan → đổi trang không khựng
-    const exit = loadGsap().then(
-      ({ gsap }) =>
-        new Promise<void>((resolve) => {
-          const p = { t: 0 };
-          this.tween?.kill();
-          this.tween = gsap.to(p, {
-            t: EXIT_END,
-            duration: LEAVE_DURATION,
-            ease: 'none',
-            onUpdate: () => setDeckTransition(from, DECK_LEAVE, p.t),
-            onComplete: () => resolve(),
-          });
-        }),
-    );
-    // chỉ đổi trang khi máy quay ĐÃ TỚI đúng chỗ của trang Ảnh của bạn (2 trang không chồng / giật nhau)
-    const arrived = new Promise<void>((r) => setTimeout(r, (flight + CAM_SETTLE_S) * 1000));
-    this.leaving = Promise.all([exit, arrived]).then(() => true);
-    return this.leaving;
+    return Promise.resolve(true);
   }
 
   /** Góc máy mong muốn lúc này (nền hố đen làm mượt dần về đó). */

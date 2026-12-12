@@ -1,10 +1,10 @@
-import { coverHole, holeCam, holeScreen, holeTransit, releaseHoleDriver, setHoleDriver, transitTarget } from '../shared/hole-camera';
+import { HoleCam, coverHole, holeCam,holeScreen, holeTransit, releaseHoleDriver, setHoleDriver, transitTarget } from '../shared/hole-camera';
 import { GALLERY_DIST, POSE_HERO, galleryPose } from '../shared/space';
 import { useOrbitMode } from '../shared/orbit';
 import { hideChrome, lockFor, restoreFooter, showChrome } from '../shared/page-transition';
 import { Component, DestroyRef, ElementRef, HostListener, computed, effect, inject, input, signal, untracked, viewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { Router, RouterLink } from '@angular/router';
+import { Router } from '@angular/router';
 import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
 import { PortfolioService } from '../services/portfolio.service';
 import { PlainPipe, RichPipe } from '../shared/rich-text';
@@ -43,7 +43,7 @@ interface Flag {
 @Component({
   selector: 'app-gallery-page',
   host: { '[class.fx-wait]': 'fxWait()' },
-  imports: [FormsModule, RouterLink, RichPipe, PlainPipe, RevealDirective, EditedImgComponent, VideoPlayerComponent],
+  imports: [FormsModule, RichPipe, PlainPipe, RevealDirective, EditedImgComponent, VideoPlayerComponent],
   template: `
     <section class="section page arc-top" (click)="backgroundClick($event)">
       @if (code()) {
@@ -59,7 +59,7 @@ interface Flag {
               </div>
               <span class="title-actions">
                 @if (g().backLabel) {
-                  <a routerLink="/anh-cua-ban" class="btn btn-outline" (click)="memory.forget()"><span [innerHTML]="g().backLabel | rich"></span></a>
+                  <button type="button" class="btn btn-outline" (click)="otherCode()"><span [innerHTML]="g().backLabel | rich"></span></button>
                 }
               </span>
             </div>
@@ -312,7 +312,7 @@ interface Flag {
                   <p class="message"><span [innerHTML]="g().loading | rich"></span></p>
                 }
                 @if (st.status === 'notfound' || st.status === 'error') {
-                  <a routerLink="/anh-cua-ban" class="btn btn-outline" (click)="memory.forget()"><span [innerHTML]="g().backLabel | rich"></span></a>
+                  <button type="button" class="btn btn-outline" (click)="otherCode()"><span [innerHTML]="g().backLabel | rich"></span></button>
                 }
               </div>
             </div>
@@ -331,16 +331,23 @@ interface Flag {
                 id="gallery-code"
                 name="code"
                 [(ngModel)]="value"
-                (ngModelChange)="error.set(false)"
+                (ngModelChange)="error.set(false); entryError.set('')"
                 [placeholder]="g().codePlaceholder | plain"
                 autocomplete="off"
                 autocapitalize="characters"
                 spellcheck="false"
                 maxlength="64"
               />
-              <button class="btn btn-primary" type="submit"><span [innerHTML]="g().submitLabel | rich"></span></button>
+              <button class="btn btn-primary" type="submit" [disabled]="checking()"><span [innerHTML]="g().submitLabel | rich"></span></button>
             </div>
-            @if (error() && g().emptyError) {
+            <!-- kiểm tra mã ngay trong thẻ này (không có thẻ "đang tải" riêng): đúng mã → vào thẳng kho ảnh -->
+            @if (checking()) {
+              <p class="message" role="status"><span [innerHTML]="g().loading | rich"></span></p>
+            } @else if (entryError() === 'notfound') {
+              <p class="error" role="alert"><span [innerHTML]="g().notFound | rich"></span></p>
+            } @else if (entryError() === 'error') {
+              <p class="error" role="alert"><span [innerHTML]="g().driveError | rich"></span></p>
+            } @else if (error() && g().emptyError) {
               <p class="error" role="alert"><span [innerHTML]="g().emptyError | rich"></span></p>
             }
           </form>
@@ -891,8 +898,11 @@ export class GalleryPageComponent {
   private readonly data = inject(PortfolioService).data;
   readonly g = computed(() => this.data().gallery);
   private readonly orbit = useOrbitMode();
-  /** Máy tính (màn lớn, có chuột): trang nằm TRONG tâm hố đen — đổi nội dung = hút vào tâm / đi từ sau màn hình ra. */
-  readonly fx = computed(() => this.orbit() && !EDIT_PREVIEW && !prefersReducedMotion());
+  /**
+   * Hiệu ứng hố đen của trang (hút vào tâm / đi từ sau màn hình ra / máy quay bay vào): ĐÃ TẮT theo yêu cầu —
+   * trang dùng giao diện đơn giản, đổi nội dung là đổi ngay (như điện thoại). Code hiệu ứng còn giữ lại, bật lại bằng GALLERY_FX.
+   */
+  readonly fx = computed(() => GALLERY_FX && this.orbit() && !EDIT_PREVIEW && !prefersReducedMotion());
   private swapping = false;
   /** Máy tính: trang mới dựng thì ẨN từ khung hình đầu cho tới khi hiệu ứng xuất hiện đặt xong trạng thái ban đầu (không nháy). */
   readonly fxWait = signal(this.fx());
@@ -905,12 +915,23 @@ export class GalleryPageComponent {
   readonly co = input<string>('');
   readonly flagView = computed(() => this.co() === '1');
   readonly error = signal(false);
+  /** Đang kiểm tra mã ngay trong thẻ nhập mã. */
+  readonly checking = signal(false);
+  /** Mã sai / lỗi khi kiểm tra trong thẻ nhập mã. */
+  readonly entryError = signal<'' | 'notfound' | 'error'>('');
   value = '';
 
   private readonly fetched = signal<State>({ status: 'idle' });
   /** Khung xem trước trong /admin: tên lấy từ bản nháp đang sửa (ảnh Drive vẫn đọc theo bản đã lưu). */
   readonly state = computed<State>(() => {
-    if (!EDIT_PREVIEW) return this.fetched();
+    if (!EDIT_PREVIEW) {
+      // kho ảnh đã biết trong tab này (vừa kiểm tra mã ở thẻ nhập mã / quay lại từ Home) → hiện NGAY, không qua thẻ "đang tải"
+      const f = this.fetched();
+      const want = (this.code() ?? '').trim().toUpperCase();
+      const known = this.memory.gallery;
+      if (f.status !== 'ok' && want && known && known.code.trim().toUpperCase() === want) return { status: 'ok', gallery: known };
+      return f;
+    }
     const want = (this.code() ?? '').trim().toUpperCase();
     const c = this.data().clients.items.find((x) => x.code.trim().toUpperCase() === want);
     return c ? { status: 'ok', gallery: { code: c.code, name: c.name, folder: driveFolderId(c.driveFolder) } } : { status: 'notfound' };
@@ -1023,6 +1044,14 @@ export class GalleryPageComponent {
     // Máy tính: máy quay lao sát vào tâm hố đen (phần đen bên trong phủ gần kín màn hình), từ góc đang có (vd lúc rời Home).
     effect((onCleanup) => {
       if (!this.orbit() || EDIT_PREVIEW) return;
+      if (!GALLERY_FX) {
+        // giao diện đơn giản: máy quay đứng yên ở góc đang có, chỉ làm tối nền cho dễ xem ảnh
+        const fixed: HoleCam = { ...untracked(holeCam), dim: 0.46 };
+        const drive = () => fixed;
+        setHoleDriver(drive);
+        onCleanup(() => releaseHoleDriver(drive));
+        return;
+      }
       // đang bay tới đây (vd từ Home, chuyến bay bắt đầu lúc rời Home) → giữ đích đó; chưa bay → tự bay thẳng vào từ góc đang có
       let pose = transitTarget();
       if (!pose) {
@@ -1109,15 +1138,8 @@ export class GalleryPageComponent {
       return;
     }
     this.fetched.set({ status: 'loading' });
-    try {
-      const res = await fetch(`/api/gallery?code=${encodeURIComponent(code)}`, { signal: AbortSignal.timeout(20000) });
-      if (code !== (this.code() ?? '').trim()) return;
-      if (res.status === 404) return this.fetched.set({ status: 'notfound' });
-      if (!res.ok) return this.fetched.set({ status: 'error' });
-      this.fetched.set({ status: 'ok', gallery: (await res.json()) as Gallery });
-    } catch {
-      if (code === (this.code() ?? '').trim()) this.fetched.set({ status: 'error' });
-    }
+    const st = await fetchGallery(code);
+    if (code === (this.code() ?? '').trim()) this.fetched.set(st);
   }
 
   private async loadListing(g: Gallery | null, path: string[]): Promise<void> {
@@ -1143,16 +1165,51 @@ export class GalleryPageComponent {
     }
   }
 
-  submit(): void {
+  /**
+   * "Xem ảnh": kiểm tra mã NGAY TRONG thẻ nhập mã (hiện chữ đang tải trong thẻ) → đúng mã thì nhớ kho ảnh rồi
+   * (máy tính) thẻ nhỏ dần đi thẳng vào tâm hố đen → vào thẳng kho ảnh (không có thẻ "đang tải" riêng); sai mã báo ngay trong thẻ.
+   */
+  async submit(): Promise<void> {
     const code = this.value.trim();
+    if (this.checking()) return;
     if (!code) {
       this.error.set(true);
       return;
     }
-    // máy tính: thẻ nhập mã nhỏ dần, đi thẳng vào tâm hố đen rồi mới vào kho ảnh
-    if (this.fx()) lockFor(SUCK_S + 0.25 + EMERGE_S + 0.8);
-    if (this.fx()) this.suckIn('.entry-card').then(() => this.router.navigate(['/anh-cua-ban', code]));
-    else this.router.navigate(['/anh-cua-ban', code]);
+    this.entryError.set('');
+    this.checking.set(true);
+    const st = await fetchGallery(code);
+    this.checking.set(false);
+    if (st.status !== 'ok') {
+      this.entryError.set(st.status === 'notfound' ? 'notfound' : 'error');
+      return;
+    }
+    this.memory.code = st.gallery.code;
+    this.memory.gallery = st.gallery;
+    this.memory.p = '';
+    if (this.fx()) {
+      lockFor(SUCK_S + 0.25 + EMERGE_S + 0.8);
+      await this.suckIn('.entry-card');
+    }
+    this.router.navigate(['/anh-cua-ban', code]);
+  }
+
+  /** "Nhập mã khác": (máy tính) giao diện kho ảnh / thẻ báo lỗi bị hút vào tâm hố đen rồi mới hiện lại thẻ nhập mã. */
+  async otherCode(): Promise<void> {
+    if (this.swapping) return;
+    this.memory.forget();
+    this.value = '';
+    this.entryError.set('');
+    if (this.fx()) {
+      this.swapping = true;
+      lockFor(SUCK_S + 0.25 + EMERGE_S + 0.5);
+      try {
+        await this.suckIn(LEAVE_ALL);
+      } finally {
+        this.swapping = false;
+      }
+    }
+    this.router.navigate(['/anh-cua-ban']);
   }
 
   /** Mở thư mục theo đường dẫn (rỗng = thư mục gốc của khách). */
@@ -1724,6 +1781,21 @@ export class GalleryPageComponent {
 }
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+/** Bật lại hiệu ứng hố đen của trang Ảnh của bạn (máy tính). Hiện TẮT: giao diện đơn giản. */
+const GALLERY_FX = false;
+
+/** Hỏi /api/gallery thông tin kho ảnh của mã khách. */
+async function fetchGallery(code: string): Promise<State> {
+  try {
+    const res = await fetch(`/api/gallery?code=${encodeURIComponent(code)}`, { signal: AbortSignal.timeout(20000) });
+    if (res.status === 404) return { status: 'notfound' };
+    if (!res.ok) return { status: 'error' };
+    return { status: 'ok', gallery: (await res.json()) as Gallery };
+  } catch {
+    return { status: 'error' };
+  }
+}
 
 /** Máy tính: thời gian máy quay lao vào tâm hố đen khi vào trang (giây). */
 const CAM_IN_S = 1.8;
