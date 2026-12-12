@@ -428,11 +428,9 @@ export class PricingComponent {
     const { gsap } = await loadGsap();
     const el = this.host.nativeElement.querySelector('.back .chev');
     if (!el || this.motion.destroyed || this.bookIdx() === null) return;
-    const tl = gsap.timeline({ delay: 5, repeat: -1, repeatDelay: 1.6 });
-    tl.to(el, { x: -6, duration: 0.18, ease: 'power2.out' })
-      .to(el, { x: 0, duration: 0.18, ease: 'power2.in' })
-      .to(el, { x: -6, duration: 0.18, ease: 'power2.out' })
-      .to(el, { x: 0, duration: 0.3, ease: 'power2.out' });
+    // nhẹ nhàng như mũi tên "sang phần kế" ở Home (deck-nav): trôi qua lại êm, không giật
+    const tl = gsap.timeline({ delay: 5, repeat: -1, repeatDelay: 0.6 });
+    tl.to(el, { x: -6, duration: 0.32, ease: 'sine.inOut', yoyo: true, repeat: 3 });
     this.wiggle = tl;
     this.motion.add(tl);
   }

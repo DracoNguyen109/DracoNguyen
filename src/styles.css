@@ -119,6 +119,8 @@
 
   /* Lớp phủ, thanh menu, quầng sáng */
   --overlay: rgba(5, 4, 10, 0.8);
+  /* nền tối của hướng dẫn trang Ảnh của bạn (chỗ cần bấm vẫn sáng) */
+  --hint-dim: rgba(5, 4, 10, 0.66);
   --crop-grid: rgba(255, 255, 255, 0.35); /* đường chia 1/3 trong khung cắt ảnh (admin) */
   --nav-bg: rgba(12, 11, 20, 0.55);
   --nav-bg-solid: rgba(8, 7, 14, 0.94);

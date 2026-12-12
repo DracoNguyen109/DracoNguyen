@@ -280,7 +280,7 @@ interface StripState {
 
     <!-- Xem 1 ảnh phóng to -->
     @if (viewer() !== null) {
-      <!-- máy tính: kính lúp, bấm đúp 125%, lăn chuột phóng to / thu nhỏ (điện thoại vẫn vuốt để chuyển ảnh) -->
+      <!-- máy tính: kính lúp, bấm đúp 150%, lăn chuột phóng to / thu nhỏ (điện thoại vẫn vuốt để chuyển ảnh) -->
       <div class="lightbox" appZoom zoomTarget=".lb-img" [zoomKey]="viewer()" [zoomTouch]="false" (click)="closeViewer()" (touchstart)="swipeStart($event)" (touchmove)="swipeMove($event)" (touchend)="swipeEnd($event)" (touchcancel)="swipeEnd($event)">
         <button type="button" class="round lb-close" (click)="closeViewer()" [attr.aria-label]="d().projects.closeLabel | plain">✕</button>
         <div class="lb-title">{{ (viewer() ?? 0) + 1 }}/{{ photos().length }}</div>

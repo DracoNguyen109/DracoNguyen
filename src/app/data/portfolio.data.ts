@@ -222,6 +222,13 @@ export interface PortfolioData {
     removeFlagLabel: string;
     /** Nút nhỏ đưa về đầu trang (chỉ đọc bởi trình đọc màn hình). */
     toTopLabel: string;
+    /** Hướng dẫn lần đầu (trang Ảnh của bạn). */
+    hintZoomPc: string;
+    hintZoomTouch: string;
+    hintPick: string;
+    hintActions: string;
+    hintFlagTab: string;
+    hintNote: string;
     flagError: string;
     videoError: string;
     playLabel: string;
@@ -494,6 +501,12 @@ export const DEFAULT_DATA: PortfolioData = {
     noteIconFilled: '',
     removeFlagLabel: 'Gỡ cờ',
     toTopLabel: 'Lên đầu trang',
+    hintZoomPc: 'Nhấn đúp vào ảnh để phóng to',
+    hintZoomTouch: 'Bấm vào ảnh để phóng to',
+    hintPick: 'Giữ lâu để chọn nhiều ảnh cùng lúc',
+    hintActions: 'Bấm vào icon để gắn cờ hoặc tải ảnh',
+    hintFlagTab: 'Bấm vào **Gắn cờ** để xem các ảnh đã được gắn cờ',
+    hintNote: 'Bấm vào ảnh để thêm ghi chú cho Draco',
     flagError: 'Chưa lưu được, bạn thử lại nhé.',
     videoError: 'Trình duyệt không phát được video này, bạn bấm "Tải về" để xem nhé.',
     playLabel: 'Phát',

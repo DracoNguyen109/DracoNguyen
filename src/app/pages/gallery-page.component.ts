@@ -15,6 +15,7 @@ import { EDIT_PREVIEW } from '../shared/edit-mode';
 import { EditedImgComponent } from '../shared/edited-img.component';
 import { DriveImage, DriveListing, driveFileUrl, driveFolderId, driveImageUrl, listDrive } from '../shared/drive';
 import { VideoPlayerComponent } from '../components/video-player.component';
+import { GalleryHintComponent } from '../components/gallery-hint.component';
 import { justify } from '../shared/justify';
 import { loadGsap, prefersReducedMotion, useMotion } from '../animations/motion';
 
@@ -45,7 +46,7 @@ interface Flag {
 @Component({
   selector: 'app-gallery-page',
   host: { '[class.fx-wait]': 'fxWait()' },
-  imports: [FormsModule, NgTemplateOutlet, RichPipe, PlainPipe, RevealDirective, EditedImgComponent, VideoPlayerComponent, ZoomDirective],
+  imports: [FormsModule, NgTemplateOutlet, RichPipe, PlainPipe, RevealDirective, EditedImgComponent, VideoPlayerComponent, ZoomDirective, GalleryHintComponent],
   template: `
     <section class="section page arc-top" [class.touch]="touchUi()" [class.pick]="pickMode()" (click)="backgroundClick($event)">
       @if (code()) {
@@ -141,7 +142,8 @@ interface Flag {
                 </button>
               }
             </ng-template>
-            @if (!touchUi()) {
+            <!-- Thanh công cụ ở ĐÁY màn hình, chỉ hiện khi đã chọn / tick ít nhất 1 ảnh (máy tính) hoặc đang chọn nhiều (cảm ứng) -->
+            @if (!touchUi() && barShown()) {
               <div class="bar-wrap">
                 <div class="bar glass" role="toolbar">
                   <!-- Cụm 1: tick tất cả ảnh trong thư mục / bỏ tick tất cả -->
@@ -164,7 +166,7 @@ interface Flag {
                   </span>
                 </div>
               </div>
-            } @else if (pickMode()) {
+            } @else if (touchUi() && pickMode()) {
               <!-- Cảm ứng (như ứng dụng xem ảnh trên điện thoại): thanh công cụ chỉ hiện khi đè lâu 1 ảnh để chọn nhiều -->
               <div class="bar-wrap">
                 <div class="bar glass" role="toolbar">
@@ -365,7 +367,7 @@ interface Flag {
     @if (viewer() !== null) {
       @let img = images()[viewer() ?? 0];
       <!-- Ảnh phóng to: chuyển ảnh CHỈ bằng nút ‹ › (không vuốt: vuốt / chụm là để phóng to ảnh).
-           Máy tính: kính lúp, bấm đúp 125%, lăn chuột phóng to / thu nhỏ (không cuộn trang). -->
+           Máy tính: kính lúp, bấm đúp 150%, lăn chuột phóng to / thu nhỏ (không cuộn trang). -->
       <div class="lightbox" appZoom zoomTarget=".lb-zoom" [zoomKey]="viewer()" (click)="closeViewer()">
         <div class="lb-top" (click)="$event.stopPropagation()">
           <span class="lb-title">
@@ -469,10 +471,15 @@ interface Flag {
       <app-video-player [src]="fileUrl(v)" [fallback]="playingPreview()" [preferFallback]="touchUi()" [title]="v.name" [labels]="g()" (close)="playing.set(null)" (download)="downloadOne(v)" />
     }
 
-    <!-- cuộn khuất tab Ảnh / Gắn cờ → nút nhỏ » hướng lên để về đầu trang (máy tính: góc dưới trái; điện thoại: giữa đáy,
-         thanh công cụ đang hiện thì nằm ngay trên thanh) -->
+    <!-- Hướng dẫn lần đầu: màn hình tối lại, chỗ cần bấm sáng lên; bấm chỗ khác thì tắt -->
+    @if (hintView(); as h) {
+      <app-gallery-hint [selector]="h.sel" [all]="h.all" [lines]="h.lines" (closed)="hintDone(h.kind)" />
+    }
+
+    <!-- cuộn khuất tab Ảnh / Gắn cờ → nút » hướng lên để về đầu trang, giữa đáy màn hình (thanh công cụ đang hiện thì nằm ngay trên thanh).
+         Máy tính: chỉ là dấu » phát sáng (không vòng tròn), cứ 3 giây nhún lên xuống nhẹ. -->
     @if (showTop() && viewer() === null && !noteFor() && !playing()) {
-      <button type="button" class="to-top" [class.raised]="touchUi() && pickMode()" (click)="toTop()" [attr.aria-label]="g().toTopLabel | plain" [attr.title]="g().toTopLabel | plain">
+      <button #toTopBtn type="button" class="to-top" [class.pc]="!touchUi()" [class.raised]="barShown()" (click)="toTop()" [attr.aria-label]="g().toTopLabel | plain" [attr.title]="g().toTopLabel | plain">
         <span aria-hidden="true">»</span>
       </button>
     }
@@ -710,7 +717,18 @@ interface Flag {
     /* Thanh công cụ: dưới tên khách, luôn hiện, dính SÁT dưới thanh menu (72px) khi cuộn.
        Lớp bọc có nền để ảnh cuộn bên dưới không lộ ra giữa menu và thanh công cụ. */
     /* dính ngay dưới thanh menu nổi (12px + 56px + 12px) */
-    .bar-wrap { position: sticky; top: 80px; z-index: 800; margin: 0 0 20px; }
+    /* Thanh công cụ: cố định ở ĐÁY màn hình (máy tính + điện thoại), chỉ hiện khi đã chọn ảnh */
+    .bar-wrap {
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      z-index: 800;
+      padding: 12px clamp(16px, 3vw, 56px) calc(14px + env(safe-area-inset-bottom));
+      background: linear-gradient(to top, var(--bg) 55%, transparent);
+    }
+    .bar { max-width: 1100px; margin: 0 auto; }
+    .page:has(.bar-wrap) { padding-bottom: 110px; }
     .bar {
       min-height: 64px;
       display: flex;
@@ -781,7 +799,7 @@ interface Flag {
       width: min(100%, calc((100svh - var(--lb-pad-y) - var(--lb-pad-b)) * var(--r, 1.5)));
       aspect-ratio: var(--r, 1.5);
     }
-    .lb-zoom { position: absolute; inset: 0; cursor: zoom-in; will-change: transform; }
+    .lb-zoom { position: absolute; inset: 0; cursor: zoom-in; }
     .lb-zoom img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; border-radius: 8px; user-select: none; -webkit-user-drag: none; }
     .lb-zoom .hi { opacity: 0; transition: opacity 0.2s; }
     .lb-zoom .hi.ready { opacity: 1; }
@@ -846,7 +864,19 @@ interface Flag {
     }
     .to-top span { display: block; transform: rotate(-90deg) translateX(1px); }
     .to-top:hover { border-color: var(--border-strong); }
-    .to-top.raised { bottom: calc(88px + env(safe-area-inset-bottom)); }
+    .to-top.raised { bottom: calc(96px + env(safe-area-inset-bottom)); }
+    /* máy tính: giữa đáy, không vòng tròn, chỉ là dấu » to phát sáng tím (nổi hơn) */
+    .to-top.pc {
+      left: 50%;
+      width: 56px;
+      height: 48px;
+      margin-left: -28px;
+      border: 0;
+      background: none;
+      font-size: 2.1rem;
+      text-shadow: var(--neon-strong);
+    }
+    .to-top.pc:hover { color: var(--halo-core); }
     .lb-actions .round { position: static; }
     .round {
       position: absolute;
@@ -927,16 +957,7 @@ interface Flag {
       .skeleton { gap: 6px; }
       /* Thanh công cụ: cố định ở ĐÁY màn hình, 1 hàng vuốt ngang được (dễ bấm bằng ngón cái) */
       .page { padding-bottom: 96px; }
-      .bar-wrap {
-        position: fixed;
-        top: auto;
-        left: 0;
-        right: 0;
-        bottom: 0;
-        margin: 0;
-        padding: 10px 10px calc(10px + env(safe-area-inset-bottom));
-        background: linear-gradient(to top, var(--bg) 55%, transparent);
-      }
+      .bar-wrap { padding: 10px 10px calc(10px + env(safe-area-inset-bottom)); }
       .bar { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; min-height: 52px; padding: 8px 16px; gap: 16px; }
       .bar::-webkit-scrollbar { display: none; }
       .group, .status, .count { flex-wrap: nowrap; white-space: nowrap; }
@@ -978,17 +999,6 @@ interface Flag {
     .touch.pick .flag-mark { pointer-events: none; }
     .touch .tile:hover { background: var(--cell); }
     .touch .tile.ticked { background: var(--cell-selected); }
-    .touch.pick { padding-bottom: 96px; }
-    .touch .bar-wrap {
-      position: fixed;
-      top: auto;
-      left: 0;
-      right: 0;
-      bottom: 0;
-      margin: 0;
-      padding: 10px 10px calc(10px + env(safe-area-inset-bottom));
-      background: linear-gradient(to top, var(--bg) 55%, transparent);
-    }
     .touch .bar { flex-wrap: nowrap; min-height: 52px; padding: 8px 18px; gap: 18px; }
   `,
 })
@@ -1112,7 +1122,58 @@ export class GalleryPageComponent {
   /** Bề ngang ảnh nét theo màn hình (điện thoại không phải tải ảnh 2400px). */
   private readonly bigW = typeof window === 'undefined' ? 2400 : Math.min(2400, Math.ceil((Math.max(innerWidth, innerHeight) * Math.min(devicePixelRatio || 1, 2)) / 200) * 200);
 
+  /** Thanh công cụ đang hiện (ở đáy màn hình). */
+  readonly barShown = computed(() => (this.touchUi() ? this.pickMode() : this.selected().size > 0 || this.ticked().size > 0));
+
+  // ---- Hướng dẫn lần đầu (mỗi bước chỉ hiện 1 lần trên mỗi máy, nhớ ở localStorage) ----
+  /** Các bước đã xem / đã tắt. */
+  private readonly seenHints = signal<ReadonlySet<HintKind>>(readSeenHints());
+  /** Bước đang hiện. */
+  readonly hint = signal<HintKind | null>(null);
+  /** Bước nên hiện lúc này (theo màn hình khách đang xem). */
+  private readonly wantHint = computed<HintKind | null>(() => {
+    if (EDIT_PREVIEW || this.state().status !== 'ok' || this.noteFor() || this.playing()) return null;
+    const seen = this.seenHints();
+    if (this.viewer() !== null) return seen.has('viewer') ? null : 'viewer';
+    if (this.flagView()) return this.flagList().length && !seen.has('note') ? 'note' : null;
+    if (this.listState() !== 'idle') return null;
+    if (this.items().length && !seen.has('grid')) return 'grid';
+    // tab Gắn cờ đang thấy trên màn hình (chưa cuộn khuất)
+    if (this.flags().size && !seen.has('flagTab') && !this.showTop() && !this.barShown()) return 'flagTab';
+    return null;
+  });
+  readonly hintView = computed(() => {
+    const k = this.hint();
+    const g = this.g();
+    switch (k) {
+      case 'grid':
+        return { kind: k, sel: '.jgrid .tile', all: false, lines: this.touchUi() ? [g.hintZoomTouch, g.hintPick] : [g.hintZoomPc] };
+      case 'viewer':
+        return { kind: k, sel: '.lightbox .lb-actions .lb-icon', all: true, lines: [g.hintActions] };
+      case 'flagTab':
+        return { kind: k, sel: '.vtab.flagged-btn', all: false, lines: [g.hintFlagTab] };
+      case 'note':
+        return { kind: k, sel: '.jgrid .fcell', all: false, lines: [g.hintNote] };
+      default:
+        return null;
+    }
+  });
+
+  /** Bước hướng dẫn tắt (bấm đúng chỗ hoặc bấm ra ngoài) → không hiện lại nữa. */
+  hintDone(kind: HintKind): void {
+    const next = new Set(this.seenHints());
+    next.add(kind);
+    this.seenHints.set(next);
+    try {
+      localStorage.setItem(HINTS_KEY, JSON.stringify([...next]));
+    } catch {
+      /* trình duyệt chặn lưu: chỉ nhớ trong tab */
+    }
+    if (this.hint() === kind) this.hint.set(null);
+  }
+
   // ---- Nút về đầu trang ----
+  private readonly toTopBtn = viewChild<ElementRef<HTMLElement>>('toTopBtn');
   private readonly vtabs = viewChild<ElementRef<HTMLElement>>('vtabs');
   /** Đã cuộn khuất tab Ảnh / Gắn cờ. */
   readonly showTop = signal(false);
@@ -1291,6 +1352,32 @@ export class GalleryPageComponent {
       const io = new IntersectionObserver(([e]) => this.showTop.set(!e.isIntersecting && e.boundingClientRect.top < 0));
       io.observe(el);
       onCleanup(() => io.disconnect());
+    });
+    // Hướng dẫn: màn hình đổi → (sau 1 nhịp cho giao diện ổn định) hiện bước hợp với màn hình đó; bước đang hiện không còn hợp thì tắt
+    effect((onCleanup) => {
+      const want = this.wantHint();
+      const cur = untracked(this.hint);
+      if (cur && cur !== want) this.hintDone(cur);
+      if (!want || want === cur) return;
+      const t = setTimeout(() => this.hint.set(want), want === 'viewer' ? 700 : 800);
+      onCleanup(() => clearTimeout(t));
+    });
+    // Máy tính: nút » cứ 3 giây nhún lên xuống nhẹ 1 lần (GSAP) để khách để ý
+    effect((onCleanup) => {
+      const el = this.toTopBtn()?.nativeElement;
+      if (!el || this.touchUi() || prefersReducedMotion()) return;
+      let tl: { kill(): unknown } | undefined;
+      let dead = false;
+      loadGsap().then(({ gsap }) => {
+        if (dead) return;
+        const t = gsap.timeline({ delay: 1.2, repeat: -1, repeatDelay: 3 });
+        t.to(el, { y: -7, duration: 0.4, ease: 'sine.inOut', yoyo: true, repeat: 1 });
+        tl = t;
+      });
+      onCleanup(() => {
+        dead = true;
+        tl?.kill();
+      });
     });
     // Ảnh phóng to: tải sẵn ảnh nét của ảnh trước / sau (bấm ‹ › là có ngay)
     effect(() => {
@@ -2056,6 +2143,18 @@ export class GalleryPageComponent {
 }
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+/** Các bước hướng dẫn lần đầu. */
+type HintKind = 'grid' | 'viewer' | 'flagTab' | 'note';
+const HINTS_KEY = 'gallery-hints';
+function readSeenHints(): Set<HintKind> {
+  try {
+    const v = JSON.parse(localStorage.getItem(HINTS_KEY) ?? '[]');
+    return new Set(Array.isArray(v) ? v : []);
+  } catch {
+    return new Set();
+  }
+}
 
 /** Bật lại hiệu ứng hố đen của trang Ảnh của bạn (máy tính). Hiện TẮT: giao diện đơn giản. */
 const GALLERY_FX = false;
