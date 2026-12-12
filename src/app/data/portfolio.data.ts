@@ -220,9 +220,8 @@ export interface PortfolioData {
     noteIcon: string;
     noteIconFilled: string;
     removeFlagLabel: string;
-    removeAllLabel: string;
-    removeAllQuestion: string;
-    removeAllConfirmLabel: string;
+    /** Nút nhỏ đưa về đầu trang (chỉ đọc bởi trình đọc màn hình). */
+    toTopLabel: string;
     flagError: string;
     videoError: string;
     playLabel: string;
@@ -487,16 +486,14 @@ export const DEFAULT_DATA: PortfolioData = {
     photosTabLabel: 'Ảnh',
     flaggedLabel: 'Gắn cờ',
     flaggedTitle: 'Ảnh đã gắn cờ',
-    flaggedEmpty: 'Bạn chưa gắn cờ ảnh nào. Bấm biểu tượng cờ trên ảnh để Draco biết ảnh bạn muốn hậu kỳ.',
+    flaggedEmpty: 'Bạn chưa gắn cờ ảnh nào. Mở ảnh phóng to rồi bấm biểu tượng cờ để Draco biết ảnh bạn muốn hậu kỳ.',
     notePlaceholder: 'Ghi chú cho Draco (không bắt buộc)',
     noteButtonLabel: 'Ghi chú',
     saveNoteLabel: 'Lưu',
     noteIcon: '',
     noteIconFilled: '',
     removeFlagLabel: 'Gỡ cờ',
-    removeAllLabel: 'Gỡ toàn bộ cờ',
-    removeAllQuestion: 'Gỡ cờ cả **{count}** ảnh? Ghi chú của các ảnh này cũng sẽ bị xoá.',
-    removeAllConfirmLabel: 'Gỡ hết',
+    toTopLabel: 'Lên đầu trang',
     flagError: 'Chưa lưu được, bạn thử lại nhé.',
     videoError: 'Trình duyệt không phát được video này, bạn bấm "Tải về" để xem nhé.',
     playLabel: 'Phát',

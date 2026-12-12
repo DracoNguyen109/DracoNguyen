@@ -102,6 +102,7 @@ interface AlbumRef {
  * Bấm 1 album → cửa sổ xem ảnh (lưới ảnh), bấm 1 ảnh → xem phóng to toàn màn hình.
  */
 import { EditedImgComponent } from '../shared/edited-img.component';
+import { ZoomDirective } from '../shared/zoom.directive';
 import { baseImageUrl, editAspect, parseImage } from '../shared/image-edit';
 import { EditTargetDirective } from '../shared/edit-target.directive';
 import { FitTextDirective } from '../shared/fit-text.directive';
@@ -126,7 +127,7 @@ interface StripState {
 
 @Component({
   selector: 'app-projects',
-  imports: [RichPipe, PlainPipe, EditedImgComponent, EditTargetDirective, FitTextDirective],
+  imports: [RichPipe, PlainPipe, EditedImgComponent, EditTargetDirective, FitTextDirective, ZoomDirective],
   host: { '[class.orbit]': 'orbit()' },
   template: `
     <section id="projects-scene" class="scene" [class.section]="!orbit()" [class.section-alt]="!orbit()" #scene>
@@ -279,7 +280,8 @@ interface StripState {
 
     <!-- Xem 1 ảnh phóng to -->
     @if (viewer() !== null) {
-      <div class="lightbox" (click)="closeViewer()" (touchstart)="swipeStart($event)" (touchmove)="swipeMove($event)" (touchend)="swipeEnd($event)" (touchcancel)="swipeEnd($event)">
+      <!-- máy tính: kính lúp, bấm đúp 125%, lăn chuột phóng to / thu nhỏ (điện thoại vẫn vuốt để chuyển ảnh) -->
+      <div class="lightbox" appZoom zoomTarget=".lb-img" [zoomKey]="viewer()" [zoomTouch]="false" (click)="closeViewer()" (touchstart)="swipeStart($event)" (touchmove)="swipeMove($event)" (touchend)="swipeEnd($event)" (touchcancel)="swipeEnd($event)">
         <button type="button" class="round lb-close" (click)="closeViewer()" [attr.aria-label]="d().projects.closeLabel | plain">✕</button>
         <div class="lb-title">{{ (viewer() ?? 0) + 1 }}/{{ photos().length }}</div>
         @if (photos().length > 1) {
@@ -570,6 +572,9 @@ interface StripState {
     /* ảnh đã chỉnh: tự tính rộng theo tỉ lệ khung cắt (--r do app-img đặt) */
     .lb-img.edited { width: min(100%, calc((100dvh - 128px) * var(--r))); }
     .lb-title { position: absolute; top: 20px; left: 24px; color: var(--muted); font-weight: 600; }
+    /* ảnh đã phóng to tràn ra thì nút + số thứ tự vẫn nằm trên */
+    .lightbox .round, .lightbox .lb-title { z-index: 2; }
+    .lightbox { overflow: hidden; }
     .lb-close { position: absolute; top: 14px; right: 16px; width: 42px; height: 42px; font-size: 1rem; }
     .lb-nav { position: absolute; top: 50%; transform: translateY(-50%); width: 50px; height: 50px; font-size: 1.8rem; line-height: 1; }
     .lb-nav.prev { left: 8px; }

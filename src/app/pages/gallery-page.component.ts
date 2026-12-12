@@ -4,6 +4,8 @@ import { useOrbitMode } from '../shared/orbit';
 import { hideChrome, lockFor, restoreFooter, showChrome } from '../shared/page-transition';
 import { Component, DestroyRef, ElementRef, HostListener, computed, effect, inject, input, signal, untracked, viewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { NgTemplateOutlet } from '@angular/common';
+import { ZoomDirective } from '../shared/zoom.directive';
 import { Router } from '@angular/router';
 import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
 import { PortfolioService } from '../services/portfolio.service';
@@ -43,9 +45,9 @@ interface Flag {
 @Component({
   selector: 'app-gallery-page',
   host: { '[class.fx-wait]': 'fxWait()' },
-  imports: [FormsModule, RichPipe, PlainPipe, RevealDirective, EditedImgComponent, VideoPlayerComponent],
+  imports: [FormsModule, NgTemplateOutlet, RichPipe, PlainPipe, RevealDirective, EditedImgComponent, VideoPlayerComponent, ZoomDirective],
   template: `
-    <section class="section page arc-top" (click)="backgroundClick($event)">
+    <section class="section page arc-top" [class.touch]="touchUi()" [class.pick]="pickMode()" (click)="backgroundClick($event)">
       @if (code()) {
         @let st = state();
         <!-- kho ảnh: rộng gần hết màn hình (lề 2 bên co theo màn hình); trang sai mã / đang tải giữ khung thường -->
@@ -65,7 +67,7 @@ interface Flag {
             </div>
 
             <!-- 2 tab dưới tên khách: Ảnh / Gắn cờ (tab đang xem chữ trắng đậm + gạch chân, như menu) -->
-            <nav class="vtabs" role="tablist">
+            <nav class="vtabs" role="tablist" #vtabs>
               <button type="button" role="tab" class="vtab" [class.active]="!flagView()" [attr.aria-selected]="!flagView()" (click)="closeFlagged()">
                 <span [innerHTML]="g().photosTabLabel | rich"></span>
               </button>
@@ -80,19 +82,10 @@ interface Flag {
             <!-- vùng đổi khi đổi thư mục / tab (máy tính: bị hút vào tâm hố đen, nội dung mới đi từ sau màn hình ra) -->
             <div class="swap">
             @if (flagView()) {
-              <!-- Tab Gắn cờ: 1 hàng gọn — số ảnh (trái), Gỡ toàn bộ cờ (phải); bấm thì hỏi xác nhận ngay trên hàng này -->
+              <!-- Tab Gắn cờ: chỉ số ảnh (không chọn nhiều, không có "Gỡ toàn bộ cờ") -->
               @if (flags().size) {
                 <div class="flag-head">
                   <span class="eyebrow">{{ flags().size }}&nbsp;<span [innerHTML]="g().photosLabel | rich"></span></span>
-                  @if (confirmAll()) {
-                    <span class="confirm-inline" role="alertdialog">
-                      <span class="confirm-q" [innerHTML]="removeAllText() | rich"></span>
-                      <button type="button" class="tool" (click)="confirmAll.set(false)"><span [innerHTML]="g().cancelLabel | rich"></span></button>
-                      <button type="button" class="tool danger" (click)="removeAllFlags()"><span [innerHTML]="g().removeAllConfirmLabel | rich"></span></button>
-                    </span>
-                  } @else {
-                    <button type="button" class="tool" (click)="confirmAll.set(true)"><span [innerHTML]="g().removeAllLabel | rich"></span></button>
-                  }
                 </div>
               }
               @if (!flagList().length) {
@@ -106,31 +99,26 @@ interface Flag {
                     <div class="jrow">
                       @for (c of row.cells; track c.item.id) {
                         @let f = c.item;
-                        <div class="fcell" [style.width.px]="c.w">
-                          <!-- ảnh đủ tỉ lệ, tên file ở 1/3 dưới ảnh; góc trên trái: nút ghi chú (viền = chưa có, tô đặc = đã có); góc trên phải: gỡ cờ -->
-                          <div class="fphoto" [style.height.px]="row.h">
-                            <img [src]="driveThumb(f.id, 800)" [alt]="f.name" loading="lazy" decoding="async" (load)="measure(f.id, $event)" />
+                        <!-- ảnh đủ tỉ lệ, tên file nằm DƯỚI, ngoài vùng ảnh; bấm = mở to ảnh + ghi chú + nút gỡ cờ.
+                             Đám mây ghi chú góc trên trái chỉ hiện khi ảnh đã có ghi chú. -->
+                        <button type="button" class="fcell" [style.width.px]="c.w" [attr.title]="f.name" (click)="openNote(f)">
+                          <span class="fphoto" [style.height.px]="row.h - FLAG_CAP">
+                            <img [src]="driveThumb(f.id, 800)" [alt]="f.name" loading="lazy" decoding="async" draggable="false" (load)="measure(f.id, $event)" />
                             @if (f.kind === 'video') {
                               <span class="play" aria-hidden="true">▶︎</span>
                             }
-                            <button
-                              type="button"
-                              class="note-btn"
-                              [class.has-note]="!!f.note"
-                              [attr.title]="(f.note || g().noteButtonLabel) | plain"
-                              [attr.aria-label]="g().noteButtonLabel | plain"
-                              (click)="openNote(f)"
-                            >
-                              @if (f.note ? g().noteIconFilled : g().noteIcon) {
-                                <img [src]="f.note ? g().noteIconFilled : g().noteIcon" alt="" width="18" height="18" />
-                              } @else {
-                                <span class="bubble" aria-hidden="true"></span>
-                              }
-                            </button>
-                            <button type="button" class="unflag" (click)="removeFlags([f.id])"><span [innerHTML]="g().removeFlagLabel | rich"></span></button>
-                            <div class="flag-caption"><strong>{{ f.name }}</strong></div>
-                          </div>
-                        </div>
+                            @if (f.note) {
+                              <span class="note-mark" [attr.title]="f.note">
+                                @if (g().noteIconFilled) {
+                                  <img [src]="g().noteIconFilled" alt="" width="18" height="18" />
+                                } @else {
+                                  <span class="bubble" aria-hidden="true"></span>
+                                }
+                              </span>
+                            }
+                          </span>
+                          <span class="fname" [style.height.px]="FLAG_CAP" [style.line-height.px]="FLAG_CAP">{{ f.name }}</span>
+                        </button>
                       }
                     </div>
                   }
@@ -139,40 +127,58 @@ interface Flag {
             } @else {
             <!-- Thanh công cụ dưới tên khách, LUÔN hiện, dính SÁT dưới thanh menu khi cuộn (lớp nền che ảnh cuộn bên dưới).
                  Các cụm cách nhau bằng gạch dọc. Tick / Bỏ tick cần ảnh đang chọn; Gắn cờ / Bỏ cờ / Tải về áp dụng cho ảnh ĐÃ TICK. -->
-            <div class="bar-wrap">
-              <div class="bar glass" role="toolbar">
-                <!-- Cụm 1: tick tất cả ảnh trong thư mục / bỏ tick tất cả -->
-                <span class="group">
-                  <button type="button" class="tool" [disabled]="!items().length || allTicked()" (click)="tickAll(true)"><span [innerHTML]="g().tickLabel | rich"></span></button>
-                  <button type="button" class="tool" [disabled]="!ticked().size" (click)="tickAll(false)"><span [innerHTML]="g().untickLabel | rich"></span></button>
-                </span>
-                <span class="vsep" aria-hidden="true"></span>
-                <!-- Cụm 2: tải về các ảnh ĐÃ TICK (số tím = số ảnh sẽ tải). Gắn cờ làm riêng từng ảnh bằng icon cờ trên ảnh. -->
-                <span class="group">
-                  @if (progress(); as pr) {
-                    <span class="progress">{{ zipText(pr.done, pr.total) }}</span>
-                    <button type="button" class="tool" (click)="cancelDownload()"><span [innerHTML]="g().cancelLabel | rich"></span></button>
-                  } @else {
-                    <button type="button" class="tool" [disabled]="!targets().length" (click)="download()">
-                      <span [innerHTML]="g().downloadLabel | rich"></span>
-                      @if (targets().length) {
-                        <span class="n">{{ targets().length }}</span>
-                      }
-                    </button>
+            <!-- Tải về các ảnh ĐÃ TICK: icon (số tím = số ảnh sẽ tải); đang tải thì tiến độ + Huỷ -->
+            <ng-template #dl>
+              @if (progress(); as pr) {
+                <span class="progress">{{ zipText(pr.done, pr.total) }}</span>
+                <button type="button" class="tool" (click)="cancelDownload()"><span [innerHTML]="g().cancelLabel | rich"></span></button>
+              } @else {
+                <button type="button" class="tool icon-tool" [disabled]="!targets().length" (click)="download()" [attr.title]="g().downloadLabel | plain" [attr.aria-label]="g().downloadLabel | plain">
+                  <span class="dl-icon" aria-hidden="true"></span>
+                  @if (targets().length) {
+                    <span class="n">{{ targets().length }}</span>
                   }
-                </span>
-                <!-- Bên phải: tình trạng chọn / tick + Huỷ -->
-                <span class="status">
-                  @if (selected().size || ticked().size) {
-                    <span class="count">
-                      <span><strong>{{ selected().size }}</strong>&nbsp;<span [innerHTML]="g().selectedLabel | rich"></span></span>
-                      <span><strong>{{ ticked().size }}</strong>&nbsp;<span [innerHTML]="g().tickedLabel | rich"></span></span>
-                    </span>
-                  }
-                  <button type="button" class="tool" [disabled]="!selected().size && !ticked().size" (click)="clearAll()"><span [innerHTML]="g().resetLabel | rich"></span></button>
-                </span>
+                </button>
+              }
+            </ng-template>
+            @if (!touchUi()) {
+              <div class="bar-wrap">
+                <div class="bar glass" role="toolbar">
+                  <!-- Cụm 1: tick tất cả ảnh trong thư mục / bỏ tick tất cả -->
+                  <span class="group">
+                    <button type="button" class="tool" [disabled]="!items().length || allTicked()" (click)="tickAll(true)"><span [innerHTML]="g().tickLabel | rich"></span></button>
+                    <button type="button" class="tool" [disabled]="!ticked().size" (click)="tickAll(false)"><span [innerHTML]="g().untickLabel | rich"></span></button>
+                  </span>
+                  <span class="vsep" aria-hidden="true"></span>
+                  <!-- Cụm 2: tải về. Gắn cờ làm riêng từng ảnh bằng icon cờ trên ảnh / trong ảnh phóng to. -->
+                  <span class="group"><ng-container [ngTemplateOutlet]="dl" /></span>
+                  <!-- Bên phải: tình trạng chọn / tick + Huỷ -->
+                  <span class="status">
+                    @if (selected().size || ticked().size) {
+                      <span class="count">
+                        <span><strong>{{ selected().size }}</strong>&nbsp;<span [innerHTML]="g().selectedLabel | rich"></span></span>
+                        <span><strong>{{ ticked().size }}</strong>&nbsp;<span [innerHTML]="g().tickedLabel | rich"></span></span>
+                      </span>
+                    }
+                    <button type="button" class="tool" [disabled]="!selected().size && !ticked().size" (click)="clearAll()"><span [innerHTML]="g().resetLabel | rich"></span></button>
+                  </span>
+                </div>
               </div>
-            </div>
+            } @else if (pickMode()) {
+              <!-- Cảm ứng (như ứng dụng xem ảnh trên điện thoại): thanh công cụ chỉ hiện khi đè lâu 1 ảnh để chọn nhiều -->
+              <div class="bar-wrap">
+                <div class="bar glass" role="toolbar">
+                  <span class="group">
+                    <button type="button" class="tool" [disabled]="allTicked()" (click)="tickAll(true)"><span [innerHTML]="g().selectAllLabel | rich"></span></button>
+                    <ng-container [ngTemplateOutlet]="dl" />
+                  </span>
+                  <span class="status">
+                    <span class="count"><span><strong>{{ ticked().size }}</strong>&nbsp;<span [innerHTML]="g().selectedLabel | rich"></span></span></span>
+                    <button type="button" class="tool" (click)="clearAll()"><span [innerHTML]="g().resetLabel | rich"></span></button>
+                  </span>
+                </div>
+              </div>
+            }
 
             <!-- dưới thanh công cụ: tên thư mục đang vào + nút Quay lại kế bên (trái), hướng dẫn chọn ảnh (phải) -->
             <!-- dưới thanh công cụ: tên thư mục đang vào + Quay lại kế bên; số ảnh / video ngay dưới -->
@@ -239,7 +245,7 @@ interface Flag {
                       @let item = c.item;
                       @let sel = selected().has(item.id);
                       @let tick = ticked().has(item.id);
-                      <div class="tile" [style.width.px]="c.w" [class.selected]="sel" [class.ticked]="tick" [class.active]="active() === item.id" [class.video]="item.kind === 'video'">
+                      <div class="tile" [attr.data-i]="c.index" [style.width.px]="c.w" [class.selected]="sel" [class.ticked]="tick" [class.active]="active() === item.id" [class.video]="item.kind === 'video'">
                         <button
                           type="button"
                           class="hit"
@@ -273,8 +279,9 @@ interface Flag {
                               }
                             </span>
                           </button>
-                        } @else {
-                          <!-- chưa gắn cờ: rê chuột lên ảnh hiện cờ mờ, bấm để gắn cờ ngay ảnh này -->
+                        } @else if (!touchUi()) {
+                          <!-- chưa gắn cờ (máy tính): rê chuột lên ảnh hiện cờ mờ, bấm để gắn cờ ngay ảnh này.
+                               Cảm ứng: chỉ gắn cờ trong ảnh phóng to. -->
                           <button type="button" class="flag-mark ghost" [attr.title]="g().flagLabel | plain" [attr.aria-label]="g().flagLabel | plain" (click)="$event.stopPropagation(); flagOne(item)">
                             <span class="f">
                               @if (g().flagIcon) {
@@ -357,7 +364,9 @@ interface Flag {
 
     @if (viewer() !== null) {
       @let img = images()[viewer() ?? 0];
-      <div class="lightbox" (click)="closeViewer()" (touchstart)="swipeStart($event)" (touchend)="swipeEnd($event)">
+      <!-- Ảnh phóng to: chuyển ảnh CHỈ bằng nút ‹ › (không vuốt: vuốt / chụm là để phóng to ảnh).
+           Máy tính: kính lúp, bấm đúp 125%, lăn chuột phóng to / thu nhỏ (không cuộn trang). -->
+      <div class="lightbox" appZoom zoomTarget=".lb-zoom" [zoomKey]="viewer()" (click)="closeViewer()">
         <div class="lb-top" (click)="$event.stopPropagation()">
           <span class="lb-title">
             <strong>{{ (viewer() ?? 0) + 1 }}/{{ images().length }}</strong>
@@ -367,10 +376,10 @@ interface Flag {
           </span>
           @if (img) {
             <span class="lb-actions">
-              <button type="button" class="tool lb-flag" [class.on]="flags().has(img.id)" (click)="toggleFlag(img)">
-                ⚑ <span [innerHTML]="(flags().has(img.id) ? g().removeFlagLabel : g().flagLabel) | rich"></span>
+              <ng-container [ngTemplateOutlet]="flagBtn" [ngTemplateOutletContext]="{ $implicit: img }" />
+              <button type="button" class="tool lb-icon" (click)="downloadOne(img)" [attr.title]="g().downloadLabel | plain" [attr.aria-label]="g().downloadLabel | plain">
+                <span class="dl-icon" aria-hidden="true"></span>
               </button>
-              <button type="button" class="tool" (click)="downloadOne(img)"><span [innerHTML]="g().downloadLabel | rich"></span></button>
               <button type="button" class="round lb-close" (click)="closeViewer()" [attr.aria-label]="g().closeLabel | plain">✕</button>
             </span>
           }
@@ -379,20 +388,64 @@ interface Flag {
           <button type="button" class="round lb-nav prev" (click)="step(-1, $event)" aria-label="‹">‹</button>
           <button type="button" class="round lb-nav next" (click)="step(1, $event)" aria-label="›">›</button>
         }
-        @if (img) {
-          <app-img class="lb-img" [src]="big(img)" [alt]="img.name" fit="natural" (click)="$event.stopPropagation()" />
+        <!-- mỗi ảnh 1 khung MỚI (track theo mã ảnh): hiện ngay ảnh nhỏ đã có trong lưới, ảnh nét tải xong thì hiện đè lên.
+             (Đổi src của cùng 1 thẻ ảnh thì trình duyệt giữ ảnh cũ tới khi ảnh mới tải xong → bấm nhanh trông như không đổi ảnh.) -->
+        @for (cur of img ? [img] : []; track cur.id) {
+          <div class="lb-frame" [style.--r]="ratioOf(cur.id, cur.w, cur.h)" (click)="$event.stopPropagation()">
+            <div class="lb-zoom">
+              <img class="lo" [src]="thumb(cur, 800)" alt="" draggable="false" />
+              <img class="hi" [class.ready]="hiReady() === cur.id" [src]="big(cur)" [alt]="cur.name" draggable="false" (load)="hiReady.set(cur.id)" />
+            </div>
+          </div>
         }
       </div>
     }
 
+    <!-- nút cờ chỉ có icon: chưa gắn = cờ trắng mờ, đã gắn = cờ tím -->
+    <ng-template #flagBtn let-f>
+      <button
+        type="button"
+        class="tool lb-icon lb-flag"
+        [class.on]="flags().has(f.id)"
+        (click)="toggleFlag(f)"
+        [attr.title]="(flags().has(f.id) ? g().removeFlagLabel : g().flagLabel) | plain"
+        [attr.aria-label]="(flags().has(f.id) ? g().removeFlagLabel : g().flagLabel) | plain"
+        [attr.aria-pressed]="flags().has(f.id)"
+      >
+        @if (g().flagIcon) {
+          <img [src]="g().flagIcon" alt="" width="22" height="22" />
+        } @else {
+          ⚑
+        }
+      </button>
+    </ng-template>
+
     @if (noteFor(); as nf) {
+      <!-- tab Gắn cờ: bấm ảnh → ảnh to (phóng to được) + ghi chú + nút gỡ cờ -->
       <div class="note-wrap" (click)="closeNote()">
         <div class="note-dialog glass" role="dialog" aria-modal="true" (click)="$event.stopPropagation()">
-          <div class="note-photo">
-            <app-img [src]="driveThumb(nf.id, 1600)" [alt]="nf.name" fit="natural" />
+          <div class="note-photo" appZoom zoomTarget=".note-zoom" [zoomKey]="nf.id">
+            <div class="note-zoom">
+              <app-img [src]="driveThumb(nf.id, 1600)" [alt]="nf.name" fit="natural" />
+            </div>
           </div>
           <div class="note-side">
-            <strong class="note-name">{{ nf.name }}</strong>
+            <span class="note-head">
+              <strong class="note-name">{{ nf.name }}</strong>
+              <button
+                type="button"
+                class="tool lb-icon lb-flag on"
+                (click)="unflagFromNote(nf)"
+                [attr.title]="g().removeFlagLabel | plain"
+                [attr.aria-label]="g().removeFlagLabel | plain"
+              >
+                @if (g().flagIcon) {
+                  <img [src]="g().flagIcon" alt="" width="22" height="22" />
+                } @else {
+                  ⚑
+                }
+              </button>
+            </span>
             <label class="note-field">
               <textarea
                 #noteBox
@@ -413,7 +466,15 @@ interface Flag {
     }
 
     @if (playing(); as v) {
-      <app-video-player [src]="fileUrl(v)" [fallback]="playingPreview()" [title]="v.name" [labels]="g()" (close)="playing.set(null)" (download)="downloadOne(v)" />
+      <app-video-player [src]="fileUrl(v)" [fallback]="playingPreview()" [preferFallback]="touchUi()" [title]="v.name" [labels]="g()" (close)="playing.set(null)" (download)="downloadOne(v)" />
+    }
+
+    <!-- cuộn khuất tab Ảnh / Gắn cờ → nút nhỏ » hướng lên để về đầu trang (máy tính: góc dưới trái; điện thoại: giữa đáy,
+         thanh công cụ đang hiện thì nằm ngay trên thanh) -->
+    @if (showTop() && viewer() === null && !noteFor() && !playing()) {
+      <button type="button" class="to-top" [class.raised]="touchUi() && pickMode()" (click)="toTop()" [attr.aria-label]="g().toTopLabel | plain" [attr.title]="g().toTopLabel | plain">
+        <span aria-hidden="true">»</span>
+      </button>
     }
 
   `,
@@ -697,22 +758,36 @@ interface Flag {
     /* số ảnh đã gắn cờ: chữ tím, không có vòng tròn */
     .flag-count { margin-left: 6px; color: var(--primary-light); font-weight: 800; }
     .flag-head { display: flex; align-items: center; justify-content: space-between; gap: 8px 20px; flex-wrap: wrap; min-height: 40px; margin: 6px 0 16px; }
-    .confirm-inline { display: flex; align-items: center; gap: 6px 20px; flex-wrap: wrap; }
-    .confirm-q { color: var(--muted); font-size: 0.9rem; }
-    .tool.danger { color: var(--primary-light); }
-    .tool.danger:hover { color: var(--text); }
 
     .lightbox {
+      --lb-pad-y: 56px;
+      --lb-pad-x: 72px;
+      --lb-pad-b: 56px;
       position: fixed;
       inset: 0;
       z-index: 1100;
       display: grid;
+      grid-template: minmax(0, 1fr) / minmax(0, 1fr);
       place-items: center;
-      padding: 56px 72px;
+      padding: var(--lb-pad-y) var(--lb-pad-x) var(--lb-pad-b);
+      overflow: hidden;
+      overscroll-behavior: contain;
       background: var(--overlay);
       backdrop-filter: blur(6px);
     }
-    .lb-img { max-width: 100%; max-height: 100%; --img-w: auto; --img-max-h: calc(100vh - 112px); border-radius: 8px; }
+    /* khung đúng tỉ lệ ảnh, vừa màn hình; ảnh nhỏ (đã có trong lưới) nằm dưới, ảnh nét hiện đè lên khi tải xong */
+    .lb-frame {
+      position: relative;
+      width: min(100%, calc((100svh - var(--lb-pad-y) - var(--lb-pad-b)) * var(--r, 1.5)));
+      aspect-ratio: var(--r, 1.5);
+    }
+    .lb-zoom { position: absolute; inset: 0; cursor: zoom-in; will-change: transform; }
+    .lb-zoom img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; border-radius: 8px; user-select: none; -webkit-user-drag: none; }
+    .lb-zoom .hi { opacity: 0; transition: opacity 0.2s; }
+    .lb-zoom .hi.ready { opacity: 1; }
+    /* đã phóng to: ảnh tràn ra ngoài khung, thanh trên + nút chuyển ảnh vẫn nằm trên cùng */
+    .lightbox .lb-top,
+    .lightbox .lb-nav { z-index: 2; }
     .lb-top {
       position: absolute;
       top: 0;
@@ -730,7 +805,48 @@ interface Flag {
     .lb-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .lb-actions { display: flex; align-items: center; gap: 28px; flex: none; }
     .lb-actions .tool { font-size: 1.1rem; }
-    .lb-flag.on { color: var(--primary-light); text-shadow: var(--text-glow); }
+    /* nút chỉ có icon (cờ, tải về) */
+    .lb-icon { display: inline-grid; place-items: center; min-width: 40px; height: 40px; padding: 0; font-size: 1.35rem; line-height: 1; }
+    .lb-icon img { width: 22px; height: 22px; display: block; }
+    .lb-flag { color: var(--action); opacity: 0.75; }
+    .lb-flag:hover { opacity: 1; }
+    .lb-flag.on { color: var(--primary-light); text-shadow: var(--text-glow); opacity: 1; }
+    /* icon tải về: ảnh public/icons/download.png tô màu theo màu chữ (CSS mask) */
+    .dl-icon {
+      display: inline-block;
+      width: 22px;
+      height: 22px;
+      vertical-align: middle;
+      background: currentColor;
+      -webkit-mask: url('/icons/download.png') center / contain no-repeat;
+      mask: url('/icons/download.png') center / contain no-repeat;
+    }
+    .icon-tool { display: inline-flex; align-items: center; gap: 2px; }
+
+    /* nút » hướng lên: về đầu trang */
+    .to-top {
+      position: fixed;
+      left: 24px;
+      bottom: 24px;
+      z-index: 850;
+      display: grid;
+      place-items: center;
+      width: 44px;
+      height: 44px;
+      padding: 0;
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      background: var(--nav-bg-solid);
+      color: var(--text);
+      font: inherit;
+      font-size: 1.35rem;
+      line-height: 1;
+      cursor: pointer;
+      transition: border-color var(--ease-ui), color var(--ease-ui);
+    }
+    .to-top span { display: block; transform: rotate(-90deg) translateX(1px); }
+    .to-top:hover { border-color: var(--border-strong); }
+    .to-top.raised { bottom: calc(88px + env(safe-area-inset-bottom)); }
     .lb-actions .round { position: static; }
     .round {
       position: absolute;
@@ -749,63 +865,25 @@ interface Flag {
     .lb-nav.prev { left: 14px; }
     .lb-nav.next { right: 14px; }
 
-    /* "Thư mục" ảnh đã gắn cờ */
-    .fcell { flex: none; min-width: 0; }
-    .fphoto { position: relative; border-radius: 10px; overflow: hidden; background: var(--surface); }
+    /* "Thư mục" ảnh đã gắn cờ: ô là 1 nút (bấm = mở to + ghi chú + gỡ cờ); tên ảnh DƯỚI ảnh, ngoài vùng ảnh */
+    .fcell { flex: none; min-width: 0; display: flex; flex-direction: column; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; -webkit-touch-callout: none; }
+    .fphoto { position: relative; display: block; flex: none; border-radius: 10px; overflow: hidden; background: var(--surface); transition: filter 0.15s; }
     .fphoto img { display: block; width: 100%; height: 100%; object-fit: cover; }
-    .flag-caption {
-      position: absolute;
-      left: 0;
-      right: 0;
-      bottom: 0;
-      height: 33.34%;
-      display: flex;
-      align-items: flex-end;
-      padding: 10px 12px;
-      background: linear-gradient(to top, var(--overlay), transparent);
-    }
-    .flag-caption strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text); font-size: 0.9rem; }
-    .unflag {
-      position: absolute;
-      top: 8px;
-      right: 8px;
-      padding: 5px 12px;
-      border: 1px solid var(--border);
-      border-radius: 999px;
-      background: var(--nav-bg-solid);
-      color: var(--action);
-      font: inherit;
-      font-size: 0.8rem;
-      font-weight: 600;
-      cursor: pointer;
-      transition: color 0.15s, border-color 0.15s;
-    }
-    .unflag:hover:not(:disabled) { color: var(--text); border-color: var(--border-strong); }
-    /* nút ghi chú: hình đám mây ý kiến; viền = chưa có ghi chú, tô đặc tím = đã có */
-    .note-btn {
-      position: absolute;
-      top: 8px;
-      left: 8px;
-      display: grid;
-      place-items: center;
-      width: 34px;
-      height: 34px;
-      padding: 0;
-      border: 1px solid transparent;
-      border-radius: 8px;
-      background: var(--overlay);
-      cursor: pointer;
-      transition: border-color 0.15s;
-    }
-    .note-btn:hover { border-color: var(--border-strong); }
-    .note-btn img { width: 18px; height: 18px; display: block; }
+    .fcell:hover .fphoto { filter: brightness(1.12); }
+    .fcell:focus-visible { outline: 2px solid var(--primary-light); outline-offset: 3px; border-radius: 10px; }
+    .fname { flex: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); font-size: 0.8rem; text-align: center; }
+    .fcell:hover .fname { color: var(--text); }
+    /* đám mây ghi chú: chỉ hiện khi ảnh đã có ghi chú */
+    .note-mark { position: absolute; top: 8px; left: 8px; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 8px; background: var(--overlay); pointer-events: none; }
+    .note-mark img { width: 18px; height: 18px; display: block; }
     .bubble {
       position: relative;
       width: 18px;
       height: 13px;
       margin-top: -3px;
-      border: 2px solid var(--text);
+      border: 2px solid var(--primary-light);
       border-radius: 6px;
+      background: var(--primary-light);
     }
     .bubble::after {
       content: '';
@@ -814,10 +892,8 @@ interface Flag {
       bottom: -6px;
       border-style: solid;
       border-width: 5px 5px 0 0;
-      border-color: var(--text) transparent transparent transparent;
+      border-color: var(--primary-light) transparent transparent transparent;
     }
-    .note-btn.has-note .bubble { background: var(--primary-light); border-color: var(--primary-light); }
-    .note-btn.has-note .bubble::after { border-top-color: var(--primary-light); }
 
     /* cửa sổ ghi chú */
     .note-wrap {
@@ -835,6 +911,8 @@ interface Flag {
     .note-photo app-img { max-width: 100%; --img-w: auto; --img-max-h: calc(100vh - 96px); }
     .note-side { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
     .note-name { overflow-wrap: anywhere; }
+    .note-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+    .note-zoom { max-width: 100%; cursor: zoom-in; }
     .note-field { position: relative; display: flex; flex: 1; text-transform: none; letter-spacing: normal; font-weight: 400; }
     .note-field textarea { flex: 1; width: 100%; min-height: 200px; box-sizing: border-box; font-size: 0.95rem; padding: 12px 14px 30px; resize: none; }
     .note-actions { display: flex; justify-content: flex-end; gap: 22px; }
@@ -880,13 +958,38 @@ interface Flag {
       .actions { gap: 4px 16px; }
       .tool { font-size: 1rem; padding: 8px 0; }
       .vsep { display: none; }
-      .lightbox { padding: 56px 8px; }
+      /* chừa đáy cho 2 nút ‹ › */
+      .lightbox { --lb-pad-x: 8px; --lb-pad-b: 80px; }
       .note-wrap { padding: 8px; }
       .note-dialog { grid-template-columns: 1fr; overflow: auto; padding: 12px; }
       .note-photo app-img { --img-max-h: 45vh; }
       .note-field textarea { min-height: 120px; }
       .lb-nav { top: auto; bottom: 14px; margin: 0; }
+      .fname { font-size: 0.7rem; }
+      /* nút về đầu trang: giữa đáy; thanh công cụ đang hiện thì nằm ngay trên thanh */
+      .to-top { left: 50%; bottom: calc(16px + env(safe-area-inset-bottom)); margin-left: -20px; width: 40px; height: 40px; font-size: 1.2rem; }
+      .to-top.raised { bottom: calc(84px + env(safe-area-inset-bottom)); }
     }
+
+    /* ---- Cảm ứng (điện thoại / máy tính bảng): chọn ảnh như ứng dụng xem ảnh ----
+       bấm = xem ảnh; đè lâu = vào chế độ chọn nhiều (ô tick + thanh công cụ mới hiện); ảnh đã chọn sáng lên + tự tick */
+    .touch .tick { display: none; }
+    .touch.pick .tick { display: grid; opacity: 1; pointer-events: none; }
+    .touch.pick .flag-mark { pointer-events: none; }
+    .touch .tile:hover { background: var(--cell); }
+    .touch .tile.ticked { background: var(--cell-selected); }
+    .touch.pick { padding-bottom: 96px; }
+    .touch .bar-wrap {
+      position: fixed;
+      top: auto;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      margin: 0;
+      padding: 10px 10px calc(10px + env(safe-area-inset-bottom));
+      background: linear-gradient(to top, var(--bg) 55%, transparent);
+    }
+    .touch .bar { flex-wrap: nowrap; min-height: 52px; padding: 8px 18px; gap: 18px; }
   `,
 })
 export class GalleryPageComponent {
@@ -990,6 +1093,34 @@ export class GalleryPageComponent {
   });
   readonly allTicked = computed(() => this.items().length > 0 && this.items().every((f) => this.ticked().has(f.id)));
 
+  // ---- Cảm ứng: chọn ảnh như ứng dụng xem ảnh trên điện thoại ----
+  /** Màn cảm ứng (ngón tay là con trỏ chính): bấm = xem, đè lâu = chọn nhiều. Tập ảnh chọn = `ticked`. */
+  readonly touchUi = signal(typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches);
+  /** Đang ở chế độ chọn nhiều (sau khi đè lâu 1 ảnh): ô tick + thanh công cụ hiện. */
+  readonly pickMode = signal(false);
+  /** Đè lâu bao lâu thì vào chế độ chọn (ms). */
+  private readonly HOLD_MS = 450;
+  private press: { x: number; y: number; i: number; timer: ReturnType<typeof setTimeout> } | null = null;
+  /** Đang đè + vuốt để chọn cả dải: từ ảnh `start` tới ảnh dưới ngón tay, cộng thêm các ảnh đã chọn trước đó (`base`). */
+  private drag: { start: number; last: number; base: ReadonlySet<string>; x: number; y: number; raf: number } | null = null;
+  /** Vừa đè lâu → bỏ qua cú "bấm" trình duyệt có thể gửi khi nhấc tay. */
+  private swallowTap = false;
+
+  // ---- Ảnh phóng to ----
+  /** Ảnh nét đã tải xong (hiện đè lên ảnh nhỏ). */
+  readonly hiReady = signal('');
+  /** Bề ngang ảnh nét theo màn hình (điện thoại không phải tải ảnh 2400px). */
+  private readonly bigW = typeof window === 'undefined' ? 2400 : Math.min(2400, Math.ceil((Math.max(innerWidth, innerHeight) * Math.min(devicePixelRatio || 1, 2)) / 200) * 200);
+
+  // ---- Nút về đầu trang ----
+  private readonly vtabs = viewChild<ElementRef<HTMLElement>>('vtabs');
+  /** Đã cuộn khuất tab Ảnh / Gắn cờ. */
+  readonly showTop = signal(false);
+  /** Chiều cao dòng tên ảnh dưới ảnh ở tab Gắn cờ (khớp CSS .fname). */
+  get FLAG_CAP(): number {
+    return this.width() < 600 ? 26 : 30;
+  }
+
   // ---- Gắn cờ ----
   readonly flags = signal<ReadonlyMap<string, Flag>>(new Map());
   /** Ảnh đã gắn cờ, xếp theo tên như Drive. */
@@ -1006,7 +1137,7 @@ export class GalleryPageComponent {
   private readonly gridWidth = signal(0);
   /** Tỉ lệ ảnh đo được khi ảnh tải xong (cho ảnh server chưa biết kích thước, và ảnh trong trang gắn cờ). */
   private readonly measured = signal<ReadonlyMap<string, number>>(new Map());
-  private ratioOf(id: string, w = 0, h = 0): number {
+  ratioOf(id: string, w = 0, h = 0): number {
     const m = this.measured().get(id);
     if (m) return m;
     return w > 0 && h > 0 ? w / h : 1.5;
@@ -1031,7 +1162,7 @@ export class GalleryPageComponent {
   readonly flagRows = computed(() => {
     const list = this.flagList();
     const w = this.width();
-    return justify(list, list.map((f) => this.ratioOf(f.id)), w, this.layoutOptions(w));
+    return justify(list, list.map((f) => this.ratioOf(f.id)), w, { ...this.layoutOptions(w), padY: w < 600 ? 26 : 30 });
   });
 
   // ---- Tải về ----
@@ -1121,7 +1252,160 @@ export class GalleryPageComponent {
       document.addEventListener('visibilitychange', refresh);
       inject(DestroyRef).onDestroy(() => document.removeEventListener('visibilitychange', refresh));
     }
+    // Màn cảm ứng hay chuột (máy lai có thể đổi khi gắn / tháo chuột)
+    if (typeof matchMedia !== 'undefined') {
+      const mq = matchMedia('(pointer: coarse)');
+      const onMq = () => {
+        this.touchUi.set(mq.matches);
+        this.clearAll();
+      };
+      mq.addEventListener('change', onMq);
+      inject(DestroyRef).onDestroy(() => mq.removeEventListener('change', onMq));
+    }
+    // Cảm ứng: đè lâu 1 ảnh = chọn ảnh đó + vào chế độ chọn nhiều; đè rồi vuốt = chọn cả dải (sát mép trên / dưới thì tự cuộn)
+    effect((onCleanup) => {
+      const el = this.jgrid()?.nativeElement;
+      if (!el || !this.touchUi() || this.flagView()) return;
+      const start = (e: TouchEvent) => this.touchStart(e);
+      const move = (e: TouchEvent) => this.touchMove(e);
+      const end = () => this.touchEnd();
+      const menu = (e: Event) => e.preventDefault(); // không hiện menu "lưu ảnh" của trình duyệt khi đè lâu
+      el.addEventListener('touchstart', start, { passive: true });
+      el.addEventListener('touchmove', move, { passive: false });
+      el.addEventListener('touchend', end);
+      el.addEventListener('touchcancel', end);
+      el.addEventListener('contextmenu', menu);
+      onCleanup(() => {
+        el.removeEventListener('touchstart', start);
+        el.removeEventListener('touchmove', move);
+        el.removeEventListener('touchend', end);
+        el.removeEventListener('touchcancel', end);
+        el.removeEventListener('contextmenu', menu);
+        this.touchEnd();
+      });
+    });
+    // Nút về đầu trang: hiện khi tab Ảnh / Gắn cờ đã cuộn khuất phía trên
+    effect((onCleanup) => {
+      const el = this.vtabs()?.nativeElement;
+      if (!el || typeof IntersectionObserver === 'undefined') return this.showTop.set(false);
+      const io = new IntersectionObserver(([e]) => this.showTop.set(!e.isIntersecting && e.boundingClientRect.top < 0));
+      io.observe(el);
+      onCleanup(() => io.disconnect());
+    });
+    // Ảnh phóng to: tải sẵn ảnh nét của ảnh trước / sau (bấm ‹ › là có ngay)
+    effect(() => {
+      const i = this.viewer();
+      const list = this.images();
+      if (i === null || list.length < 2) return;
+      for (const d of [1, -1]) {
+        const f = list[(i + d + list.length) % list.length];
+        if (f) new Image().src = this.big(f);
+      }
+    });
+  }
 
+  // ---------------- Cảm ứng: đè lâu / vuốt để chọn ----------------
+
+  private touchStart(e: TouchEvent): void {
+    this.swallowTap = false;
+    this.cancelPress();
+    if (e.touches.length !== 1) return;
+    const target = e.target as Element;
+    const tile = target.closest?.<HTMLElement>('.tile[data-i]');
+    if (!tile) return;
+    if (!this.pickMode() && target.closest('.flag-mark')) return; // bấm cờ để gỡ cờ
+    const t = e.touches[0];
+    const i = Number(tile.dataset['i']);
+    this.press = { x: t.clientX, y: t.clientY, i, timer: setTimeout(() => this.longPress(), this.HOLD_MS) };
+  }
+
+  private touchMove(e: TouchEvent): void {
+    const t = e.touches[0];
+    if (!t) return;
+    if (this.drag) {
+      e.preventDefault(); // đang vuốt chọn: không cuộn trang (trang tự cuộn khi ngón tay sát mép)
+      this.drag.x = t.clientX;
+      this.drag.y = t.clientY;
+      this.dragPick();
+      return;
+    }
+    // ngón tay di chuyển trước khi đủ lâu = đang cuộn trang, không phải đè
+    if (this.press && Math.hypot(t.clientX - this.press.x, t.clientY - this.press.y) > 10) this.cancelPress();
+  }
+
+  private touchEnd(): void {
+    this.cancelPress();
+    if (this.drag) {
+      cancelAnimationFrame(this.drag.raf);
+      this.drag = null;
+    }
+  }
+
+  private cancelPress(): void {
+    if (this.press) clearTimeout(this.press.timer);
+    this.press = null;
+  }
+
+  private longPress(): void {
+    const p = this.press;
+    this.press = null;
+    if (!p || !this.items()[p.i]) return;
+    this.swallowTap = true;
+    navigator.vibrate?.(12);
+    this.pickMode.set(true);
+    this.drag = { start: p.i, last: -1, base: new Set(this.ticked()), x: p.x, y: p.y, raf: 0 };
+    this.pickRange(p.i);
+    this.drag.raf = requestAnimationFrame(this.edgeScroll);
+  }
+
+  /** Ảnh dưới ngón tay đổi → chọn dải từ ảnh đè đầu tiên tới ảnh đó (vuốt chỉ CHỌN THÊM, bỏ chọn thì bấm từng ảnh). */
+  private dragPick(): void {
+    const d = this.drag;
+    if (!d) return;
+    const tile = document.elementFromPoint(d.x, d.y)?.closest<HTMLElement>('.tile[data-i]');
+    if (tile && this.jgrid()?.nativeElement.contains(tile)) this.pickRange(Number(tile.dataset['i']));
+  }
+
+  private pickRange(i: number): void {
+    const d = this.drag;
+    if (!d || i === d.last || !Number.isFinite(i)) return;
+    d.last = i;
+    const list = this.items();
+    const [a, b] = d.start < i ? [d.start, i] : [i, d.start];
+    const next = new Set(d.base);
+    for (let k = a; k <= b; k++) if (list[k]) next.add(list[k].id);
+    this.ticked.set(next);
+  }
+
+  /** Đang vuốt chọn mà ngón tay sát mép trên / dưới → trang tự cuộn (vừa phải, càng sát mép càng nhanh, tối đa ~7px/khung). */
+  private readonly edgeScroll = () => {
+    const d = this.drag;
+    if (!d) return;
+    const ZONE = 90;
+    const top = 70; // dưới thanh menu
+    const bottom = innerHeight - (this.pickMode() ? 80 : 0); // trên thanh công cụ
+    let v = 0;
+    if (d.y < top + ZONE) v = -Math.min(1, (top + ZONE - d.y) / ZONE);
+    else if (d.y > bottom - ZONE) v = Math.min(1, (d.y - (bottom - ZONE)) / ZONE);
+    if (v) {
+      scrollBy(0, Math.sign(v) * (1.5 + 5.5 * Math.abs(v)));
+      this.dragPick();
+    }
+    d.raf = requestAnimationFrame(this.edgeScroll);
+  };
+
+  /** Chế độ chọn (cảm ứng): bấm ảnh chưa chọn = chọn thêm, bấm ảnh đã chọn = bỏ chọn; bỏ hết thì thoát chế độ chọn. */
+  private togglePick(id: string): void {
+    const next = new Set(this.ticked());
+    if (next.has(id)) next.delete(id);
+    else next.add(id);
+    this.ticked.set(next);
+    if (!next.size) this.pickMode.set(false);
+  }
+
+  /** Nút » : cuộn mượt về đầu trang. */
+  toTop(): void {
+    scrollTo({ top: 0, behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
   }
 
   private async loadGallery(code: string): Promise<void> {
@@ -1142,6 +1426,7 @@ export class GalleryPageComponent {
     this.listing.set(null);
     this.selected.set(new Set());
     this.ticked.set(new Set());
+    this.pickMode.set(false);
     this.active.set(null);
     this.anchor = -1;
     if (!g?.folder) return this.listState.set('idle');
@@ -1214,13 +1499,11 @@ export class GalleryPageComponent {
   /** Vào / ra "thư mục" ảnh đã gắn cờ (giữ nguyên thư mục đang xem để Quay lại về đúng chỗ). */
   openFlagged(): void {
     if (this.flagView()) return;
-    this.confirmAll.set(false);
     this.swapTo(() => this.router.navigate([], { queryParams: { co: 1 }, queryParamsHandling: 'merge' }));
   }
 
   closeFlagged(): void {
     if (!this.flagView()) return;
-    this.confirmAll.set(false);
     this.swapTo(() => this.router.navigate([], { queryParams: { co: null }, queryParamsHandling: 'merge' }));
   }
 
@@ -1282,7 +1565,7 @@ export class GalleryPageComponent {
   }
 
   big(img: DriveImage): string {
-    return driveImageUrl(img.id, 2400);
+    return driveImageUrl(img.id, this.bigW);
   }
 
   fileUrl(f: DriveImage): string {
@@ -1305,6 +1588,16 @@ export class GalleryPageComponent {
     const list = this.items();
     const item = list[i];
     if (!item) return;
+    // cảm ứng: bấm = xem ảnh / phát video; đang chọn nhiều thì bấm = chọn thêm / bỏ chọn ảnh đó
+    if (this.touchUi()) {
+      if (this.swallowTap) {
+        this.swallowTap = false;
+        return;
+      }
+      if (this.pickMode()) this.togglePick(item.id);
+      else this.open(item);
+      return;
+    }
     const multi = e.ctrlKey || e.metaKey;
     if (e.shiftKey && this.anchor >= 0) {
       const [a, b] = this.anchor < i ? [this.anchor, i] : [i, this.anchor];
@@ -1370,6 +1663,7 @@ export class GalleryPageComponent {
   }
 
   clearAll(): void {
+    this.pickMode.set(false);
     this.selected.set(new Set());
     this.active.set(null);
     this.ticked.set(new Set());
@@ -1560,16 +1854,6 @@ export class GalleryPageComponent {
     this.loadListing(this.gallery(), this.path());
   }
 
-  // vuốt trái / phải trong ảnh phóng to để chuyển ảnh (điện thoại)
-  private touchX = 0;
-  swipeStart(e: TouchEvent): void {
-    this.touchX = e.changedTouches[0]?.clientX ?? 0;
-  }
-  swipeEnd(e: TouchEvent): void {
-    const dx = (e.changedTouches[0]?.clientX ?? 0) - this.touchX;
-    if (Math.abs(dx) > 50) this.step(dx < 0 ? 1 : -1);
-  }
-
   /** Gắn cờ đúng 1 ảnh (bấm cờ mờ trên ảnh) — không ảnh hưởng các ảnh đang chọn / đã tick. */
   async flagOne(f: DriveImage): Promise<void> {
     if (this.flags().has(f.id)) return;
@@ -1602,13 +1886,10 @@ export class GalleryPageComponent {
     }
   }
 
-  /** Hỏi xác nhận gỡ toàn bộ cờ (trong khung ảnh đã gắn cờ). */
-  readonly confirmAll = signal(false);
-  readonly removeAllText = computed(() => this.g().removeAllQuestion.replaceAll('{count}', String(this.flags().size)));
-
-  async removeAllFlags(): Promise<void> {
-    this.confirmAll.set(false);
-    await this.removeFlags([...this.flags().keys()]);
+  /** Cửa sổ ghi chú: gỡ cờ ảnh đang xem rồi đóng cửa sổ. */
+  unflagFromNote(f: Flag): void {
+    this.noteFor.set(null);
+    this.removeFlags([f.id]);
   }
 
   // ---- Cửa sổ ghi chú (tab Gắn cờ) ----
@@ -1760,7 +2041,7 @@ export class GalleryPageComponent {
     const { gsap } = await loadGsap();
     await new Promise(requestAnimationFrame);
     const box = this.host.nativeElement.querySelector<HTMLElement>('.lightbox');
-    const img = this.host.nativeElement.querySelector<HTMLElement>('.lb-img');
+    const img = this.host.nativeElement.querySelector<HTMLElement>('.lb-frame');
     if (!box || !img) return;
     gsap.killTweensOf([box, img]);
     if (kind === 'open') {

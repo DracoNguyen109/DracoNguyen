@@ -23,6 +23,8 @@ export interface VideoPlayerLabels {
       <button type="button" class="round close" (click)="close.emit()" [attr.aria-label]="labels().closeLabel | plain">✕</button>
       <div class="title">{{ title() }}</div>
       <div class="stage" [class.show]="controlsShown()" (click)="$event.stopPropagation()" (mousemove)="poke()" (mouseleave)="hideNow()" (touchstart)="poke()">
+        <!-- dùng trình phát Drive thì bỏ hẳn thẻ video (không tải / phát ngầm phía sau) -->
+        @if (!(failed() && fallback())) {
         <video
           #video
           [src]="src()"
@@ -38,6 +40,7 @@ export interface VideoPlayerLabels {
           (durationchange)="onTime()"
           (error)="failed.set(true)"
         ></video>
+        }
         @if (failed()) {
           @if (fallback()) {
             <!-- Trình duyệt không đọc được định dạng (vd: .MOV âm thanh PCM của máy ảnh) → dùng trình phát của Google Drive (tự chuyển định dạng) -->
@@ -145,7 +148,8 @@ export interface VideoPlayerLabels {
     .error { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 16px; padding: 24px; text-align: center; color: var(--muted); background: var(--bg); }
     @media (max-width: 720px) {
       .vp { padding: 60px 0 0; }
-      .fallback { width: 100vw; }
+      /* điện thoại: trình phát Drive chiếm trọn phần dưới tiêu đề (video dọc không bị thu nhỏ) */
+      .fallback { width: 100vw; height: calc(100svh - 60px); aspect-ratio: auto; max-height: none; }
       video { max-width: 100vw; }
       .controls { gap: 8px; padding: 24px 10px 10px; }
     }
@@ -159,6 +163,11 @@ export class VideoPlayerComponent implements AfterViewInit, OnDestroy {
   /** Link trình phát dự phòng (đã qua DomSanitizer) khi trình duyệt không phát được file gốc. */
   readonly fallback = input<SafeResourceUrl | null>(null);
   readonly labels = input.required<VideoPlayerLabels>();
+  /**
+   * Dùng NGAY trình phát của Drive (điện thoại / máy cảm ứng): trình duyệt điện thoại thường không phát được link tải file gốc
+   * của Drive (không trả lỗi, chỉ đứng hình) nên không đợi lỗi mới chuyển.
+   */
+  readonly preferFallback = input(false);
   readonly close = output<void>();
   readonly download = output<void>();
   private readonly video = viewChild<ElementRef<HTMLVideoElement>>('video');
@@ -178,6 +187,10 @@ export class VideoPlayerComponent implements AfterViewInit, OnDestroy {
   pct(): string {
     const d = this.duration();
     return d ? `${(this.current() / d) * 100}%` : '0%';
+  }
+
+  ngOnInit(): void {
+    if (this.preferFallback() && this.fallback()) this.failed.set(true);
   }
 
   async ngAfterViewInit(): Promise<void> {
