@@ -468,7 +468,7 @@ interface Flag {
     }
 
     @if (playing(); as v) {
-      <app-video-player [src]="fileUrl(v)" [fallback]="playingPreview()" [preferFallback]="touchUi()" [title]="v.name" [labels]="g()" (close)="playing.set(null)" (download)="downloadOne(v)" />
+      <app-video-player [src]="fileUrl(v)" [fallback]="playingPreview()" [preferFallback]="touchUi()" [external]="driveView(v)" [title]="v.name" [labels]="g()" (close)="playing.set(null)" (download)="downloadOne(v)" />
     }
 
     <!-- Hướng dẫn lần đầu: màn hình tối lại, chỗ cần bấm sáng lên; bấm chỗ khác thì tắt -->
@@ -488,6 +488,9 @@ interface Flag {
   styles: `
     /* chừa chỗ cho header cố định (72px) và đủ cao để chân trang không nhảy lên giữa màn hình */
     .page { padding-top: calc(72px + 40px); min-height: 80vh; min-height: 80svh; }
+    /* trang là 1 lớp xếp chồng riêng (.arc-top isolation) → phải nằm TRÊN chân trang, không thì chân trang (đứng sau trong trang)
+       che mất thanh công cụ cố định ở đáy khi cuộn tới cuối (bấm không được) */
+    .page { z-index: 2; }
     /* máy tính: ẩn cho tới khi hiệu ứng xuất hiện đặt xong trạng thái ban đầu (lớp do JS gắn, có hẹn giờ gỡ phòng lỗi) */
     :host(.fx-wait) .page { opacity: 0; }
     .narrow { max-width: 620px; }
@@ -1656,6 +1659,11 @@ export class GalleryPageComponent {
 
   big(img: DriveImage): string {
     return driveImageUrl(img.id, this.bigW);
+  }
+
+  /** Xem video thẳng trên Google Drive (tab mới / app Drive). */
+  driveView(f: DriveImage): string {
+    return /^[\w-]{10,}$/.test(f.id) ? `https://drive.google.com/file/d/${f.id}/view` : '';
   }
 
   fileUrl(f: DriveImage): string {

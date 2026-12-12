@@ -9,6 +9,7 @@ export interface VideoPlayerLabels {
   pauseLabel: string;
   videoError: string;
   downloadLabel: string;
+  openDriveLabel: string;
 }
 
 /**
@@ -21,7 +22,13 @@ export interface VideoPlayerLabels {
   template: `
     <div class="vp" (click)="close.emit()">
       <button type="button" class="round close" (click)="close.emit()" [attr.aria-label]="labels().closeLabel | plain">✕</button>
-      <div class="title">{{ title() }}</div>
+      <div class="title">
+        <span class="name">{{ title() }}</span>
+        <!-- dùng trình phát Drive: thêm lối mở thẳng Drive (tab mới / app Drive) phòng khi khung bị chặn -->
+        @if (failed() && fallback() && external()) {
+          <a class="ext" [href]="external()" target="_blank" rel="noopener" (click)="$event.stopPropagation()"><span [innerHTML]="labels().openDriveLabel | rich"></span> ↗</a>
+        }
+      </div>
       <div class="stage" [class.show]="controlsShown()" (click)="$event.stopPropagation()" (mousemove)="poke()" (mouseleave)="hideNow()" (touchstart)="poke()">
         <!-- dùng trình phát Drive thì bỏ hẳn thẻ video (không tải / phát ngầm phía sau) -->
         @if (!(failed() && fallback())) {
@@ -85,7 +92,10 @@ export interface VideoPlayerLabels {
       background: var(--overlay);
       backdrop-filter: blur(6px);
     }
-    .title { position: absolute; top: 20px; left: 24px; right: 72px; color: var(--muted); font-size: 0.9rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .title { position: absolute; top: 20px; left: 24px; right: 72px; display: flex; align-items: baseline; gap: 18px; color: var(--muted); font-size: 0.9rem; }
+    .title .name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .ext { flex: none; color: var(--action); text-decoration: none; transition: color var(--ease-ui); }
+    .ext:hover { color: var(--text); }
     .round {
       position: absolute;
       top: 12px;
@@ -168,6 +178,8 @@ export class VideoPlayerComponent implements AfterViewInit, OnDestroy {
    * của Drive (không trả lỗi, chỉ đứng hình) nên không đợi lỗi mới chuyển.
    */
   readonly preferFallback = input(false);
+  /** Link mở video thẳng trên Google Drive (hiện khi đang dùng trình phát Drive). */
+  readonly external = input('');
   readonly close = output<void>();
   readonly download = output<void>();
   private readonly video = viewChild<ElementRef<HTMLVideoElement>>('video');

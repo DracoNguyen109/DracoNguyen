@@ -222,6 +222,7 @@ export interface PortfolioData {
     removeFlagLabel: string;
     /** Nút nhỏ đưa về đầu trang (chỉ đọc bởi trình đọc màn hình). */
     toTopLabel: string;
+    openDriveLabel: string;
     /** Hướng dẫn lần đầu (trang Ảnh của bạn). */
     hintZoomPc: string;
     hintZoomTouch: string;
@@ -501,6 +502,7 @@ export const DEFAULT_DATA: PortfolioData = {
     noteIconFilled: '',
     removeFlagLabel: 'Gỡ cờ',
     toTopLabel: 'Lên đầu trang',
+    openDriveLabel: 'Mở bằng Google Drive',
     hintZoomPc: 'Nhấn đúp vào ảnh để phóng to',
     hintZoomTouch: 'Bấm vào ảnh để phóng to',
     hintPick: 'Giữ lâu để chọn nhiều ảnh cùng lúc',

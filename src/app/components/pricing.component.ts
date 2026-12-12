@@ -21,14 +21,12 @@ const GAP = 28;
   template: `
     <section id="pricing" class="section" appEdit="pricing:intro,note" appEditLabel="mục Bảng giá" appEditAdd="pricing/categories" appEditAddLabel="Thêm loại gói">
       <div class="container">
-        <!-- đầu mục: tiêu đề + lời dẫn bên TRÁI, nút loại gói bên PHẢI (cùng hàng, giống Dự án) -->
+        <!-- đầu mục: tiêu đề bên TRÁI; nút loại gói bên PHẢI, lời dẫn nằm ngay DƯỚI hàng nút (cả máy tính lẫn điện thoại) -->
         <div class="top">
         <header class="section-head">
           <h2 class="section-title" appReveal><span [innerHTML]="pr().title | rich"></span></h2>
-          @if (pr().intro && !mobile()) {
-            <p class="intro" appReveal [revealDelay]="0.1"><span [innerHTML]="pr().intro | rich"></span></p>
-          }
         </header>
+        <div class="side">
         @if (cats().length > 1) {
           <!-- điện thoại: luôn 1 hàng vừa trang, tên dài thì cả hàng cùng co chữ (giống Dự án) -->
           <div class="pills" role="tablist" appReveal appFit="row" [fitOn]="mobile()">
@@ -41,6 +39,11 @@ const GAP = 28;
         } @else if (current()?.name) {
           <h3 class="cat" appReveal [appEdit]="'pricing/categories/0'" appEditLabel="loại gói" appEditAdd="pricing/categories/0/plans" appEditAddLabel="Thêm gói chụp"><span [innerHTML]="current()!.name | rich"></span></h3>
         }
+        <!-- máy tính: lời dẫn ngay dưới hàng nút loại gói, canh phải -->
+        @if (pr().intro && !mobile()) {
+          <p class="side-intro" appReveal [revealDelay]="0.1"><span [innerHTML]="pr().intro | rich"></span></p>
+        }
+        </div>
         <!-- điện thoại: lời dẫn nằm DƯỚI hàng nút loại gói, nhỏ, 1 dòng, canh giữa -->
         @if (mobile() && pr().intro) {
           <div class="m-intro" appFit><p data-fit><span [innerHTML]="pr().intro | rich"></span></p></div>
@@ -122,8 +125,15 @@ const GAP = 28;
     .top .section-head { text-align: left; margin: 0; max-width: 640px; }
     .pills { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; margin: 6px 0 0; }
     .top .cat { margin: 6px 0 0; }
+    /* cột phải: hàng nút loại gói, lời dẫn ngay dưới (cách 16px, như dòng "Chọn thể loại" ở Dự án) */
+    .side { display: flex; flex-direction: column; align-items: flex-end; gap: 16px; min-width: 0; }
+    .side-intro { margin: 0; max-width: 560px; color: var(--muted); font-size: 0.95rem; text-align: right; }
+    /* giao diện điện thoại: giữ bố cục cũ (nút rồi lời dẫn nhỏ 1 dòng) */
+    :host-context(html.m-ui) .side { display: contents; }
     @media (max-width: 720px) {
       .top { flex-direction: column; margin-bottom: 32px; }
+      .side { align-items: flex-start; }
+      .side-intro { text-align: left; }
       /* nhiều loại gói: 1 hàng vuốt ngang, canh trái (không rớt dòng lộn xộn) */
       .pills { justify-content: flex-start; flex-wrap: nowrap; overflow-x: auto; max-width: 100%; scrollbar-width: none; margin-top: 0; padding-bottom: 2px; }
       .pills::-webkit-scrollbar { display: none; }
