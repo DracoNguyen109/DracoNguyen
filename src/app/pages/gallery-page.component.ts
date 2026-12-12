@@ -399,15 +399,12 @@ interface Flag {
               <img class="hi" [class.ready]="hiReady() === cur.id" [src]="big(cur)" [alt]="cur.name" draggable="false" (load)="hiReady.set(cur.id)" />
             </div>
             @if (cur.kind === 'video') {
-              <!-- điện thoại: video chỉ xem ảnh bìa; bấm tam giác → mời tải về để xem -->
+              <!-- điện thoại: video chỉ xem ảnh bìa; bấm tam giác → chỉ hiện THÔNG BÁO "Tải về để xem" (không nút, tự ẩn sau 2.5 giây;
+                   tải bằng icon tải về ở thanh trên) -->
               @if (videoAsk() === cur.id) {
-                <div class="lb-video-ask glass" (click)="$event.stopPropagation()">
-                  <button type="button" class="tool icon-tool" (click)="downloadOne(cur)">
-                    <span class="dl-icon" aria-hidden="true"></span>&nbsp;<span [innerHTML]="g().videoDownloadLabel | rich"></span>
-                  </button>
-                </div>
+                <div class="lb-video-ask" role="status"><span [innerHTML]="g().videoDownloadLabel | rich"></span></div>
               } @else {
-                <button type="button" class="lb-play" (click)="videoAsk.set(cur.id)" [attr.aria-label]="g().playLabel | plain"><span aria-hidden="true">▶︎</span></button>
+                <button type="button" class="lb-play" (click)="askVideo(cur.id)" [attr.aria-label]="g().playLabel | plain"><span aria-hidden="true">▶︎</span></button>
               }
             }
           </div>
@@ -837,17 +834,20 @@ interface Flag {
       font-size: 1.5rem;
       cursor: pointer;
     }
+    /* thông báo "Tải về để xem" (chỉ chữ, không nút) */
     .lb-video-ask {
       position: absolute;
       left: 50%;
       top: 50%;
       transform: translate(-50%, -50%);
-      padding: 10px 22px;
+      padding: 12px 22px;
       border-radius: 999px;
       background: var(--nav-bg-solid);
+      color: var(--text);
+      font-size: 0.95rem;
       white-space: nowrap;
+      pointer-events: none;
     }
-    .lb-video-ask .tool { color: var(--text); font-size: 1rem; }
     /* đã phóng to: ảnh tràn ra ngoài khung, thanh trên + nút chuyển ảnh vẫn nằm trên cùng */
     .lightbox .lb-top,
     .lightbox .lb-nav { z-index: 2; }
@@ -1121,6 +1121,13 @@ export class GalleryPageComponent {
   readonly viewItems = computed(() => (this.touchUi() ? this.items() : this.images()));
   /** Điện thoại: video đang hiện lời mời `Tải về để xem` (sau khi bấm tam giác). */
   readonly videoAsk = signal<string | null>(null);
+  private askTimer: ReturnType<typeof setTimeout> | undefined;
+  /** Bấm tam giác của video (điện thoại): hiện thông báo `Tải về để xem` 2.5 giây. */
+  askVideo(id: string): void {
+    this.videoAsk.set(id);
+    clearTimeout(this.askTimer);
+    this.askTimer = setTimeout(() => this.videoAsk.set(null), 2500);
+  }
   readonly imageCount = computed(() => this.images().length);
   readonly videoCount = computed(() => this.items().length - this.images().length);
   readonly viewer = signal<number | null>(null);

@@ -13,6 +13,10 @@
     </form>
   </div>
 } @else {
+  <!-- Điện thoại: admin đơn giản, chỉ sửa số Kinh nghiệm + xem ảnh khách gắn cờ (admin-mobile.component.ts) -->
+  @if (phone()) {
+    <app-admin-mobile [draft]="draft" [dirty]="dirty" [busy]="busy()" [ask]="askFn" (edit)="update($event.obj, $event.key, $event.value)" (save)="save()" (logout)="logout()" />
+  } @else {
   <div class="admin" [class.visual-mode]="mode() === 'visual'">
     <!-- Thanh trên cùng: 2 tab + lưu -->
     <header class="admin-top">
@@ -215,6 +219,7 @@
       </div>
     }
   </div>
+  }
 
   @if (picker(); as p) {
     <div class="modal-backdrop" (click)="picker.set(null)">

@@ -12,6 +12,7 @@ import { Crumb, DrawerBlock, pathCrumbs, resolveList, resolveTarget, withIndex }
 import type { EditOption, FromPreview } from '../../shared/edit-mode';
 import { ChatInboxComponent } from './chat-inbox.component';
 import { ClientFlagsComponent } from './client-flags.component';
+import { AdminMobileComponent } from './admin-mobile.component';
 import { ClientCodeComponent } from './client-code.component';
 import { EditorResult, ImageEditorComponent } from './image-editor.component';
 import { buildBreakdown, collectImageRefs } from './storage-usage';
@@ -49,7 +50,7 @@ const TABLE_LABELS: Record<string, string> = {
 
 @Component({
   selector: 'app-admin',
-  imports: [FormsModule, RouterLink, NgTemplateOutlet, ChatInboxComponent, ClientFlagsComponent, ClientCodeComponent, ImageEditorComponent, EditedImgComponent],
+  imports: [FormsModule, RouterLink, NgTemplateOutlet, ChatInboxComponent, ClientFlagsComponent, AdminMobileComponent, ClientCodeComponent, ImageEditorComponent, EditedImgComponent],
   templateUrl: './admin.component.html',
   styleUrl: './admin.component.css',
 })
@@ -64,6 +65,15 @@ export class AdminComponent {
   readonly storageTab = STORAGE_TAB;
   readonly chatsTab = CHATS_TAB;
   /** Truyền cho hộp thư trò chuyện: dùng chung hộp xác nhận + thông báo của trang admin. */
+  /** Màn điện thoại (≤ 760px): admin đơn giản (admin-mobile). */
+  readonly phone = signal(typeof matchMedia !== 'undefined' && matchMedia('(max-width: 760px)').matches);
+  private readonly phoneMq = (() => {
+    if (typeof matchMedia === 'undefined') return;
+    const mq = matchMedia('(max-width: 760px)');
+    const on = () => this.phone.set(mq.matches);
+    mq.addEventListener('change', on);
+    inject(DestroyRef).onDestroy(() => mq.removeEventListener('change', on));
+  })();
   readonly askFn = (o: { title: string; message: string; confirmLabel?: string }) => this.ask(o);
   readonly notifyFn = (text: string, error = false) => this.showToast(text, error);
   private unreadTimer?: ReturnType<typeof setInterval>;
