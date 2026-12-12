@@ -1465,7 +1465,7 @@ export class GalleryPageComponent {
     this.ticked.set(next);
   }
 
-  /** Đang vuốt chọn mà ngón tay sát mép trên / dưới → trang tự cuộn (càng sát mép càng nhanh, 3 → tối đa 20px/khung ≈ 1200px/giây). */
+  /** Đang vuốt chọn mà ngón tay sát mép trên / dưới → trang tự cuộn (càng sát mép càng nhanh, 15 → tối đa 100px/khung ≈ 6000px/giây). */
   private readonly edgeScroll = () => {
     const d = this.drag;
     if (!d) return;
@@ -1476,7 +1476,7 @@ export class GalleryPageComponent {
     if (d.y < top + ZONE) v = -Math.min(1, (top + ZONE - d.y) / ZONE);
     else if (d.y > bottom - ZONE) v = Math.min(1, (d.y - (bottom - ZONE)) / ZONE);
     if (v) {
-      scrollBy(0, Math.sign(v) * (3 + 17 * Math.abs(v)));
+      scrollBy(0, Math.sign(v) * (15 + 85 * Math.abs(v)));
       this.dragPick();
     }
     d.raf = requestAnimationFrame(this.edgeScroll);
