@@ -862,7 +862,8 @@ interface Flag {
       cursor: pointer;
       transition: border-color var(--ease-ui), color var(--ease-ui);
     }
-    .to-top span { display: block; transform: rotate(-90deg) translateX(1px); }
+    /* dấu » xoay lên; glyph của font Inter nằm lệch phải ~0.05em sau khi xoay → kéo về đúng tâm (đã đo bằng Chrome) */
+    .to-top span { display: block; line-height: 1; transform: rotate(-90deg) translateY(-0.045em); }
     .to-top:hover { border-color: var(--border-strong); }
     .to-top.raised { bottom: calc(96px + env(safe-area-inset-bottom)); }
     /* máy tính: giữa đáy, không vòng tròn, chỉ là dấu » to phát sáng tím (nổi hơn) */
@@ -1464,7 +1465,7 @@ export class GalleryPageComponent {
     this.ticked.set(next);
   }
 
-  /** Đang vuốt chọn mà ngón tay sát mép trên / dưới → trang tự cuộn (vừa phải, càng sát mép càng nhanh, tối đa ~7px/khung). */
+  /** Đang vuốt chọn mà ngón tay sát mép trên / dưới → trang tự cuộn (càng sát mép càng nhanh, 3 → tối đa 20px/khung ≈ 1200px/giây). */
   private readonly edgeScroll = () => {
     const d = this.drag;
     if (!d) return;
@@ -1475,7 +1476,7 @@ export class GalleryPageComponent {
     if (d.y < top + ZONE) v = -Math.min(1, (top + ZONE - d.y) / ZONE);
     else if (d.y > bottom - ZONE) v = Math.min(1, (d.y - (bottom - ZONE)) / ZONE);
     if (v) {
-      scrollBy(0, Math.sign(v) * (1.5 + 5.5 * Math.abs(v)));
+      scrollBy(0, Math.sign(v) * (3 + 17 * Math.abs(v)));
       this.dragPick();
     }
     d.raf = requestAnimationFrame(this.edgeScroll);

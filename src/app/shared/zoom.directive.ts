@@ -5,7 +5,7 @@ import type { ZoomController } from './zoom-core';
  * Phóng to ảnh trong cửa sổ xem ảnh. Đặt lên lớp phủ (lightbox); phần được phóng là phần tử con khớp `zoomTarget`.
  * - Máy tính: rê chuột lên ảnh = kính lúp; bấm đúp = phóng 150% tại chỗ con trỏ, bấm đúp lần nữa = về ban đầu;
  *   lăn chuột = phóng to / thu nhỏ quanh con trỏ (KHÔNG cuộn trang phía sau); đã phóng thì kéo để di chuyển.
- * - Cảm ứng (`zoomTouch`): chụm 2 ngón, 1 ngón kéo khi đã phóng, chạm 2 lần = 150% / về ban đầu.
+ * - Cảm ứng (`zoomTouch`): chụm 2 ngón, 1 ngón kéo khi đã phóng (không có chạm đúp).
  * - `zoomKey` đổi (sang ảnh khác) → về ban đầu.
  * Phần xử lý nằm ở zoom-core.ts, chỉ tải khi cửa sổ ảnh mở (không làm nặng gói tải ban đầu của trang chủ).
  */

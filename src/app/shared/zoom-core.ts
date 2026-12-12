@@ -8,7 +8,7 @@ interface View {
 
 /** Phóng tối đa (lần). */
 const MAX = 5;
-/** Bấm / chạm đúp: phóng 150%. */
+/** Bấm đúp chuột: phóng 150%. */
 const DOUBLE = 1.5;
 
 /**
@@ -16,7 +16,7 @@ const DOUBLE = 1.5;
  * Phóng to ảnh trong cửa sổ xem ảnh. Đặt lên lớp phủ (lightbox); phần được phóng là phần tử con khớp `zoomTarget`.
  * - Máy tính: rê chuột lên ảnh = kính lúp; bấm đúp = phóng 150% tại chỗ con trỏ, bấm đúp lần nữa = về ban đầu;
  *   lăn chuột = phóng to / thu nhỏ quanh con trỏ (lăn chuột KHÔNG cuộn trang phía sau); đã phóng thì kéo để di chuyển.
- * - Cảm ứng (`zoomTouch`): chụm 2 ngón để phóng, 1 ngón kéo khi đã phóng, chạm 2 lần = phóng 150% / về ban đầu.
+ * - Cảm ứng (`zoomTouch`): chụm 2 ngón để phóng, 1 ngón kéo khi đã phóng (KHÔNG có chạm đúp để phóng).
  *   Lớp phủ chặn cử chỉ mặc định của trình duyệt (không phóng cả trang, không cuộn trang).
  * - `zoomKey` đổi (sang ảnh khác) → về ban đầu.
  * Chỉ đổi transform của phần được phóng (gốc 0 0).
@@ -51,7 +51,7 @@ export class ZoomController {
       this.v = this.plan(e.clientX, e.clientY, this.v.s * Math.exp(-e.deltaY * unit * 0.0015));
       this.apply();
     }, { passive: false });
-    // bấm đúp (chuột): 150% tại chỗ con trỏ / về ban đầu (chạm đúp bằng tay xử lý riêng ở dưới)
+    // bấm đúp (chuột): 150% tại chỗ con trỏ / về ban đầu (cảm ứng không có chạm đúp)
     let lastType = 'mouse';
     // vừa kéo / chụm xong → nuốt cú bấm ngay sau đó (không đóng cửa sổ); lần chạm / bấm mới thì thôi
     let swallow = false;
@@ -108,7 +108,6 @@ export class ZoomController {
     const pts = new Map<number, { x: number; y: number }>();
     let pinch: { d: number; mx: number; my: number } | null = null;
     let tap: { x: number; y: number; at: number; moved: boolean } | null = null;
-    let lastTap = { x: 0, y: 0, at: 0 };
     let rest: { left: number; top: number } | null = null;
     const mid = () => {
       const [a, b] = [...pts.values()];
@@ -163,19 +162,8 @@ export class ZoomController {
       if (pts.size || !tap) return;
       const t = tap;
       tap = null;
-      if (t.moved) {
-        swallow = true; // vừa kéo / chụm → không coi là chạm (không đóng cửa sổ)
-        return;
-      }
-      const now = performance.now();
-      const target = this.el();
-      const onImg = !!target && target.contains(e.target as Node);
-      if (onImg && now - lastTap.at < 320 && Math.hypot(e.clientX - lastTap.x, e.clientY - lastTap.y) < 40) {
-        lastTap = { x: 0, y: 0, at: 0 };
-        this.toggle(e.clientX, e.clientY, DOUBLE);
-        return;
-      }
-      lastTap = { x: e.clientX, y: e.clientY, at: now };
+      // vừa kéo / chụm → không coi là chạm (không đóng cửa sổ). Cảm ứng KHÔNG có chạm đúp để phóng (chỉ chụm 2 ngón).
+      if (t.moved) swallow = true;
     };
     on(h, 'pointerup', up);
     on(h, 'pointercancel', up);
