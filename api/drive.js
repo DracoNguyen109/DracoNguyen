@@ -48,4 +48,3 @@ module.exports = handle(async (req, res) => {
   // album công khai không còn lấy ảnh từ Drive → chỉ còn kho ảnh khách (cần mã)
   throw new HttpError(404, 'Không tìm thấy thư mục.');
 });
-});
