@@ -365,13 +365,13 @@ interface Flag {
     </section>
 
     @if (viewer() !== null) {
-      @let img = images()[viewer() ?? 0];
+      @let img = viewItems()[viewer() ?? 0];
       <!-- Ảnh phóng to: chuyển ảnh CHỈ bằng nút ‹ › (không vuốt: vuốt / chụm là để phóng to ảnh).
            Máy tính: kính lúp, bấm đúp 150%, lăn chuột phóng to / thu nhỏ (không cuộn trang). -->
       <div class="lightbox" appZoom zoomTarget=".lb-zoom" [zoomKey]="viewer()" (click)="closeViewer()">
         <div class="lb-top" (click)="$event.stopPropagation()">
           <span class="lb-title">
-            <strong>{{ (viewer() ?? 0) + 1 }}/{{ images().length }}</strong>
+            <strong>{{ (viewer() ?? 0) + 1 }}/{{ viewItems().length }}</strong>
             @if (img) {
               <span class="lb-name">{{ img.name }}</span>
             }
@@ -386,7 +386,7 @@ interface Flag {
             </span>
           }
         </div>
-        @if (images().length > 1) {
+        @if (viewItems().length > 1) {
           <button type="button" class="round lb-nav prev" (click)="step(-1, $event)" aria-label="‹">‹</button>
           <button type="button" class="round lb-nav next" (click)="step(1, $event)" aria-label="›">›</button>
         }
@@ -398,6 +398,18 @@ interface Flag {
               <img class="lo" [src]="thumb(cur, 800)" alt="" draggable="false" />
               <img class="hi" [class.ready]="hiReady() === cur.id" [src]="big(cur)" [alt]="cur.name" draggable="false" (load)="hiReady.set(cur.id)" />
             </div>
+            @if (cur.kind === 'video') {
+              <!-- điện thoại: video chỉ xem ảnh bìa; bấm tam giác → mời tải về để xem -->
+              @if (videoAsk() === cur.id) {
+                <div class="lb-video-ask glass" (click)="$event.stopPropagation()">
+                  <button type="button" class="tool icon-tool" (click)="downloadOne(cur)">
+                    <span class="dl-icon" aria-hidden="true"></span>&nbsp;<span [innerHTML]="g().videoDownloadLabel | rich"></span>
+                  </button>
+                </div>
+              } @else {
+                <button type="button" class="lb-play" (click)="videoAsk.set(cur.id)" [attr.aria-label]="g().playLabel | plain"><span aria-hidden="true">▶︎</span></button>
+              }
+            }
           </div>
         }
       </div>
@@ -468,7 +480,7 @@ interface Flag {
     }
 
     @if (playing(); as v) {
-      <app-video-player [src]="fileUrl(v)" [fallback]="playingPreview()" [preferFallback]="touchUi()" [external]="driveView(v)" [title]="v.name" [labels]="g()" (close)="playing.set(null)" (download)="downloadOne(v)" />
+      <app-video-player [src]="fileUrl(v)" [fallback]="playingPreview()" [flagged]="flags().has(v.id)" (flag)="toggleFlag(v)" [title]="v.name" [labels]="g()" (close)="playing.set(null)" (download)="downloadOne(v)" />
     }
 
     <!-- Hướng dẫn lần đầu: màn hình tối lại, chỗ cần bấm sáng lên; bấm chỗ khác thì tắt -->
@@ -806,6 +818,36 @@ interface Flag {
     .lb-zoom img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; border-radius: 8px; user-select: none; -webkit-user-drag: none; }
     .lb-zoom .hi { opacity: 0; transition: opacity 0.2s; }
     .lb-zoom .hi.ready { opacity: 1; }
+    /* video trong ảnh phóng to (điện thoại): tam giác giữa ảnh bìa → bấm thì hiện "Tải về để xem" */
+    .lb-play {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      width: 64px;
+      height: 64px;
+      margin: -32px 0 0 -32px;
+      display: grid;
+      place-items: center;
+      padding: 0 0 0 5px;
+      border: 1px solid var(--border-strong);
+      border-radius: 50%;
+      background: var(--overlay);
+      color: var(--text);
+      font: inherit;
+      font-size: 1.5rem;
+      cursor: pointer;
+    }
+    .lb-video-ask {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      transform: translate(-50%, -50%);
+      padding: 10px 22px;
+      border-radius: 999px;
+      background: var(--nav-bg-solid);
+      white-space: nowrap;
+    }
+    .lb-video-ask .tool { color: var(--text); font-size: 1rem; }
     /* đã phóng to: ảnh tràn ra ngoài khung, thanh trên + nút chuyển ảnh vẫn nằm trên cùng */
     .lightbox .lb-top,
     .lightbox .lb-nav { z-index: 2; }
@@ -1075,6 +1117,10 @@ export class GalleryPageComponent {
     [...(this.listing()?.files ?? [])].sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: 'base' })),
   );
   readonly images = computed(() => this.items().filter((f) => f.kind !== 'video'));
+  /** Danh sách trong ảnh phóng to: máy tính = chỉ ảnh (video mở trình phát riêng); cảm ứng = cả video (xem ảnh bìa, tải về để xem). */
+  readonly viewItems = computed(() => (this.touchUi() ? this.items() : this.images()));
+  /** Điện thoại: video đang hiện lời mời `Tải về để xem` (sau khi bấm tam giác). */
+  readonly videoAsk = signal<string | null>(null);
   readonly imageCount = computed(() => this.images().length);
   readonly videoCount = computed(() => this.items().length - this.images().length);
   readonly viewer = signal<number | null>(null);
@@ -1386,7 +1432,7 @@ export class GalleryPageComponent {
     // Ảnh phóng to: tải sẵn ảnh nét của ảnh trước / sau (bấm ‹ › là có ngay)
     effect(() => {
       const i = this.viewer();
-      const list = this.images();
+      const list = this.viewItems();
       if (i === null || list.length < 2) return;
       for (const d of [1, -1]) {
         const f = list[(i + d + list.length) % list.length];
@@ -1661,11 +1707,6 @@ export class GalleryPageComponent {
     return driveImageUrl(img.id, this.bigW);
   }
 
-  /** Xem video thẳng trên Google Drive (tab mới / app Drive). */
-  driveView(f: DriveImage): string {
-    return /^[\w-]{10,}$/.test(f.id) ? `https://drive.google.com/file/d/${f.id}/view` : '';
-  }
-
   fileUrl(f: DriveImage): string {
     return driveFileUrl(f.id);
   }
@@ -1778,15 +1819,17 @@ export class GalleryPageComponent {
   }
 
   open(item: DriveImage): void {
-    if (item.kind === 'video') {
+    // máy tính: video mở trình phát; cảm ứng: video mở như ảnh phóng to (không phát trên điện thoại)
+    if (item.kind === 'video' && !this.touchUi()) {
       this.playing.set(item);
       return;
     }
-    const i = this.images().findIndex((f) => f.id === item.id);
+    const i = this.viewItems().findIndex((f) => f.id === item.id);
     if (i >= 0) this.openViewer(i);
   }
 
   openViewer(i: number): void {
+    this.videoAsk.set(null);
     this.viewer.set(i);
     this.animate('open');
   }
@@ -1799,9 +1842,10 @@ export class GalleryPageComponent {
 
   step(delta: number, event?: Event): void {
     event?.stopPropagation();
-    const n = this.images().length;
+    const n = this.viewItems().length;
     const i = this.viewer();
     if (!n || i === null) return;
+    this.videoAsk.set(null);
     this.viewer.set((i + delta + n) % n);
     this.animate(delta > 0 ? 'next' : 'prev');
   }

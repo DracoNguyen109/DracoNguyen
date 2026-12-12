@@ -9,26 +9,36 @@ export interface VideoPlayerLabels {
   pauseLabel: string;
   videoError: string;
   downloadLabel: string;
-  openDriveLabel: string;
+  flagLabel: string;
+  removeFlagLabel: string;
+  flagIcon: string;
 }
 
 /**
  * Cửa sổ phát video (kho ảnh khách). Thanh điều khiển (nút phát / dừng, thời gian đã chạy, thanh tiến trình,
  * tổng thời gian) hiện khi rê chuột lên video đang chạy, tự ẩn sau 2.5 giây đứng yên; video dừng thì luôn hiện.
+ * Góc trên phải: nút cờ + tải về (chỉ icon, như ảnh phóng to) + đóng. Chỉ dùng trên máy tính (điện thoại xem video như ảnh phóng to).
  */
 @Component({
   selector: 'app-video-player',
   imports: [PlainPipe, RichPipe],
   template: `
     <div class="vp" (click)="close.emit()">
-      <button type="button" class="round close" (click)="close.emit()" [attr.aria-label]="labels().closeLabel | plain">✕</button>
-      <div class="title">
-        <span class="name">{{ title() }}</span>
-        <!-- dùng trình phát Drive: thêm lối mở thẳng Drive (tab mới / app Drive) phòng khi khung bị chặn -->
-        @if (failed() && fallback() && external()) {
-          <a class="ext" [href]="external()" target="_blank" rel="noopener" (click)="$event.stopPropagation()"><span [innerHTML]="labels().openDriveLabel | rich"></span> ↗</a>
-        }
+      <div class="acts" (click)="$event.stopPropagation()">
+        <button type="button" class="icon flag" [class.on]="flagged()" (click)="flag.emit()" [attr.aria-pressed]="flagged()"
+          [attr.title]="(flagged() ? labels().removeFlagLabel : labels().flagLabel) | plain" [attr.aria-label]="(flagged() ? labels().removeFlagLabel : labels().flagLabel) | plain">
+          @if (labels().flagIcon) {
+            <img [src]="labels().flagIcon" alt="" width="22" height="22" />
+          } @else {
+            ⚑
+          }
+        </button>
+        <button type="button" class="icon" (click)="download.emit()" [attr.title]="labels().downloadLabel | plain" [attr.aria-label]="labels().downloadLabel | plain">
+          <span class="dl-icon" aria-hidden="true"></span>
+        </button>
+        <button type="button" class="round close" (click)="close.emit()" [attr.aria-label]="labels().closeLabel | plain">✕</button>
       </div>
+      <div class="title">{{ title() }}</div>
       <div class="stage" [class.show]="controlsShown()" (click)="$event.stopPropagation()" (mousemove)="poke()" (mouseleave)="hideNow()" (touchstart)="poke()">
         <!-- dùng trình phát Drive thì bỏ hẳn thẻ video (không tải / phát ngầm phía sau) -->
         @if (!(failed() && fallback())) {
@@ -92,10 +102,17 @@ export interface VideoPlayerLabels {
       background: var(--overlay);
       backdrop-filter: blur(6px);
     }
-    .title { position: absolute; top: 20px; left: 24px; right: 72px; display: flex; align-items: baseline; gap: 18px; color: var(--muted); font-size: 0.9rem; }
-    .title .name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    .ext { flex: none; color: var(--action); text-decoration: none; transition: color var(--ease-ui); }
-    .ext:hover { color: var(--text); }
+    .title { position: absolute; top: 20px; left: 24px; right: 200px; color: var(--muted); font-size: 0.9rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    /* góc trên phải: cờ · tải về · đóng */
+    .acts { position: absolute; top: 12px; right: 12px; display: flex; align-items: center; gap: 22px; }
+    .acts .round { position: static; }
+    .icon { display: inline-grid; place-items: center; min-width: 40px; height: 40px; padding: 0; border: 0; background: none; color: var(--action); font: inherit; font-size: 1.35rem; line-height: 1; cursor: pointer; transition: color var(--ease-ui), opacity var(--ease-ui); }
+    .icon:hover { color: var(--text); }
+    .icon img { width: 22px; height: 22px; display: block; }
+    .flag { opacity: 0.75; }
+    .flag:hover { opacity: 1; }
+    .flag.on { color: var(--primary-light); text-shadow: var(--text-glow); opacity: 1; }
+    .dl-icon { display: inline-block; width: 22px; height: 22px; background: currentColor; -webkit-mask: url('/icons/download.png') center / contain no-repeat; mask: url('/icons/download.png') center / contain no-repeat; }
     .round {
       position: absolute;
       top: 12px;
@@ -173,13 +190,9 @@ export class VideoPlayerComponent implements AfterViewInit, OnDestroy {
   /** Link trình phát dự phòng (đã qua DomSanitizer) khi trình duyệt không phát được file gốc. */
   readonly fallback = input<SafeResourceUrl | null>(null);
   readonly labels = input.required<VideoPlayerLabels>();
-  /**
-   * Dùng NGAY trình phát của Drive (điện thoại / máy cảm ứng): trình duyệt điện thoại thường không phát được link tải file gốc
-   * của Drive (không trả lỗi, chỉ đứng hình) nên không đợi lỗi mới chuyển.
-   */
-  readonly preferFallback = input(false);
-  /** Link mở video thẳng trên Google Drive (hiện khi đang dùng trình phát Drive). */
-  readonly external = input('');
+  /** Video đã gắn cờ (cờ tím). */
+  readonly flagged = input(false);
+  readonly flag = output<void>();
   readonly close = output<void>();
   readonly download = output<void>();
   private readonly video = viewChild<ElementRef<HTMLVideoElement>>('video');
@@ -199,10 +212,6 @@ export class VideoPlayerComponent implements AfterViewInit, OnDestroy {
   pct(): string {
     const d = this.duration();
     return d ? `${(this.current() / d) * 100}%` : '0%';
-  }
-
-  ngOnInit(): void {
-    if (this.preferFallback() && this.fallback()) this.failed.set(true);
   }
 
   async ngAfterViewInit(): Promise<void> {
