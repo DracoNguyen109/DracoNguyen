@@ -395,6 +395,9 @@
       @case ('lines') {
         <textarea rows="5" [value]="joinLines(obj[f.key])" (change)="update(obj, f.key, splitLines(valueOf($event)))"></textarea>
       }
+      @case ('clientCode') {
+        <app-client-code [code]="obj[f.key]" [others]="otherClientCodes(obj)" (codeChange)="update(obj, f.key, $event)" />
+      }
       @case ('flags') {
         <app-client-flags [code]="obj.code" [ask]="askFn" />
       }
@@ -746,8 +749,17 @@
       </label>
     }
     <button type="button" class="btn btn-outline" (click)="loadLibrary(true)" [disabled]="libraryLoading()">Làm mới</button>
+    <label class="lib-sort">
+      <span class="muted">Xếp theo</span>
+      <select [value]="libSort()" (change)="libSort.set($any($event.target).value)">
+        <option value="new">Mới tải lên trước</option>
+        <option value="old">Cũ nhất trước</option>
+        <option value="used">Ảnh đang dùng trước</option>
+        <option value="unused">Ảnh không dùng trước</option>
+      </select>
+    </label>
     <span class="muted">
-      {{ images().length }} ảnh
+      {{ images().length }} ảnh · {{ usedCount() }} đang dùng · {{ images().length - usedCount() }} không dùng
       @if (uploading()) {
         · đang tải lên {{ uploading() }} ảnh...
       }
@@ -779,7 +791,7 @@
   }
 
   <div class="library-grid">
-    @for (img of images(); track img.path; let i = $index) {
+    @for (img of sortedImages(); track img.path; let i = $index) {
       <figure
         class="pickable"
         [class.picked]="pick ? isPicked(img.url) : libSelected(img.path)"

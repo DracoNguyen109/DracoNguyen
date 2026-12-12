@@ -15,6 +15,7 @@ export type FieldType =
   | 'paragraphs' // cách nhau bằng dòng trống
   | 'email'
   | 'url'
+  | 'clientCode' // mã khách DHTN-0604-101226: ghi chữ viết tắt + loại chụp và ngày chụp, phần giữa tự tính (client-code.component.ts)
   | 'flags'; // (chỉ xem) ảnh khách đã gắn cờ trong kho ảnh, đọc từ /api/flags theo mã khách
 
 export interface FieldDef {
@@ -356,8 +357,8 @@ export const SECTIONS: SectionDef[] = [
           {
             key: 'code',
             label: 'Mã khách hàng',
-            type: 'text',
-            hint: 'Tự tạo mã ngẫu nhiên khi thêm khách; bạn sửa lại tuỳ ý (mỗi khách 1 mã KHÁC NHAU, không phân biệt hoa thường). Gửi cho khách mã này hoặc link /anh-cua-ban/MÃ. Danh sách mã là riêng tư, khách không xem được mã của người khác.',
+            type: 'clientCode',
+            hint: 'Ô 1: 2 chữ viết tắt tên khách + loại chụp (TN tốt nghiệp · CP concept · SK sự kiện), vd DHTN. Ô 2: ngày chụp ddmmyy, vd 101226. Phần giữa tự tính: |ngày − số thứ tự chữ 1| và |tháng − số thứ tự chữ 2| (A = 01 … Z = 26). Bấm vào mã để copy. Mỗi khách 1 mã khác nhau. Nhớ Lưu.',
           },
           { key: 'name', label: 'Tên khách', type: 'text' },
           {

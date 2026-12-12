@@ -12,6 +12,7 @@ import { Crumb, DrawerBlock, pathCrumbs, resolveList, resolveTarget, withIndex }
 import type { EditOption, FromPreview } from '../../shared/edit-mode';
 import { ChatInboxComponent } from './chat-inbox.component';
 import { ClientFlagsComponent } from './client-flags.component';
+import { ClientCodeComponent } from './client-code.component';
 import { EditorResult, ImageEditorComponent } from './image-editor.component';
 import { buildBreakdown, collectImageRefs } from './storage-usage';
 import { ImageEdit, baseImageUrl, parseImage, withEdit } from '../../shared/image-edit';
@@ -48,7 +49,7 @@ const TABLE_LABELS: Record<string, string> = {
 
 @Component({
   selector: 'app-admin',
-  imports: [FormsModule, RouterLink, NgTemplateOutlet, ChatInboxComponent, ClientFlagsComponent, ImageEditorComponent, EditedImgComponent],
+  imports: [FormsModule, RouterLink, NgTemplateOutlet, ChatInboxComponent, ClientFlagsComponent, ClientCodeComponent, ImageEditorComponent, EditedImgComponent],
   templateUrl: './admin.component.html',
   styleUrl: './admin.component.css',
 })
@@ -142,6 +143,25 @@ export class AdminComponent {
   readonly toast = signal<{ text: string; error: boolean } | null>(null);
   readonly images = signal<LibraryImage[]>([]);
   readonly libraryLoading = signal(false);
+  /** Thư viện ảnh: cách xếp (ngày tải lên mới / cũ trước, ảnh đang dùng / không dùng trước). */
+  readonly libSort = signal<'new' | 'old' | 'used' | 'unused'>('new');
+  /** Ảnh thư viện theo cách xếp đang chọn — lưới + chọn dải (Shift) đều dùng thứ tự này. */
+  readonly sortedImages = computed(() => {
+    const mode = this.libSort();
+    const refs = this.imageRefs();
+    const time = (i: LibraryImage) => Date.parse(i.createdAt) || 0;
+    const list = [...this.images()];
+    list.sort((a, b) => {
+      if (mode === 'used' || mode === 'unused') {
+        const ua = refs.has(a.url) ? 1 : 0;
+        const ub = refs.has(b.url) ? 1 : 0;
+        if (ua !== ub) return mode === 'used' ? ub - ua : ua - ub;
+      }
+      return mode === 'old' ? time(a) - time(b) : time(b) - time(a);
+    });
+    return list;
+  });
+  readonly usedCount = computed(() => this.images().filter((i) => this.imageRefs().has(i.url)).length);
   readonly uploading = signal(0);
   /** Ảnh đang mở trong hộp "Cắt & chỉnh ảnh" (trước khi tải lên). */
   readonly editing = signal<EditorJob | null>(null);
@@ -654,7 +674,7 @@ export class AdminComponent {
   /** Thư viện ảnh: bấm thường chọn 1 ảnh, Ctrl thêm / bỏ, Shift chọn cả dải. */
   libraryClick(event: MouseEvent, index: number): void {
     if ((event.target as HTMLElement).closest('button')) return;
-    const keys = this.images().map((i) => i.path);
+    const keys = this.sortedImages().map((i) => i.path);
     const r = clickSelect(event, keys, index, this.libSel(), this.libAnchor, true);
     this.libAnchor = r.anchor;
     this.libSel.set(r.set);
@@ -707,7 +727,7 @@ export class AdminComponent {
     const p = this.picker();
     if (p?.mode === 'append' && event.shiftKey && this.pickAnchor >= 0) {
       const list = p.obj[p.key] as string[];
-      const imgs = this.images();
+      const imgs = this.sortedImages();
       const [a, b] = this.pickAnchor < index ? [this.pickAnchor, index] : [index, this.pickAnchor];
       for (let j = a; j <= b && j < imgs.length; j++) {
         if (!list.some((v) => baseImageUrl(v) === imgs[j].url)) list.push(imgs[j].url);
@@ -1242,6 +1262,11 @@ export class AdminComponent {
     const input = event.target as HTMLInputElement;
     await this.uploadFiles(input.files);
     input.value = '';
+  }
+
+  /** Mã của các khách khác (ô mã khách hàng báo trùng). */
+  otherClientCodes(client: object): string[] {
+    return this.draft.clients.items.filter((c) => c !== client).map((c) => c.code);
   }
 
   isUsed(url: string): boolean {

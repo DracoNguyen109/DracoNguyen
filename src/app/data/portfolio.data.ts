@@ -275,7 +275,8 @@ export function randomClientCode(): string {
   return `DN-${Array.from(bytes, (b) => chars[b % chars.length]).join('')}`;
 }
 
-export const newClient = (): ClientGallery => ({ code: randomClientCode(), name: 'Khách hàng mới', note: '', driveFolder: '' });
+/** Khách mới: chưa có mã — admin ghi chữ viết tắt + ngày chụp, mã DHTN-0604-101226 tự tính (pages/admin/client-code.component.ts). */
+export const newClient = (): ClientGallery => ({ code: '', name: 'Khách hàng mới', note: '', driveFolder: '' });
 
 export const newGroup = (): ProjectGroup => ({ name: 'Thể loại con mới', albums: [] });
 
