@@ -62,8 +62,6 @@ export interface VideoPlayerLabels {
           @if (fallback()) {
             <!-- Trình duyệt không đọc được định dạng (vd: .MOV âm thanh PCM của máy ảnh) → dùng trình phát của Google Drive (tự chuyển định dạng) -->
             <iframe class="fallback" [src]="fallback()" allow="autoplay; fullscreen" allowfullscreen [title]="title()"></iframe>
-            <!-- che nút ↗ "mở trong cửa sổ mới" (sang Google Drive) ở góc trên phải trình phát Drive: không cho bấm, không thấy -->
-            <span class="drive-cover" aria-hidden="true" (click)="$event.stopPropagation()"></span>
           } @else {
             <div class="error">
               <p><span [innerHTML]="labels().videoError | rich"></span></p>
@@ -173,8 +171,6 @@ export interface VideoPlayerLabels {
     }
     .seek::-webkit-slider-thumb { appearance: none; width: 14px; height: 14px; border-radius: 50%; background: var(--text); box-shadow: var(--glow); }
     .seek::-moz-range-thumb { width: 14px; height: 14px; border: 0; border-radius: 50%; background: var(--text); box-shadow: var(--glow); }
-    /* ô che nút mở Google Drive của trình phát Drive (nút cố định ~40px, cách mép trên ~12px, mép phải ~15px) */
-    .drive-cover { position: absolute; top: 0; right: 0; width: 72px; height: 64px; background: var(--bg); border-bottom-left-radius: 12px; cursor: default; }
     .fallback { display: block; width: min(1280px, calc(100vw - 48px)); aspect-ratio: 16 / 9; max-height: calc(100vh - 96px); max-height: calc(100svh - 96px); border: 0; }
     .error { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 16px; padding: 24px; text-align: center; color: var(--muted); background: var(--bg); }
     @media (max-width: 720px) {
