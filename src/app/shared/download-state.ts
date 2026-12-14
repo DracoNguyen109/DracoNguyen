@@ -23,3 +23,5 @@ export const jobsSig = signal<DlJob[]>([]);
 export const downloadJobs = jobsSig.asReadonly();
 /** Khung tiến trình đang thu nhỏ (chỉ còn hàng tiêu đề). */
 export const downloadsCollapsed = signal(false);
+/** Khung tiến trình đang gắn trên trang (bật khi có lượt tải mới; khung tự tắt sau khi trượt xuống hết). */
+export const downloadPanelShown = signal(false);

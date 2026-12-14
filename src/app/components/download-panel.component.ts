@@ -1,8 +1,8 @@
-import { Component, DestroyRef, ElementRef, afterNextRender, computed, effect, inject, viewChild } from '@angular/core';
+import { Component, DestroyRef, ElementRef, afterNextRender, computed, effect, inject, signal, untracked, viewChild } from '@angular/core';
 import { PortfolioService } from '../services/portfolio.service';
 import { RichPipe } from '../shared/rich-text';
-import { loadGsap, prefersReducedMotion } from '../animations/motion';
-import { DlJob, cancelDownload, dismissDownload, downloadJobs, downloadsCollapsed } from '../shared/downloads';
+import { loadGsap } from '../animations/motion';
+import { DlJob, cancelDownload, dismissDownload, downloadJobs, downloadPanelShown, downloadsCollapsed } from '../shared/downloads';
 
 /**
  * Khung tiến trình tải ZIP ở GÓC DƯỚI PHẢI (máy tính), dùng chung cho mọi trang (gắn trong site-layout)
@@ -28,7 +28,7 @@ import { DlJob, cancelDownload, dismissDownload, downloadJobs, downloadsCollapse
         >›</button>
       </div>
       <div #body class="body" [attr.inert]="collapsed() ? '' : null">
-        @for (j of jobs(); track j.id) {
+        @for (j of view(); track j.id) {
           <div class="job" [class.end]="j.status === 'done'" [class.bad]="j.status === 'error'">
             <div class="row">
               <span class="name" [attr.title]="j.name + '.zip'">{{ j.name }}.zip</span>
@@ -64,6 +64,8 @@ import { DlJob, cancelDownload, dismissDownload, downloadJobs, downloadsCollapse
       color: var(--text);
       font-size: 0.85rem;
       overflow: hidden;
+      /* trạng thái ban đầu: nằm dưới mép màn hình → GSAP đẩy lên (không hiện "cái đùng") */
+      transform: translateY(calc(100% + 28px));
     }
     .head {
       display: flex;
@@ -150,10 +152,14 @@ export class DownloadPanelComponent {
   private readonly body = viewChild<ElementRef<HTMLElement>>('body');
   private gsap: Awaited<ReturnType<typeof loadGsap>>['gsap'] | null = null;
   private y = 0;
+  /** enter = vừa gắn, chờ GSAP để đẩy lên; shown = đang hiện; leaving = đang trượt xuống để gỡ. */
+  private phase: 'enter' | 'shown' | 'leaving' = 'enter';
+  /** Nội dung đang vẽ: giữ lượt cuối cùng trong lúc khung trượt xuống (danh sách thật đã trống). */
+  readonly view = signal<DlJob[]>(downloadJobs());
 
   /** Hàng tiêu đề: % của lượt đang chạy (+ số lượt chờ), hoặc tình trạng lượt cuối. */
   readonly summary = computed(() => {
-    const list = this.jobs();
+    const list = this.view();
     const run = list.find((j) => j.status === 'running' || j.status === 'saving');
     const wait = list.filter((j) => j.status === 'queued').length;
     if (run) return `${run.done}/${run.total} · ${this.pct(run.progress)}${wait ? ` (+${wait})` : ''}`;
@@ -164,6 +170,16 @@ export class DownloadPanelComponent {
 
   constructor() {
     const destroy = inject(DestroyRef);
+    // hết lượt tải → giữ nguyên nội dung cuối, trượt xuống khỏi màn hình rồi mới gỡ khung; có lượt mới thì đẩy lên lại
+    effect(() => {
+      const list = this.jobs();
+      untracked(() => {
+        if (list.length) {
+          this.view.set(list);
+          if (this.phase === 'leaving') this.enter();
+        } else this.leave();
+      });
+    });
     afterNextRender(() => {
       const dock = this.dock()!.nativeElement;
       const body = this.body()!.nativeElement;
@@ -177,14 +193,17 @@ export class DownloadPanelComponent {
       });
       loadGsap().then(({ gsap }) => {
         this.gsap = gsap;
-        this.place(false);
-        if (!prefersReducedMotion()) gsap.from(dock, { autoAlpha: 0, y: `+=${24}`, duration: 0.35, ease: 'power2.out' });
+        gsap.set(dock, { y: this.offY() }); // bắt đầu ngay dưới mép màn hình (CSS đã đặt sẵn) → đẩy lên
+        if (this.phase === 'enter') this.enter();
+        else {
+          this.phase = 'enter'; // đã hết lượt trong lúc chờ GSAP → trượt xuống luôn
+          this.leave();
+        }
       });
-      this.place(false);
     });
     effect(() => {
       this.collapsed();
-      this.place(true);
+      untracked(() => this.place(true));
     });
   }
 
@@ -228,22 +247,60 @@ export class DownloadPanelComponent {
     return this.fill(t, j);
   }
 
-  /** Thu nhỏ = trượt khung xuống đúng bằng chiều cao phần danh sách → chỉ còn hàng tiêu đề trên màn hình. */
+  /** Khung nằm hẳn dưới mép màn hình (lúc xuất hiện / biến mất). */
+  private offY(): number {
+    const dock = this.dock()?.nativeElement;
+    if (!dock) return 0;
+    return dock.offsetHeight + (parseFloat(getComputedStyle(dock).bottom) || 0) + 4;
+  }
+
+  /** Vị trí nghỉ: mở = 0; thu nhỏ = trượt xuống đúng bằng danh sách + khoảng cách tới đáy (đường ngang chạm mép dưới). */
+  private restY(): number {
+    const dock = this.dock()?.nativeElement;
+    const body = this.body()?.nativeElement;
+    if (!dock || !body || !this.collapsed()) return 0;
+    return body.offsetHeight + (parseFloat(getComputedStyle(dock).bottom) || 0);
+  }
+
+  /** Nút chatbot nằm ngay trên phần khung đang thấy (đọc vị trí thật khi đang trượt). */
+  private syncLift(): void {
+    const dock = this.dock()?.nativeElement;
+    if (!dock || !this.gsap) return;
+    const y = Number(this.gsap.getProperty(dock, 'y')) || 0;
+    document.documentElement.style.setProperty('--dl-h', `${Math.max(0, dock.offsetHeight - y + 12)}px`);
+  }
+
+  private tween(y: number, ease: string, done?: () => void): void {
+    const dock = this.dock()?.nativeElement;
+    if (!dock || !this.gsap) return;
+    this.gsap.to(dock, { y, duration: 0.4, ease, overwrite: true, onUpdate: () => this.syncLift(), onComplete: () => (this.syncLift(), done?.()) });
+  }
+
+  private enter(): void {
+    this.phase = 'shown';
+    this.y = this.restY();
+    this.tween(this.y, 'power2.out');
+  }
+
+  private leave(): void {
+    if (this.phase === 'leaving' && this.gsap) return;
+    this.phase = 'leaving';
+    if (!this.gsap) return; // GSAP chưa tải xong: rời ngay khi tải xong (xem constructor)
+    this.tween(this.offY(), 'power2.in', () => {
+      if (this.phase === 'leaving' && !this.jobs().length) downloadPanelShown.set(false);
+    });
+  }
+
+  /** Đổi thu nhỏ / mở, hoặc khung đổi cao: về vị trí nghỉ mới. */
   private place(animate: boolean): void {
-    const dockRef = this.dock();
-    const bodyRef = this.body();
-    if (!dockRef || !bodyRef) return;
-    const dock = dockRef.nativeElement;
-    const y = this.collapsed() ? bodyRef.nativeElement.offsetHeight : 0;
-    const visible = dock.offsetHeight - y;
-    document.documentElement.style.setProperty('--dl-h', `${visible + 12}px`);
-    if (y === this.y && !animate) return;
+    if (this.phase !== 'shown' || !this.gsap) return;
+    const y = this.restY();
+    if (y === this.y && !animate) return this.syncLift();
     this.y = y;
-    if (!this.gsap) {
-      dock.style.transform = `translateY(${y}px)`;
-      return;
+    if (animate) this.tween(y, 'power2.inOut');
+    else {
+      this.gsap.set(this.dock()!.nativeElement, { y });
+      this.syncLift();
     }
-    if (animate && !prefersReducedMotion()) this.gsap.to(dock, { y, duration: 0.35, ease: 'power2.inOut', overwrite: 'auto' });
-    else this.gsap.set(dock, { y });
   }
 }

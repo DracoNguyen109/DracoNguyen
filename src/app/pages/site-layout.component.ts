@@ -12,7 +12,7 @@ import { ChatbotComponent } from '../components/chatbot.component';
 import { BlackHoleComponent } from '../components/black-hole.component';
 import { StarFieldComponent } from '../components/star-field.component';
 import { DownloadPanelComponent } from '../components/download-panel.component';
-import { downloadJobs } from '../shared/download-state';
+import { downloadPanelShown } from '../shared/download-state';
 
 /**
  * Khung chung của các trang công khai (Home, Bảng giá, Ảnh của bạn):
@@ -47,7 +47,7 @@ import { downloadJobs } from '../shared/download-state';
         <!-- đang chuyển cảnh giữa 2 trang: chặn mọi cú bấm (tránh bấm chồng lệnh) -->
         <div class="page-lock" aria-hidden="true"></div>
       }
-      @if (dlJobs().length) {
+      @if (dlShown()) {
         <!-- Khung tiến trình tải ZIP (góc dưới phải), chạy tiếp khi sang trang khác; chỉ tải code khi có lượt tải -->
         @defer (on immediate) {
           <app-download-panel />
@@ -67,7 +67,7 @@ import { downloadJobs } from '../shared/download-state';
 })
 export class SiteLayoutComponent {
   readonly locked = pageLocked;
-  readonly dlJobs = downloadJobs;
+  readonly dlShown = downloadPanelShown;
   /** Đang chuyển cảnh: chặn phím bấm nút / chuyển phần (bắt ở pha capture, trước mọi trình nghe phím khác). */
   private readonly blockKeys = (e: KeyboardEvent): void => {
     if (pageLocked() && ['Enter', ' ', 'Escape', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(e.key)) {

@@ -4,9 +4,9 @@
 // trình duyệt (shared/zip.ts). KHÔNG BAO GIỜ đi qua máy chủ Vercel (không tốn băng thông Vercel, theo yêu cầu).
 // File nào Google lỗi thì tải riêng bằng link gốc của Drive (khung ẩn), không làm hỏng cả gói.
 import { driveFileUrl } from './drive';
-import { DlJob, downloadsCollapsed, jobsSig } from './download-state';
+import { DlJob, downloadPanelShown, downloadsCollapsed, jobsSig } from './download-state';
 
-export { downloadJobs, downloadsCollapsed } from './download-state';
+export { downloadJobs, downloadPanelShown, downloadsCollapsed } from './download-state';
 export type { DlJob, DlStatus } from './download-state';
 
 export interface DlFile {
@@ -59,6 +59,7 @@ export function queueZip(opts: { name: string; key: string; files: DlFile[] }): 
   tasks.push({ job, key: opts.key, files: opts.files, ctrl: new AbortController() });
   jobsSig.update((l) => [...l, job]);
   downloadsCollapsed.set(false);
+  downloadPanelShown.set(true);
   void pump();
 }
 
