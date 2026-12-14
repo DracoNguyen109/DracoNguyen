@@ -1,8 +1,8 @@
 // Hàng đợi tải nhiều ảnh dạng ZIP (máy tính), dùng chung cho cả trang web: chạy tiếp khi khách sang trang khác (Home),
 // khách bấm tải thêm thì xếp hàng chờ. Khung tiến trình ở góc dưới phải: components/download-panel.component.ts.
-// Mỗi file lấy THẲNG từ Google bằng Drive API (khoá trình duyệt `dlKey`, /api/gallery trả về khi đúng mã) → không tốn băng thông
-// Vercel. Google lỗi thì dự phòng qua /api/file (máy chủ chuyển file gốc). Ghép zip trong trình duyệt (shared/zip.ts).
-// File nào vẫn không lấy được thì tải riêng bằng link gốc của Drive (khung ẩn), không làm hỏng cả gói.
+// Mỗi file lấy THẲNG từ Google bằng Drive API (khoá trình duyệt `dlKey`, /api/gallery trả về khi đúng mã), ghép zip trong
+// trình duyệt (shared/zip.ts). KHÔNG BAO GIỜ đi qua máy chủ Vercel (không tốn băng thông Vercel, theo yêu cầu).
+// File nào Google lỗi thì tải riêng bằng link gốc của Drive (khung ẩn), không làm hỏng cả gói.
 import { driveFileUrl } from './drive';
 import { DlJob, downloadsCollapsed, jobsSig } from './download-state';
 
@@ -16,10 +16,8 @@ export interface DlFile {
 
 interface Task {
   job: DlJob;
-  code: string;
-  /** Khoá Drive API cho trình duyệt (trống = chỉ dùng đường qua máy chủ). */
+  /** Khoá Drive API cho trình duyệt. */
   key: string;
-  path: string[];
   files: DlFile[];
   ctrl: AbortController;
 }
@@ -54,11 +52,11 @@ function watchUnload(): void {
 }
 
 /** Thêm 1 lượt tải zip vào hàng đợi. */
-export function queueZip(opts: { name: string; code: string; key?: string; path: string[]; files: DlFile[] }): void {
+export function queueZip(opts: { name: string; key: string; files: DlFile[] }): void {
   if (!opts.files.length) return;
   watchUnload();
   const job: DlJob = { id: ++seq, name: opts.name, total: opts.files.length, done: 0, progress: 0, failed: 0, status: 'queued' };
-  tasks.push({ job, code: opts.code, key: opts.key ?? '', path: opts.path, files: opts.files, ctrl: new AbortController() });
+  tasks.push({ job, key: opts.key, files: opts.files, ctrl: new AbortController() });
   jobsSig.update((l) => [...l, job]);
   downloadsCollapsed.set(false);
   void pump();
@@ -144,14 +142,11 @@ async function runTask(t: Task): Promise<number> {
         partial.set(f.id, v);
         paint();
       };
-      // 1) thẳng từ Google (không tốn Vercel) → 2) dự phòng qua máy chủ, thử 2 lần
-      if (t.key && googleFails < GOOGLE_GIVE_UP) {
+      // thẳng từ Google, thử 2 lần (lỗi mạng chập chờn); Google lỗi liên tiếp từ đầu (khoá sai...) thì thôi thử → tải riêng
+      for (let attempt = 0; attempt < 2 && !data && !signal.aborted && googleFails < GOOGLE_GIVE_UP; attempt++) {
         data = await readBody(fetch(googleUrl(f.id, t.key), { signal }), onProgress).catch(() => null);
         if (data) googleFails = -Infinity; // Google chạy được → không bao giờ bỏ
         else googleFails++;
-      }
-      for (let attempt = 0; attempt < 2 && !data && !signal.aborted; attempt++) {
-        data = await readBody(fetch(serverUrl(t, f), { signal }), onProgress).catch(() => null);
       }
       partial.delete(f.id);
       if (signal.aborted) return;
@@ -170,7 +165,7 @@ async function runTask(t: Task): Promise<number> {
     await new Promise((r) => setTimeout(r)); // cho khung kịp hiện "Đang lưu"
     save(zip.finish(), part > 1 ? partName(t.job.name, part) : `${t.job.name}.zip`);
   }
-  // file không lấy được qua máy chủ → tải riêng bằng link gốc của Drive (cách nhau 0.7 giây)
+  // file Google không trả được → tải riêng bằng link gốc của Drive (cách nhau 0.7 giây)
   for (const f of failed) {
     if (signal.aborted) break;
     downloadDirect(f.id);
@@ -186,13 +181,6 @@ let googleFails = 0;
 /** File gốc qua Drive API v3 (có CORS → trình duyệt đọc được), tải thẳng từ Google. */
 function googleUrl(id: string, key: string): string {
   return `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(id)}?alt=media&supportsAllDrives=true&key=${encodeURIComponent(key)}`;
-}
-
-/** Dự phòng: máy chủ chuyển file gốc (api/file.js, tốn băng thông Vercel). */
-function serverUrl(t: Task, f: DlFile): string {
-  const q = new URLSearchParams({ code: t.code, id: f.id });
-  if (t.path.length) q.set('path', t.path.join('.'));
-  return `/api/file?${q}`;
 }
 
 /** Đọc hết nội dung trả về, báo tiến độ (0..1) nếu biết kích thước. */

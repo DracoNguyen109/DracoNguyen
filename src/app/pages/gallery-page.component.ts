@@ -1902,17 +1902,18 @@ export class GalleryPageComponent {
 
   /**
    * Tải các file đã tick. Máy tính + từ 2 file: nén thành 1 file ZIP (hàng đợi chung shared/downloads.ts, khung tiến trình
-   * góc dưới phải; bấm tải thêm thì xếp hàng, sang Home vẫn chạy tiếp). Cảm ứng: tải lần lượt từng file gốc như cũ.
+   * góc dưới phải; bấm tải thêm thì xếp hàng, sang Home vẫn chạy tiếp; lấy thẳng từ Google bằng khoá `dlKey`).
+   * Cảm ứng / chưa có khoá (vd khung xem trước admin): tải lần lượt từng file gốc như cũ.
    */
   async download(): Promise<void> {
     const list = this.targets();
     const gal = this.gallery();
     if (!list.length || this.progress() || !gal) return;
     if (list.length === 1) return this.downloadOne(list[0]);
-    if (!this.touchUi()) {
+    if (!this.touchUi() && gal.dlKey) {
       const folder = this.trail().length ? this.trail()[this.trail().length - 1].name : '';
       const name = [stripRich(gal.name) || gal.code, folder].filter(Boolean).join(' - ').replace(/[\\/:*?"<>|]+/g, '_');
-      queueZip({ name, code: gal.code, key: gal.dlKey, path: this.path(), files: list.map((f) => ({ id: f.id, name: f.name })) });
+      queueZip({ name, key: gal.dlKey, files: list.map((f) => ({ id: f.id, name: f.name })) });
       return;
     }
     const ctrl = new AbortController();
