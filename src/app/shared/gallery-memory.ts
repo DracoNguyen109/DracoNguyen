@@ -5,8 +5,6 @@ export interface Gallery {
   code: string;
   name: string;
   folder: string;
-  /** Khoá Drive API cho trình duyệt (tải ZIP thẳng từ Google, shared/downloads.ts); trống = tải từng file như cũ. */
-  dlKey?: string;
 }
 
 /**

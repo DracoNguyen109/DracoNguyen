@@ -26,7 +26,8 @@ export function driveImageUrl(id: string, width: number): string {
 
 /**
  * File gốc trên Drive (ảnh / video). Drive tự gửi kèm "Content-Disposition: attachment" nên mở link là tải về.
- * Trình duyệt KHÔNG đọc được bằng fetch (Drive chặn CORS). confirm=t: bỏ trang cảnh báo quét virus với file lớn.
+ * Link này CÓ CORS ("Access-Control-Allow-Origin: *", kiểm tra 12/2026) → fetch đọc được để ghép zip (shared/downloads.ts).
+ * confirm=t: bỏ trang cảnh báo quét virus với file lớn.
  */
 export function driveFileUrl(id: string): string {
   return `https://drive.usercontent.google.com/download?id=${encodeURIComponent(id)}&export=download&confirm=t`;

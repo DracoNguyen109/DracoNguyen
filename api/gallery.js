@@ -22,8 +22,5 @@ module.exports = handle(async (req, res) => {
     code: String(client.code || '').trim(),
     name: String(client.name || ''),
     folder: driveFolderId(client.driveFolder),
-    // Khoá Drive API RIÊNG cho trình duyệt (giới hạn tên miền + chỉ Drive API): tải ZIP thẳng từ Google, không tốn băng thông
-    // Vercel. Chỉ trả cho khách đã nhập đúng mã. KHÁC GOOGLE_API_KEY (khoá máy chủ, không bao giờ gửi xuống trình duyệt).
-    dlKey: String(process.env.GOOGLE_BROWSER_KEY || '').trim(),
   });
 });

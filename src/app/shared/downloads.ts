@@ -1,9 +1,9 @@
 // Hàng đợi tải nhiều ảnh dạng ZIP (máy tính), dùng chung cho cả trang web: chạy tiếp khi khách sang trang khác (Home),
 // khách bấm tải thêm thì xếp hàng chờ. Khung tiến trình ở góc dưới phải: components/download-panel.component.ts.
-// Mỗi file lấy THẲNG từ Google bằng Drive API (khoá trình duyệt `dlKey`, /api/gallery trả về khi đúng mã), ghép zip trong
-// trình duyệt (shared/zip.ts). KHÔNG BAO GIỜ đi qua máy chủ Vercel (không tốn băng thông Vercel, theo yêu cầu).
+// Mỗi file lấy THẲNG từ Google bằng link tải gốc của Drive (drive.usercontent.google.com, có CORS "*", file gốc, KHÔNG cần
+// khoá API; Drive API + khoá bị Google chặn trên IPv6 kiểu "automated queries"), ghép zip trong trình duyệt (shared/zip.ts). KHÔNG BAO GIỜ đi qua máy chủ Vercel (không tốn băng thông Vercel, theo yêu cầu).
 // File nào Google lỗi thì tải riêng bằng link gốc của Drive (khung ẩn), không làm hỏng cả gói.
-import { driveFileUrl } from './drive';
+import { driveFileUrl, driveImageUrl } from './drive';
 import { DlJob, downloadPanelShown, downloadsCollapsed, jobsSig } from './download-state';
 
 export { downloadJobs, downloadPanelShown, downloadsCollapsed } from './download-state';
@@ -12,12 +12,11 @@ export type { DlJob, DlStatus } from './download-state';
 export interface DlFile {
   id: string;
   name: string;
+  kind?: 'image' | 'video';
 }
 
 interface Task {
   job: DlJob;
-  /** Khoá Drive API cho trình duyệt. */
-  key: string;
   files: DlFile[];
   ctrl: AbortController;
 }
@@ -52,11 +51,11 @@ function watchUnload(): void {
 }
 
 /** Thêm 1 lượt tải zip vào hàng đợi. */
-export function queueZip(opts: { name: string; key: string; files: DlFile[] }): void {
+export function queueZip(opts: { name: string; files: DlFile[] }): void {
   if (!opts.files.length) return;
   watchUnload();
   const job: DlJob = { id: ++seq, name: opts.name, total: opts.files.length, done: 0, progress: 0, failed: 0, status: 'queued' };
-  tasks.push({ job, key: opts.key, files: opts.files, ctrl: new AbortController() });
+  tasks.push({ job, files: opts.files, ctrl: new AbortController() });
   jobsSig.update((l) => [...l, job]);
   downloadsCollapsed.set(false);
   downloadPanelShown.set(true);
@@ -143,14 +142,15 @@ async function runTask(t: Task): Promise<number> {
         partial.set(f.id, v);
         paint();
       };
-      // thẳng từ Google, thử 2 lần (lỗi mạng chập chờn); Google lỗi liên tiếp từ đầu (khoá sai...) thì thôi thử → tải riêng
-      for (let attempt = 0; attempt < 2 && !data && !signal.aborted && googleFails < GOOGLE_GIVE_UP; attempt++) {
-        data = await readBody(fetch(googleUrl(f.id, t.key), { signal }), onProgress).catch((e) => {
-          if (!signal.aborted) console.warn('[tải zip] không lấy được', f.name, e);
+      // 1) link tải gốc của Drive, thử 2 lần (mạng chập chờn) → 2) ảnh: bản gốc qua lh3 (=s0) → 3) không được thì tải riêng
+      const urls = [driveFileUrl(f.id), driveFileUrl(f.id)];
+      if (f.kind !== 'video') urls.push(driveImageUrl(f.id, 0).replace(/=w0$/, '=s0'));
+      for (const url of urls) {
+        if (data || signal.aborted) break;
+        data = await readBody(fetch(url, { signal, credentials: 'omit' }), onProgress).catch((e) => {
+          if (!signal.aborted) console.warn('[tải zip] không lấy được', f.name, url.split('?')[0], e);
           return null;
         });
-        if (data) googleFails = -Infinity; // Google chạy được → không bao giờ bỏ
-        else googleFails++;
       }
       partial.delete(f.id);
       if (signal.aborted) return;
@@ -178,15 +178,6 @@ async function runTask(t: Task): Promise<number> {
   return failed.length;
 }
 
-/** Google lỗi liên tiếp bấy nhiêu lần (chưa thành công lần nào, vd khoá sai / sai tên miền) → thôi gọi Google trong phiên này. */
-const GOOGLE_GIVE_UP = 3;
-let googleFails = 0;
-
-/** File gốc qua Drive API v3 (có CORS → trình duyệt đọc được), tải thẳng từ Google. */
-function googleUrl(id: string, key: string): string {
-  return `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(id)}?alt=media&supportsAllDrives=true&key=${encodeURIComponent(key)}`;
-}
-
 /** Đọc hết nội dung trả về, báo tiến độ (0..1) nếu biết kích thước. */
 async function readBody(req: Promise<Response>, onProgress: (v: number) => void): Promise<Uint8Array> {
   const res = await req;
@@ -196,6 +187,8 @@ async function readBody(req: Promise<Response>, onProgress: (v: number) => void)
     console.warn('[tải zip] Google trả lỗi', res.status, detail.slice(0, 300));
     throw new Error(String(res.status));
   }
+  // Drive trả trang HTML (cảnh báo / vượt hạn mức tải) thay cho file → coi là lỗi
+  if ((res.headers.get('content-type') || '').startsWith('text/html')) throw new Error('html');
   // Content-Length là cỡ LÚC TRUYỀN (Google có thể nén gzip, trình duyệt tự giải nén → nhận nhiều byte hơn):
   // chỉ dùng để ước tiến độ, KHÔNG dùng để kiểm tra file đủ hay thiếu (lỗi cũ: mọi file bị coi là hỏng → tải riêng hết).
   const size = Number(res.headers.get('content-length')) || 0;
