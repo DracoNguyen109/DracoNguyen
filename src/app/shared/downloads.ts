@@ -145,7 +145,10 @@ async function runTask(t: Task): Promise<number> {
       };
       // thẳng từ Google, thử 2 lần (lỗi mạng chập chờn); Google lỗi liên tiếp từ đầu (khoá sai...) thì thôi thử → tải riêng
       for (let attempt = 0; attempt < 2 && !data && !signal.aborted && googleFails < GOOGLE_GIVE_UP; attempt++) {
-        data = await readBody(fetch(googleUrl(f.id, t.key), { signal }), onProgress).catch(() => null);
+        data = await readBody(fetch(googleUrl(f.id, t.key), { signal }), onProgress).catch((e) => {
+          if (!signal.aborted) console.warn('[tải zip] không lấy được', f.name, e);
+          return null;
+        });
         if (data) googleFails = -Infinity; // Google chạy được → không bao giờ bỏ
         else googleFails++;
       }
@@ -187,7 +190,14 @@ function googleUrl(id: string, key: string): string {
 /** Đọc hết nội dung trả về, báo tiến độ (0..1) nếu biết kích thước. */
 async function readBody(req: Promise<Response>, onProgress: (v: number) => void): Promise<Uint8Array> {
   const res = await req;
-  if (!res.ok || !res.body) throw new Error(String(res.status));
+  if (!res.ok || !res.body) {
+    // ghi lý do vào Console (F12) để tra lỗi: 403 = khoá sai tên miền / chưa bật Drive API, 404 = file không công khai...
+    const detail = await res.text().catch(() => '');
+    console.warn('[tải zip] Google trả lỗi', res.status, detail.slice(0, 300));
+    throw new Error(String(res.status));
+  }
+  // Content-Length là cỡ LÚC TRUYỀN (Google có thể nén gzip, trình duyệt tự giải nén → nhận nhiều byte hơn):
+  // chỉ dùng để ước tiến độ, KHÔNG dùng để kiểm tra file đủ hay thiếu (lỗi cũ: mọi file bị coi là hỏng → tải riêng hết).
   const size = Number(res.headers.get('content-length')) || 0;
   const reader = res.body.getReader();
   const chunks: Uint8Array[] = [];
@@ -199,7 +209,6 @@ async function readBody(req: Promise<Response>, onProgress: (v: number) => void)
     got += value.length;
     if (size) onProgress(Math.min(1, got / size));
   }
-  if (size && got !== size) throw new Error('short');
   const out = new Uint8Array(got);
   let at = 0;
   for (const c of chunks) {
