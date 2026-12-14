@@ -11,6 +11,8 @@ import { FooterComponent } from '../components/footer.component';
 import { ChatbotComponent } from '../components/chatbot.component';
 import { BlackHoleComponent } from '../components/black-hole.component';
 import { StarFieldComponent } from '../components/star-field.component';
+import { DownloadPanelComponent } from '../components/download-panel.component';
+import { downloadJobs } from '../shared/download-state';
 
 /**
  * Khung chung của các trang công khai (Home, Bảng giá, Ảnh của bạn):
@@ -19,7 +21,7 @@ import { StarFieldComponent } from '../components/star-field.component';
  */
 @Component({
   selector: 'app-site-layout',
-  imports: [RouterOutlet, NavbarComponent, FooterComponent, ChatbotComponent, BlackHoleComponent, StarFieldComponent],
+  imports: [RouterOutlet, NavbarComponent, FooterComponent, ChatbotComponent, BlackHoleComponent, StarFieldComponent, DownloadPanelComponent],
   template: `
     <!-- Nền hố đen 3D cố định, dùng chung cho mọi trang (nằm ngoài @if để hiện ngay từ đầu).
          Điện thoại: CHỈ ở Home, nằm sau phần Mở đầu và cuộn đi cùng trang; các phần / trang khác là nền gradient vũ trụ (html.m-ui) -->
@@ -45,6 +47,12 @@ import { StarFieldComponent } from '../components/star-field.component';
         <!-- đang chuyển cảnh giữa 2 trang: chặn mọi cú bấm (tránh bấm chồng lệnh) -->
         <div class="page-lock" aria-hidden="true"></div>
       }
+      @if (dlJobs().length) {
+        <!-- Khung tiến trình tải ZIP (góc dưới phải), chạy tiếp khi sang trang khác; chỉ tải code khi có lượt tải -->
+        @defer (on immediate) {
+          <app-download-panel />
+        }
+      }
       <!-- Chatbot tải sau cùng (lúc trình duyệt rảnh) để không ảnh hưởng LCP -->
       @if (portfolio.data().chatbot.enabled) {
         @defer (on idle) {
@@ -59,6 +67,7 @@ import { StarFieldComponent } from '../components/star-field.component';
 })
 export class SiteLayoutComponent {
   readonly locked = pageLocked;
+  readonly dlJobs = downloadJobs;
   /** Đang chuyển cảnh: chặn phím bấm nút / chuyển phần (bắt ở pha capture, trước mọi trình nghe phím khác). */
   private readonly blockKeys = (e: KeyboardEvent): void => {
     if (pageLocked() && ['Enter', ' ', 'Escape', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(e.key)) {

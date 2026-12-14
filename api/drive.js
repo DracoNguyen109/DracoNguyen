@@ -3,7 +3,7 @@
 // Chỉ đọc thư mục ĐÃ ĐƯỢC KHAI BÁO trong nội dung portfolio (hoặc thư mục con của nó) — không cho dùng ké để đọc Drive bất kỳ.
 // Trả về { folders: [{ id, name }], files: [{ id, name, w, h, kind }], trail: [{ id, name }] }.
 const { handle, readPortfolio, HttpError, rateLimit, clientIp, requireSameOrigin } = require('./_lib');
-const { driveFolderId, listDriveFolder, refreshMinutes, findClient, fillSizes } = require('./_drive');
+const { refreshMinutes, fillSizes, resolveClientFolder } = require('./_drive');
 
 const MAX_DEPTH = 12;
 
@@ -23,23 +23,7 @@ module.exports = handle(async (req, res) => {
   const sec = minutes * 60;
 
   if (code) {
-    const client = findClient(data, code);
-    const root = client && driveFolderId(client.driveFolder);
-    if (!root) throw new HttpError(404, 'Không tìm thấy thư mục.');
-    const path = String(q.path || '')
-      .split('.')
-      .filter(Boolean)
-      .slice(0, MAX_DEPTH);
-    let current = root;
-    const trail = [];
-    let listing = await listDriveFolder(current, minutes);
-    for (const id of path) {
-      const sub = listing.folders.find((f) => f.id === id);
-      if (!sub) throw new HttpError(404, 'Không tìm thấy thư mục.');
-      trail.push(sub);
-      current = sub.id;
-      listing = await listDriveFolder(current, minutes);
-    }
+    const { current, listing, trail } = await resolveClientFolder(data, code, q.path, MAX_DEPTH);
     res.setHeader('Cache-Control', `private, max-age=${Math.min(sec, 300)}`);
     await fillSizes(listing.files); // kích thước ảnh để trang web xếp đúng tỉ lệ
     return res.status(200).json({ folder: current, folders: listing.folders, files: listing.files, trail });

@@ -207,6 +207,17 @@ export interface PortfolioData {
     downloadLabel: string;
     zippingLabel: string;
     cancelLabel: string;
+    /** Khung tiến trình tải ZIP ở góc dưới phải (máy tính). */
+    dlTitle: string;
+    dlQueuedLabel: string;
+    dlZipLabel: string;
+    dlSavingLabel: string;
+    dlDoneLabel: string;
+    dlErrorLabel: string;
+    dlCancelledLabel: string;
+    dlFailedLabel: string;
+    dlCollapseLabel: string;
+    dlExpandLabel: string;
     downloadError: string;
     flagLabel: string;
     unflagLabel: string;
@@ -488,6 +499,16 @@ export const DEFAULT_DATA: PortfolioData = {
     downloadLabel: 'Tải về',
     zippingLabel: 'Đang tải {done}/{total}...',
     cancelLabel: 'Huỷ',
+    dlTitle: 'Tải về',
+    dlQueuedLabel: 'Đang chờ',
+    dlZipLabel: 'Đang nén {done}/{total} file',
+    dlSavingLabel: 'Đang lưu file zip...',
+    dlDoneLabel: 'Đã tải xong {total} file',
+    dlErrorLabel: 'Tải không thành công',
+    dlCancelledLabel: 'Đã huỷ',
+    dlFailedLabel: '{n} file tải riêng (không nén được)',
+    dlCollapseLabel: 'Thu nhỏ',
+    dlExpandLabel: 'Mở rộng',
     downloadError: 'Chưa tải được, bạn thử lại sau nhé.',
     flagLabel: 'Gắn cờ',
     unflagLabel: 'Bỏ cờ',

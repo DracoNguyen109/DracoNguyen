@@ -204,4 +204,30 @@ function findClient(data, code) {
   return items.find((c) => c && norm(c.code) === want) || null;
 }
 
-module.exports = { driveFolderId, listDriveFolder, refreshMinutes, findClient, fillSizes };
+/**
+ * Thư mục của khách theo mã + đường dẫn (mã các thư mục con từ thư mục gốc). Mỗi bước phải là thư mục con THẬT
+ * của bước trước → không dùng ké để đọc thư mục Drive bất kỳ. Trả về { current, listing, trail }.
+ */
+async function resolveClientFolder(data, code, rawPath, maxDepth = 12) {
+  const client = findClient(data, code);
+  const root = client && driveFolderId(client.driveFolder);
+  if (!root) throw new HttpError(404, 'Không tìm thấy thư mục.');
+  const minutes = refreshMinutes(data);
+  const path = String(rawPath || '')
+    .split('.')
+    .filter(Boolean)
+    .slice(0, maxDepth);
+  let current = root;
+  const trail = [];
+  let listing = await listDriveFolder(current, minutes);
+  for (const id of path) {
+    const sub = listing.folders.find((f) => f.id === id);
+    if (!sub) throw new HttpError(404, 'Không tìm thấy thư mục.');
+    trail.push(sub);
+    current = sub.id;
+    listing = await listDriveFolder(current, minutes);
+  }
+  return { current, listing, trail };
+}
+
+module.exports = { driveFolderId, listDriveFolder, refreshMinutes, findClient, fillSizes, resolveClientFolder };

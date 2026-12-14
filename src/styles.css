@@ -483,6 +483,9 @@ app-site-layout select option { background: var(--surface); }
   body:has(app-gallery-page .bar-wrap) app-chatbot .launcher { bottom: calc(var(--chat-gap) + 76px); }
 }
 
+/* Khung tiến trình tải ZIP ở góc dưới phải (download-panel): nhấc nút mở chatbot lên trên khung (--dl-h = phần khung đang thấy). */
+body:has(app-download-panel .dock) app-chatbot .launcher { bottom: calc(var(--chat-gap) + var(--dl-h, 0px)); }
+
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
 }
