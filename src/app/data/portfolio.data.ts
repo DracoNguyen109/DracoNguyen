@@ -255,9 +255,9 @@ export interface PortfolioData {
   chatbot: {
     enabled: boolean;
     launcherLabel: string;
-    launcherIcon: string;
     title: string;
     subtitle: string;
+    /** Ảnh đại diện trợ lý: dùng cho cả nút mở lẫn khung chat. */
     avatar: string;
     greeting: string;
     suggestions: string[];
@@ -549,8 +549,7 @@ export const DEFAULT_DATA: PortfolioData = {
   },
   chatbot: {
     enabled: true,
-    launcherLabel: 'Hỏi mình',
-    launcherIcon: '',
+    launcherLabel: 'Chatbot',
     title: 'Trợ lý của Draco',
     subtitle: 'Hỏi về gói chụp, lịch trống, dự án...',
     avatar: '',
@@ -696,6 +695,8 @@ export function mergeWithDefaults(saved: unknown): PortfolioData {
 function migrateLegacy(saved: unknown): unknown {
   if (!saved || typeof saved !== 'object') return saved;
   const s: any = structuredClone(saved);
+  // bản trước: icon nút mở chat là ô riêng → gộp vào ảnh đại diện trợ lý
+  if (s.chatbot?.launcherIcon && !s.chatbot.avatar) s.chatbot.avatar = s.chatbot.launcherIcon;
   // bản trước: pricing.items phẳng, mỗi gói có ô "category" → gom thành Loại gói → Gói
   if (s.pricing && Array.isArray(s.pricing.items) && !Array.isArray(s.pricing.categories)) {
     const cats: { name: string; plans: any[] }[] = [];

@@ -121,6 +121,7 @@
   --overlay: rgba(5, 4, 10, 0.8);
   /* nền tối của hướng dẫn trang Ảnh của bạn (chỗ cần bấm vẫn sáng) */
   --hint-dim: rgba(5, 4, 10, 0.66);
+  --chat-dim: rgba(3, 2, 7, 0.86); /* điện thoại: nền tối phía sau khung chatbot */
   --crop-grid: rgba(255, 255, 255, 0.35); /* đường chia 1/3 trong khung cắt ảnh (admin) */
   --nav-bg: rgba(12, 11, 20, 0.55);
   --nav-bg-solid: rgba(8, 7, 14, 0.94);
@@ -522,6 +523,9 @@ html.m-ui body {
 /* Điện thoại: đang ở tấm bìa (hero) của Home → trang không cuộn được (shared/cover.ts) */
 html.m-cover,
 html.m-cover body { overflow: hidden; overscroll-behavior: none; }
+/* Điện thoại: đang mở khung chatbot → trang phía sau không cuộn được (chatbot.component.ts freezePage) */
+html.chat-open,
+html.chat-open body { overflow: hidden; overscroll-behavior: none; }
 /* Điện thoại: các mục gọn hơn (đầu mục sát menu hơn) */
 html.m-ui app-site-layout .section { padding-top: 64px; padding-bottom: 48px; }
 /* Điện thoại: đường kẻ ngăn giữa Dự án và Bảng giá (giống giữa Giới thiệu và Dự án) */

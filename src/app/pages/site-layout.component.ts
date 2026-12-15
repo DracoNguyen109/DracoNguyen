@@ -70,6 +70,7 @@ export class SiteLayoutComponent {
   readonly dlShown = downloadPanelShown;
   /** Đang chuyển cảnh: chặn phím bấm nút / chuyển phần (bắt ở pha capture, trước mọi trình nghe phím khác). */
   private readonly blockKeys = (e: KeyboardEvent): void => {
+    if (e.target instanceof Element && e.target.closest('app-chatbot')) return; // chatbot vẫn dùng được lúc chuyển cảnh
     if (pageLocked() && ['Enter', ' ', 'Escape', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(e.key)) {
       e.preventDefault();
       e.stopImmediatePropagation();

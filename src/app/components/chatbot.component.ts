@@ -1,8 +1,11 @@
-import { Component, ElementRef, HostListener, OnDestroy, OnInit, computed, inject, signal, viewChild } from '@angular/core';
+import { Component, ElementRef, HostListener, OnDestroy, OnInit, computed, effect, inject, signal, viewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { PortfolioService } from '../services/portfolio.service';
 import { UpdateService } from '../services/update.service';
-import { loadAnime, prefersReducedMotion, useMotion } from '../animations/motion';
+import { loadAnime, loadGsap, prefersReducedMotion, useMotion } from '../animations/motion';
+import { coverHole, introNavShow, onIntroNav } from '../shared/hole-camera';
+import { pageLocked } from '../shared/page-transition';
+import { useMobileUi } from '../shared/orbit';
 import { PlainPipe, RichPipe, stripRich } from '../shared/rich-text';
 
 interface ChatMessage {
@@ -25,7 +28,10 @@ const POLL_CLOSED_MS = 60_000; // đang thu gọn: mỗi 60 giây (để hiện 
  * server mới giữ GEMINI_API_KEY và tự ghép nội dung trang + 2 file ở /admin cho Gemini.
  * Lịch sử trò chuyện được lưu trên server (admin xem ở /admin → Chatbot AI → Lịch sử trò chuyện).
  * Chủ trang trả lời từ /admin → hiện ở đây là tin nhắn trực tiếp từ chủ trang.
- * Mọi chữ/ảnh trên khung chat sửa ở /admin → Chatbot AI → Giao diện chatbot.
+ * Ảnh đại diện trợ lý (dùng chung cho nút mở + khung chat), lời chào, gợi ý sửa ở /admin → Chatbot AI → Giao diện chatbot.
+ * - Nút mở: nửa viên nang dính mép phải màn hình, trượt từ phải vào; lần đầu chỉ hiện SAU khi chữ hero đã hiện xong.
+ * - Không bị khoá lúc chuyển cảnh: khi lớp .page-lock đang phủ thì nút + khung chat nổi lên trên lớp đó.
+ * - Điện thoại: khung chat gần kín màn hình, nền web phía sau tối lại, không bấm / cuộn được và mọi chuyển động tạm dừng.
  */
 import { EditedImgComponent } from '../shared/edited-img.component';
 import { EditTargetDirective } from '../shared/edit-target.directive';
@@ -34,7 +40,10 @@ import { EditTargetDirective } from '../shared/edit-target.directive';
   imports: [EditTargetDirective, FormsModule, RichPipe, PlainPipe, EditedImgComponent],
   template: `
     @if (open()) {
-      <section #panel class="panel glass" appEdit="chatbot" appEditLabel="chatbot" role="dialog" [attr.aria-label]="c().title | plain" [class.raised]="updates.available()">
+      @if (mobile()) {
+        <div #backdrop class="backdrop" (click)="close()"></div>
+      }
+      <section #panel class="panel glass" appEdit="chatbot" appEditLabel="chatbot" role="dialog" [attr.aria-modal]="mobile() || null" [class.over-lock]="locked()" [attr.aria-label]="c().title | plain" [class.raised]="updates.available()">
         <header>
           <span class="avatar">
             @if (avatar()) {
@@ -103,12 +112,16 @@ import { EditTargetDirective } from '../shared/edit-target.directive';
           <button type="submit" class="btn btn-primary" [disabled]="loading() || !draft().trim()" [innerHTML]="c().sendLabel | rich"></button>
         </form>
       </section>
-    } @else {
-      <button type="button" class="launcher btn btn-light" appEdit="chatbot" appEditLabel="chatbot" [class.raised]="updates.available()" (click)="toggle()">
-        @if (c().launcherIcon) {
-          <img [src]="c().launcherIcon" alt="" width="22" height="22" decoding="async" />
-        }
-        <span [innerHTML]="c().launcherLabel | rich"></span>
+    } @else if (ready()) {
+      <button #launcher type="button" class="launcher" appEdit="chatbot" appEditLabel="chatbot" [class.raised]="updates.available()" [class.over-lock]="locked()" (click)="toggle()">
+        <span class="avatar">
+          @if (avatar()) {
+            <app-img [src]="avatar()" fit="cover" [width]="34" [height]="34" />
+          } @else {
+            {{ initial() }}
+          }
+        </span>
+        <span class="launcher-text" [innerHTML]="c().launcherLabel | rich"></span>
         @if (unread()) {
           <span class="badge" [attr.aria-label]="unread() + ' tin mới'">{{ unread() }}</span>
         }
@@ -119,8 +132,7 @@ import { EditTargetDirective } from '../shared/edit-target.directive';
     :host {
       --chat-gap: 24px;
     }
-    /* .launcher.btn: thắng quy tắc nút trong suốt chung (app-site-layout .btn có position: relative) */
-    .launcher.btn,
+    .launcher,
     .panel {
       position: fixed;
       right: var(--chat-gap);
@@ -132,12 +144,51 @@ import { EditTargetDirective } from '../shared/edit-target.directive';
     .panel.raised {
       bottom: calc(var(--chat-gap) + 84px);
     }
-    .launcher {
-      padding: 12px 20px;
+    /* đang chuyển cảnh: nổi trên lớp chặn bấm .page-lock (site-layout) → vẫn bấm được */
+    .launcher.over-lock,
+    .panel.over-lock {
+      z-index: 2147483001;
     }
-    .launcher img {
-      display: block;
-      object-fit: contain;
+    /* nửa viên nang: chỉ bo tròn bên trái, bên phải liền mép màn hình */
+    .launcher {
+      right: 0;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 6px calc(16px + env(safe-area-inset-right)) 6px 6px;
+      border: 1px solid var(--border-strong);
+      border-right: 0;
+      border-radius: 999px 0 0 999px;
+      background: linear-gradient(var(--primary-soft), var(--primary-soft)), var(--nav-bg-solid);
+      box-shadow: var(--hover-glow);
+      color: var(--text);
+      cursor: pointer;
+      transition: box-shadow var(--ease-ui), border-color var(--ease-ui);
+    }
+    .launcher:hover {
+      border-color: var(--primary-light);
+      box-shadow: var(--glow);
+    }
+    .launcher:focus-visible {
+      outline: 2px solid var(--text);
+      outline-offset: 3px;
+    }
+    .launcher .avatar {
+      width: 34px;
+      height: 34px;
+    }
+    .launcher-text {
+      font-family: var(--font-display);
+      font-size: 0.78rem;
+      letter-spacing: 0.04em;
+      white-space: nowrap;
+    }
+    .backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 1400;
+      background: var(--chat-dim);
+      touch-action: none;
     }
     .panel {
       display: flex;
@@ -329,12 +380,18 @@ import { EditTargetDirective } from '../shared/edit-target.directive';
       :host {
         --chat-gap: 16px;
       }
-      .panel {
-        height: min(560px, calc(100dvh - 2 * var(--chat-gap)));
-      }
-      .panel.raised {
-        bottom: var(--chat-gap);
-      }
+    }
+    /* Điện thoại: khung chat gần kín màn hình (chừa 12px mỗi mép), nền đặc; --vv-* = vùng còn thấy khi bàn phím mở */
+    :host-context(html.m-ui) .panel {
+      --edge: 12px;
+      z-index: 1401;
+      top: calc(var(--vv-top, 0px) + var(--edge));
+      bottom: auto;
+      left: var(--edge);
+      right: var(--edge);
+      width: auto;
+      height: calc(var(--vv-h, 100dvh) - 2 * var(--edge));
+      background: var(--surface);
     }
   `,
 })
@@ -342,6 +399,12 @@ export class ChatbotComponent implements OnInit, OnDestroy {
   private readonly portfolio = inject(PortfolioService);
   readonly updates = inject(UpdateService);
   private readonly motion = useMotion();
+
+  readonly mobile = useMobileUi();
+  /** Đang chuyển cảnh (màn hình bị khoá bấm) → nút mở + khung chat nổi lên trên lớp khoá. */
+  readonly locked = pageLocked;
+  /** Chữ hero đã hiện xong (hoặc không chạy intro) → nút mở mới trượt vào; sau đó không ẩn lại nữa. */
+  readonly ready = signal(introNavShow() >= 1);
 
   readonly c = computed(() => this.portfolio.data().chatbot);
   readonly avatar = computed(() => this.c().avatar);
@@ -367,8 +430,41 @@ export class ChatbotComponent implements OnInit, OnDestroy {
   };
 
   private readonly panel = viewChild<ElementRef<HTMLElement>>('panel');
+  private readonly backdrop = viewChild<ElementRef<HTMLElement>>('backdrop');
+  private readonly launcher = viewChild<ElementRef<HTMLElement>>('launcher');
   private readonly list = viewChild<ElementRef<HTMLElement>>('list');
   private readonly input = viewChild<ElementRef<HTMLInputElement>>('input');
+
+  constructor() {
+    if (!this.ready()) {
+      const off = onIntroNav((v) => {
+        if (v < 1) return;
+        off();
+        this.ready.set(true);
+      });
+      this.motion.add({ kill: off });
+    }
+    effect(() => {
+      const el = this.launcher()?.nativeElement;
+      if (el) this.slideIn(el);
+    });
+    effect((onCleanup) => {
+      if (this.open() && this.mobile()) onCleanup(freezePage());
+    });
+  }
+
+  /** Nút mở trượt từ ngoài mép phải vào. */
+  private async slideIn(el: HTMLElement): Promise<void> {
+    if (prefersReducedMotion()) return;
+    el.style.transform = 'translateX(110%)';
+    try {
+      const { animate } = await loadAnime();
+      if (this.motion.destroyed || !el.isConnected) return;
+      await this.motion.add(animate(el, { translateX: ['110%', '0%'], duration: 700, ease: 'outQuart' }));
+    } finally {
+      el.style.transform = ''; // thư viện lỗi thì nút vẫn hiện
+    }
+  }
 
   @HostListener('document:keydown.escape')
   onEscape(): void {
@@ -391,7 +487,8 @@ export class ChatbotComponent implements OnInit, OnDestroy {
     this.schedulePoll(POLL_OPEN_MS);
     requestAnimationFrame(() => {
       this.scrollToBottom();
-      this.input()?.nativeElement.focus();
+      // điện thoại: không tự mở bàn phím, để khách đọc lời chào + câu gợi ý trước
+      if (!this.mobile()) this.input()?.nativeElement.focus();
       this.animatePanel(true);
     });
   }
@@ -512,6 +609,8 @@ export class ChatbotComponent implements OnInit, OnDestroy {
     if (!el || prefersReducedMotion()) return;
     const { animate } = await loadAnime();
     if (this.motion.destroyed) return;
+    const dim = this.backdrop()?.nativeElement;
+    if (dim) this.motion.add(animate(dim, { opacity: show ? [0, 1] : [1, 0], duration: show ? 260 : 180, ease: 'linear' }));
     const anim = this.motion.add(
       animate(el, {
         opacity: show ? [0, 1] : [1, 0],
@@ -531,6 +630,44 @@ export class ChatbotComponent implements OnInit, OnDestroy {
     if (this.motion.destroyed) return;
     this.motion.add(animate(el, { opacity: [0, 1], translateY: [8, 0], duration: 260, ease: 'outQuad' }));
   }
+}
+
+/**
+ * Điện thoại đang mở khung chat: khoá cuộn trang, tạm dừng mọi chuyển động phía sau (hố đen, nền sao, dãy album qua
+ * coverHole; hiệu ứng GSAP qua globalTimeline — khung chat dùng anime.js nên không bị ảnh hưởng) và theo dõi vùng còn
+ * thấy khi bàn phím mở. Trả về hàm khôi phục.
+ */
+function freezePage(): () => void {
+  const root = document.documentElement;
+  let active = true;
+  root.classList.add('chat-open');
+  coverHole(true);
+  loadGsap().then(({ gsap }) => {
+    if (active) gsap.globalTimeline.pause();
+  });
+
+  const vv = window.visualViewport;
+  const fit = () => {
+    if (!vv) return;
+    root.style.setProperty('--vv-h', `${vv.height}px`);
+    root.style.setProperty('--vv-top', `${vv.offsetTop}px`);
+  };
+  fit();
+  vv?.addEventListener('resize', fit);
+  vv?.addEventListener('scroll', fit);
+
+  return () => {
+    active = false;
+    root.classList.remove('chat-open');
+    coverHole(false);
+    loadGsap().then(({ gsap }) => {
+      if (!root.classList.contains('chat-open')) gsap.globalTimeline.resume();
+    });
+    vv?.removeEventListener('resize', fit);
+    vv?.removeEventListener('scroll', fit);
+    root.style.removeProperty('--vv-h');
+    root.style.removeProperty('--vv-top');
+  };
 }
 
 function readHistory(): ChatMessage[] {

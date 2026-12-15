@@ -4,7 +4,7 @@ import { Project } from '../data/portfolio.data';
 import { PortfolioService } from '../services/portfolio.service';
 import { RichPipe, PlainPipe } from '../shared/rich-text';
 import { loadGsap, loadSplitText, prefersReducedMotion, useMotion } from '../animations/motion';
-import { coverHole, tickHoleCam } from '../shared/hole-camera';
+import { coverHole, holeCovered, tickHoleCam } from '../shared/hole-camera';
 import { unplace, useMobileUi, useOrbitMode } from '../shared/orbit';
 import { deckTransition, slideState } from '../shared/deck';
 import { Swallow, applyWarp, holeNow, makeSeed, warpCss } from '../shared/spaghetti';
@@ -1325,7 +1325,7 @@ export class ProjectsComponent implements AfterViewInit, OnDestroy {
       this.stripLast = now;
       const base = prefersReducedMotion() ? 0 : STRIP_SPEED;
       const H = innerHeight;
-      const paused = !!this.albumRef();
+      const paused = holeCovered(); // đang mở album / khung chat trên điện thoại
       for (const strip of this.host.nativeElement.querySelectorAll<HTMLElement>('.strip')) {
         const st = this.stripState(strip);
         const r = strip.getBoundingClientRect();
