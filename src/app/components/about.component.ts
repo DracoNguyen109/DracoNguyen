@@ -355,7 +355,6 @@ import { slidePanel } from '../shared/space';
     :host-context(html.m-ui) .contact-rule { display: none; }
     /* nhãn Email / Điện thoại viết như các dòng Thông tin: "Email: ..." */
     :host-context(html.m-ui) .contact .eyebrow { font-size: inherit; font-weight: 400; letter-spacing: 0; text-transform: none; color: var(--text); }
-    :host-context(html.m-ui) .contact .eyebrow::after { content: ':'; }
     :host-context(html.m-ui) .contact .item { gap: 6px; }
     :host-context(html.m-ui) .info-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 16px; }
     :host-context(html.m-ui) .info-grid .wide,
@@ -373,13 +372,14 @@ import { slidePanel } from '../shared/space';
     :host-context(html.m-ui) .stat {
       display: flex;
       align-items: baseline;
+      justify-content: space-between; /* số bên trái, nhãn bên phải */
       gap: calc(12px * var(--fit, 1));
       padding: 10px 14px;
       white-space: nowrap;
       overflow: hidden;
     }
     :host-context(html.m-ui) .stat .value { font-size: calc(1.5rem * var(--fit, 1)); }
-    :host-context(html.m-ui) .stat .eyebrow { font-size: calc(0.8rem * var(--fit, 1)); }
+    :host-context(html.m-ui) .stat .eyebrow { text-align: right; font-size: calc(0.8rem * var(--fit, 1)); }
 
     @media (max-width: 900px) {
       .about-card { grid-template-columns: minmax(0, 1fr); }
