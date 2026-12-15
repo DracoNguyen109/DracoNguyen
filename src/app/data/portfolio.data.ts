@@ -170,6 +170,8 @@ export interface PortfolioData {
   site: {
     title: string;
     favicon: string;
+    /** Ảnh hiện kèm link khi chia sẻ web (Messenger, Zalo, Facebook...), đọc qua /api/share-image. */
+    shareImage: string;
     logo: string;
     updateMessage: string;
     updateButton: string;
@@ -465,6 +467,7 @@ export const DEFAULT_DATA: PortfolioData = {
   site: {
     title: 'Draco Nguyen | Photographer',
     favicon: '',
+    shareImage: '',
     logo: '/logo.png',
     updateMessage: 'Đã có bản cập nhật mới',
     updateButton: 'Tải lại trang',

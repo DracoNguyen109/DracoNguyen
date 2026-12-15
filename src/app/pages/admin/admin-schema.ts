@@ -107,7 +107,7 @@ export function buildMenu(): MenuGroup[] {
   const whole = (id: keyof PortfolioData, label = sec(id).label): MenuItem => ({ id, label, section: id });
   const offsite = (id: keyof PortfolioData, label: string): MenuItem => ({ id: `${id}-offsite`, label, section: id, fields: sec(id).offsite ?? [] });
   return [
-    { label: 'Cài đặt trang', items: [offsite('site', 'Tab trình duyệt, favicon, ảnh Drive'), offsite('booking', 'Đặt lịch: Zalo, Messenger, tin nhắn')] },
+    { label: 'Cài đặt trang', items: [offsite('site', 'Tab trình duyệt, favicon, ảnh chia sẻ link, ảnh Drive'), offsite('booking', 'Đặt lịch: Zalo, Messenger, tin nhắn')] },
     { label: 'Chatbot AI', items: [{ id: CHATS_TAB, label: 'Lịch sử trò chuyện' }, whole('chatbot'), whole('chatbotRules'), whole('chatbotKnowledge')] },
     { label: 'Khách hàng', items: [whole('clients', 'Mã khách hàng & kho ảnh')] },
     { label: 'Hình ảnh', items: [{ id: LIBRARY_TAB, label: 'Thư viện ảnh' }] },
@@ -313,10 +313,11 @@ export const SECTIONS: SectionDef[] = [
     fields: [
       { key: 'title', label: 'Tiêu đề tab trình duyệt', type: 'text' },
       { key: 'favicon', label: 'Favicon (icon trên tab)', type: 'image', noEdit: true, hint: 'Nên dùng ảnh vuông.' },
+      { key: 'shareImage', label: 'Ảnh khi chia sẻ link', type: 'image', noEdit: true, hint: 'Hiện kèm link khi gửi qua Messenger, Zalo, Facebook... Làm ảnh ngang đúng cỡ 1200 × 630.' },
       { key: 'logo', label: 'Logo (góc trái menu)', type: 'image', hint: 'Nên dùng logo MÀU TRẮNG trên NỀN TRONG SUỐT (PNG), ảnh ngang.' },
       { key: 'driveRefreshMinutes', label: 'Làm mới ảnh Google Drive sau (phút)', type: 'number', min: 1, max: 1440, step: 5, hint: 'Danh sách ảnh trong thư mục Drive (kho ảnh khách) được lưu tạm chừng này phút cho trang tải nhanh. Thêm / xoá ảnh trên Drive thì sau tối đa chừng đó phút web mới cập nhật. Mặc định 5.' },
     ],
-    offsite: ['title', 'favicon', 'driveRefreshMinutes'],
+    offsite: ['title', 'favicon', 'shareImage', 'driveRefreshMinutes'],
   },
   {
     id: 'footer',
