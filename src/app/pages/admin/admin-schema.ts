@@ -251,6 +251,7 @@ export const SECTIONS: SectionDef[] = [
             fields: [
               { key: 'name', label: 'Tên gói', type: 'text' },
               { key: 'price', label: 'Giá', type: 'text', hint: 'Ghi tự do, vd: 1.500.000đ hoặc "Liên hệ".' },
+              { key: 'oldPrice', label: 'Giá gốc (gạch ngang phía trên giá)', type: 'text', hint: 'Dùng khi giảm giá, vd: 2.000.000đ. Để trống sẽ ẩn.' },
               { key: 'unit', label: 'Đơn vị (vd: /buổi)', type: 'text' },
               { key: 'description', label: 'Mô tả ngắn', type: 'textarea' },
               { key: 'highlighted', label: 'Làm nổi bật gói này', type: 'checkbox' },

@@ -69,6 +69,8 @@ export interface ExtraTime {
 export interface PricingPlan {
   name: string;
   price: string;
+  /** Giá gốc trước khi giảm: hiện nhỏ, gạch ngang, phía trên giá. Trống = ẩn. */
+  oldPrice: string;
   unit: string;
   description: string;
   features: PlanFeature[];
@@ -311,6 +313,7 @@ export const newExtraTime = (): ExtraTime => ({ price: '200.000', note: '' });
 export const newPlan = (): PricingPlan => ({
   name: 'Gói mới',
   price: '0đ',
+  oldPrice: '',
   unit: '/buổi',
   description: '',
   features: [],
@@ -390,6 +393,7 @@ export const DEFAULT_DATA: PortfolioData = {
           {
             name: 'Cơ bản',
             price: '1.500.000đ',
+            oldPrice: '',
             unit: '/buổi',
             description: 'Phù hợp chụp chân dung, cá nhân.',
             features: [{ text: '2 giờ chụp', bright: false }, { text: '1 địa điểm', bright: false }, { text: '30 ảnh chỉnh sửa', bright: false }, { text: 'Gửi ảnh online', bright: false }],
@@ -406,6 +410,7 @@ export const DEFAULT_DATA: PortfolioData = {
           {
             name: 'Tiêu chuẩn',
             price: '3.000.000đ',
+            oldPrice: '',
             unit: '/buổi',
             description: 'Phù hợp chụp couple, gia đình, kỷ yếu.',
             features: [{ text: '4 giờ chụp', bright: false }, { text: '2 địa điểm', bright: false }, { text: '80 ảnh chỉnh sửa', bright: false }, { text: 'Gửi ảnh online', bright: false }, { text: 'Hỗ trợ tạo dáng', bright: false }],
@@ -422,6 +427,7 @@ export const DEFAULT_DATA: PortfolioData = {
           {
             name: 'Cao cấp',
             price: '6.000.000đ',
+            oldPrice: '',
             unit: '/ngày',
             description: 'Phù hợp chụp cưới, sự kiện cả ngày.',
             features: [{ text: 'Cả ngày chụp', bright: false }, { text: 'Không giới hạn địa điểm', bright: false }, { text: '200 ảnh chỉnh sửa', bright: false }, { text: 'Album in 30x30', bright: false }, { text: 'Video highlight 1 phút', bright: false }],
