@@ -1,6 +1,7 @@
 import { Component, DestroyRef, ElementRef, Injector, afterNextRender, computed, inject, signal } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
 import { PortfolioService } from '../services/portfolio.service';
+import { vnd } from '../shared/money';
 import { RichPipe } from '../shared/rich-text';
 import { RevealDirective } from '../animations/reveal.directive';
 import { EditTargetDirective } from '../shared/edit-target.directive';
@@ -82,13 +83,13 @@ const GAP = 28;
             }
             <h3 class="name" data-fit><span [innerHTML]="plan.name | rich"></span></h3>
             @if (plan.oldPrice) {
-              <p class="old-price"><s [innerHTML]="plan.oldPrice | rich"></s></p>
+              <p class="old-price"><s [innerHTML]="vnd(plan.oldPrice) | rich"></s></p>
             } @else if (oldPriceInRow(i)) {
               <!-- gói khác cùng hàng có giá gốc: chừa chỗ trống để giá các gói vẫn thẳng hàng -->
               <p class="old-price" aria-hidden="true">&nbsp;</p>
             }
             <div class="price">
-              <span class="amount"><span [innerHTML]="plan.price | rich"></span></span>
+              <span class="amount"><span [innerHTML]="vnd(plan.price) | rich"></span></span>
               <span class="unit"><span [innerHTML]="plan.unit | rich"></span></span>
             </div>
             @if (plan.description) {
@@ -225,9 +226,9 @@ const GAP = 28;
       line-height: 1.2;
     }
     .plan.highlighted .name { color: var(--primary-light); }
-    /* giá gốc (giảm giá): nhỏ, xám, gạch ngang tím, nằm giữa tên gói và giá */
-    .old-price { margin: -8px 0 4px; font-family: var(--font-display); font-size: 1.05rem; font-weight: 300; letter-spacing: 0.02em; line-height: 1.3; color: var(--muted); }
-    .old-price s { text-decoration: line-through; text-decoration-color: var(--primary-light); text-decoration-thickness: 1.5px; }
+    /* giá gốc (giảm giá): nhỏ, xám, gạch ngang mảnh + mờ hơn số (để vẫn đọc được số), nằm giữa tên gói và giá */
+    .old-price { margin: -8px 0 4px; font-family: var(--font-display); font-size: 1.05rem; font-weight: 400; letter-spacing: 0.02em; line-height: 1.3; color: var(--muted); }
+    .old-price s { text-decoration: line-through; text-decoration-color: var(--price-strike); text-decoration-thickness: 1px; }
     .price { display: flex; align-items: baseline; gap: 6px; flex-wrap: wrap; }
     .amount { font-family: var(--font-display); font-size: clamp(1.5rem, 2.6vw, 2rem); font-weight: 300; letter-spacing: 0.02em; }
     .unit { color: var(--muted); }
@@ -338,6 +339,7 @@ export class PricingComponent {
   private readonly motion = useMotion();
   readonly pr = computed(() => this.d().pricing);
   readonly priceOf = extraPrice;
+  readonly vnd = vnd;
   readonly cats = computed(() => this.pr().categories);
   /** Loại gói đang xem (mặc định loại đầu tiên). */
   private readonly picked = signal(0);

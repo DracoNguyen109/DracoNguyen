@@ -1,4 +1,5 @@
 // Mô tả các ô nhập ở trang /admin. Mỗi trường hiển thị trên portfolio phải có mặt ở đây.
+import { vnd } from '../../shared/money';
 import { PortfolioData, newGear, newCategory, newClient, newGroup, newHighlight, newFeature, newExtraTime, newPlan,
   newPricingCategory, newProject, newSocial } from '../../data/portfolio.data';
 
@@ -39,6 +40,8 @@ export interface FieldDef {
   options?: (d: PortfolioData) => string[];
   /** Ô đúng/sai đi kèm: hiện thành 1 ô vuông tick NGAY CẠNH nhãn (không chữ), vd dấu ✓ sáng của dòng quyền lợi. */
   labelToggle?: { key: string; title: string };
+  /** Ô giá tiền: gõ xong (rời ô) tự thêm dấu chấm + "đ" (1800000 → 1.800.000đ); có chữ khác thì giữ nguyên. */
+  money?: boolean;
 }
 
 export interface ListDef {
@@ -47,7 +50,7 @@ export interface ListDef {
   itemName: string;
   titleKey: string;
   /** Sửa ô titleKey ngay trên đầu mục (thay cho tên in đậm), vd giá thêm giờ; suffix = chữ cố định ngay sau ô. */
-  titleEdit?: { placeholder: string; suffix?: string };
+  titleEdit?: { placeholder: string; suffix?: string; money?: boolean };
   fields: FieldDef[];
   create: () => object;
   /** Danh sách con bên trong mỗi mục (phân cấp, vd: Thể loại → Thể loại con → Album). */
@@ -245,13 +248,13 @@ export const SECTIONS: SectionDef[] = [
             itemName: 'gói chụp',
             titleKey: 'name',
             collapsible: true,
-            summary: (p) => [p.price, p.highlighted ? 'nổi bật' : ''].filter(Boolean).join(' · '),
+            summary: (p) => [vnd(p.price), p.highlighted ? 'nổi bật' : ''].filter(Boolean).join(' · '),
             moveTargets: (d) =>
               d.pricing.categories.map((c, ci) => ({ label: c.name || '(chưa đặt tên)', path: `pricing/categories/${ci}/plans`, items: c.plans })),
             fields: [
               { key: 'name', label: 'Tên gói', type: 'text' },
-              { key: 'price', label: 'Giá', type: 'text', hint: 'Ghi tự do, vd: 1.500.000đ hoặc "Liên hệ".' },
-              { key: 'oldPrice', label: 'Giá gốc (gạch ngang phía trên giá)', type: 'text', hint: 'Dùng khi giảm giá, vd: 2.000.000đ. Để trống sẽ ẩn.' },
+              { key: 'price', label: 'Giá', type: 'text', money: true, hint: 'Chỉ cần gõ số, vd 1800000 → 1.800.000đ. Ghi chữ cũng được, vd "Liên hệ".' },
+              { key: 'oldPrice', label: 'Giá gốc (gạch ngang phía trên giá)', type: 'text', money: true, hint: 'Dùng khi giảm giá, chỉ cần gõ số. Để trống sẽ ẩn.' },
               { key: 'unit', label: 'Đơn vị (vd: /buổi)', type: 'text' },
               { key: 'description', label: 'Mô tả ngắn', type: 'textarea' },
               { key: 'highlighted', label: 'Làm nổi bật gói này', type: 'checkbox' },
@@ -276,7 +279,7 @@ export const SECTIONS: SectionDef[] = [
                 label: 'Thêm giờ chụp',
                 itemName: 'tùy chọn giờ',
                 titleKey: 'price',
-                titleEdit: { placeholder: '200.000', suffix: 'đ/30 phút' },
+                titleEdit: { placeholder: '200.000', suffix: 'đ/30 phút', money: true },
                 fields: [{ key: 'note', label: 'Ghi chú', type: 'text' }],
                 create: newExtraTime,
               },

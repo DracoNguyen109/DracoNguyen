@@ -4,6 +4,7 @@ import { NgTemplateOutlet } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { PortfolioData } from '../../data/portfolio.data';
+import { vnd } from '../../shared/money';
 import { PortfolioService } from '../../services/portfolio.service';
 import { UpdateService } from '../../services/update.service';
 import { AdminApiService, LibraryImage, UsageReport, VercelDeployment } from '../../services/admin-api.service';
@@ -567,6 +568,12 @@ export class AdminComponent {
   update(obj: any, key: string, value: unknown): void {
     obj[key] = value;
     this.markDirty();
+  }
+
+  /** Rời ô giá tiền: tự thêm dấu chấm + đơn vị (1800000 → 1.800.000đ). */
+  tidyMoney(obj: any, key: string, unit = 'đ'): void {
+    const text = vnd(obj[key], unit);
+    if (text !== (obj[key] ?? '')) this.update(obj, key, text);
   }
 
   updateNumber(obj: any, f: FieldDef, value: unknown): void {

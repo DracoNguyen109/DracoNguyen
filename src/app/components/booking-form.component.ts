@@ -1,6 +1,7 @@
 import { Component, Injectable, computed, inject, input, signal } from '@angular/core';
 import { PortfolioService } from '../services/portfolio.service';
 import { RichPipe, stripRich } from '../shared/rich-text';
+import { formatMoney } from '../shared/money';
 import { PricingPlan } from '../data/portfolio.data';
 import { NgTemplateOutlet } from '@angular/common';
 import { useMobileUi } from '../shared/orbit';
@@ -21,11 +22,6 @@ export function serviceName(plan: { name: string }, category = ''): string {
 export function moneyOf(text: string): number | null {
   const digits = stripRich(text).replace(/\D/g, '');
   return digits ? Number(digits) : null;
-}
-
-/** 1500000 → "1.500.000". */
-export function formatMoney(n: number): string {
-  return String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
 }
 
 /** Giá thêm giờ để hiện: là số thì ghi lại có dấu chấm ("200000" → "200.000"), không thì giữ nguyên. */
