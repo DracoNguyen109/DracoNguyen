@@ -311,7 +311,7 @@
             </button>
           } @else if (l.titleEdit) {
             <label class="title-edit">
-              <input type="text" inputmode="numeric" [ngModel]="item[l.titleKey]" (ngModelChange)="update(item, l.titleKey, $event)" (blur)="l.titleEdit.money && tidyMoney(item, l.titleKey, '')" [placeholder]="l.titleEdit.placeholder" [attr.aria-label]="l.itemName" />
+              <input type="text" inputmode="numeric" [appMoney]="l.titleEdit.money ? '' : null" [ngModel]="item[l.titleKey]" (ngModelChange)="update(item, l.titleKey, $event)" (blur)="l.titleEdit.money && tidyMoney(item, l.titleKey, '')" [placeholder]="l.titleEdit.placeholder" [attr.aria-label]="l.itemName" />
               @if (l.titleEdit.suffix) {
                 <span class="muted">{{ l.titleEdit.suffix }}</span>
               }
@@ -476,7 +476,7 @@
             <button type="button" (click)="stepText(obj, f, 1, $event)" aria-label="Tăng">+</button>
           </div>
         } @else {
-          <input [type]="f.type === 'email' ? 'email' : f.type === 'url' ? 'url' : 'text'" [ngModel]="obj[f.key]" (ngModelChange)="update(obj, f.key, $event)" (blur)="f.money && tidyMoney(obj, f.key)" />
+          <input [type]="f.type === 'email' ? 'email' : f.type === 'url' ? 'url' : 'text'" [appMoney]="f.money ? 'đ' : null" [ngModel]="obj[f.key]" (ngModelChange)="update(obj, f.key, $event)" (blur)="f.money && tidyMoney(obj, f.key)" />
         }
       }
     }

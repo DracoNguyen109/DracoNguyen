@@ -11,6 +11,7 @@ import { AdminApiService, LibraryImage, UsageReport, VercelDeployment } from '..
 import { CHATS_TAB, FieldDef, LIBRARY_TAB, ListDef, SECTIONS, STORAGE_TAB, buildMenu } from './admin-schema';
 import { Crumb, DrawerBlock, pathCrumbs, resolveList, resolveTarget, withIndex } from './visual-edit';
 import type { EditOption, FromPreview } from '../../shared/edit-mode';
+import { MoneyInputDirective } from './money-input.directive';
 import { ChatInboxComponent } from './chat-inbox.component';
 import { ClientFlagsComponent } from './client-flags.component';
 import { AdminMobileComponent } from './admin-mobile.component';
@@ -51,7 +52,7 @@ const TABLE_LABELS: Record<string, string> = {
 
 @Component({
   selector: 'app-admin',
-  imports: [FormsModule, RouterLink, NgTemplateOutlet, ChatInboxComponent, ClientFlagsComponent, AdminMobileComponent, ClientCodeComponent, ImageEditorComponent, EditedImgComponent],
+  imports: [MoneyInputDirective, FormsModule, RouterLink, NgTemplateOutlet, ChatInboxComponent, ClientFlagsComponent, AdminMobileComponent, ClientCodeComponent, ImageEditorComponent, EditedImgComponent],
   templateUrl: './admin.component.html',
   styleUrl: './admin.component.css',
 })

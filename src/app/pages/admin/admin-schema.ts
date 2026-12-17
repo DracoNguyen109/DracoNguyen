@@ -40,7 +40,7 @@ export interface FieldDef {
   options?: (d: PortfolioData) => string[];
   /** Ô đúng/sai đi kèm: hiện thành 1 ô vuông tick NGAY CẠNH nhãn (không chữ), vd dấu ✓ sáng của dòng quyền lợi. */
   labelToggle?: { key: string; title: string };
-  /** Ô giá tiền: gõ xong (rời ô) tự thêm dấu chấm + "đ" (1800000 → 1.800.000đ); có chữ khác thì giữ nguyên. */
+  /** Ô giá tiền: đang gõ là tự thêm dấu chấm + "đ" (1800000 → 1.800.000đ); có chữ khác thì giữ nguyên. */
   money?: boolean;
 }
 
