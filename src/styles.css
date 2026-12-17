@@ -95,7 +95,7 @@
   --primary: #8b5cf6;
   --primary-hover: #a78bfa;
   --primary-light: #c4b5fd;
-  --price-strike: rgba(196, 181, 253, 0.35); /* gạch ngang giá gốc: mờ hơn số */
+  --price-strike: #ece6ff; /* gạch ngang giá gốc: mảnh nhưng sáng hơn số */
   --primary-deep: #4c1d95;
   --primary-soft: rgba(139, 92, 246, 0.2);
   --pill-active-border: rgba(255, 255, 255, 0.6);

@@ -226,7 +226,7 @@ const GAP = 28;
       line-height: 1.2;
     }
     .plan.highlighted .name { color: var(--primary-light); }
-    /* giá gốc (giảm giá): nhỏ, xám, gạch ngang mảnh + mờ hơn số (để vẫn đọc được số), nằm giữa tên gói và giá */
+    /* giá gốc (giảm giá): nhỏ, xám, gạch ngang mảnh 1px nhưng sáng hơn số (không che số), nằm giữa tên gói và giá */
     .old-price { margin: -8px 0 4px; font-family: var(--font-display); font-size: 1.05rem; font-weight: 400; letter-spacing: 0.02em; line-height: 1.3; color: var(--muted); }
     .old-price s { text-decoration: line-through; text-decoration-color: var(--price-strike); text-decoration-thickness: 1px; }
     .price { display: flex; align-items: baseline; gap: 6px; flex-wrap: wrap; }
