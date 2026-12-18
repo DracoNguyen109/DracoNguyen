@@ -22,40 +22,6 @@ button:disabled {
   margin: 0;
 }
 
-/* ---------- Đăng nhập ---------- */
-.login-wrap {
-  min-height: 100vh;
-  display: grid;
-  place-items: center;
-  padding: 24px;
-}
-
-.login {
-  width: min(400px, 100%);
-  display: grid;
-  gap: 16px;
-  padding: 40px 36px;
-  border-radius: var(--radius);
-  background: var(--glass);
-  border: 1px solid var(--border-strong);
-  box-shadow: var(--glass-shadow), var(--glow);
-  backdrop-filter: var(--glass-blur);
-  -webkit-backdrop-filter: var(--glass-blur);
-}
-
-.login h1 {
-  margin: 0 0 8px;
-  font-size: 1.6rem;
-  font-weight: 800;
-  text-align: center;
-  text-shadow: var(--text-glow);
-}
-
-.login a {
-  text-align: center;
-  font-size: 0.9rem;
-}
-
 /* ---------- Bố cục ---------- */
 .admin {
   --top-h: 60px;
@@ -169,12 +135,7 @@ button:disabled {
   padding: 10px 16px;
   border-bottom: 1px solid var(--border);
 }
-.preview-hint {
-  flex: 1;
-  min-width: 0;
-  font-size: 0.82rem;
-  text-align: center;
-}
+
 .preview-stage {
   flex: 1;
   min-height: 0;
@@ -245,23 +206,7 @@ button:disabled {
 .path-step.current { color: var(--text); border-color: var(--border-strong); box-shadow: var(--glow); }
 .path-sep { color: var(--faint); font-size: 0.85rem; }
 .preview-gap { flex: 1; }
-.link-btn {
-  padding: 0;
-  border: none;
-  background: none;
-  color: var(--primary-light);
-  font: inherit;
-  text-decoration: underline;
-  text-underline-offset: 3px;
-}
-.preview-hint kbd {
-  padding: 0 5px;
-  border-radius: 5px;
-  border: 1px solid var(--border);
-  background: var(--surface);
-  font: inherit;
-  font-size: 0.75rem;
-}
+
 .drawer-block + .drawer-block {
   margin-top: 26px;
   padding-top: 20px;
@@ -272,11 +217,7 @@ button:disabled {
   font-size: 1.15rem;
   font-weight: 800;
 }
-.crumbs {
-  margin: 0 0 4px;
-  font-size: 0.78rem;
-  color: var(--muted);
-}
+
 .drawer .panel {
   padding: 16px;
 }
@@ -369,8 +310,7 @@ button:disabled {
   color: var(--muted);
 }
 
-.sidebar nav button,
-.sidebar-foot button {
+.sidebar nav button {
   text-align: left;
   padding: 9px 14px;
   border: 1px solid transparent;
@@ -380,8 +320,7 @@ button:disabled {
   transition: color 0.2s, background-color 0.2s, border-color 0.2s, box-shadow 0.2s;
 }
 
-.sidebar nav button:hover,
-.sidebar-foot button:hover {
+.sidebar nav button:hover {
   color: var(--text);
   background: rgba(255, 255, 255, 0.04);
 }
@@ -391,16 +330,6 @@ button:disabled {
   background: var(--primary-soft);
   border-color: var(--border-strong);
   box-shadow: var(--hover-glow);
-}
-
-.sidebar-foot {
-  margin-top: auto;
-  display: grid;
-  gap: 4px;
-}
-
-.sidebar-foot a {
-  padding: 10px 12px;
 }
 
 .content {
@@ -456,8 +385,6 @@ button:disabled {
 
 /* Gợi ý phím tắt dưới tiêu đề */
 
-
-
 /* Nút hiện/ẩn chatbot */
 .chat-toggle .dot {
   width: 8px;
@@ -510,25 +437,28 @@ button:disabled {
 .sorting { user-select: none; cursor: grabbing; }
 .sorting .compact-row { touch-action: none; }
 .panel.item.dragging, .compact-row.dragging { border-color: var(--border-strong); box-shadow: var(--glow); background: var(--surface); }
-.field.inline, .name-move { display: flex; }
-.field.inline { align-items: center; gap: 12px; }
-.field.inline .label { flex: none; width: 136px; }
-.field.inline > :not(.label), .pair { flex: 1; min-width: 0; }
-.field.inline > .check { flex: none; }
+/* Ô cạnh nhãn: cột nhãn trong 1 khung rộng bằng nhãn dài nhất của khung đó → các ô thẳng hàng, không chừa trống thừa */
+.panel { grid-template-columns: max-content minmax(0, 1fr); }
+.panel > * { grid-column: 1 / -1; }
+.panel > .field.inline { display: grid; grid-template-columns: subgrid; align-items: center; }
+.field.inline > :not(.label) { min-width: 0; }
+.field.inline > .check { justify-self: start; }
+.name-move, .pair { display: flex; }
+.pair { flex: 1; min-width: 0; }
 /* ô ảnh cạnh nhãn: ô nhỏ gọn */
 .field.inline .thumb { width: 96px; height: 64px; }
 .field.inline .thumb.fixed { height: auto; }
 /* Hàng tiêu đề mục: ô tên ngay trên hàng + nút xoá ✕ (thay cho nút "Xoá") */
-.item-head > .head-input { flex: 1; min-width: 0; font-weight: 700; border-color: transparent; background: none; }
+.item-head > .head-input { flex: 1; min-width: 0; margin-left: -14px; font-weight: 700; border-color: transparent; background: none; }
 .item-head > .head-input:focus { border-color: var(--border-strong); }
 .icon-del { flex: none; width: 30px; height: 30px; padding: 0; border: 1px solid transparent; border-radius: 8px; background: none; color: var(--muted); font-size: 0.95rem; cursor: pointer; }
-.icon-del:hover { color: var(--danger); border-color: rgba(248, 113, 113, 0.4); }
+.icon-del:hover { color: var(--danger); }
 .drawer-title .icon-del { margin-left: auto; }
 .item-head { cursor: grab; }
 .panel.flat { gap: 8px; padding: 8px 12px 12px; }
 .flat > .item-head { padding-bottom: 0; border: 0; }
 .sorting .panel.item { touch-action: none; }
-.pair { display: flex; align-items: center; gap: 8px; }
+.pair { align-items: center; gap: 8px; }
 .pair input[type='text'] { flex: 1; min-width: 0; }
 .name-move { position: relative; align-items: center; gap: 8px; }
 .name-move > input { flex: 1; min-width: 0; font-weight: 700; }
@@ -544,7 +474,6 @@ button:disabled {
 input.compact-toggle[type='checkbox'] { flex: none; width: 20px; height: 20px; margin: 0; padding: 0; cursor: pointer; accent-color: var(--primary); }
 .compact-row input.money { flex: 0 0 96px; }
 .compact-row .muted { flex: none; white-space: nowrap; }
-
 
 input:not([type='file']),
 select,
@@ -581,7 +510,6 @@ textarea:focus {
   padding-bottom: 12px;
   border-bottom: 1px solid var(--border);
 }
-
 
 .fig-actions button {
   padding: 4px 10px;
@@ -1339,11 +1267,6 @@ select option {
 }
 
 /* ----- Danh sách phân cấp (Thể loại → Thể loại con → Album) ----- */
-.tree-tools {
-  display: flex;
-  gap: 8px;
-  margin: 12px 0 4px;
-}
 .list-block.nested {
   display: grid;
   gap: 10px;
@@ -1476,9 +1399,7 @@ select option {
 }
 
 @media (max-width: 1000px) {
-  .preview-hint {
-    display: none;
-  }
+  
   .visual.with-drawer {
     grid-template-columns: minmax(0, 1fr);
   }
