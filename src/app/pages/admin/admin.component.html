@@ -96,9 +96,9 @@
             </header>
             <div class="drawer-body">
               @if (drawer(); as d) {
-                @if (d.adds.length) {
+                @if (drawerAdds().length) {
                   <div class="drawer-adds">
-                    @for (a of d.adds; track a.target) {
+                    @for (a of drawerAdds(); track a.target) {
                       <button type="button" class="btn btn-outline small" (click)="addAt(a.target)">+ {{ a.label }}</button>
                     }
                   </div>
@@ -117,14 +117,14 @@
                         </div>
                       }
                       @for (l of b.lists; track l.key) {
-                        <h4 class="list-title">{{ l.label }}</h4>
+                        <h4 class="list-title">{{ l.label }} <button type="button" class="compact-add" (click)="addList(list(b.section.id, l.key), l, b.section.id + '/' + l.key)" [title]="'Thêm ' + l.itemName" [attr.aria-label]="'Thêm ' + l.itemName">+</button></h4>
                         <ng-container *ngTemplateOutlet="listBlock; context: { $implicit: l, items: list(b.section.id, l.key), depth: 0, base: b.section.id + '/' + l.key }" />
                       }
                     </section>
                   }
                   @case ('item') {
                     <section class="drawer-block">
-                      <h3 class="drawer-title">{{ b.title }}</h3>
+                      <h3 class="drawer-title">{{ b.title }} <button type="button" class="compact-add" (click)="addList(b.items, b.def, parentList(b.target))" [title]="'Thêm ' + b.def.itemName" [attr.aria-label]="'Thêm ' + b.def.itemName">+</button></h3>
                       <div class="item-actions drawer-actions">
                         <button type="button" (click)="moveDrawerItem(b, -1)" [disabled]="b.index === 0" title="Lên / sang trái">↑</button>
                         <button type="button" (click)="moveDrawerItem(b, 1)" [disabled]="b.index === b.items.length - 1" title="Xuống / sang phải">↓</button>
@@ -141,7 +141,7 @@
                       </div>
                       @for (sub of b.def.lists ?? []; track sub.key) {
                         @if (!sub.compact) {
-                          <h4 class="list-title">{{ sub.label }} <span class="muted">({{ b.item[sub.key].length }})</span></h4>
+                          <h4 class="list-title">{{ sub.label }} <span class="muted">({{ b.item[sub.key].length }})</span> <button type="button" class="compact-add" (click)="addList(b.item[sub.key], sub, b.target + '/' + sub.key)" [title]="'Thêm ' + sub.itemName" [attr.aria-label]="'Thêm ' + sub.itemName">+</button></h4>
                         }
                         <ng-container *ngTemplateOutlet="listBlock; context: { $implicit: sub, items: b.item[sub.key], depth: 0, base: b.target + '/' + sub.key }" />
                       }
@@ -213,7 +213,7 @@
               </div>
             }
             @for (l of v.lists; track l.key) {
-              <h2 class="list-title">{{ l.label }}</h2>
+              <h2 class="list-title">{{ l.label }} <button type="button" class="compact-add" (click)="addList(list(v.section.id, l.key), l, null)" [title]="'Thêm ' + l.itemName" [attr.aria-label]="'Thêm ' + l.itemName">+</button></h2>
               <ng-container *ngTemplateOutlet="listBlock; context: { $implicit: l, items: list(v.section.id, l.key), depth: 0 }" />
             }
             }
@@ -358,7 +358,7 @@
           @for (sub of l.lists ?? []; track sub.key) {
             <div class="sub-list">
               @if (!sub.compact) {
-                <h3 class="sub-title">{{ sub.label }} <span class="muted">({{ item[sub.key].length }})</span></h3>
+                <h3 class="sub-title">{{ sub.label }} <span class="muted">({{ item[sub.key].length }})</span> <button type="button" class="compact-add" (click)="addList(item[sub.key], sub, null)" [title]="'Thêm ' + sub.itemName" [attr.aria-label]="'Thêm ' + sub.itemName">+</button></h3>
               }
               <ng-container *ngTemplateOutlet="listBlock; context: { $implicit: sub, items: item[sub.key], depth: depth + 1, base: null }" />
             </div>
@@ -370,7 +370,6 @@
         <p class="muted empty-list">Chưa có {{ l.itemName }} nào.</p>
       }
     }
-    <button type="button" class="btn btn-outline add" [class.small]="depth > 0" (click)="addItem(items, l); base && l.collapsible && openDrawer(base + '/' + (items.length - 1))">+ Thêm {{ l.itemName }}</button>
   </div>
   }
 </ng-template>
@@ -401,7 +400,7 @@
         <input type="text" [ngModel]="obj[f.key]" (ngModelChange)="update(obj, f.key, $event)" [placeholder]="f.label" [attr.aria-label]="f.label" />
       </div>
     } @else {
-      <span class="label">{{ f.label }}</span>
+      <span class="label">{{ f.label }}@if (f.type === 'images') { <button type="button" class="compact-add" (click)="openPicker(obj, f.key, 'append')" title="Thêm ảnh" aria-label="Thêm ảnh">+</button>}</span>
     }
     @if (f.toggle) {
     } @else if (f.before) {
@@ -477,7 +476,6 @@
           }
         </div>
         <div class="image-actions">
-          <button type="button" class="btn btn-outline small" (click)="openPicker(obj, f.key, 'append')">+ Thêm ảnh</button>
           @if (albumSelCount(obj[f.key]); as n) {
             <span class="sel-bar">
               <b>Đã chọn {{ n }} ảnh</b>

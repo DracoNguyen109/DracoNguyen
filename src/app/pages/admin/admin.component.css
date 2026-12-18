@@ -524,6 +524,8 @@ button:disabled {
 .compact-list { display: grid; gap: 8px; margin: 18px 0 6px; }
 .compact-head, .compact-row { display: flex; align-items: center; gap: 12px; }
 .compact-head { font-weight: 700; }
+.list-title, .sub-title, .drawer-title { display: flex; align-items: center; gap: 10px; }
+.label .compact-add { margin-left: 10px; }
 .compact-add { width: 30px; height: 30px; padding: 0; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); color: inherit; font-size: 1.15rem; cursor: pointer; }
 .compact-row { padding: 6px 12px 6px 6px; border: 1px solid var(--border); border-radius: 12px; }
 .compact-row input[type='text'] { flex: 1; min-width: 0; border-color: transparent; background: none; }
@@ -609,10 +611,6 @@ textarea:focus {
 button.danger {
   color: var(--danger);
   border-color: rgba(248, 113, 113, 0.4);
-}
-
-.add {
-  margin-top: 16px;
 }
 
 .btn.small {
@@ -1368,9 +1366,6 @@ select option {
   gap: 10px;
   padding-left: 14px;
   border-left: 2px solid var(--primary-soft);
-}
-.list-block.nested > .add {
-  justify-self: start;
 }
 .sub-list {
   display: grid;

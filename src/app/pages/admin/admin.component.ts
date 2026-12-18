@@ -138,6 +138,17 @@ export class AdminComponent {
     const target = this.drawer()?.target;
     return target ? this.editableBlocks(target) : [];
   });
+  /** Nút "+ Thêm …" trên đầu bảng: bỏ những cái đã có nút [+] cạnh tiêu đề (danh sách đang hiện / danh sách của mục đang mở). */
+  readonly drawerAdds = computed<EditOption[]>(() => {
+    const d = this.drawer();
+    if (!d) return [];
+    const shown = new Set<string>();
+    for (const b of this.drawerBlocks()) {
+      if (b.kind === 'section') for (const l of b.lists) shown.add(`${b.section.id}/${l.key}`);
+      if (b.kind === 'item') shown.add(this.parentList(b.target));
+    }
+    return d.adds.filter((a) => !shown.has(a.target));
+  });
   private previewRaf = 0;
   /** Chế độ "Di chuyển" của khung xem trước: kéo để dời chi tiết / đổi thứ tự mục. */
   readonly moveMode = signal(false);
@@ -939,6 +950,18 @@ export class AdminComponent {
     if (target < 0 || target >= items.length) return;
     [items[index], items[target]] = [items[target], items[index]];
     this.markDirty();
+  }
+
+  /** Nút [+] cạnh tiêu đề danh sách: thêm mục; trong bảng công cụ (có base) mục có cấp con thì mở luôn trang của mục mới. */
+  addList(items: any[], def: ListDef, base: string | null): void {
+    if (def.compact) return;
+    this.addItem(items, def);
+    if (base && def.collapsible) this.openDrawer(`${base}/${items.length - 1}`);
+  }
+
+  /** "pricing/categories/0" → "pricing/categories" (danh sách chứa mục). */
+  parentList(target: string): string {
+    return target.split('/').slice(0, -1).join('/');
   }
 
   // ---------- Danh sách gọn (ListDef.compact, vd Quyền lợi) ----------
