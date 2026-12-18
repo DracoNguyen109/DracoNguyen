@@ -2,7 +2,6 @@ import { Component, DestroyRef, ElementRef, HostListener, computed, effect, inje
 import { DomSanitizer } from '@angular/platform-browser';
 import { NgTemplateOutlet } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { RouterLink } from '@angular/router';
 import { PortfolioData } from '../../data/portfolio.data';
 import { vnd } from '../../shared/money';
 import { PortfolioService } from '../../services/portfolio.service';
@@ -15,6 +14,7 @@ import { MoneyInputDirective } from './money-input.directive';
 import { ChatInboxComponent } from './chat-inbox.component';
 import { ClientFlagsComponent } from './client-flags.component';
 import { AdminMobileComponent } from './admin-mobile.component';
+import { AdminGateComponent } from './admin-gate.component';
 import { ClientCodeComponent } from './client-code.component';
 import { EditorResult, ImageEditorComponent } from './image-editor.component';
 import { buildBreakdown, collectImageRefs } from './storage-usage';
@@ -52,7 +52,7 @@ const TABLE_LABELS: Record<string, string> = {
 
 @Component({
   selector: 'app-admin',
-  imports: [MoneyInputDirective, FormsModule, RouterLink, NgTemplateOutlet, ChatInboxComponent, ClientFlagsComponent, AdminMobileComponent, ClientCodeComponent, ImageEditorComponent, EditedImgComponent],
+  imports: [MoneyInputDirective, FormsModule, NgTemplateOutlet, ChatInboxComponent, ClientFlagsComponent, AdminMobileComponent, AdminGateComponent, ClientCodeComponent, ImageEditorComponent, EditedImgComponent],
   templateUrl: './admin.component.html',
   styleUrl: './admin.component.css',
 })
@@ -162,7 +162,6 @@ export class AdminComponent {
   readonly usageLoading = signal(false);
 
   readonly busy = signal(false);
-  readonly loginError = signal('');
   readonly toast = signal<{ text: string; error: boolean } | null>(null);
   readonly images = signal<LibraryImage[]>([]);
   readonly libraryLoading = signal(false);
@@ -199,7 +198,6 @@ export class AdminComponent {
   readonly cleanDeployments = signal(true);
   readonly cleanupProgress = signal<string | null>(null);
 
-  password = '';
   draft: PortfolioData = structuredClone(this.portfolio.data());
   dirty = false;
   /** Tăng mỗi khi bản nháp thay đổi → các computed bên dưới tự tính lại (không tính trong template). */
@@ -523,21 +521,10 @@ export class AdminComponent {
     if (this.dirty) event.preventDefault();
   }
 
-  // ---------- Đăng nhập ----------
-  async login(): Promise<void> {
-    if (!this.password) return;
-    this.busy.set(true);
-    this.loginError.set('');
-    try {
-      const { weakPassword } = await this.api.login(this.password);
-      this.password = '';
-      if (weakPassword) {
-        this.showToast('Mật khẩu admin đang ngắn hơn 12 ký tự, dễ bị dò. Hãy đổi ADMIN_PASSWORD trên Vercel cho dài và khó đoán hơn.', true);
-      }
-    } catch (e) {
-      this.loginError.set(errorText(e));
-    } finally {
-      this.busy.set(false);
+  // ---------- Đăng nhập (cổng ẩn admin-gate.component.ts) ----------
+  onEntered(weakPassword: boolean): void {
+    if (weakPassword) {
+      this.showToast('Mật khẩu admin đang ngắn hơn 12 ký tự, dễ bị dò. Hãy đổi ADMIN_PASSWORD trên Vercel cho dài và khó đoán hơn.', true);
     }
   }
 

@@ -63,6 +63,6 @@ export class UpdateNoticeComponent {
   readonly d = inject(PortfolioService).data;
 
   isAdmin(): boolean {
-    return location.pathname.startsWith('/admin');
+    return location.pathname.startsWith('/setting');
   }
 }

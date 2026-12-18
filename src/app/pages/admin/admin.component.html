@@ -1,17 +1,6 @@
 @if (!api.loggedIn()) {
-  <div class="login-wrap">
-    <form class="login" (ngSubmit)="login()">
-      <h1>Đăng nhập quản trị</h1>
-      <input type="password" name="password" [(ngModel)]="password" placeholder="Mật khẩu admin" autocomplete="current-password" required />
-      @if (loginError()) {
-        <p class="error">{{ loginError() }}</p>
-      }
-      <button class="btn btn-primary" type="submit" [disabled]="busy() || !password">
-        {{ busy() ? 'Đang kiểm tra...' : 'Đăng nhập' }}
-      </button>
-      <a routerLink="/">← Về trang chủ</a>
-    </form>
-  </div>
+  <!-- Cổng đăng nhập ẩn: hố đen "đơ", Ctrl + bấm chuột trái rồi gõ mật khẩu + Enter (admin-gate.component.ts) -->
+  <app-admin-gate (entered)="onEntered($event)" />
 } @else {
   <!-- Điện thoại: admin đơn giản, chỉ sửa số Kinh nghiệm + xem ảnh khách gắn cờ (admin-mobile.component.ts) -->
   @if (phone()) {

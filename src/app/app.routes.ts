@@ -41,9 +41,10 @@ export const routes: Routes = [
     ],
   },
   {
-    path: 'admin',
+    // Trang quản trị ở /setting (KHÔNG còn /admin: đường dẫn cũ về trang chủ như mọi đường dẫn lạ).
+    path: 'setting',
     loadComponent: () => import('./pages/admin/admin.component').then((m) => m.AdminComponent),
-    // Rời /admin (nút Back, chuyển trang) khi còn thay đổi chưa lưu → hỏi "Bạn muốn lưu không?".
+    // Rời /setting (nút Back, chuyển trang) khi còn thay đổi chưa lưu → hỏi "Bạn muốn lưu không?".
     canDeactivate: [(admin: { confirmLeave(): Promise<boolean> }) => admin.confirmLeave()],
   },
   { path: '**', redirectTo: '' },
