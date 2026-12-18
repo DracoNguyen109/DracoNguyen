@@ -132,14 +132,17 @@
                       </div>
                       <div class="panel">
                         @for (f of b.def.fields; track f.key) {
-                          <ng-container *ngTemplateOutlet="field; context: { $implicit: f, obj: b.item }" />
                           @if (f.key === b.def.titleKey && b.def.moveTargets) {
                             <ng-container *ngTemplateOutlet="moveTo; context: { $implicit: b.def, items: b.items, index: b.index, drawer: b }" />
+                          } @else {
+                            <ng-container *ngTemplateOutlet="field; context: { $implicit: f, obj: b.item }" />
                           }
                         }
                       </div>
                       @for (sub of b.def.lists ?? []; track sub.key) {
-                        <h4 class="list-title">{{ sub.label }} <span class="muted">({{ b.item[sub.key].length }})</span></h4>
+                        @if (!sub.compact) {
+                          <h4 class="list-title">{{ sub.label }} <span class="muted">({{ b.item[sub.key].length }})</span></h4>
+                        }
                         <ng-container *ngTemplateOutlet="listBlock; context: { $implicit: sub, items: b.item[sub.key], depth: 0 }" />
                       }
                     </section>
@@ -285,6 +288,23 @@
 
 <!-- Một danh sách (có thể lồng nhau: Thể loại → Thể loại con → Album) -->
 <ng-template #listBlock let-l let-items="items" let-depth="depth">
+  @if (l.compact; as c) {
+    <!-- Danh sách gọn (vd Quyền lợi): tiêu đề + "+", mỗi mục 1 hàng ô chữ + ô tick -->
+    <div class="compact-list">
+      <div class="compact-head">
+        <span>{{ l.label }}</span>
+        <button type="button" class="compact-add" (click)="addCompact(items, l, $event)" [title]="'Thêm ' + l.itemName" [attr.aria-label]="'Thêm ' + l.itemName">+</button>
+      </div>
+      @for (item of items; track item; let i = $index) {
+        <div class="compact-row" (pointerdown)="compactPress(items, item, $event)">
+          <input type="text" [ngModel]="item[l.titleKey]" (ngModelChange)="update(item, l.titleKey, $event)" (blur)="dropIfEmpty(items, l, item)" [placeholder]="c.placeholder ?? ''" [attr.aria-label]="l.itemName" title="Nhấn giữ rồi kéo để đổi chỗ · Xoá hết chữ để xoá dòng" />
+          @if (c.toggle; as t) {
+            <input type="checkbox" class="compact-toggle" [title]="t.title" [attr.aria-label]="t.title" [ngModel]="item[t.key]" (ngModelChange)="update(item, t.key, $event)" />
+          }
+        </div>
+      }
+    </div>
+  } @else {
   <div class="list-block" [class.nested]="depth > 0" [attr.data-depth]="depth">
     @if (l.searchKeys && items.length) {
       <div class="list-search">
@@ -327,14 +347,17 @@
         </div>
         @if (open) {
           @for (f of l.fields; track f.key) {
-            <ng-container *ngTemplateOutlet="field; context: { $implicit: f, obj: item }" />
             @if (f.key === l.titleKey && l.moveTargets) {
               <ng-container *ngTemplateOutlet="moveTo; context: { $implicit: l, items: items, index: i, drawer: null }" />
+            } @else {
+              <ng-container *ngTemplateOutlet="field; context: { $implicit: f, obj: item }" />
             }
           }
           @for (sub of l.lists ?? []; track sub.key) {
             <div class="sub-list">
-              <h3 class="sub-title">{{ sub.label }} <span class="muted">({{ item[sub.key].length }})</span></h3>
+              @if (!sub.compact) {
+                <h3 class="sub-title">{{ sub.label }} <span class="muted">({{ item[sub.key].length }})</span></h3>
+              }
               <ng-container *ngTemplateOutlet="listBlock; context: { $implicit: sub, items: item[sub.key], depth: depth + 1 }" />
             </div>
           }
@@ -347,29 +370,45 @@
     }
     <button type="button" class="btn btn-outline add" [class.small]="depth > 0" (click)="addItem(items, l)">+ Thêm {{ l.itemName }}</button>
   </div>
+  }
 </ng-template>
 
-<!-- "Chuyển sang…": dời 1 mục (album / gói chụp) sang danh sách khác, nằm ngay dưới ô tên -->
+<!-- Ô tên (không nhãn) + nút → "Chuyển sang…": bấm hiện danh sách nơi có thể dời mục (album / gói chụp) tới -->
 <ng-template #moveTo let-l let-items="items" let-index="index" let-drawer="drawer">
-  <label class="field">
-    <span class="label">Chuyển sang</span>
-    <select (change)="moveToList(l, items, index, valueOf($event), drawer); $any($event.target).value = ''">
-      <option value="" selected>— Giữ nguyên chỗ hiện tại —</option>
-      @for (t of l.moveTargets(draft); track t.path) {
-        <option [value]="t.path" [disabled]="t.items === items">{{ t.label }}@if (t.items === items) { (đang ở đây)}</option>
-      }
-    </select>
-  </label>
+  <div class="field name-move">
+    <input type="text" [ngModel]="items[index][l.titleKey]" (ngModelChange)="update(items[index], l.titleKey, $event)" [placeholder]="'Tên ' + l.itemName" [attr.aria-label]="'Tên ' + l.itemName" />
+    <button type="button" class="move-btn" [class.on]="moveMenu() === items[index]" (click)="moveMenu.set(moveMenu() === items[index] ? null : items[index])" title="Chuyển sang…" aria-label="Chuyển sang…" [attr.aria-expanded]="moveMenu() === items[index]"><span class="move-icon" aria-hidden="true"></span></button>
+    @if (moveMenu() === items[index]) {
+      <div class="move-backdrop" (click)="moveMenu.set(null)"></div>
+      <div class="move-menu" role="menu">
+        <span class="muted">Chuyển sang</span>
+        @for (t of l.moveTargets(draft); track t.path) {
+          <button type="button" role="menuitem" [disabled]="t.items === items" (click)="moveMenu.set(null); moveToList(l, items, index, t.path, drawer)">{{ t.label }}@if (t.items === items) { <span class="muted">(đang ở đây)</span>}</button>
+        }
+      </div>
+    }
+  </div>
 </ng-template>
 
 <!-- Một ô nhập liệu (dùng chung cho mọi mục) -->
 <ng-template #field let-f let-obj="obj">
-  <div class="field">
-    <span class="label">{{ f.label }}
-      @if (f.labelToggle; as t) {
-        <input type="checkbox" class="label-toggle" [title]="t.title" [attr.aria-label]="t.title" [ngModel]="obj[t.key]" (ngModelChange)="update(obj, t.key, $event)" />
-      }
-    </span>
+  <div class="field" [class.inline]="f.inline">
+    @if (f.toggle; as t) {
+      <div class="pair">
+        <input type="checkbox" class="compact-toggle" [title]="t.title" [attr.aria-label]="t.title" [ngModel]="obj[t.key]" (ngModelChange)="update(obj, t.key, $event)" />
+        <input type="text" [ngModel]="obj[f.key]" (ngModelChange)="update(obj, f.key, $event)" [placeholder]="f.label" [attr.aria-label]="f.label" />
+      </div>
+    } @else {
+      <span class="label">{{ f.label }}</span>
+    }
+    @if (f.toggle) {
+    } @else if (f.before) {
+      <div class="pair">
+        <input type="text" [appMoney]="f.money ? 'đ' : null" [ngModel]="obj[f.before.key]" (ngModelChange)="update(obj, f.before.key, $event)" (blur)="f.money && tidyMoney(obj, f.before.key)" [placeholder]="f.before.placeholder" [attr.aria-label]="f.before.placeholder" />
+        <span class="muted">→</span>
+        <input type="text" [appMoney]="f.money ? 'đ' : null" [ngModel]="obj[f.key]" (ngModelChange)="update(obj, f.key, $event)" (blur)="f.money && tidyMoney(obj, f.key)" [placeholder]="f.label" [attr.aria-label]="f.label" />
+      </div>
+    } @else {
     @switch (f.type) {
       @case ('textarea') {
         <textarea [rows]="f.rows ?? 3" [ngModel]="obj[f.key]" (ngModelChange)="update(obj, f.key, $event)"></textarea>
@@ -479,6 +518,7 @@
           <input [type]="f.type === 'email' ? 'email' : f.type === 'url' ? 'url' : 'text'" [appMoney]="f.money ? 'đ' : null" [ngModel]="obj[f.key]" (ngModelChange)="update(obj, f.key, $event)" (blur)="f.money && tidyMoney(obj, f.key)" />
         }
       }
+    }
     }
     @if (f.hint) {
       <small>{{ f.hint }}</small>

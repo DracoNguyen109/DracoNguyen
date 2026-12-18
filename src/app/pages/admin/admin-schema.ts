@@ -38,10 +38,14 @@ export interface FieldDef {
   aspect?: string;
   /** Các lựa chọn của ô 'select', lấy từ bản nháp đang sửa. */
   options?: (d: PortfolioData) => string[];
-  /** Ô đúng/sai đi kèm: hiện thành 1 ô vuông tick NGAY CẠNH nhãn (không chữ), vd dấu ✓ sáng của dòng quyền lợi. */
-  labelToggle?: { key: string; title: string };
   /** Ô giá tiền: đang gõ là tự thêm dấu chấm + "đ" (1800000 → 1.800.000đ); có chữ khác thì giữ nguyên. */
   money?: boolean;
+  /** Nhãn + ô nhập chung 1 hàng. */
+  inline?: boolean;
+  /** Ô phụ đứng TRƯỚC ô chính, nối bằng "→" (vd: [giá gốc] → [giá]). */
+  before?: { key: string; placeholder: string };
+  /** ☐ [ô chữ] chung 1 hàng, không nhãn (nhãn thành chữ mờ trong ô), vd tick nổi bật + nhãn gói. */
+  toggle?: { key: string; title: string };
 }
 
 export interface ListDef {
@@ -51,6 +55,9 @@ export interface ListDef {
   titleKey: string;
   /** Sửa ô titleKey ngay trên đầu mục (thay cho tên in đậm), vd giá thêm giờ; suffix = chữ cố định ngay sau ô. */
   titleEdit?: { placeholder: string; suffix?: string; money?: boolean };
+  /** Danh sách gọn: tiêu đề + nút "+"; mỗi mục 1 hàng = ô chữ (titleKey) + ô tick (toggle) bên phải.
+   *  Xoá chữ rồi rời ô = xoá mục; nhấn giữ rồi kéo lên / xuống = dời mục. */
+  compact?: { toggle?: { key: string; title: string }; placeholder?: string };
   fields: FieldDef[];
   create: () => object;
   /** Danh sách con bên trong mỗi mục (phân cấp, vd: Thể loại → Thể loại con → Album). */
@@ -253,20 +260,13 @@ export const SECTIONS: SectionDef[] = [
               d.pricing.categories.map((c, ci) => ({ label: c.name || '(chưa đặt tên)', path: `pricing/categories/${ci}/plans`, items: c.plans })),
             fields: [
               { key: 'name', label: 'Tên gói', type: 'text' },
-              { key: 'price', label: 'Giá', type: 'text', money: true, hint: 'Chỉ cần gõ số, vd 1800000 → 1.800.000đ. Ghi chữ cũng được, vd "Liên hệ".' },
-              { key: 'oldPrice', label: 'Giá gốc (gạch ngang phía trên giá)', type: 'text', money: true, hint: 'Dùng khi giảm giá, chỉ cần gõ số. Để trống sẽ ẩn.' },
-              { key: 'unit', label: 'Đơn vị (vd: /buổi)', type: 'text' },
+              // ☐ [nhãn]: tick = làm nổi bật gói; nhãn trống = ẩn
+              { key: 'badge', label: 'Nhãn nổi bật (vd: Phổ biến)', type: 'text', toggle: { key: 'highlighted', title: 'Làm nổi bật gói này' } },
+              // [giá gốc] → [giá]: giá gốc trống = không giảm giá (ẩn trên trang)
+              { key: 'price', label: 'Giá', type: 'text', money: true, inline: true, before: { key: 'oldPrice', placeholder: 'Giá gốc' } },
+              { key: 'unit', label: 'Đơn vị', type: 'text', inline: true },
               { key: 'description', label: 'Mô tả ngắn', type: 'textarea' },
-              { key: 'highlighted', label: 'Làm nổi bật gói này', type: 'checkbox' },
-              { key: 'badge', label: 'Nhãn (vd: Phổ biến)', type: 'text', hint: 'Để trống sẽ ẩn.' },
-              { key: 'buttonLabel', label: 'Chữ nút chọn gói', type: 'text' },
-              {
-                key: 'chatInfo',
-                label: 'Thông tin cho chatbot (ẩn trên web)',
-                type: 'textarea',
-                rows: 5,
-                hint: 'Chỉ chatbot đọc để hiểu rõ gói này (vd: số ảnh trả, thời gian trả ảnh, trang phục, địa điểm, cọc...). Khách không thấy.',
-              },
+              { key: 'chatInfo', label: 'Thông tin cho chatbot (ẩn trên web)', type: 'textarea', rows: 5 },
             ],
             create: newPlan,
             lists: [
@@ -275,8 +275,9 @@ export const SECTIONS: SectionDef[] = [
                 label: 'Quyền lợi',
                 itemName: 'quyền lợi',
                 titleKey: 'text',
+                compact: { toggle: { key: 'bright', title: 'Dòng này sáng tím' }, placeholder: 'Quyền lợi…' },
                 fields: [
-                  { key: 'text', label: 'Quyền lợi', type: 'text', labelToggle: { key: 'bright', title: 'Dòng này sáng tím' } },
+                  { key: 'text', label: 'Quyền lợi', type: 'text' },
                 ],
                 create: newFeature,
               },

@@ -941,9 +941,76 @@ export class AdminComponent {
     this.markDirty();
   }
 
+  // ---------- Danh sách gọn (ListDef.compact, vd Quyền lợi) ----------
+  /** "+": thêm 1 dòng trống ở cuối rồi đặt con trỏ vào đó (bỏ trống rồi rời ô thì dòng tự mất). */
+  addCompact(items: any[], def: ListDef, event: Event): void {
+    const item: any = def.create();
+    item[def.titleKey] = '';
+    items.push(item);
+    this.markDirty();
+    const list = (event.currentTarget as HTMLElement).closest('.compact-list');
+    setTimeout(() => list?.querySelector<HTMLInputElement>('.compact-row:last-child input[type=text]')?.focus());
+  }
+
+  /** Rời ô khi đã xoá hết chữ = xoá dòng đó (không hỏi lại vì dòng trống). */
+  dropIfEmpty(items: any[], def: ListDef, item: any): void {
+    if (String(item[def.titleKey] ?? '').trim()) return;
+    const i = items.indexOf(item);
+    if (i < 0) return;
+    items.splice(i, 1);
+    this.markDirty();
+  }
+
+  /** Nhấn giữ 1 dòng ~0.3 giây (không xê dịch) → dòng nhấc lên, kéo lên / xuống để đổi chỗ, thả ra là xong.
+   *  Nhấn rồi kéo ngay = bôi đen chữ như thường. */
+  compactPress(items: any[], item: any, event: PointerEvent): void {
+    if (event.button !== 0 || (event.target as HTMLElement).matches('input[type=checkbox]')) return;
+    const row = event.currentTarget as HTMLElement;
+    const list = row.closest('.compact-list') as HTMLElement | null;
+    if (!list) return;
+    const x0 = event.clientX;
+    const y0 = event.clientY;
+    let dragging = false;
+    const timer = setTimeout(() => {
+      dragging = true;
+      (document.activeElement as HTMLElement | null)?.blur?.();
+      getSelection()?.removeAllRanges();
+      row.classList.add('dragging');
+      list.classList.add('sorting');
+    }, 300);
+    const move = (e: PointerEvent) => {
+      if (!dragging) {
+        if (Math.hypot(e.clientX - x0, e.clientY - y0) > 5) stop();
+        return;
+      }
+      e.preventDefault();
+      const from = items.indexOf(item);
+      if (from < 0) return stop();
+      const rows = [...list.querySelectorAll<HTMLElement>('.compact-row')];
+      const above = rows[from - 1]?.getBoundingClientRect();
+      const below = rows[from + 1]?.getBoundingClientRect();
+      if (above && e.clientY < above.top + above.height / 2) this.moveItem(items, from, -1);
+      else if (below && e.clientY > below.top + below.height / 2) this.moveItem(items, from, 1);
+    };
+    const stop = () => {
+      clearTimeout(timer);
+      row.classList.remove('dragging');
+      list.classList.remove('sorting');
+      removeEventListener('pointermove', move);
+      removeEventListener('pointerup', stop);
+      removeEventListener('pointercancel', stop);
+    };
+    addEventListener('pointermove', move, { passive: false });
+    addEventListener('pointerup', stop);
+    addEventListener('pointercancel', stop);
+  }
+
   // ---------- Mở / thu gọn mục trong danh sách phân cấp ----------
   /** Mục đang mở (theo chính object trong bản nháp). */
   private openItems = new WeakSet<object>();
+
+  /** Mục đang mở danh sách "Chuyển sang…" (nút → cạnh ô tên). */
+  readonly moveMenu = signal<object | null>(null);
 
   isOpen(item: object): boolean {
     return this.openItems.has(item);

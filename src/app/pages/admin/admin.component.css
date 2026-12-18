@@ -520,15 +520,35 @@ button:disabled {
   font-size: 0.95rem;
 }
 
-.label .label-toggle {
-  width: 18px;
-  height: 18px;
-  margin: 0 0 0 10px;
-  padding: 0;
-  vertical-align: -3px;
-  cursor: pointer;
-  accent-color: var(--primary);
-}
+/* Danh sách gọn (Quyền lợi): tiêu đề + "+", mỗi mục 1 hàng ô chữ + ô tick */
+.compact-list { display: grid; gap: 8px; margin: 18px 0 6px; }
+.compact-head, .compact-row { display: flex; align-items: center; gap: 12px; }
+.compact-head { font-weight: 700; }
+.compact-add { width: 30px; height: 30px; padding: 0; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); color: inherit; font-size: 1.15rem; cursor: pointer; }
+.compact-row { padding: 6px 12px 6px 6px; border: 1px solid var(--border); border-radius: 12px; }
+.compact-row input[type='text'] { flex: 1; min-width: 0; border-color: transparent; background: none; }
+.compact-add:hover, .compact-row input[type='text']:focus { border-color: var(--border-strong); }
+.sorting { user-select: none; cursor: grabbing; }
+.sorting .compact-row { touch-action: none; }
+.compact-row.dragging { border-color: var(--border-strong); box-shadow: var(--glow); background: var(--surface); }
+.field.inline, .name-move { display: flex; }
+.field.inline { align-items: center; gap: 12px; }
+.field.inline .label { flex: none; min-width: 52px; }
+.field.inline > input, .pair { flex: 1; min-width: 0; }
+.pair { display: flex; align-items: center; gap: 8px; }
+.pair input { flex: 1; min-width: 0; }
+.name-move { position: relative; align-items: center; gap: 8px; }
+.name-move > input { flex: 1; min-width: 0; font-weight: 700; }
+.move-btn { flex: none; width: 40px; height: 40px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); color: inherit; font-size: 1.1rem; cursor: pointer; }
+.move-icon { display: block; width: 20px; height: 20px; margin: auto; background: currentColor; mask: url('/icons/download.png') center / contain no-repeat; transform: rotate(-90deg); }
+.move-btn:hover, .move-btn.on { border-color: var(--border-strong); }
+.move-backdrop { position: fixed; inset: 0; z-index: 30; }
+.move-menu { position: absolute; top: calc(100% + 6px); right: 0; z-index: 31; display: grid; min-width: 220px; max-height: 300px; overflow: auto; padding: 8px; border: 1px solid var(--border-strong); border-radius: 12px; background: var(--bg); box-shadow: var(--glow); }
+.move-menu > .muted { padding: 4px 10px; font-size: 0.8rem; }
+.move-menu button { padding: 8px 10px; border: 0; border-radius: 8px; background: none; color: inherit; text-align: left; cursor: pointer; }
+.move-menu button:hover:not(:disabled) { background: var(--surface); }
+.move-menu button:disabled { opacity: 0.5; cursor: default; }
+.compact-toggle { flex: none; width: 20px; height: 20px; margin: 0; cursor: pointer; accent-color: var(--primary); }
 
 .field small {
   color: var(--muted);
