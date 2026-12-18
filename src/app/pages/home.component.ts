@@ -11,7 +11,10 @@ import { EDIT_PREVIEW } from '../shared/edit-mode';
 import { useMobileUi, useOrbitMode } from '../shared/orbit';
 import { coverOn, leaveCover } from '../shared/cover';
 import { POSE_ABOUT, POSE_HERO, POSE_PRICING, POSE_PROJECTS, SLIDE_POSES } from '../shared/space';
-import { lockFor, restoreFooter } from '../shared/page-transition';
+import { holdLock, onLockTap, restoreFooter } from '../shared/page-transition';
+
+/** Bấm lên màn hình lúc chuyển phần → phần còn lại chạy nhanh gấp chừng này lần. */
+const TAP_SPEED = 2.5;
 import { CAM_END, CAM_START, DECK_DURATION, DECK_LEAVE, SLIDE_COUNT, deckBusy, deckIndex, deckTransition, setDeckRequester, setDeckTransition } from '../shared/deck';
 import { loadGsap, prefersReducedMotion } from '../animations/motion';
 
@@ -66,6 +69,8 @@ export class HomeComponent implements AfterViewInit, OnDestroy {
   readonly mobile = useMobileUi();
   readonly cover = coverOn;
   private tween?: { kill(): unknown };
+  /** Mở khoá bấm của lần chuyển phần đang chạy. */
+  private unlock?: () => void;
   /** Phần xin chuyển tới trong lúc intro chưa xong (vd mở thẳng /#projects). */
   private pending: number | null = null;
   private readonly driver = () => this.cam();
@@ -107,6 +112,8 @@ export class HomeComponent implements AfterViewInit, OnDestroy {
     setDeckRequester(null);
     document.documentElement.classList.remove('deck-mode');
     this.tween?.kill();
+    onLockTap(null);
+    this.unlock?.();
   }
 
   /** Chuyển sang phần i: phần đang xem bị hút → máy quay đổi góc → phần i bay vào. Đang chuyển thì bỏ qua. */
@@ -122,17 +129,19 @@ export class HomeComponent implements AfterViewInit, OnDestroy {
     if (document.body.style.overflow === 'hidden') return;
     deckBusy.set(true);
     deckIndex.set(i);
-    // khoá bấm (menu, logo, mọi nút) trong lúc chuyển phần
-    if (!prefersReducedMotion()) lockFor(DECK_DURATION);
     if (prefersReducedMotion()) {
       setDeckTransition(i, i, 1);
       deckBusy.set(false);
       return;
     }
+    // khoá bấm (menu, logo, mọi nút) tới khi chuyển phần xong
+    this.unlock?.();
+    const unlock = (this.unlock = holdLock());
+    setTimeout(unlock, DECK_DURATION * 1000 + 1500); // dự phòng: không bao giờ khoá mãi
     const { gsap } = await loadGsap();
     const p = { t: 0 };
     this.tween?.kill();
-    this.tween = gsap.to(p, {
+    const tween = gsap.to(p, {
       t: 1,
       duration: DECK_DURATION,
       ease: 'none', // nhịp hút / bay vào đã có đường cong riêng cho từng mảnh
@@ -140,7 +149,16 @@ export class HomeComponent implements AfterViewInit, OnDestroy {
       onComplete: () => {
         setDeckTransition(i, i, 1);
         deckBusy.set(false);
+        onLockTap(null);
+        unlock();
       },
+    });
+    this.tween = tween;
+    // bấm lên màn hình 1 lần trong lúc chuyển → phần còn lại chạy nhanh gấp TAP_SPEED (không bỏ qua);
+    // tăng tốc êm trong 0.25 giây để không giật
+    onLockTap(() => {
+      onLockTap(null);
+      gsap.to(tween, { timeScale: TAP_SPEED, duration: 0.25, ease: 'power1.out' });
     });
   }
 

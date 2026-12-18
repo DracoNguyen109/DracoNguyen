@@ -2,7 +2,7 @@ import { Component, DestroyRef, computed, effect, inject, signal } from '@angula
 import { useMobileUi } from '../shared/orbit';
 import { coverOn } from '../shared/cover';
 import { applyMoves } from '../shared/layout-moves';
-import { pageLocked } from '../shared/page-transition';
+import { lockTap, pageLocked } from '../shared/page-transition';
 import { NavigationEnd, Router, RouterOutlet } from '@angular/router';
 import { EDIT_PREVIEW, onAdminMessage, postToAdmin } from '../shared/edit-mode';
 import { PortfolioService } from '../services/portfolio.service';
@@ -45,7 +45,7 @@ import { downloadPanelShown } from '../shared/download-state';
       }
       @if (locked()) {
         <!-- đang chuyển cảnh giữa 2 trang: chặn mọi cú bấm (tránh bấm chồng lệnh) -->
-        <div class="page-lock" aria-hidden="true"></div>
+        <div class="page-lock" aria-hidden="true" (pointerdown)="tap($event)"></div>
       }
       @if (dlShown()) {
         <!-- Khung tiến trình tải ZIP (góc dưới phải), chạy tiếp khi sang trang khác; chỉ tải code khi có lượt tải -->
@@ -67,6 +67,10 @@ import { downloadPanelShown } from '../shared/download-state';
 })
 export class SiteLayoutComponent {
   readonly locked = pageLocked;
+  /** Bấm chuột trái lên màn hình lúc chuyển cảnh → chuyển cảnh nhanh hơn. */
+  tap(e: PointerEvent): void {
+    if (e.pointerType === 'mouse' && e.button === 0) lockTap();
+  }
   readonly dlShown = downloadPanelShown;
   /** Đang chuyển cảnh: chặn phím bấm nút / chuyển phần (bắt ở pha capture, trước mọi trình nghe phím khác). */
   private readonly blockKeys = (e: KeyboardEvent): void => {
