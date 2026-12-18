@@ -3,7 +3,7 @@
 //                              đánh thẳng vào Supabase, và trang tải nhanh hơn.
 // GET /api/portfolio?full=1 : chỉ admin (token), trả về đầy đủ, không cache.
 // PUT /api/portfolio        : chỉ admin, lưu toàn bộ nội dung { data }.
-const { handle, requireAdmin, readPortfolio, supabase, HttpError, PRIVATE_KEYS } = require('./_lib');
+const { handle, requireAdmin, readPortfolio, supabase, HttpError, stripPrivate } = require('./_lib');
 
 const MAX_JSON_BYTES = 1024 * 1024;
 
@@ -14,7 +14,7 @@ module.exports = handle(async (req, res) => {
       return res.status(200).json(await readPortfolio());
     }
     const { data, updatedAt } = await readPortfolio();
-    if (data) for (const key of PRIVATE_KEYS) delete data[key];
+    stripPrivate(data); // mục riêng tư + "Thông tin cho chatbot" của từng gói
     // CDN giữ bản này 60 giây, sau đó vẫn trả bản cũ trong lúc lấy bản mới ở nền (không ai phải chờ).
     res.setHeader('Cache-Control', 'public, max-age=0, s-maxage=60, stale-while-revalidate=600');
     return res.status(200).json({ data, updatedAt });

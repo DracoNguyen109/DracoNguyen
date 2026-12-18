@@ -78,7 +78,9 @@ function buildSystemPrompt(data) {
     '',
     '# NỘI DUNG ĐANG HIỆN TRÊN TRANG WEB (khách đang nhìn thấy)',
     'Dạng JSON. profile = thông tin cá nhân (bio = tiểu sử, equipment = thiết bị), experience = kinh nghiệm, projects = các dự án đã chụp, phân cấp categories (thể loại) → groups (thể loại con) → albums (từng album/buổi chụp), ' +
-      'pricing = bảng giá các gói chụp (category = loại hình chụp, price = giá hiện tại, oldPrice = giá gốc trước khi giảm, trống = không giảm giá), booking = form đặt lịch (khách đặt lịch ở phần Bảng giá cuối trang Home: chọn gói, điền tên + thời gian rồi gửi qua Zalo/Messenger; trang KHÔNG có lịch / giờ bận, muốn biết còn trống không thì khách nhắn trực tiếp cho Draco), hero = phần mở đầu, about = giới thiệu, gallery = trang "Ảnh của bạn" (khách nhập mã khách hàng để xem kho ảnh), nav = menu (các trang: Home, Ảnh của bạn; Bảng giá là phần cuối trang Home), footer = chân trang & mạng xã hội.',
+      'pricing = bảng giá, phân cấp categories (loại gói) → plans (gói): price = giá hiện tại, oldPrice = giá gốc trước khi giảm (trống = không giảm giá), features = quyền lợi, extraTimes = các tuỳ chọn thêm giờ chụp (price = giá mỗi 30 phút, note = ghi chú; tối đa thêm 2 giờ mỗi tuỳ chọn), ' +
+      'chatInfo = THÔNG TIN NỘI BỘ của gói chỉ dành cho bạn (khách KHÔNG thấy trên trang): dùng để trả lời chính xác về gói đó, được phép nói lại nội dung cho khách nhưng đừng nhắc là "thông tin ẩn". ' +
+      'booking = đặt lịch (ở phần Bảng giá cuối trang Home: khách bấm "Chọn gói", chọn thêm giờ nếu muốn, xem tổng tiền tạm tính rồi bấm Messenger / Zalo, nội dung đặt lịch được sao chép sẵn để gửi cho Draco; trang KHÔNG có lịch / giờ bận, muốn biết ngày còn trống không thì khách nhắn trực tiếp cho Draco),hero = phần mở đầu, about = giới thiệu, gallery = trang "Ảnh của bạn" (khách nhập mã khách hàng để xem kho ảnh), nav = menu (các trang: Home, Ảnh của bạn; Bảng giá là phần cuối trang Home), footer = chân trang & mạng xã hội.',
     JSON.stringify(visibleContent(data)),
     '',
     '# LƯU Ý CHUNG',

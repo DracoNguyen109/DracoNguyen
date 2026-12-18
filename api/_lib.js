@@ -233,6 +233,15 @@ function requireSameOrigin(req, { allowMissingOrigin = false } = {}) {
 /** Các mục chỉ admin + server được đọc (khớp PRIVATE_KEYS trong portfolio.data.ts). */
 const PRIVATE_KEYS = ['chatbotRules', 'chatbotKnowledge', 'clients'];
 
+/** Bỏ mọi phần riêng tư trước khi trả cho khách: mục riêng tư + "Thông tin cho chatbot" của từng gói. */
+function stripPrivate(data) {
+  if (!data) return data;
+  for (const key of PRIVATE_KEYS) delete data[key];
+  const cats = data.pricing && Array.isArray(data.pricing.categories) ? data.pricing.categories : [];
+  for (const c of cats) for (const p of (c && Array.isArray(c.plans) ? c.plans : [])) if (p) delete p.chatInfo;
+  return data;
+}
+
 /** Đọc toàn bộ nội dung portfolio (kể cả mục riêng tư). Chỉ dùng trong server. */
 async function readPortfolio() {
   const rows = await supabase('/rest/v1/portfolio?id=eq.1&select=data,updated_at');
@@ -273,6 +282,7 @@ module.exports = {
   BUCKET,
   LIBRARY_PREFIX,
   PRIVATE_KEYS,
+  stripPrivate,
   HttpError,
   getEnv,
   supabase,

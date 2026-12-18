@@ -76,6 +76,8 @@ export interface PricingPlan {
   features: PlanFeature[];
   /** Giá thêm giờ chụp (mỗi 30 phút), hiện dưới quyền lợi + chọn được ở thẻ đặt lịch. Trống = ẩn. */
   extraTimes: ExtraTime[];
+  /** Thông tin thêm CHỈ cho chatbot đọc (không hiện trên trang, API công khai bỏ đi). Trống = không có. */
+  chatInfo: string;
   highlighted: boolean;
   badge: string;
   buttonLabel: string;
@@ -318,6 +320,7 @@ export const newPlan = (): PricingPlan => ({
   description: '',
   features: [],
   extraTimes: [],
+  chatInfo: '',
   highlighted: false,
   badge: '',
   buttonLabel: 'Chọn gói',
@@ -398,6 +401,7 @@ export const DEFAULT_DATA: PortfolioData = {
             description: 'Phù hợp chụp chân dung, cá nhân.',
             features: [{ text: '2 giờ chụp', bright: false }, { text: '1 địa điểm', bright: false }, { text: '30 ảnh chỉnh sửa', bright: false }, { text: 'Gửi ảnh online', bright: false }],
             extraTimes: [{ price: '200.000', note: '' }],
+            chatInfo: '',
             highlighted: false,
                       badge: '',
             buttonLabel: 'Chọn gói',
@@ -415,6 +419,7 @@ export const DEFAULT_DATA: PortfolioData = {
             description: 'Phù hợp chụp couple, gia đình, kỷ yếu.',
             features: [{ text: '4 giờ chụp', bright: false }, { text: '2 địa điểm', bright: false }, { text: '80 ảnh chỉnh sửa', bright: false }, { text: 'Gửi ảnh online', bright: false }, { text: 'Hỗ trợ tạo dáng', bright: false }],
             extraTimes: [{ price: '200.000', note: '' }],
+            chatInfo: '',
             highlighted: true,
                       badge: 'Phổ biến',
             buttonLabel: 'Chọn gói',
@@ -432,6 +437,7 @@ export const DEFAULT_DATA: PortfolioData = {
             description: 'Phù hợp chụp cưới, sự kiện cả ngày.',
             features: [{ text: 'Cả ngày chụp', bright: false }, { text: 'Không giới hạn địa điểm', bright: false }, { text: '200 ảnh chỉnh sửa', bright: false }, { text: 'Album in 30x30', bright: false }, { text: 'Video highlight 1 phút', bright: false }],
             extraTimes: [{ price: '200.000', note: '' }],
+            chatInfo: '',
             highlighted: false,
                       badge: '',
             buttonLabel: 'Chọn gói',

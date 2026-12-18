@@ -260,6 +260,13 @@ export const SECTIONS: SectionDef[] = [
               { key: 'highlighted', label: 'Làm nổi bật gói này', type: 'checkbox' },
               { key: 'badge', label: 'Nhãn (vd: Phổ biến)', type: 'text', hint: 'Để trống sẽ ẩn.' },
               { key: 'buttonLabel', label: 'Chữ nút chọn gói', type: 'text' },
+              {
+                key: 'chatInfo',
+                label: 'Thông tin cho chatbot (ẩn trên web)',
+                type: 'textarea',
+                rows: 5,
+                hint: 'Chỉ chatbot đọc để hiểu rõ gói này (vd: số ảnh trả, thời gian trả ảnh, trang phục, địa điểm, cọc...). Khách không thấy.',
+              },
             ],
             create: newPlan,
             lists: [
