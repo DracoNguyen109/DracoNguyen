@@ -1,5 +1,6 @@
 import { largeImageUrl } from '../shared/drive';
 import { AfterViewInit, Component, ElementRef, HostListener, OnDestroy, computed, effect, inject, signal, viewChild } from '@angular/core';
+import { projectCategory } from '../shared/category-link';
 import { Project } from '../data/portfolio.data';
 import { PortfolioService } from '../services/portfolio.service';
 import { RichPipe, PlainPipe } from '../shared/rich-text';
@@ -770,6 +771,7 @@ export class ProjectsComponent implements AfterViewInit, OnDestroy {
 
   choose(category: string): void {
     if ((this.pendingCat() ?? this.selected()) === category) return;
+    projectCategory.set(category);
     if (!this.orbit() || prefersReducedMotion()) {
       this.chosen.set(category);
       this.dropFloats();

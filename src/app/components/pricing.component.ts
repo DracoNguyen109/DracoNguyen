@@ -1,4 +1,5 @@
-import { Component, DestroyRef, ElementRef, Injector, afterNextRender, computed, inject, signal } from '@angular/core';
+import { Component, DestroyRef, ElementRef, Injector, afterNextRender, computed, effect, inject, signal, untracked } from '@angular/core';
+import { projectCategory, sameCategory } from '../shared/category-link';
 import { NgTemplateOutlet } from '@angular/common';
 import { PortfolioService } from '../services/portfolio.service';
 import { vnd } from '../shared/money';
@@ -345,6 +346,16 @@ export class PricingComponent {
   private readonly picked = signal(0);
   readonly active = computed(() => Math.min(this.picked(), Math.max(0, this.cats().length - 1)));
   readonly current = computed<PricingCategory | undefined>(() => this.cats()[this.active()]);
+  /** Khách bấm 1 thể loại ở Dự án → loại gói trùng tên được mở sẵn (không trùng / đang đặt lịch thì giữ nguyên). */
+  private readonly followProjects = effect(() => {
+    const name = projectCategory();
+    if (!name) return;
+    untracked(() => {
+      const i = this.cats().findIndex((c) => sameCategory(c.name, name));
+      if (i < 0 || i === this.active() || this.busy || this.bookIdx() !== null) return;
+      this.picked.set(i);
+    });
+  });
   /** Bề rộng khung chứa các gói (đo bằng ResizeObserver) → số thẻ tối đa vừa 1 hàng. */
   private readonly width = signal(0);
   /**
