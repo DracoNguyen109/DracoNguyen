@@ -296,8 +296,14 @@
         <button type="button" class="compact-add" (click)="addCompact(items, l, $event)" [title]="'Thêm ' + l.itemName" [attr.aria-label]="'Thêm ' + l.itemName">+</button>
       </div>
       @for (item of items; track item; let i = $index) {
-        <div class="compact-row" (pointerdown)="compactPress(items, item, $event)">
-          <input type="text" [ngModel]="item[l.titleKey]" (ngModelChange)="update(item, l.titleKey, $event)" (blur)="dropIfEmpty(items, l, item)" [placeholder]="c.placeholder ?? ''" [attr.aria-label]="l.itemName" title="Nhấn giữ rồi kéo để đổi chỗ · Xoá hết chữ để xoá dòng" />
+        <div class="compact-row" (pointerdown)="compactPress(items, item, $event)" (focusout)="dropIfEmpty(items, l, item, $event)" title="Nhấn giữ rồi kéo để đổi chỗ · Xoá hết chữ để xoá dòng">
+          <input type="text" [class.money]="c.money" [appMoney]="c.money ? '' : null" [ngModel]="item[l.titleKey]" (ngModelChange)="update(item, l.titleKey, $event)" (blur)="c.money && tidyMoney(item, l.titleKey, '')" [placeholder]="c.placeholder ?? ''" [attr.aria-label]="l.itemName" />
+          @if (c.suffix) {
+            <span class="muted">{{ c.suffix }}</span>
+          }
+          @if (c.second; as s) {
+            <input type="text" [ngModel]="item[s.key]" (ngModelChange)="update(item, s.key, $event)" [placeholder]="s.placeholder" [attr.aria-label]="s.placeholder" />
+          }
           @if (c.toggle; as t) {
             <input type="checkbox" class="compact-toggle" [title]="t.title" [attr.aria-label]="t.title" [ngModel]="item[t.key]" (ngModelChange)="update(item, t.key, $event)" />
           }
@@ -329,13 +335,6 @@
                 <strong>{{ item[l.titleKey] || '(chưa đặt tên)' }}</strong>
               </span>
             </button>
-          } @else if (l.titleEdit) {
-            <label class="title-edit">
-              <input type="text" inputmode="numeric" [appMoney]="l.titleEdit.money ? '' : null" [ngModel]="item[l.titleKey]" (ngModelChange)="update(item, l.titleKey, $event)" (blur)="l.titleEdit.money && tidyMoney(item, l.titleKey, '')" [placeholder]="l.titleEdit.placeholder" [attr.aria-label]="l.itemName" />
-              @if (l.titleEdit.suffix) {
-                <span class="muted">{{ l.titleEdit.suffix }}</span>
-              }
-            </label>
           } @else {
             <strong>{{ item[l.titleKey] || '(chưa đặt tên)' }}</strong>
           }

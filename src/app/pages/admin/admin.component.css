@@ -536,7 +536,7 @@ button:disabled {
 .field.inline .label { flex: none; min-width: 52px; }
 .field.inline > input, .pair { flex: 1; min-width: 0; }
 .pair { display: flex; align-items: center; gap: 8px; }
-.pair input { flex: 1; min-width: 0; }
+.pair input[type='text'] { flex: 1; min-width: 0; }
 .name-move { position: relative; align-items: center; gap: 8px; }
 .name-move > input { flex: 1; min-width: 0; font-weight: 700; }
 .move-btn { flex: none; width: 40px; height: 40px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); color: inherit; font-size: 1.1rem; cursor: pointer; }
@@ -548,7 +548,9 @@ button:disabled {
 .move-menu button { padding: 8px 10px; border: 0; border-radius: 8px; background: none; color: inherit; text-align: left; cursor: pointer; }
 .move-menu button:hover:not(:disabled) { background: var(--surface); }
 .move-menu button:disabled { opacity: 0.5; cursor: default; }
-.compact-toggle { flex: none; width: 20px; height: 20px; margin: 0; cursor: pointer; accent-color: var(--primary); }
+input.compact-toggle[type='checkbox'] { flex: none; width: 20px; height: 20px; margin: 0; padding: 0; cursor: pointer; accent-color: var(--primary); }
+.compact-row input.money { flex: 0 0 96px; }
+.compact-row .muted { flex: none; white-space: nowrap; }
 
 .field small {
   color: var(--muted);
@@ -1546,6 +1548,3 @@ select option {
 .panel.item[hidden] { display: none; }
 
 /* Ô sửa ngay trên đầu mục (vd giá thêm giờ: [ô] đ/30 phút) */
-.title-edit { display: flex; align-items: center; gap: 8px; flex: 1 1 auto; min-width: 0; }
-.title-edit input { width: auto; flex: 0 1 160px; min-width: 0; }
-.title-edit .muted { white-space: nowrap; }

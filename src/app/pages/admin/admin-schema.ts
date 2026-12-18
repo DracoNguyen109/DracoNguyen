@@ -53,11 +53,18 @@ export interface ListDef {
   label: string;
   itemName: string;
   titleKey: string;
-  /** Sửa ô titleKey ngay trên đầu mục (thay cho tên in đậm), vd giá thêm giờ; suffix = chữ cố định ngay sau ô. */
-  titleEdit?: { placeholder: string; suffix?: string; money?: boolean };
   /** Danh sách gọn: tiêu đề + nút "+"; mỗi mục 1 hàng = ô chữ (titleKey) + ô tick (toggle) bên phải.
    *  Xoá chữ rồi rời ô = xoá mục; nhấn giữ rồi kéo lên / xuống = dời mục. */
-  compact?: { toggle?: { key: string; title: string }; placeholder?: string };
+  compact?: {
+    toggle?: { key: string; title: string };
+    placeholder?: string;
+    /** Ô chính là giá tiền (tự thêm dấu chấm, không "đ"), hẹp lại. */
+    money?: boolean;
+    /** Chữ cố định ngay sau ô chính (vd "đ/30 phút"). */
+    suffix?: string;
+    /** Ô chữ thứ 2 cùng hàng (vd ghi chú). */
+    second?: { key: string; placeholder: string };
+  };
   fields: FieldDef[];
   create: () => object;
   /** Danh sách con bên trong mỗi mục (phân cấp, vd: Thể loại → Thể loại con → Album). */
@@ -287,7 +294,8 @@ export const SECTIONS: SectionDef[] = [
                 label: 'Thêm giờ chụp',
                 itemName: 'tùy chọn giờ',
                 titleKey: 'price',
-                titleEdit: { placeholder: '200.000', suffix: 'đ/30 phút', money: true },
+                // 1 hàng: [giá] đ/30 phút [ghi chú]; xoá giá rồi rời dòng = xoá dòng
+                compact: { money: true, placeholder: '200.000', suffix: 'đ/30 phút', second: { key: 'note', placeholder: 'Ghi chú' } },
                 fields: [{ key: 'note', label: 'Ghi chú', type: 'text' }],
                 create: newExtraTime,
               },

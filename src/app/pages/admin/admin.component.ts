@@ -953,7 +953,9 @@ export class AdminComponent {
   }
 
   /** Rời ô khi đã xoá hết chữ = xoá dòng đó (không hỏi lại vì dòng trống). */
-  dropIfEmpty(items: any[], def: ListDef, item: any): void {
+  dropIfEmpty(items: any[], def: ListDef, item: any, event: FocusEvent): void {
+    // chỉ khi rời hẳn dòng (chuyển giữa các ô trong cùng dòng thì bỏ qua)
+    if ((event.currentTarget as HTMLElement).contains(event.relatedTarget as Node | null)) return;
     if (String(item[def.titleKey] ?? '').trim()) return;
     const i = items.indexOf(item);
     if (i < 0) return;
