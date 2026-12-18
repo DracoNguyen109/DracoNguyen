@@ -118,7 +118,7 @@
                       }
                       @for (l of b.lists; track l.key) {
                         <h4 class="list-title">{{ l.label }}</h4>
-                        <ng-container *ngTemplateOutlet="listBlock; context: { $implicit: l, items: list(b.section.id, l.key), depth: 0 }" />
+                        <ng-container *ngTemplateOutlet="listBlock; context: { $implicit: l, items: list(b.section.id, l.key), depth: 0, base: b.section.id + '/' + l.key }" />
                       }
                     </section>
                   }
@@ -143,7 +143,7 @@
                         @if (!sub.compact) {
                           <h4 class="list-title">{{ sub.label }} <span class="muted">({{ b.item[sub.key].length }})</span></h4>
                         }
-                        <ng-container *ngTemplateOutlet="listBlock; context: { $implicit: sub, items: b.item[sub.key], depth: 0 }" />
+                        <ng-container *ngTemplateOutlet="listBlock; context: { $implicit: sub, items: b.item[sub.key], depth: 0, base: b.target + '/' + sub.key }" />
                       }
                     </section>
                   }
@@ -287,7 +287,7 @@
 }
 
 <!-- Một danh sách (có thể lồng nhau: Thể loại → Thể loại con → Album) -->
-<ng-template #listBlock let-l let-items="items" let-depth="depth">
+<ng-template #listBlock let-l let-items="items" let-depth="depth" let-base="base">
   @if (l.compact; as c) {
     <!-- Danh sách gọn (vd Quyền lợi): tiêu đề + "+", mỗi mục 1 hàng ô chữ + ô tick -->
     <div class="compact-list">
@@ -321,12 +321,15 @@
       </div>
     }
     @for (item of items; track item; let i = $index, first = $first, last = $last) {
-      @let open = !l.collapsible || isOpen(item);
+      @let open = !l.collapsible || (!base && isOpen(item));
       <div class="panel item" [class.collapsed]="!open" [class.tree-item]="l.collapsible" [hidden]="!matchesSearch(l, items, item)">
         <div class="item-head">
           @if (l.collapsible) {
-            <button type="button" class="item-toggle" (click)="toggleOpen(item, l, items)" [attr.aria-expanded]="open">
-              <span class="chevron" [class.open]="open">▸</span>
+            <!-- trong bảng công cụ (có base): bấm = mở riêng mục đó; tab Cài đặt khác: xổ xuống tại chỗ -->
+            <button type="button" class="item-toggle" (click)="base ? openDrawer(base + '/' + i) : toggleOpen(item, l, items)" [attr.aria-expanded]="base ? null : open">
+              @if (!base) {
+                <span class="chevron" [class.open]="open">▸</span>
+              }
               @if (thumbOf(l, item); as t) {
                 <img class="item-thumb" [src]="t" alt="" width="40" height="40" loading="lazy" decoding="async" />
               }
@@ -357,7 +360,7 @@
               @if (!sub.compact) {
                 <h3 class="sub-title">{{ sub.label }} <span class="muted">({{ item[sub.key].length }})</span></h3>
               }
-              <ng-container *ngTemplateOutlet="listBlock; context: { $implicit: sub, items: item[sub.key], depth: depth + 1 }" />
+              <ng-container *ngTemplateOutlet="listBlock; context: { $implicit: sub, items: item[sub.key], depth: depth + 1, base: null }" />
             </div>
           }
         }
@@ -367,7 +370,7 @@
         <p class="muted empty-list">Chưa có {{ l.itemName }} nào.</p>
       }
     }
-    <button type="button" class="btn btn-outline add" [class.small]="depth > 0" (click)="addItem(items, l)">+ Thêm {{ l.itemName }}</button>
+    <button type="button" class="btn btn-outline add" [class.small]="depth > 0" (click)="addItem(items, l); base && l.collapsible && openDrawer(base + '/' + (items.length - 1))">+ Thêm {{ l.itemName }}</button>
   </div>
   }
 </ng-template>
