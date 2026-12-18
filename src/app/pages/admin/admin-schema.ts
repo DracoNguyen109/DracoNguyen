@@ -150,7 +150,7 @@ export const SECTIONS: SectionDef[] = [
         itemName: 'mục thiết bị',
         titleKey: 'label',
         fields: [
-          { key: 'label', label: 'Tên mục (vd: Máy ảnh)', type: 'text' },
+          { key: 'label', label: 'Tên mục', type: 'text' },
           { key: 'text', label: 'Nội dung', type: 'textarea', rows: 3, hint: 'Xuống dòng được. Gắn link: bôi đen chữ rồi Ctrl+K.' },
         ],
         create: newGear,
@@ -164,7 +164,7 @@ export const SECTIONS: SectionDef[] = [
     lists: [
       {
         key: 'categories',
-        label: 'Thể loại → Thể loại con → Album',
+        label: 'Thể loại',
         itemName: 'thể loại',
         titleKey: 'name',
         collapsible: true,
@@ -172,7 +172,7 @@ export const SECTIONS: SectionDef[] = [
           const albums = c.groups.reduce((n: number, g: any) => n + g.albums.length, 0);
           return `${c.groups.length} thể loại con · ${albums} album`;
         },
-        fields: [{ key: 'name', label: 'Tên thể loại (chữ trên nút)', type: 'text' }],
+        fields: [{ key: 'name', label: 'Tên thể loại', type: 'text' }],
         create: newCategory,
         lists: [
           {
@@ -222,7 +222,7 @@ export const SECTIONS: SectionDef[] = [
     id: 'experience',
     label: 'Kinh nghiệm',
     fields: [
-      { key: 'years', label: 'Số năm kinh nghiệm', type: 'number', min: 0, max: 100 },
+      { key: 'years', label: 'Số năm', type: 'number', min: 0, max: 100 },
     ],
     lists: [
       {
@@ -231,8 +231,8 @@ export const SECTIONS: SectionDef[] = [
         itemName: 'thành tích',
         titleKey: 'label',
         fields: [
-          { key: 'value', label: 'Con số (vd: 300+)', type: 'text', stepper: true, hint: 'Giữ Shift khi bấm − / +: 10 đơn vị.' },
-          { key: 'label', label: 'Mô tả (vd: Buổi chụp)', type: 'text' },
+          { key: 'value', label: 'Con số', type: 'text', stepper: true, hint: 'Giữ Shift khi bấm − / +: 10 đơn vị.' },
+          { key: 'label', label: 'Mô tả', type: 'text' },
         ],
         create: newHighlight,
       },
@@ -243,7 +243,7 @@ export const SECTIONS: SectionDef[] = [
     label: 'Bảng giá',
     fields: [
       { key: 'intro', label: 'Lời giới thiệu', type: 'textarea' },
-      { key: 'note', label: 'Ghi chú cuối bảng giá', type: 'textarea' },
+      { key: 'note', label: 'Ghi chú', type: 'textarea' },
     ],
     lists: [
       {
@@ -253,7 +253,7 @@ export const SECTIONS: SectionDef[] = [
         titleKey: 'name',
         collapsible: true,
         summary: (c) => `${c.plans.length} gói`,
-        fields: [{ key: 'name', label: 'Tên loại gói (chữ trên nút)', type: 'text' }],
+        fields: [{ key: 'name', label: 'Tên loại gói', type: 'text' }],
         create: newPricingCategory,
         lists: [
           {
@@ -268,7 +268,7 @@ export const SECTIONS: SectionDef[] = [
             fields: [
               { key: 'name', label: 'Tên gói', type: 'text' },
               // ☐ [nhãn]: tick = làm nổi bật gói; nhãn trống = ẩn
-              { key: 'badge', label: 'Nhãn nổi bật (vd: Phổ biến)', type: 'text', toggle: { key: 'highlighted', title: 'Làm nổi bật gói này' } },
+              { key: 'badge', label: 'Nhãn nổi bật', type: 'text', toggle: { key: 'highlighted', title: 'Làm nổi bật gói này' } },
               // [giá gốc] → [giá]: giá gốc trống = không giảm giá (ẩn trên trang)
               { key: 'price', label: 'Giá', type: 'text', money: true, inline: true, before: { key: 'oldPrice', placeholder: 'Giá gốc' } },
               { key: 'unit', label: 'Đơn vị', type: 'text', inline: true },
@@ -312,7 +312,7 @@ export const SECTIONS: SectionDef[] = [
     fields: [
       { key: 'zaloUrl', label: 'Link Zalo', type: 'url', hint: 'Dạng https://zalo.me/số-điện-thoại. Zalo không cho điền sẵn tin nhắn: nội dung được sao chép sẵn để khách dán. Để trống sẽ ẩn nút.' },
       { key: 'messengerUrl', label: 'Link Messenger', type: 'url', hint: 'Dạng https://m.me/tên-trang-hoặc-username. Tin nhắn được điền sẵn vào khung chat (nếu Messenger hỗ trợ) và sao chép sẵn. Để trống sẽ ẩn nút.' },
-      { key: 'messageTemplate', label: 'Mẫu tin nhắn gửi đi', type: 'textarea', rows: 6, hint: '{service} = gói (IN HOA), {extra} = "Thêm giờ:" + mỗi phần thêm 1 dòng (không thêm giờ thì bỏ dòng này), {total} = tổng tiền tạm tính.' },
+      { key: 'messageTemplate', label: 'Mẫu tin nhắn', type: 'textarea', rows: 6, hint: '{service} = gói (IN HOA), {extra} = "Thêm giờ:" + mỗi phần thêm 1 dòng (không thêm giờ thì bỏ dòng này), {total} = tổng tiền tạm tính.' },
     ],
     offsite: ['zaloUrl', 'messengerUrl', 'messageTemplate'],
   },
@@ -331,11 +331,11 @@ export const SECTIONS: SectionDef[] = [
     id: 'site',
     label: 'Chung',
     fields: [
-      { key: 'title', label: 'Tiêu đề tab trình duyệt', type: 'text' },
-      { key: 'favicon', label: 'Favicon (icon trên tab)', type: 'image', noEdit: true, hint: 'Nên dùng ảnh vuông.' },
-      { key: 'shareImage', label: 'Ảnh khi chia sẻ link', type: 'image', noEdit: true, hint: 'Hiện kèm link khi gửi qua Messenger, Zalo, Facebook... Làm ảnh ngang đúng cỡ 1200 × 630.' },
-      { key: 'logo', label: 'Logo (góc trái menu)', type: 'image', hint: 'Nên dùng logo MÀU TRẮNG trên NỀN TRONG SUỐT (PNG), ảnh ngang.' },
-      { key: 'driveRefreshMinutes', label: 'Làm mới ảnh Google Drive sau (phút)', type: 'number', min: 1, max: 1440, step: 5, hint: 'Danh sách ảnh trong thư mục Drive (kho ảnh khách) được lưu tạm chừng này phút cho trang tải nhanh. Thêm / xoá ảnh trên Drive thì sau tối đa chừng đó phút web mới cập nhật. Mặc định 5.' },
+      { key: 'title', label: 'Tiêu đề tab', type: 'text' },
+      { key: 'favicon', label: 'Favicon', type: 'image', noEdit: true, hint: 'Nên dùng ảnh vuông.' },
+      { key: 'shareImage', label: 'Ảnh chia sẻ link', type: 'image', noEdit: true, hint: 'Hiện kèm link khi gửi qua Messenger, Zalo, Facebook... Làm ảnh ngang đúng cỡ 1200 × 630.' },
+      { key: 'logo', label: 'Logo', type: 'image', hint: 'Nên dùng logo MÀU TRẮNG trên NỀN TRONG SUỐT (PNG), ảnh ngang.' },
+      { key: 'driveRefreshMinutes', label: 'Làm mới Drive (phút)', type: 'number', min: 1, max: 1440, step: 5, hint: 'Danh sách ảnh trong thư mục Drive (kho ảnh khách) được lưu tạm chừng này phút cho trang tải nhanh. Thêm / xoá ảnh trên Drive thì sau tối đa chừng đó phút web mới cập nhật. Mặc định 5.' },
     ],
     offsite: ['title', 'favicon', 'shareImage', 'driveRefreshMinutes'],
   },
@@ -377,18 +377,18 @@ export const SECTIONS: SectionDef[] = [
         fields: [
           {
             key: 'code',
-            label: 'Mã khách hàng',
+            label: 'Mã',
             type: 'clientCode',
             hint: 'Ô 1: 2 chữ viết tắt tên khách + loại chụp (TN tốt nghiệp · CP concept · SK sự kiện), vd DHTN. Ô 2: ngày chụp ddmmyy, vd 101226. Phần giữa tự tính: |ngày − số thứ tự chữ 1| và |tháng − số thứ tự chữ 2| (A = 01 … Z = 26). Bấm vào mã để copy. Mỗi khách 1 mã khác nhau. Nhớ Lưu.',
           },
           { key: 'name', label: 'Tên khách', type: 'text' },
           {
             key: 'driveFolder',
-            label: 'Link thư mục Google Drive',
+            label: 'Thư mục Drive',
             type: 'url',
             hint: 'Dán link thư mục Drive của khách (chia sẻ "Bất kỳ ai có đường liên kết đều xem được"). Thư mục con bên trong tự hiện thành thư mục trên web (bấm vào để xem tiếp), ảnh + video hiện thành lưới, xếp theo tên như Drive. Thêm / xoá trên Drive thì web tự cập nhật sau vài phút. Nhớ Lưu.',
           },
-          { key: 'flags', label: 'Ảnh khách đã gắn cờ', type: 'flags', hint: 'Chỉ xem và gỡ ở đây, không cần Lưu.' },
+          { key: 'flags', label: 'Ảnh gắn cờ', type: 'flags', hint: 'Chỉ xem và gỡ ở đây, không cần Lưu.' },
         ],
         create: newClient,
       },
@@ -400,9 +400,9 @@ export const SECTIONS: SectionDef[] = [
     id: 'chatbot',
     label: 'Giao diện chatbot',
     fields: [
-      { key: 'enabled', label: 'Bật chatbot ở góc dưới phải trang chủ', type: 'checkbox', hint: 'Cần thêm GEMINI_API_KEY trên Vercel thì chatbot mới trả lời được.' },
-      { key: 'avatar', label: 'Ảnh đại diện trợ lý', type: 'image', aspect: '1:1', hint: 'Hiện ở nút mở chatbot và trong khung chat. Để trống sẽ dùng chữ cái đầu của tên.' },
-      { key: 'greeting', label: 'Lời chào đầu tiên', type: 'textarea' },
+      { key: 'enabled', label: 'Bật chatbot', type: 'checkbox', hint: 'Cần thêm GEMINI_API_KEY trên Vercel thì chatbot mới trả lời được.' },
+      { key: 'avatar', label: 'Ảnh đại diện', type: 'image', aspect: '1:1', hint: 'Hiện ở nút mở chatbot và trong khung chat. Để trống sẽ dùng chữ cái đầu của tên.' },
+      { key: 'greeting', label: 'Lời chào', type: 'textarea' },
       { key: 'suggestions', label: 'Câu hỏi gợi ý', type: 'lines', hint: 'Mỗi dòng 1 câu.' },
     ],
   },
@@ -412,7 +412,7 @@ export const SECTIONS: SectionDef[] = [
     fields: [
       {
         key: 'content',
-        label: 'Nội dung file "Yêu cầu khi trả lời"',
+        label: 'Nội dung',
         type: 'textarea',
         rows: 18,
         hint: 'Cách chatbot phải trả lời: giọng văn, độ dài, xưng hô, điều được/không được nói... File này RIÊNG TƯ: khách không xem được, chỉ chatbot đọc.',
@@ -425,7 +425,7 @@ export const SECTIONS: SectionDef[] = [
     fields: [
       {
         key: 'content',
-        label: 'Nội dung file "Thông tin của tôi"',
+        label: 'Nội dung',
         type: 'textarea',
         rows: 18,
         hint: 'Những điều chatbot cần biết thêm về bạn (thiết bị, chính sách cọc, lịch làm việc...). Mọi nội dung đang hiện trên trang (thông tin cá nhân, dự án, bảng giá, liên hệ...) chatbot đã TỰ ĐỌC được, không cần chép lại. File này RIÊNG TƯ như file trên.',

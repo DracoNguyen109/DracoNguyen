@@ -50,6 +50,9 @@ const TABLE_LABELS: Record<string, string> = {
   'public.keepalive': 'Nhật ký giữ Supabase hoạt động',
 };
 
+/** Kiểu ô 1 dòng: nhãn nằm cạnh ô (không đứng riêng 1 hàng phía trên). */
+const SHORT_TYPES = new Set<FieldDef['type']>(['text', 'email', 'url', 'number', 'select', 'checkbox', 'image', 'tags']);
+
 @Component({
   selector: 'app-admin',
   imports: [MoneyInputDirective, FormsModule, NgTemplateOutlet, ChatInboxComponent, ClientFlagsComponent, AdminMobileComponent, AdminGateComponent, ClientCodeComponent, ImageEditorComponent, EditedImgComponent],
@@ -390,15 +393,6 @@ export class AdminComponent {
     this.addItem(ref.items, ref.def);
     this.openDrawer(`${target}/${ref.items.length - 1}`);
     this.showToast(`Đã thêm ${ref.def.itemName} mới.`);
-  }
-
-  /** Dời mục đang mở trong khung sửa lên / xuống (giữ khung sửa theo đúng mục). */
-  moveDrawerItem(block: Extract<DrawerBlock, { kind: 'item' }>, delta: number): void {
-    const to = block.index + delta;
-    if (to < 0 || to >= block.items.length) return;
-    this.moveItem(block.items, block.index, delta);
-    const d = this.drawer()!;
-    this.drawer.set({ ...d, target: d.target.replace(block.target, withIndex(block.target, to)) });
   }
 
   async removeDrawerItem(block: Extract<DrawerBlock, { kind: 'item' }>): Promise<void> {
@@ -973,13 +967,26 @@ export class AdminComponent {
     this.markDirty();
   }
 
-  /** Nhấn giữ 1 dòng ~0.3 giây (không xê dịch) → dòng nhấc lên, kéo lên / xuống để đổi chỗ, thả ra là xong.
-   *  Nhấn rồi kéo ngay = bôi đen chữ như thường. */
-  compactPress(items: any[], item: any, event: PointerEvent): void {
-    if (event.button !== 0 || (event.target as HTMLElement).matches('input[type=checkbox]')) return;
-    const row = event.currentTarget as HTMLElement;
-    const list = row.closest('.compact-list') as HTMLElement | null;
-    if (!list) return;
+  /** Ô ngắn (1 dòng) → nhãn + ô nằm cùng 1 hàng. */
+  isShort(f: FieldDef): boolean {
+    return !f.toggle && !f.before && (SHORT_TYPES.has(f.type) || !!f.stepper);
+  }
+
+  /** Nhãn ô tên của danh sách (làm chữ mờ trong ô tên trên hàng tiêu đề). */
+  titleLabel(l: ListDef): string {
+    return l.fields.find((f) => f.key === l.titleKey)?.label ?? l.itemName;
+  }
+
+  /**
+   * Nhấn giữ 1 dòng / 1 mục ~0.3 giây (không xê dịch) → nhấc lên, kéo lên / xuống để đổi chỗ, thả ra là xong (thay cho nút ↑ ↓).
+   * Nhấn rồi kéo ngay = bôi đen chữ như thường. Dùng cho danh sách gọn (.compact-row) và mục của danh sách (.panel.item).
+   */
+  pressSort(items: any[], item: any, event: PointerEvent): void {
+    const target = event.target as HTMLElement;
+    if (event.button !== 0 || target.matches('input[type=checkbox]') || target.closest('button:not(.item-toggle)')) return;
+    const row = (event.currentTarget as HTMLElement).closest<HTMLElement>('.compact-row, .panel.item');
+    const list = row?.parentElement;
+    if (!row || !list || items.length < 2) return;
     const x0 = event.clientX;
     const y0 = event.clientY;
     let dragging = false;
@@ -998,7 +1005,7 @@ export class AdminComponent {
       e.preventDefault();
       const from = items.indexOf(item);
       if (from < 0) return stop();
-      const rows = [...list.querySelectorAll<HTMLElement>('.compact-row')];
+      const rows = [...list.children].filter((el) => el.matches('.compact-row, .panel.item'));
       const above = rows[from - 1]?.getBoundingClientRect();
       const below = rows[from + 1]?.getBoundingClientRect();
       if (above && e.clientY < above.top + above.height / 2) this.moveItem(items, from, -1);
@@ -1011,6 +1018,12 @@ export class AdminComponent {
       removeEventListener('pointermove', move);
       removeEventListener('pointerup', stop);
       removeEventListener('pointercancel', stop);
+      // vừa kéo xong: nuốt cú bấm theo sau (không mở mục)
+      if (dragging) {
+        const swallow = (e: Event) => (e.stopPropagation(), e.preventDefault());
+        addEventListener('click', swallow, { capture: true, once: true });
+        setTimeout(() => removeEventListener('click', swallow, { capture: true }), 50);
+      }
     };
     addEventListener('pointermove', move, { passive: false });
     addEventListener('pointerup', stop);

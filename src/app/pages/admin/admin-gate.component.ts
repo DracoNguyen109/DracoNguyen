@@ -11,14 +11,14 @@ const INTRO: HoleCam = { dist: 26, tilt: 0.42, yaw: 0.7, hx: 0.5, hy: 0.56, dim:
 const FULL_S = 4.6;
 const FREEZE_AT_S = 2.9;
 /** Điện thoại: giữ 2 ngón tay trên màn hình chừng này thì bắt đầu nhận mật khẩu. */
-const TOUCH_HOLD_MS = 1000;
+const TOUCH_HOLD_MS = 800;
 
 /**
  * Cổng đăng nhập ẨN của trang /expired (thay cho form đăng nhập).
  * - Vào trang: intro hố đen hình thành như trang Home nhưng dừng giữa chừng, không còn gì chuyển động / hiện ra (như bị đơ).
  * - Máy tính: giữ Ctrl (Mac: Cmd) + bấm chuột trái → bắt đầu nhận mật khẩu, KHÔNG hiện gì. Gõ mật khẩu rồi Enter → vòng loading.
  *   Đúng → vào trang quản trị. Sai → vòng loading tắt, không báo gì; muốn thử lại phải Ctrl + bấm lại.
- * - Điện thoại: giữ 2 ngón tay ~1 giây → bàn phím hiện ra (ô nhập vô hình), gõ mật khẩu rồi Enter / Go.
+ * - Điện thoại: giữ 2 ngón tay ~1 giây rồi nhấc ra → bàn phím hiện ra (ô nhập vô hình), gõ mật khẩu rồi Enter / Go.
  */
 @Component({
   selector: 'app-admin-gate',
@@ -111,6 +111,8 @@ export class AdminGateComponent implements OnDestroy {
   // ---------- Máy tính: Ctrl + bấm chuột trái ----------
   @HostListener('mousedown', ['$event'])
   onMouseDown(e: MouseEvent): void {
+    // ô nhập điện thoại đang mở: không để cú bấm làm mất focus (bàn phím đóng)
+    if (document.activeElement === this.touchInput().nativeElement) e.preventDefault();
     if (e.button !== 0 || !(e.ctrlKey || e.metaKey) || this.busy()) return;
     e.preventDefault();
     this.arm();
@@ -141,26 +143,42 @@ export class AdminGateComponent implements OnDestroy {
 
   // ---------- Điện thoại: giữ 2 ngón tay ----------
   private holdStart = 0;
+  private holdPts: { x: number; y: number }[] = [];
 
   @HostListener('touchstart', ['$event'])
   onTouchStart(e: TouchEvent): void {
-    this.holdStart = e.touches.length === 2 && !this.busy() ? performance.now() : 0;
+    if (e.touches.length === 2 && !this.busy()) {
+      this.holdStart = performance.now();
+      this.holdPts = [...e.touches].map((t) => ({ x: t.clientX, y: t.clientY }));
+    } else if (e.touches.length > 2) {
+      this.holdStart = 0;
+    }
   }
 
-  @HostListener('touchmove')
-  onTouchMove(): void {
-    this.holdStart = 0;
+  @HostListener('touchmove', ['$event'])
+  onTouchMove(e: TouchEvent): void {
+    if (!this.holdStart) return;
+    // ngón tay thật luôn rung nhẹ: chỉ huỷ khi trượt hẳn (> 40px)
+    const moved = [...e.touches].some((t, k) => {
+      const p = this.holdPts[k];
+      return p && Math.hypot(t.clientX - p.x, t.clientY - p.y) > 40;
+    });
+    if (moved) this.holdStart = 0;
   }
 
   @HostListener('touchend', ['$event'])
   onTouchEnd(e: TouchEvent): void {
+    const input = this.touchInput().nativeElement;
+    // ô nhập đang mở: chạm thêm vào nền không được làm mất bàn phím
+    if (document.activeElement === input) e.preventDefault();
     if (!this.holdStart || e.touches.length) return;
     const held = performance.now() - this.holdStart >= TOUCH_HOLD_MS;
     this.holdStart = 0;
     if (!held) return;
+    // chặn cú bấm chuột giả lập sau khi nhấc tay (nó làm ô nhập mất focus → bàn phím đóng ngay)
+    e.preventDefault();
     // focus phải nằm ngay trong cú chạm thì bàn phím mới hiện
     this.arm();
-    const input = this.touchInput().nativeElement;
     input.value = '';
     input.focus({ preventScroll: true });
   }

@@ -277,9 +277,6 @@ button:disabled {
   font-size: 0.78rem;
   color: var(--muted);
 }
-.drawer-actions {
-  margin-bottom: 12px;
-}
 .drawer .panel {
   padding: 16px;
 }
@@ -458,28 +455,8 @@ button:disabled {
 }
 
 /* Gợi ý phím tắt dưới tiêu đề */
-.shortcut-hint {
-  margin: 4px 0 0;
-  font-size: 0.8rem;
-  color: var(--muted);
-}
 
-.shortcut-hint kbd {
-  display: inline-block;
-  padding: 0 6px;
-  border-radius: 6px;
-  border: 1px solid var(--border);
-  background: var(--surface);
-  font: inherit;
-  font-size: 0.74rem;
-  line-height: 1.6;
-}
 
-@media (max-width: 720px) {
-  .shortcut-hint {
-    display: none; /* điện thoại không có phím Ctrl */
-  }
-}
 
 /* Nút hiện/ẩn chatbot */
 .chat-toggle .dot {
@@ -501,8 +478,8 @@ button:disabled {
 /* ---------- Form ---------- */
 .panel {
   display: grid;
-  gap: 20px;
-  padding: 26px;
+  gap: 14px;
+  padding: 20px;
   margin-top: 20px;
   border-radius: var(--radius);
   background: var(--glass);
@@ -532,11 +509,25 @@ button:disabled {
 .compact-add:hover, .compact-row input[type='text']:focus { border-color: var(--border-strong); }
 .sorting { user-select: none; cursor: grabbing; }
 .sorting .compact-row { touch-action: none; }
-.compact-row.dragging { border-color: var(--border-strong); box-shadow: var(--glow); background: var(--surface); }
+.panel.item.dragging, .compact-row.dragging { border-color: var(--border-strong); box-shadow: var(--glow); background: var(--surface); }
 .field.inline, .name-move { display: flex; }
 .field.inline { align-items: center; gap: 12px; }
-.field.inline .label { flex: none; min-width: 52px; }
-.field.inline > input, .pair { flex: 1; min-width: 0; }
+.field.inline .label { flex: none; width: 136px; }
+.field.inline > :not(.label), .pair { flex: 1; min-width: 0; }
+.field.inline > .check { flex: none; }
+/* ô ảnh cạnh nhãn: ô nhỏ gọn */
+.field.inline .thumb { width: 96px; height: 64px; }
+.field.inline .thumb.fixed { height: auto; }
+/* Hàng tiêu đề mục: ô tên ngay trên hàng + nút xoá ✕ (thay cho nút "Xoá") */
+.item-head > .head-input { flex: 1; min-width: 0; font-weight: 700; border-color: transparent; background: none; }
+.item-head > .head-input:focus { border-color: var(--border-strong); }
+.icon-del { flex: none; width: 30px; height: 30px; padding: 0; border: 1px solid transparent; border-radius: 8px; background: none; color: var(--muted); font-size: 0.95rem; cursor: pointer; }
+.icon-del:hover { color: var(--danger); border-color: rgba(248, 113, 113, 0.4); }
+.drawer-title .icon-del { margin-left: auto; }
+.item-head { cursor: grab; }
+.panel.flat { gap: 8px; padding: 8px 12px 12px; }
+.flat > .item-head { padding-bottom: 0; border: 0; }
+.sorting .panel.item { touch-action: none; }
 .pair { display: flex; align-items: center; gap: 8px; }
 .pair input[type='text'] { flex: 1; min-width: 0; }
 .name-move { position: relative; align-items: center; gap: 8px; }
@@ -554,9 +545,6 @@ input.compact-toggle[type='checkbox'] { flex: none; width: 20px; height: 20px; m
 .compact-row input.money { flex: 0 0 96px; }
 .compact-row .muted { flex: none; white-space: nowrap; }
 
-.field small {
-  color: var(--muted);
-}
 
 input:not([type='file']),
 select,
@@ -594,12 +582,7 @@ textarea:focus {
   border-bottom: 1px solid var(--border);
 }
 
-.item-actions {
-  display: flex;
-  gap: 6px;
-}
 
-.item-actions button,
 .fig-actions button {
   padding: 4px 10px;
   border-radius: 6px;
@@ -1439,35 +1422,13 @@ select option {
   text-transform: uppercase;
   color: var(--muted);
 }
-.item-summary {
-  margin-left: auto;
-  padding-left: 8px;
-  font-size: 0.82rem;
-  color: var(--muted);
-  white-space: nowrap;
-}
-.item-actions {
-  flex: none;
-  align-items: center;
-  justify-content: flex-end;
-}
 .picker-actions { display: inline-flex; align-items: center; gap: 10px; }
-.move-select {
-  width: auto;
-  max-width: 190px;
-  padding: 4px 8px;
-  border-radius: 6px;
-  font-size: 0.85rem;
-}
 .empty-list {
   margin: 0;
 }
 @media (max-width: 720px) {
   .item-head {
     flex-wrap: wrap;
-  }
-  .item-summary {
-    display: none;
   }
 }
 /* Khung con bên trong khung cha: không chồng thêm lớp kính (tránh nền xám dần), chỉ giữ viền mảnh */

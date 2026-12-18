@@ -113,12 +113,7 @@
                   }
                   @case ('item') {
                     <section class="drawer-block">
-                      <h3 class="drawer-title">{{ b.title }} <button type="button" class="compact-add" (click)="addList(b.items, b.def, parentList(b.target))" [title]="'Thêm ' + b.def.itemName" [attr.aria-label]="'Thêm ' + b.def.itemName">+</button></h3>
-                      <div class="item-actions drawer-actions">
-                        <button type="button" (click)="moveDrawerItem(b, -1)" [disabled]="b.index === 0" title="Lên / sang trái">↑</button>
-                        <button type="button" (click)="moveDrawerItem(b, 1)" [disabled]="b.index === b.items.length - 1" title="Xuống / sang phải">↓</button>
-                        <button type="button" class="danger" (click)="removeDrawerItem(b)">Xoá {{ b.def.itemName }}</button>
-                      </div>
+                      <h3 class="drawer-title">{{ b.title }} <button type="button" class="compact-add" (click)="addList(b.items, b.def, parentList(b.target))" [title]="'Thêm ' + b.def.itemName" [attr.aria-label]="'Thêm ' + b.def.itemName">+</button><button type="button" class="icon-del" (click)="removeDrawerItem(b)" [title]="'Xoá ' + b.def.itemName" [attr.aria-label]="'Xoá ' + b.def.itemName">✕</button></h3>
                       <div class="panel">
                         @for (f of b.def.fields; track f.key) {
                           @if (f.key === b.def.titleKey && b.def.moveTargets) {
@@ -181,7 +176,6 @@
             <div>
               <span class="breadcrumb">{{ tabLabel().group }}</span>
               <h1>{{ tabLabel().label }}</h1>
-              <p class="shortcut-hint">Bôi đen chữ rồi bấm <kbd>Ctrl</kbd>+<kbd>B</kbd> đậm · <kbd>Ctrl</kbd>+<kbd>I</kbd> nghiêng · <kbd>Ctrl</kbd>+<kbd>U</kbd> gạch chân · <kbd>Ctrl</kbd>+<kbd>S</kbd> lưu</p>
             </div>
           </header>
 
@@ -285,7 +279,7 @@
         <button type="button" class="compact-add" (click)="addCompact(items, l, $event)" [title]="'Thêm ' + l.itemName" [attr.aria-label]="'Thêm ' + l.itemName">+</button>
       </div>
       @for (item of items; track item; let i = $index) {
-        <div class="compact-row" (pointerdown)="compactPress(items, item, $event)" (focusout)="dropIfEmpty(items, l, item, $event)" title="Nhấn giữ rồi kéo để đổi chỗ · Xoá hết chữ để xoá dòng">
+        <div class="compact-row" (pointerdown)="pressSort(items, item, $event)" (focusout)="dropIfEmpty(items, l, item, $event)" title="Nhấn giữ rồi kéo để đổi chỗ · Xoá hết chữ để xoá dòng">
           <input type="text" [class.money]="c.money" [appMoney]="c.money ? '' : null" [ngModel]="item[l.titleKey]" (ngModelChange)="update(item, l.titleKey, $event)" (blur)="c.money && tidyMoney(item, l.titleKey, '')" [placeholder]="c.placeholder ?? ''" [attr.aria-label]="l.itemName" />
           @if (c.suffix) {
             <span class="muted">{{ c.suffix }}</span>
@@ -309,10 +303,11 @@
         }
       </div>
     }
-    @for (item of items; track item; let i = $index, first = $first, last = $last) {
+    @for (item of items; track item; let i = $index) {
       @let open = !l.collapsible || (!base && isOpen(item));
-      <div class="panel item" [class.collapsed]="!open" [class.tree-item]="l.collapsible" [hidden]="!matchesSearch(l, items, item)">
-        <div class="item-head">
+      <div class="panel item" [class.collapsed]="!open" [class.tree-item]="l.collapsible" [class.flat]="!l.collapsible" [hidden]="!matchesSearch(l, items, item)">
+        <!-- nhấn giữ ~0.3 giây rồi kéo = đổi chỗ (thay cho nút lên / xuống) -->
+        <div class="item-head" (pointerdown)="!searchOf(items) && pressSort(items, item, $event)" title="Nhấn giữ rồi kéo để đổi chỗ">
           @if (l.collapsible) {
             <!-- trong bảng công cụ (có base): bấm = mở riêng mục đó; tab Cài đặt khác: xổ xuống tại chỗ -->
             <button type="button" class="item-toggle" (click)="base ? openDrawer(base + '/' + i) : toggleOpen(item, l, items)" [attr.aria-expanded]="base ? null : open">
@@ -328,17 +323,15 @@
               </span>
             </button>
           } @else {
-            <strong>{{ item[l.titleKey] || '(chưa đặt tên)' }}</strong>
+            <!-- mục không xổ xuống: ô tên nằm ngay trên hàng tiêu đề -->
+            <input type="text" class="head-input" [ngModel]="item[l.titleKey]" (ngModelChange)="update(item, l.titleKey, $event)" [placeholder]="titleLabel(l)" [attr.aria-label]="titleLabel(l)" />
           }
-          <div class="item-actions">
-            <button type="button" (click)="moveItem(items, i, -1)" [disabled]="first" title="Lên">↑</button>
-            <button type="button" (click)="moveItem(items, i, 1)" [disabled]="last" title="Xuống">↓</button>
-            <button type="button" class="danger" (click)="removeItem(items, l, i)">Xoá</button>
-          </div>
+          <button type="button" class="icon-del" (click)="removeItem(items, l, i)" [title]="'Xoá ' + l.itemName" [attr.aria-label]="'Xoá ' + l.itemName">✕</button>
         </div>
         @if (open) {
           @for (f of l.fields; track f.key) {
-            @if (f.key === l.titleKey && l.moveTargets) {
+            @if (f.key === l.titleKey && !l.collapsible) {
+            } @else if (f.key === l.titleKey && l.moveTargets) {
               <ng-container *ngTemplateOutlet="moveTo; context: { $implicit: l, items: items, index: i, drawer: null }" />
             } @else {
               <ng-container *ngTemplateOutlet="field; context: { $implicit: f, obj: item }" />
@@ -382,7 +375,8 @@
 
 <!-- Một ô nhập liệu (dùng chung cho mọi mục) -->
 <ng-template #field let-f let-obj="obj">
-  <div class="field" [class.inline]="f.inline">
+  <!-- ô ngắn: nhãn + ô cùng 1 hàng; chú thích (hint) chỉ hiện khi rê chuột -->
+  <div class="field" [class.inline]="f.inline || isShort(f)" [attr.title]="f.hint || null">
     @if (f.toggle; as t) {
       <div class="pair">
         <input type="checkbox" class="compact-toggle" [title]="t.title" [attr.aria-label]="t.title" [ngModel]="obj[t.key]" (ngModelChange)="update(obj, t.key, $event)" />
@@ -437,8 +431,7 @@
       }
       @case ('checkbox') {
         <label class="check">
-          <input type="checkbox" [ngModel]="obj[f.key]" (ngModelChange)="update(obj, f.key, $event)" />
-          <span>Có</span>
+          <input type="checkbox" [ngModel]="obj[f.key]" (ngModelChange)="update(obj, f.key, $event)" [attr.aria-label]="f.label" />
         </label>
       }
       @case ('images') {
@@ -508,9 +501,6 @@
         }
       }
     }
-    }
-    @if (f.hint) {
-      <small>{{ f.hint }}</small>
     }
   </div>
 </ng-template>
