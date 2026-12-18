@@ -148,6 +148,32 @@ export class AdminApiService {
     return res.image;
   }
 
+  /**
+   * Ảnh chia sẻ link: vẽ lại ảnh đã chọn thành JPEG 1200 × 630 (phủ kín khung, cắt giữa) rồi gửi lên
+   * /api/share-image — Messenger / Zalo không hiện ảnh xem trước dạng WebP. Trả về link JPEG.
+   */
+  async shareJpeg(src: string): Promise<string> {
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    img.src = src;
+    await img.decode();
+    const W = 1200;
+    const H = 630;
+    const canvas = document.createElement('canvas');
+    canvas.width = W;
+    canvas.height = H;
+    const ctx = canvas.getContext('2d')!;
+    const k = Math.max(W / img.naturalWidth, H / img.naturalHeight);
+    const w = img.naturalWidth * k;
+    const h = img.naturalHeight * k;
+    ctx.fillStyle = '#05040a';
+    ctx.fillRect(0, 0, W, H);
+    ctx.drawImage(img, (W - w) / 2, (H - h) / 2, w, h);
+    const data = canvas.toDataURL('image/jpeg', 0.86).split(',')[1];
+    const res = await this.request<{ url: string }>('/api/share-image', 'POST', { data });
+    return res.url;
+  }
+
   async deleteImage(path: string): Promise<void> {
     await this.request(`/api/images?path=${encodeURIComponent(path)}`, 'DELETE');
   }

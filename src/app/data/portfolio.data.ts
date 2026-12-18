@@ -176,6 +176,10 @@ export interface PortfolioData {
     favicon: string;
     /** Ảnh hiện kèm link khi chia sẻ web (Messenger, Zalo, Facebook...), đọc qua /api/share-image. */
     shareImage: string;
+    /** Bản JPEG 1200 × 630 của shareImage (Messenger / Zalo không đọc WebP), admin tự tạo lúc lưu. */
+    shareJpg: string;
+    /** Ảnh gốc (shareImage) của bản JPEG trên → đổi ảnh thì biết phải tạo lại. */
+    shareJpgOf: string;
     logo: string;
     updateMessage: string;
     updateButton: string;
@@ -476,6 +480,8 @@ export const DEFAULT_DATA: PortfolioData = {
     title: 'Draco Nguyen | Photographer',
     favicon: '',
     shareImage: '',
+    shareJpg: '',
+    shareJpgOf: '',
     logo: '/logo.png',
     updateMessage: 'Đã có bản cập nhật mới',
     updateButton: 'Tải lại trang',

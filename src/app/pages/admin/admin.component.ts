@@ -532,6 +532,7 @@ export class AdminComponent {
   async save(): Promise<void> {
     this.busy.set(true);
     try {
+      await this.syncShareJpg();
       await this.api.save(this.draft);
       this.dirty = false;
       this.portfolio.set(this.draft);
@@ -541,6 +542,24 @@ export class AdminComponent {
       this.showToast(errorText(e), true);
     } finally {
       this.busy.set(false);
+    }
+  }
+
+  /** Ảnh chia sẻ link đổi → tạo lại bản JPEG (Messenger / Zalo không đọc WebP); bỏ ảnh → bỏ luôn bản JPEG. */
+  private async syncShareJpg(): Promise<void> {
+    const site = this.draft.site;
+    const src = (site.shareImage || '').split('#')[0];
+    if (!src) {
+      site.shareJpg = site.shareJpgOf = '';
+      return;
+    }
+    if (site.shareJpgOf === src && site.shareJpg) return;
+    try {
+      site.shareJpg = await this.api.shareJpeg(src);
+      site.shareJpgOf = src;
+    } catch (e) {
+      // không tạo được JPEG thì vẫn lưu (link dùng ảnh gốc), chỉ báo lỗi
+      this.showToast(`Không tạo được ảnh chia sẻ JPEG: ${errorText(e)}`, true);
     }
   }
 
