@@ -14,7 +14,7 @@ const FREEZE_AT_S = 2.9;
 const TOUCH_HOLD_MS = 1000;
 
 /**
- * Cổng đăng nhập ẨN của trang /setting (thay cho form đăng nhập).
+ * Cổng đăng nhập ẨN của trang /expired (thay cho form đăng nhập).
  * - Vào trang: intro hố đen hình thành như trang Home nhưng dừng giữa chừng, không còn gì chuyển động / hiện ra (như bị đơ).
  * - Máy tính: giữ Ctrl (Mac: Cmd) + bấm chuột trái → bắt đầu nhận mật khẩu, KHÔNG hiện gì. Gõ mật khẩu rồi Enter → vòng loading.
  *   Đúng → vào trang quản trị. Sai → vòng loading tắt, không báo gì; muốn thử lại phải Ctrl + bấm lại.
