@@ -86,12 +86,12 @@ export class AdminComponent {
   readonly tabLabel = computed(() => {
     for (const g of this.menu) {
       const item = g.items.find((i) => i.id === this.tab());
-      if (item) return { group: g.label, label: item.label };
+      if (item) return { group: g.items.length > 1 ? g.label : '', label: item.label };
     }
     return { group: '', label: '' };
   });
   /** Accordion: mỗi lần chỉ mở 1 nhóm lớn. */
-  readonly openGroup = signal<string | null>(this.menu[0].label);
+  readonly openGroup = signal<string | null>(this.menu[0].items.length > 1 ? this.menu[0].label : null);
   /** Mục đang chọn ở tab "Cài đặt khác" (nếu là mục nội dung): các ô cần hiện. */
   readonly settingsView = computed(() => {
     let item = null;
@@ -854,6 +854,13 @@ export class AdminComponent {
 
   // ---------- Menu accordion ----------
   toggleGroup(label: string): void {
+    const g = this.menu.find((x) => x.label === label);
+    // nhóm chỉ có 1 mục: bấm là mở mục đó luôn (không xổ xuống), nhóm đang mở thu lại
+    if (g?.items.length === 1) {
+      this.openGroup.set(null);
+      this.selectTab(g.items[0].id);
+      return;
+    }
     this.openGroup.set(this.openGroup() === label ? null : label);
   }
 

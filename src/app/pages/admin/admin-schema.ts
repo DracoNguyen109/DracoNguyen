@@ -109,6 +109,7 @@ export interface MenuItem {
 
 export interface MenuGroup {
   label: string;
+  /** Chỉ 1 mục thì hiện thẳng ngoài menu (bấm là mở luôn, không xổ xuống). */
   items: MenuItem[];
 }
 
@@ -124,11 +125,11 @@ export function buildMenu(): MenuGroup[] {
   const whole = (id: keyof PortfolioData, label = sec(id).label): MenuItem => ({ id, label, section: id });
   const offsite = (id: keyof PortfolioData, label: string): MenuItem => ({ id: `${id}-offsite`, label, section: id, fields: sec(id).offsite ?? [] });
   return [
-    { label: 'Cài đặt trang', items: [offsite('site', 'Tab trình duyệt, favicon, ảnh chia sẻ link, ảnh Drive'), offsite('booking', 'Đặt lịch: Zalo, Messenger, tin nhắn')] },
+    { label: 'Cài đặt trang', items: [offsite('site', 'Cài đặt trang')] },
     { label: 'Chatbot AI', items: [{ id: CHATS_TAB, label: 'Lịch sử trò chuyện' }, whole('chatbot'), whole('chatbotRules'), whole('chatbotKnowledge')] },
-    { label: 'Khách hàng', items: [whole('clients', 'Mã khách hàng & kho ảnh')] },
-    { label: 'Hình ảnh', items: [{ id: LIBRARY_TAB, label: 'Thư viện ảnh' }] },
-    { label: 'Hệ thống', items: [{ id: STORAGE_TAB, label: 'Lưu trữ & dung lượng' }] },
+    { label: 'Khách hàng', items: [whole('clients', 'Khách hàng')] },
+    { label: 'Thư viện ảnh', items: [{ id: LIBRARY_TAB, label: 'Thư viện ảnh' }] },
+    { label: 'Lưu trữ & dung lượng', items: [{ id: STORAGE_TAB, label: 'Lưu trữ & dung lượng' }] },
   ];
 }
 
@@ -314,7 +315,6 @@ export const SECTIONS: SectionDef[] = [
       { key: 'messengerUrl', label: 'Link Messenger', type: 'url', hint: 'Dạng https://m.me/tên-trang-hoặc-username. Tin nhắn được điền sẵn vào khung chat (nếu Messenger hỗ trợ) và sao chép sẵn. Để trống sẽ ẩn nút.' },
       { key: 'messageTemplate', label: 'Mẫu tin nhắn', type: 'textarea', rows: 6, hint: '{service} = gói (IN HOA), {extra} = "Thêm giờ:" + mỗi phần thêm 1 dòng (không thêm giờ thì bỏ dòng này), {total} = tổng tiền tạm tính.' },
     ],
-    offsite: ['zaloUrl', 'messengerUrl', 'messageTemplate'],
   },
 
   // ---------------- Các phần trên trang ----------------

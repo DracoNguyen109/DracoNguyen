@@ -6,6 +6,7 @@ import { PricingPlan } from '../data/portfolio.data';
 import { NgTemplateOutlet } from '@angular/common';
 import { useMobileUi } from '../shared/orbit';
 import { FitTextDirective } from '../shared/fit-text.directive';
+import { EditTargetDirective } from '../shared/edit-target.directive';
 
 /** Gói khách đang chọn (nút "Chọn gói" ở bảng giá → gói của thẻ đặt lịch). */
 @Injectable({ providedIn: 'root' })
@@ -50,10 +51,10 @@ const MAX_EXTRA = 120;
  */
 @Component({
   selector: 'app-booking-form',
-  imports: [RichPipe, NgTemplateOutlet, FitTextDirective],
+  imports: [RichPipe, NgTemplateOutlet, FitTextDirective, EditTargetDirective],
   template: `
     @let b = d().booking;
-    <div id="booking" class="glass box form">
+    <div id="booking" class="glass box form" appEdit="booking">
       @if (mobile()) {
         <!-- điện thoại: chỉ tên gói (không nhãn "Tên gói"), canh giữa, co chữ cho vừa 1 dòng -->
         <div class="m-name" appFit><h3 data-fit><span [innerHTML]="plan().name | rich"></span></h3></div>

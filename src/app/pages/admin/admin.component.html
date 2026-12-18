@@ -147,14 +147,17 @@
           <nav>
             @for (g of menu; track g.label) {
               <div class="menu-group" [class.open]="openGroup() === g.label">
-                <button type="button" class="menu-group-head" (click)="toggleGroup(g.label)" [attr.aria-expanded]="openGroup() === g.label">
+                @let single = g.items.length === 1;
+                <button type="button" class="menu-group-head" [class.active]="single && tab() === g.items[0].id" (click)="toggleGroup(g.label)" [attr.aria-expanded]="single ? null : openGroup() === g.label">
                   <span>{{ g.label }}</span>
                   @if (openGroup() !== g.label && api.chatUnread() && g.items[0].id === chatsTab) {
                     <span class="menu-badge group-badge">{{ api.chatUnread() }}</span>
                   }
-                  <span class="chevron">▸</span>
+                  @if (!single) {
+                    <span class="chevron">▸</span>
+                  }
                 </button>
-                @if (openGroup() === g.label) {
+                @if (!single && openGroup() === g.label) {
                   <div class="menu-items">
                     @for (item of g.items; track item.id) {
                       <button type="button" class="menu-item" [class.active]="tab() === item.id" (click)="selectTab(item.id)">
