@@ -55,8 +55,8 @@ const FRAGMENTS: Record<string, number> = { home: 0, about: 1, experience: 1, pr
       <app-projects />
       <app-pricing-slide />
     }
-    <!-- "Đặt lịch ngay" (chỉ ở trang Home; điện thoại: chỉ trên bìa, canh giữa) → phần Bảng giá -->
-    @if (!mobile() || cover()) {
+    <!-- "Đặt lịch ngay" (chỉ ở trang Home, chỉ máy tính; điện thoại / màn dọc KHÔNG có: chỗ đó là "Khám phá" của hero) → phần Bảng giá -->
+    @if (!mobile()) {
       <app-book-now />
     }
     @if (deck()) {

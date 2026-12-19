@@ -75,7 +75,12 @@ const STYLE: Record<number, { mode: 'appear' | 'fly'; dust: DustOpts }> = {
     .book-now:hover::after { opacity: 1; }
     .book-now:focus-visible { outline: 2px solid var(--text); outline-offset: 3px; border-radius: 8px; }
     /* điện thoại: chỉ có trên tấm bìa, canh giữa trái phải */
-    :host-context(html.m-ui) .book-now { left: 50%; bottom: calc(92px + env(safe-area-inset-bottom)); /* trên hàng nút chatbot */ translate: -50% 0; white-space: nowrap; }
+    /* điện thoại / màn dọc: ở ĐÁY, ngang hàng (cùng tâm dọc) với vòng tròn chat góc dưới phải: vòng tròn 54px cách đáy
+       --chat-gap (16px khi ≤ 720px, 24px rộng hơn) → tâm cách đáy 43px / 51px; translate 50% dọc = lấy tâm nút làm mốc */
+    :host-context(html.m-ui) .book-now { left: 50%; bottom: 51px; translate: -50% 50%; white-space: nowrap; }
+    @media (max-width: 720px) {
+      :host-context(html.m-ui) .book-now { bottom: 43px; }
+    }
     @media (max-width: 720px) {
       .book-now { left: 12px; bottom: 16px; letter-spacing: 0.24em; }
       .book-now::after { right: calc(14px + 0.24em); }

@@ -56,8 +56,8 @@ import { downloadPanelShown } from '../shared/download-state';
           <app-download-panel />
         }
       }
-      <!-- Chatbot tải sau cùng (lúc trình duyệt rảnh) để không ảnh hưởng LCP -->
-      @if (portfolio.data().chatbot.enabled) {
+      <!-- Chatbot tải sau cùng (lúc trình duyệt rảnh) để không ảnh hưởng LCP; KHÔNG có ở trang Ảnh của bạn -->
+      @if (portfolio.data().chatbot.enabled && !onGallery()) {
         @defer (on idle) {
           <app-chatbot />
         }
