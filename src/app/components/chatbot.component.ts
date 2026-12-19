@@ -57,9 +57,6 @@ import { EditTargetDirective } from '../shared/edit-target.directive';
           </span>
           <div class="head-text">
             <strong [innerHTML]="c().title | rich"></strong>
-            @if (c().subtitle) {
-              <small [innerHTML]="c().subtitle | rich"></small>
-            }
           </div>
           <button type="button" class="close" (click)="close()" [attr.aria-label]="c().closeLabel | plain" [title]="c().closeLabel | plain">✕</button>
         </header>
@@ -77,31 +74,41 @@ import { EditTargetDirective } from '../shared/edit-target.directive';
 
         <div #list class="messages" aria-live="polite">
           @if (c().greeting) {
-            @if (greeted()) {
-              <p class="msg model" [innerHTML]="c().greeting | rich"></p>
-            } @else {
-              <p class="msg model typing" [innerHTML]="c().typingText | rich"></p>
-            }
+            <div class="row">
+              <span class="mini bot" aria-hidden="true"></span>
+              @if (greeted()) {
+                <p class="msg model" [innerHTML]="c().greeting | rich"></p>
+              } @else {
+                <p class="msg model typing" [innerHTML]="c().typingText | rich"></p>
+              }
+            </div>
           }
           @for (m of messages(); track $index) {
             @if (m.role === 'user') {
               <p class="msg user" [class.pending]="m.pending">{{ m.text }}</p>
             } @else if (m.role === 'owner') {
-              <div class="msg owner">
-                <span class="owner-head">
-                  <strong [innerHTML]="ownerName() | rich"></strong>
-                  @if (c().ownerBadge) {
-                    <span class="chip" [innerHTML]="c().ownerBadge | rich"></span>
+              <div class="row">
+                <span class="mini" [attr.aria-label]="ownerName() | plain">
+                  @if (avatar()) {
+                    <app-img [src]="avatar()" fit="cover" [width]="26" [height]="26" />
+                  } @else {
+                    {{ initial() }}
                   }
                 </span>
-                <p [innerHTML]="m.text | rich"></p>
+                <p class="msg owner" [innerHTML]="m.text | rich"></p>
               </div>
             } @else {
-              <p class="msg model" [class.error]="m.error" [innerHTML]="m.text | rich"></p>
+              <div class="row">
+                <span class="mini bot" aria-hidden="true"></span>
+                <p class="msg model" [class.error]="m.error" [innerHTML]="m.text | rich"></p>
+              </div>
             }
           }
           @if (loading()) {
-            <p class="msg model typing" [innerHTML]="c().typingText | rich"></p>
+            <div class="row">
+              <span class="mini bot" aria-hidden="true"></span>
+              <p class="msg model typing" [innerHTML]="c().typingText | rich"></p>
+            </div>
           }
           @if (paused() && !loading() && c().pausedNotice) {
             <p class="notice" [innerHTML]="c().pausedNotice | rich"></p>
@@ -247,12 +254,6 @@ import { EditTargetDirective } from '../shared/edit-target.directive';
       min-width: 0;
       line-height: 1.3;
     }
-    .head-text small {
-      color: var(--muted);
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-    }
     .close {
       border: none;
       background: none;
@@ -302,29 +303,52 @@ import { EditTargetDirective } from '../shared/edit-target.directive';
     .msg.pending {
       opacity: 0.6;
     }
-    /* Tin nhắn trực tiếp từ chủ trang: viền tím sáng để khác với bot */
-    .msg.owner {
+    /* Tin của bot / của Draco: vòng tròn nhỏ (robot / ảnh đại diện) bên trái thẻ tin */
+    .row {
       align-self: flex-start;
+      display: flex;
+      align-items: flex-end;
+      gap: 8px;
+      max-width: 92%;
+      min-width: 0;
+    }
+    .row .msg {
+      max-width: none;
+      min-width: 0;
+    }
+    .mini {
+      flex: none;
       display: grid;
-      gap: 6px;
+      place-items: center;
+      width: 26px;
+      height: 26px;
+      border-radius: 50%;
+      overflow: hidden;
+      font-size: 0.72rem;
+      font-weight: 800;
+      color: var(--primary-light);
+      background: var(--primary-soft);
       border: 1px solid var(--border-strong);
+    }
+    .mini app-img {
+      width: 100%;
+      height: 100%;
+    }
+    /* icon robot (Flaticon) tô màu bằng mask */
+    .mini.bot::before {
+      content: '';
+      width: 15px;
+      height: 15px;
+      background: var(--primary-light);
+      -webkit-mask: url('/icons/robot.png') center / contain no-repeat;
+      mask: url('/icons/robot.png') center / contain no-repeat;
+    }
+    /* Tin Draco trả lời trực tiếp: thẻ viền tím */
+    .msg.owner {
+      border: 1px solid var(--primary);
       background: var(--primary-soft);
       box-shadow: var(--hover-glow);
       border-bottom-left-radius: 6px;
-    }
-    .msg.owner p {
-      margin: 0;
-    }
-    .owner-head {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      flex-wrap: wrap;
-      font-size: 0.82rem;
-    }
-    .owner-head .chip {
-      font-size: 0.7rem;
-      padding: 1px 8px;
     }
     /* Liên hệ nhanh: Messenger / Zalo (viên nang nhỏ như thẻ đặt lịch) */
     .quick {
@@ -366,11 +390,14 @@ import { EditTargetDirective } from '../shared/edit-target.directive';
     .typing {
       color: var(--muted);
     }
+    /* câu gợi ý: dồn xuống đáy khung tin (ngay trên ô nhập), canh phải như phía tin của khách */
     .suggestions {
       display: flex;
-      flex-wrap: wrap;
+      flex-direction: column;
+      align-items: flex-end;
       gap: 8px;
-      margin-top: 4px;
+      margin-top: auto;
+      padding-top: 4px;
     }
     .suggestions .chip {
       font: inherit;

@@ -574,8 +574,8 @@ export const DEFAULT_DATA: PortfolioData = {
   chatbot: {
     enabled: true,
     launcherLabel: 'Chat với Draco',
-    title: 'Chat với Draco',
-    subtitle: 'Trợ lý trả lời giúp cho đến khi Draco vào',
+    title: 'Draco',
+    subtitle: '',
     quickLabel: 'Nhắn nhanh qua',
     avatar: '',
     greeting: 'Xin chào! Mình là trợ lý của Draco Nguyen, sẽ trả lời giúp trong lúc Draco chưa vào. Bạn muốn hỏi về gói chụp, giá hay dự án? Muốn nhắn trực tiếp với Draco thì cứ nói mình nhé.',
