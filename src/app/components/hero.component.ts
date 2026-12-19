@@ -12,7 +12,7 @@ import { slidePanel } from '../shared/space';
 
 /**
  * Phần mở đầu: khung bo lớn trong suốt nhìn xuống NỀN HỐ ĐEN 3D dùng chung của cả trang (góc nhìn quen thuộc,
- * hố đen ở giữa). Tên thương hiệu in hoa cỡ khổng lồ (Unbounded, cùng font tiêu đề mục), dòng vai trò nhỏ. KHÔNG có nút (đã bỏ 3 nút Dự án / Bảng giá / Liên hệ).
+ * hố đen ở giữa). Tên thương hiệu in hoa cỡ khổng lồ (Michroma), dòng vai trò nhỏ. KHÔNG có nút (đã bỏ 3 nút Dự án / Bảng giá / Liên hệ).
  * INTRO (mới mở web): hố đen hình thành — vật chất xoáy từ ngoài vào tạo thành vành sáng — rồi từng từ / nút HIỆN RA
  * tại chỗ (phần duy nhất "hiện ra" thay vì bay vào từ bên phải). Chữ mờ còn 1% (mắt không thấy) chứ không opacity 0 hẳn, để trình duyệt vẫn tính là đã vẽ (LCP).
  * Máy tính (slide): bấm mũi tên phải thì chữ bị hút vào hố đen; quay lại thì hiện ra lại tại chỗ. Điện thoại: cuộn xuống thì bị hút.
@@ -138,16 +138,16 @@ import { slidePanel } from '../shared/space';
     h1 {
       margin: 0;
       color: var(--text);
-      font-family: var(--font-display); /* cùng font với tiêu đề mục (Unbounded) */
+      font-family: var(--font-brand); /* tên DRACO NGUYEN: Michroma */
       font-size: clamp(28px, min(6.4vw, calc(58vw / (var(--chars, 6) * 1.18))), 120px); /* tên gọn lại, nằm gọn trên đĩa bồi tụ */
       font-weight: 400;
-      letter-spacing: 0.08em;
+      letter-spacing: 0.12em;
       line-height: 1.05;
       text-transform: uppercase;
       text-align: center;
       text-shadow: 0 0 40px rgba(0, 0, 0, 0.7); /* tách chữ khỏi vòng sáng phía sau */
     }
-    .name { display: block; white-space: nowrap; margin-right: -0.08em; } /* bù khoảng giãn chữ sau ký tự cuối → tên canh giữa đúng */
+    .name { display: block; white-space: nowrap; margin-right: -0.12em; } /* bù khoảng giãn chữ sau ký tự cuối → tên canh giữa đúng */
     /* dòng vai trò nhỏ (trắng, không tô màu) */
     .role {
       margin: clamp(10px, 1.4vw, 20px) 0 0;
@@ -167,6 +167,28 @@ import { slidePanel } from '../shared/space';
       h1 { font-size: clamp(30px, calc(86vw / (var(--word, 6) * 1.18)), 72px); }
       .name { white-space: normal; }
     }
+    /* Điện thoại / màn dọc (tấm bìa): đặt chữ THEO TÂM HỐ ĐEN trong ảnh nền tĩnh (site-layout .m-hole: hero-hole.webp
+       1170 × 2532, object-fit cover, object-position 50% 55%; tâm bóng đen ở 56% chiều cao ảnh, bán kính 11.06%) —
+       cùng tỉ lệ như máy tính: tên ngay trên tâm (−0.35 bán kính), đường sáng ở tâm, "Photographer" dưới (+0.3),
+       "Khám phá" dưới nữa (+0.8). Tên luôn 1 dòng, cỡ chữ co theo bề ngang. Đổi ảnh nền thì đo lại 0.56 / 0.1106. */
+    :host-context(html.m-cover) .stage {
+      --ih: max(100svh, calc(100vw * 2532 / 1170));
+      --hc: calc((100svh - var(--ih)) * 0.55 + var(--ih) * 0.56);
+      --hr: calc(var(--ih) * 0.1106);
+      padding: 0;
+    }
+    :host-context(html.m-cover) .content { position: absolute; inset: 0; padding: 0; display: block; }
+    :host-context(html.m-cover) h1 {
+      position: absolute;
+      left: 50%;
+      top: calc(var(--hc) - var(--hr) * 0.35);
+      translate: -50% -50%;
+      font-size: clamp(18px, calc(88vw / (var(--chars, 12) * 1.18)), 64px);
+    }
+    :host-context(html.m-cover) .name { white-space: nowrap; }
+    :host-context(html.m-cover) .line { position: absolute; left: 50%; top: var(--hc); width: min(60vw, 420px); margin: 0; translate: -50% -50%; }
+    :host-context(html.m-cover) .role { position: absolute; left: 50%; top: calc(var(--hc) + var(--hr) * 0.3); translate: -50% -50%; margin: 0; white-space: nowrap; font-size: clamp(1.1rem, 5.4vw, 2.2rem); }
+    :host-context(html.m-cover) .explore { position: absolute; left: 50%; top: max(calc(var(--hc) + var(--hr) * 0.8), calc(var(--hc) + var(--hr) * 0.3 + 64px)); translate: -50% -50%; margin: 0; white-space: nowrap; }
   `,
 })
 export class HeroComponent implements AfterViewInit {

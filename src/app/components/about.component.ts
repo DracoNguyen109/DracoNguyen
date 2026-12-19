@@ -219,23 +219,22 @@ import { slidePanel } from '../shared/space';
     .ident-name {
       display: grid;
       margin: 0;
-      font-family: var(--font-display); /* cùng font với tiêu đề mục (Unbounded) */
+      font-family: var(--font-brand); /* tên DRACO NGUYEN: Michroma (như hero) */
       font-size: clamp(2rem, 3.4vw, 3.5rem);
-      font-weight: 400;
       line-height: 1.12;
-      letter-spacing: 0.06em;
+      letter-spacing: 0.1em;
       text-transform: uppercase;
       color: var(--text);
       overflow-wrap: normal;
       word-break: keep-all;
     }
+    /* "Photographer": cùng kiểu chữ với "Photographer" ở hero (Unbounded 400, chữ thường, giãn 0.06em) */
     .ident-role {
       margin: 12px 0 0;
       font-family: var(--font-display);
       font-size: clamp(1.1rem, 1.35vw, 1.35rem);
       font-weight: 400;
-      letter-spacing: 0.32em;
-      text-transform: uppercase;
+      letter-spacing: 0.06em;
       color: var(--primary-light);
     }
     .story,
@@ -352,7 +351,7 @@ import { slidePanel } from '../shared/space';
       font-size: calc(clamp(1.5rem, 7.2vw, 2.2rem) * var(--fit, 1));
       letter-spacing: 0.08em;
     }
-    :host-context(html.m-ui) .ident-role { margin-top: 6px; font-size: 0.78rem; letter-spacing: 0.34em; }
+    :host-context(html.m-ui) .ident-role { margin-top: 6px; font-size: 0.95rem; }
     :host-context(html.m-ui) .bio { grid-area: bio; }
     :host-context(html.m-ui) .extra { grid-area: info; margin: 0; }
     :host-context(html.m-ui) .gear { grid-area: gear; }
