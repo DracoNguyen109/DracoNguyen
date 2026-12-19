@@ -126,7 +126,7 @@ export function buildMenu(): MenuGroup[] {
   const offsite = (id: keyof PortfolioData, label: string): MenuItem => ({ id: `${id}-offsite`, label, section: id, fields: sec(id).offsite ?? [] });
   return [
     { label: 'Cài đặt trang', items: [offsite('site', 'Cài đặt trang')] },
-    { label: 'Nhắn tin với Draco', items: [{ id: CHATS_TAB, label: 'Tin nhắn' }, whole('chatbot'), whole('chatbotRules'), whole('chatbotKnowledge')] },
+    { label: 'Nhắn tin với Draco', items: [{ id: CHATS_TAB, label: 'Tin nhắn' }, whole('chatbot'), whole('chatbotRules')] },
     { label: 'Khách hàng', items: [whole('clients', 'Khách hàng')] },
     { label: 'Thư viện ảnh', items: [{ id: LIBRARY_TAB, label: 'Thư viện ảnh' }] },
     { label: 'Lưu trữ & dung lượng', items: [{ id: STORAGE_TAB, label: 'Lưu trữ & dung lượng' }] },
@@ -410,27 +410,21 @@ export const SECTIONS: SectionDef[] = [
   },
   {
     id: 'chatbotRules',
-    label: 'Chatbot: Yêu cầu khi trả lời',
+    label: 'Chatbot',
     fields: [
       {
         key: 'content',
-        label: 'Nội dung',
+        label: 'Yêu cầu khi trả lời',
         type: 'textarea',
-        rows: 18,
-        hint: 'Cách chatbot phải trả lời: giọng văn, độ dài, xưng hô, điều được/không được nói... File này RIÊNG TƯ: khách không xem được, chỉ chatbot đọc.',
+        rows: 14,
+        hint: 'Cách chatbot phải trả lời: giọng văn, độ dài, xưng hô, điều được/không được nói... RIÊNG TƯ: khách không xem được, chỉ chatbot đọc.',
       },
-    ],
-  },
-  {
-    id: 'chatbotKnowledge',
-    label: 'Chatbot: Thông tin của tôi',
-    fields: [
       {
-        key: 'content',
-        label: 'Nội dung',
+        key: 'knowledge',
+        label: 'Thông tin của tôi',
         type: 'textarea',
-        rows: 18,
-        hint: 'Những điều chatbot cần biết thêm về bạn (thiết bị, chính sách cọc, lịch làm việc...). Mọi nội dung đang hiện trên trang (thông tin cá nhân, dự án, bảng giá, liên hệ...) chatbot đã TỰ ĐỌC được, không cần chép lại. File này RIÊNG TƯ như file trên.',
+        rows: 14,
+        hint: 'Những điều chatbot cần biết thêm về bạn (thiết bị, chính sách cọc, lịch làm việc...). Nội dung đang hiện trên trang chatbot đã TỰ ĐỌC được, không cần chép lại. RIÊNG TƯ như ô trên.',
       },
     ],
   },

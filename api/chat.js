@@ -5,8 +5,8 @@
 // role: 'user' = khách, 'model' = chatbot AI, 'owner' = chủ trang trả lời trực tiếp.
 // Lịch sử lấy từ database nên khách không thể giả mạo câu trả lời của bot/chủ trang.
 // Server tự ghép "lời dặn" cho Gemini từ:
-//   1) File "Yêu cầu khi trả lời"  (data.chatbotRules.content, sửa ở /admin)
-//   2) File "Thông tin của tôi"    (data.chatbotKnowledge.content, sửa ở /admin)
+//   1) "Yêu cầu khi trả lời"  (data.chatbotRules.content, sửa ở /admin → Nhắn tin với Draco → Chatbot)
+//   2) "Thông tin của tôi"    (data.chatbotRules.knowledge, cùng tab; dữ liệu cũ chưa lưu lại: data.chatbotKnowledge.content)
 //   3) TOÀN BỘ nội dung đang hiện trên trang portfolio (thông tin cá nhân, dự án, bảng giá, liên hệ...)
 // CHỈ chạy trên server: GEMINI_API_KEY không bao giờ được gửi xuống trình duyệt.
 const { handle, readPortfolio, supabase, HttpError, rateLimit, clientIp, requireSameOrigin } = require('./_lib');
@@ -70,7 +70,9 @@ function visibleContent(data) {
 
 function buildSystemPrompt(data) {
   const rules = (data && data.chatbotRules && data.chatbotRules.content) || FALLBACK_RULES;
-  const knowledge = (data && data.chatbotKnowledge && data.chatbotKnowledge.content) || '';
+  const rulesObj = (data && data.chatbotRules) || {};
+  const knowledge =
+    (typeof rulesObj.knowledge === 'string' ? rulesObj.knowledge : (data && data.chatbotKnowledge && data.chatbotKnowledge.content)) || '';
   const today = new Date().toLocaleDateString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' });
   return [
     '# YÊU CẦU KHI TRẢ LỜI (bắt buộc tuân theo)',

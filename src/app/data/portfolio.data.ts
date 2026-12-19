@@ -286,13 +286,12 @@ export interface PortfolioData {
     quickLabel: string;
   };
   /** "File" yêu cầu khi trả lời. RIÊNG TƯ: /api/portfolio không trả về cho khách, chỉ server chatbot đọc. */
-  chatbotRules: { content: string };
-  /** "File" thông tin về chủ trang. RIÊNG TƯ như chatbotRules. */
-  chatbotKnowledge: { content: string };
+  /** + knowledge = "file" thông tin về chủ trang (bản cũ là mục riêng chatbotKnowledge, tự chuyển vào đây). */
+  chatbotRules: { content: string; knowledge: string };
 }
 
 /** Các mục chỉ admin + server được đọc (không gửi cho khách xem trang). */
-export const PRIVATE_KEYS = ['chatbotRules', 'chatbotKnowledge', 'clients'] as const;
+export const PRIVATE_KEYS = ['chatbotRules', 'clients'] as const;
 
 export const newHighlight = (): Highlight => ({ value: '0', label: 'Thành tích mới' });
 
@@ -599,9 +598,7 @@ export const DEFAULT_DATA: PortfolioData = {
       'Khi khách hỏi giá, nêu đúng tên gói và giá trong bảng giá.',
       'Không trả lời các chủ đề không liên quan tới nhiếp ảnh và dịch vụ của Draco.',
     ].join('\n'),
-  },
-  chatbotKnowledge: {
-    content: [
+    knowledge: [
       'Phong cách chụp: tự nhiên, ánh sáng mềm, tông màu ấm.',
       'Thiết bị: (điền máy ảnh, ống kính bạn dùng)',
       'Khu vực nhận chụp: (điền khu vực)',
@@ -665,6 +662,10 @@ function applyFixed(merged: PortfolioData): void {
 
 export function mergeWithDefaults(saved: unknown): PortfolioData {
   const merged = deepMerge(structuredClone(DEFAULT_DATA), migrateLegacy(saved)) as PortfolioData;
+  // "Thông tin của tôi" (chatbotKnowledge) đã gộp vào chung tab với "Yêu cầu khi trả lời" (chatbotRules.knowledge)
+  const old = (saved as any)?.chatbotKnowledge?.content;
+  if (typeof old === 'string' && typeof (saved as any)?.chatbotRules?.knowledge !== 'string') merged.chatbotRules.knowledge = old;
+  delete (merged as any).chatbotKnowledge;
   // Đã xoá vĩnh viễn: mục Liên hệ + nút "Bảng giá" ở menu → bỏ khỏi dữ liệu cũ (lần lưu sau sẽ mất hẳn).
   delete (merged as any).contact;
   delete (merged as any).projects?.photosLabel;
