@@ -24,7 +24,10 @@ const POLL_OPEN_MS = 10_000; // đang mở khung chat: hỏi tin mới mỗi 10 
 const POLL_CLOSED_MS = 60_000; // đang thu gọn: mỗi 60 giây (để hiện số tin mới trên nút)
 
 /**
- * Chatbot AI ở góc dưới phải trang chủ. Trình duyệt chỉ gọi /api/chat;
+ * "Chat với Draco" ở góc dưới phải: nơi khách nhắn tin cho Draco trên web. Bot AI trả lời giúp cho tới khi Draco trả lời
+ * từ /admin (bot tự tạm dừng); khách nói muốn nhắn trực tiếp với Draco thì server cũng tạm dừng bot (api/chat.js, HANDOFF).
+ * Đầu khung chat có 2 nút Messenger / Zalo (link của booking) để liên hệ nhanh. Lời chào chỉ hiện khi mở khung chat.
+ * Trình duyệt chỉ gọi /api/chat;
  * server mới giữ GEMINI_API_KEY và tự ghép nội dung trang + 2 file ở /admin cho Gemini.
  * Lịch sử trò chuyện được lưu trên server (admin xem ở /admin → Chatbot AI → Lịch sử trò chuyện).
  * Chủ trang trả lời từ /admin → hiện ở đây là tin nhắn trực tiếp từ chủ trang.
@@ -60,10 +63,25 @@ import { EditTargetDirective } from '../shared/edit-target.directive';
           </div>
           <button type="button" class="close" (click)="close()" [attr.aria-label]="c().closeLabel | plain" [title]="c().closeLabel | plain">✕</button>
         </header>
+        @if (links().messenger || links().zalo) {
+          <div class="quick">
+            <span [innerHTML]="c().quickLabel | rich"></span>
+            @if (links().messenger) {
+              <button type="button" class="btn keep-pill" (click)="openLink(links().messenger)" [innerHTML]="booking().messengerLabel | rich"></button>
+            }
+            @if (links().zalo) {
+              <button type="button" class="btn keep-pill" (click)="openLink(links().zalo)" [innerHTML]="booking().zaloLabel | rich"></button>
+            }
+          </div>
+        }
 
         <div #list class="messages" aria-live="polite">
           @if (c().greeting) {
-            <p class="msg model" [innerHTML]="c().greeting | rich"></p>
+            @if (greeted()) {
+              <p class="msg model" [innerHTML]="c().greeting | rich"></p>
+            } @else {
+              <p class="msg model typing" [innerHTML]="c().typingText | rich"></p>
+            }
           }
           @for (m of messages(); track $index) {
             @if (m.role === 'user') {
@@ -88,7 +106,7 @@ import { EditTargetDirective } from '../shared/edit-target.directive';
           @if (paused() && !loading() && c().pausedNotice) {
             <p class="notice" [innerHTML]="c().pausedNotice | rich"></p>
           }
-          @if (!messages().length && c().suggestions.length) {
+          @if (greeted() && !messages().length && c().suggestions.length) {
             <div class="suggestions">
               @for (s of c().suggestions; track $index) {
                 <button type="button" class="chip" (click)="send(stripText(s))" [innerHTML]="s | rich"></button>
@@ -308,6 +326,24 @@ import { EditTargetDirective } from '../shared/edit-target.directive';
       font-size: 0.7rem;
       padding: 1px 8px;
     }
+    /* Liên hệ nhanh: Messenger / Zalo (viên nang nhỏ như thẻ đặt lịch) */
+    .quick {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 10px 16px;
+      border-bottom: 1px solid var(--border);
+      font-size: 0.78rem;
+      color: var(--muted);
+    }
+    .quick span {
+      margin-right: auto;
+    }
+    .quick .btn.keep-pill {
+      min-height: 32px;
+      padding: 0 14px;
+      font-size: 0.8rem;
+    }
     .notice {
       margin: 0;
       align-self: center;
@@ -410,6 +446,14 @@ export class ChatbotComponent implements OnInit, OnDestroy {
   readonly avatar = computed(() => this.c().avatar);
   readonly initial = computed(() => (stripRich(this.portfolio.data().profile.name) || '?').trim().charAt(0).toUpperCase());
   readonly ownerName = computed(() => this.portfolio.data().profile.name);
+  readonly booking = computed(() => this.portfolio.data().booking);
+  /** Link Messenger / Zalo (cùng link ở thẻ đặt lịch); chỉ nhận https. */
+  readonly links = computed(() => {
+    const ok = (u: string) => (/^https:\/\//i.test((u || '').trim()) ? u.trim() : '');
+    return { messenger: ok(this.booking().messengerUrl), zalo: ok(this.booking().zaloUrl) };
+  });
+  /** Lời chào đã hiện: lần đầu mở khung chat (chưa có tin) thì "đang trả lời..." một chút rồi mới chào. */
+  readonly greeted = signal(readHistory().length > 0);
   readonly maxInput = MAX_INPUT;
   readonly stripText = stripRich;
 
@@ -483,6 +527,14 @@ export class ChatbotComponent implements OnInit, OnDestroy {
 
   toggle(): void {
     this.open.set(true);
+    if (!this.greeted()) {
+      if (this.messages().length || prefersReducedMotion()) this.greeted.set(true);
+      else
+        setTimeout(() => {
+          this.greeted.set(true);
+          requestAnimationFrame(() => this.animateLastMessage());
+        }, 900);
+    }
     this.unread.set(0);
     this.schedulePoll(POLL_OPEN_MS);
     requestAnimationFrame(() => {
@@ -491,6 +543,10 @@ export class ChatbotComponent implements OnInit, OnDestroy {
       if (!this.mobile()) this.input()?.nativeElement.focus();
       this.animatePanel(true);
     });
+  }
+
+  openLink(url: string): void {
+    window.open(url, '_blank', 'noopener');
   }
 
   async close(): Promise<void> {
@@ -584,6 +640,7 @@ export class ChatbotComponent implements OnInit, OnDestroy {
         const items = toMessages(Array.isArray(json?.messages) ? json.messages : []);
         const before = this.lastId();
         this.append(items);
+        if (typeof json?.botPaused === 'boolean') this.paused.set(json.botPaused);
         const ownerNew = items.filter((m) => m.role === 'owner' && m.id > before).length;
         if (ownerNew) {
           this.paused.set(true);
@@ -624,7 +681,8 @@ export class ChatbotComponent implements OnInit, OnDestroy {
   }
 
   private async animateLastMessage(): Promise<void> {
-    const el = this.list()?.nativeElement.querySelector<HTMLElement>('.msg:last-of-type');
+    const all = this.list()?.nativeElement.querySelectorAll<HTMLElement>('.msg');
+    const el = all?.[all.length - 1];
     if (!el || prefersReducedMotion()) return;
     const { animate } = await loadAnime();
     if (this.motion.destroyed) return;

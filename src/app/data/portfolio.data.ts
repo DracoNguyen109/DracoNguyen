@@ -282,6 +282,8 @@ export interface PortfolioData {
     errorMessage: string;
     ownerBadge: string;
     pausedNotice: string;
+    /** Chữ trước 2 nút Messenger / Zalo trong khung chat (cố định). */
+    quickLabel: string;
   };
   /** "File" yêu cầu khi trả lời. RIÊNG TƯ: /api/portfolio không trả về cho khách, chỉ server chatbot đọc. */
   chatbotRules: { content: string };
@@ -572,17 +574,18 @@ export const DEFAULT_DATA: PortfolioData = {
   },
   chatbot: {
     enabled: true,
-    launcherLabel: 'Chatbot',
-    title: 'Trợ lý của Draco',
-    subtitle: 'Hỏi về gói chụp, lịch trống, dự án...',
+    launcherLabel: 'Chat với Draco',
+    title: 'Chat với Draco',
+    subtitle: 'Trợ lý trả lời giúp cho đến khi Draco vào',
+    quickLabel: 'Nhắn nhanh qua',
     avatar: '',
-    greeting: 'Xin chào! Mình là trợ lý của Draco Nguyen. Bạn muốn hỏi về gói chụp, giá hay các dự án đã thực hiện?',
-    suggestions: ['Có những gói chụp nào?', 'Draco đã chụp những dự án gì?', 'Làm sao để đặt lịch?'],
+    greeting: 'Xin chào! Mình là trợ lý của Draco Nguyen, sẽ trả lời giúp trong lúc Draco chưa vào. Bạn muốn hỏi về gói chụp, giá hay dự án? Muốn nhắn trực tiếp với Draco thì cứ nói mình nhé.',
+    suggestions: ['Có những gói chụp nào?', 'Làm sao để đặt lịch?', 'Mình muốn nhắn trực tiếp với Draco'],
     placeholder: 'Nhập câu hỏi...',
     sendLabel: 'Gửi',
     closeLabel: 'Đóng',
     typingText: 'Đang trả lời...',
-    errorMessage: 'Xin lỗi, trợ lý đang bận. Bạn thử lại sau hoặc liên hệ trực tiếp qua form bên dưới nhé.',
+    errorMessage: 'Xin lỗi, trợ lý đang bận. Bạn thử lại sau hoặc nhắn Draco qua Messenger / Zalo ở đầu khung chat nhé.',
     ownerBadge: 'Trả lời trực tiếp',
     pausedNotice: 'Tin nhắn đã được gửi tới Draco. Bạn chờ chút nhé, mình sẽ trả lời ngay tại đây.',
   },
@@ -592,7 +595,7 @@ export const DEFAULT_DATA: PortfolioData = {
       'Luôn trả lời bằng ngôn ngữ khách dùng (mặc định tiếng Việt), thân thiện, ngắn gọn 2-5 câu.',
       'Xưng "mình", gọi khách là "bạn".',
       'Chỉ trả lời dựa trên thông tin được cung cấp. Không bịa giá, ngày trống hay thông tin không có.',
-      'Nếu không biết, hãy mời khách để lại lời nhắn ở mục Liên hệ hoặc gửi email.',
+      'Nếu không biết, hãy mời khách nhắn trực tiếp với Draco ngay trong khung chat này hoặc qua Messenger / Zalo.',
       'Khi khách hỏi giá, nêu đúng tên gói và giá trong bảng giá.',
       'Không trả lời các chủ đề không liên quan tới nhiếp ảnh và dịch vụ của Draco.',
     ].join('\n'),
@@ -646,7 +649,7 @@ const FIXED: Partial<Record<keyof PortfolioData, readonly string[] | '*'>> = {
   gallery: '*',
   site: ['updateMessage', 'updateButton'],
   footer: ['text'],
-  chatbot: ['launcherLabel', 'title', 'subtitle', 'placeholder', 'sendLabel', 'closeLabel', 'typingText', 'errorMessage', 'ownerBadge', 'pausedNotice'],
+  chatbot: ['launcherLabel', 'title', 'subtitle', 'placeholder', 'sendLabel', 'closeLabel', 'typingText', 'errorMessage', 'ownerBadge', 'pausedNotice', 'quickLabel'],
 };
 
 function applyFixed(merged: PortfolioData): void {

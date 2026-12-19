@@ -30,6 +30,7 @@ export function loadGsap(): Promise<GsapBundle> {
   gsapPromise ??= Promise.all([import('gsap'), import('gsap/ScrollTrigger')]).then(([g, st]) => {
     g.gsap.registerPlugin(st.ScrollTrigger);
     if (prefersReducedMotion()) g.gsap.globalTimeline.timeScale(20); // gần như tức thì
+    keepTimeWhileHidden(g.gsap);
     // Ảnh tải xong làm thay đổi chiều cao trang → tính lại vị trí các hiệu ứng cuộn.
     if (document.readyState !== 'complete') {
       addEventListener('load', () => st.ScrollTrigger.refresh(), { once: true });
@@ -37,6 +38,27 @@ export function loadGsap(): Promise<GsapBundle> {
     return { gsap: g.gsap, ScrollTrigger: st.ScrollTrigger };
   });
   return gsapPromise;
+}
+
+/**
+ * Tab bị ẩn / cửa sổ thu nhỏ: trình duyệt ngừng chạy khung hình → GSAP đứng yên. Mặc định (lagSmoothing 500, 33) khi quay lại
+ * GSAP chỉ cộng 33ms → intro hố đen / chuyển phần chạy tiếp từ chỗ dừng, trong khi hẹn giờ dự phòng đã cho chữ + menu hiện
+ * → thấy giao diện mà hố đen chưa hình thành. Lúc ẩn tắt lagSmoothing → khung đầu sau khi quay lại tính đủ thời gian đã trôi
+ * qua (hiệu ứng coi như đã chạy xong khi không ai xem); hiện lại rồi thì bật lại để máy giật thật vẫn mượt.
+ */
+function keepTimeWhileHidden(gsap: GsapBundle['gsap']): void {
+  const smooth = () => gsap.ticker.lagSmoothing(500, 33);
+  const sync = () => {
+    if (document.hidden) return gsap.ticker.lagSmoothing(0);
+    // khung hình đầu sau khi hiện lại vẫn bù đủ thời gian, xong mới bật lại
+    const once = () => {
+      gsap.ticker.remove(once);
+      smooth();
+    };
+    gsap.ticker.add(once);
+  };
+  if (document.hidden) gsap.ticker.lagSmoothing(0);
+  document.addEventListener('visibilitychange', sync);
 }
 
 /** Tải SplitText (tách chữ để làm hiệu ứng từng ký tự/từ). Chỉ tải khi thật sự cần. */
