@@ -83,7 +83,8 @@ const POLL_MS = 15_000;
               name="reply"
               rows="3"
               maxlength="4000"
-              placeholder="Trả lời trực tiếp với tư cách {{ ownerName() }}... (Ctrl+Enter để gửi, Ctrl+B/I/U để định dạng)"
+              placeholder="Trả lời trực tiếp với tư cách {{ ownerName() }}..."
+              title="Ctrl+Enter để gửi, Ctrl+B/I/U để định dạng"
               [ngModel]="draft()"
               (ngModelChange)="draft.set($event)"
               (keydown.control.enter)="send()"
@@ -327,7 +328,11 @@ const POLL_MS = 15_000;
         display: none;
       }
       .thread {
-        height: calc(100dvh - 160px);
+        height: calc(100dvh - 170px);
+      }
+      /* điện thoại: chữ ≥ 16px để iPhone không tự phóng to khi bấm vào ô */
+      .reply textarea {
+        font-size: 16px;
       }
       .back {
         display: inline;
