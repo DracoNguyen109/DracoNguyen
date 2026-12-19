@@ -1,11 +1,11 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none" stroke="#000" stroke-linecap="round" stroke-linejoin="round">
-  <!-- Avatar chatbot kiểu ẢNH CHÂN DUNG (theo bản phác của chủ trang): đặt kín vòng tròn avatar, mặt (màn hình) nằm trọn
-       bên trong, thân máy kéo dài xuống dưới và bị mép vòng tròn che. Đơn sắc, tô màu bằng CSS mask. -->
-  <rect x="10" y="10" width="44" height="62" rx="9" stroke-width="3.5"/>
-  <rect x="16.5" y="16.5" width="31" height="21" rx="5" stroke-width="2.8"/>
-  <circle cx="26" cy="24.5" r="2.4" fill="#000" stroke="none"/>
-  <circle cx="38" cy="24.5" r="2.4" fill="#000" stroke="none"/>
-  <path d="M26 30.5 Q32 35 38 30.5" stroke-width="2.6"/>
-  <path d="M18.5 45 H27" stroke-width="2.8"/>
-  <circle cx="44" cy="45" r="2.6" fill="#000" stroke="none"/>
+  <!-- Avatar chatbot kiểu ẢNH CHÂN DUNG (theo bản phác của chủ trang): đặt kín vòng tròn avatar, mặt (màn hình) nằm
+       ĐÚNG GIỮA vòng tròn (tâm màn hình = 32, 32), thân máy kéo dài xuống dưới và bị mép vòng tròn che. Đơn sắc, tô bằng CSS mask. -->
+  <rect x="10" y="15" width="44" height="62" rx="9" stroke-width="3.5"/>
+  <rect x="16.5" y="21.5" width="31" height="21" rx="5" stroke-width="2.8"/>
+  <circle cx="26" cy="29.5" r="2.4" fill="#000" stroke="none"/>
+  <circle cx="38" cy="29.5" r="2.4" fill="#000" stroke="none"/>
+  <path d="M26 35.5 Q32 40 38 35.5" stroke-width="2.6"/>
+  <path d="M18.5 50 H27" stroke-width="2.8"/>
+  <circle cx="44" cy="50" r="2.6" fill="#000" stroke="none"/>
 </svg>
