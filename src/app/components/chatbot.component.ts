@@ -60,17 +60,6 @@ import { EditTargetDirective } from '../shared/edit-target.directive';
           </div>
           <button type="button" class="close" (click)="close()" [attr.aria-label]="c().closeLabel | plain" [title]="c().closeLabel | plain">✕</button>
         </header>
-        @if (links().messenger || links().zalo) {
-          <div class="quick">
-            <span [innerHTML]="c().quickLabel | rich"></span>
-            @if (links().messenger) {
-              <button type="button" class="btn keep-pill" (click)="openLink(links().messenger)" [innerHTML]="booking().messengerLabel | rich"></button>
-            }
-            @if (links().zalo) {
-              <button type="button" class="btn keep-pill" (click)="openLink(links().zalo)" [innerHTML]="booking().zaloLabel | rich"></button>
-            }
-          </div>
-        }
 
         <div #list class="messages" aria-live="polite">
           @if (c().greeting) {
@@ -81,6 +70,13 @@ import { EditTargetDirective } from '../shared/edit-target.directive';
               } @else {
                 <p class="msg model typing" [innerHTML]="c().typingText | rich"></p>
               }
+            </div>
+          }
+          <!-- tin chào thứ 2: Messenger / Zalo là link tím (mở web đó) -->
+          @if (greeted() && quickParts().length) {
+            <div class="row">
+              <span class="mini bot" aria-hidden="true"></span>
+              <p class="msg model">@for (part of quickParts(); track $index) {@if (part.url) {<a class="link" [href]="part.url" target="_blank" rel="noopener">{{ part.text }}</a>} @else {<span>{{ part.text }}</span>}}</p>
             </div>
           }
           @for (m of messages(); track $index) {
@@ -122,23 +118,27 @@ import { EditTargetDirective } from '../shared/edit-target.directive';
           }
         </div>
 
-        <form (ngSubmit)="send()">
-          <input
+        <!-- textarea (không phải input) + form autocomplete off: Chrome điện thoại không hiện thanh gợi ý mật khẩu / thẻ / địa chỉ trên bàn phím -->
+        <form (ngSubmit)="send()" autocomplete="off">
+          <textarea
             #input
-            type="text"
-            name="message"
+            rows="1"
+            name="chat-text"
             autocomplete="off"
+            enterkeyhint="send"
+            (keydown.enter)="onEnter($event)"
+            (focus)="scrollSoon()"
             [maxlength]="maxInput"
             [placeholder]="c().placeholder | plain"
             [attr.aria-label]="c().placeholder | plain"
             [ngModel]="draft()"
             (ngModelChange)="draft.set($event)"
-          />
+          ></textarea>
           <button type="submit" class="btn btn-primary" [disabled]="loading() || !draft().trim()" [innerHTML]="c().sendLabel | rich"></button>
         </form>
       </section>
     } @else if (ready()) {
-      <button #launcher type="button" class="launcher" appEdit="chatbot" appEditLabel="chatbot" [class.raised]="updates.available()" [class.over-lock]="locked()" (click)="toggle()">
+      <button #launcher type="button" class="launcher" appEdit="chatbot" appEditLabel="chatbot" [class.raised]="updates.available()" [class.over-lock]="locked()" [attr.aria-label]="c().launcherLabel | plain" (click)="toggle()">
         <span class="avatar">
           @if (avatar()) {
             <app-img [src]="avatar()" fit="cover" [width]="34" [height]="34" />
@@ -201,6 +201,13 @@ import { EditTargetDirective } from '../shared/edit-target.directive';
     .launcher .avatar {
       width: 34px;
       height: 34px;
+    }
+    /* điện thoại / màn dọc: nút mở chỉ còn ảnh đại diện */
+    :host-context(html.m-ui) .launcher-text {
+      display: none;
+    }
+    :host-context(html.m-ui) .launcher {
+      padding-right: calc(10px + env(safe-area-inset-right));
     }
     .launcher-text {
       font-family: var(--font-display);
@@ -350,23 +357,13 @@ import { EditTargetDirective } from '../shared/edit-target.directive';
       box-shadow: var(--hover-glow);
       border-bottom-left-radius: 6px;
     }
-    /* Liên hệ nhanh: Messenger / Zalo (viên nang nhỏ như thẻ đặt lịch) */
-    .quick {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      padding: 10px 16px;
-      border-bottom: 1px solid var(--border);
-      font-size: 0.78rem;
-      color: var(--muted);
+    .msg .link {
+      color: var(--primary-light);
+      font-weight: 600;
+      text-decoration: none;
     }
-    .quick span {
-      margin-right: auto;
-    }
-    .quick .btn.keep-pill {
-      min-height: 32px;
-      padding: 0 14px;
-      font-size: 0.8rem;
+    .msg .link:hover {
+      text-decoration: underline;
     }
     .notice {
       margin: 0;
@@ -416,7 +413,10 @@ import { EditTargetDirective } from '../shared/edit-target.directive';
       padding: 12px;
       border-top: 1px solid var(--border);
     }
-    input {
+    textarea {
+      resize: none;
+      overflow: hidden;
+      line-height: 1.4;
       flex: 1;
       min-width: 0;
       padding: 10px 14px;
@@ -427,7 +427,7 @@ import { EditTargetDirective } from '../shared/edit-target.directive';
       font: inherit;
       font-size: 16px; /* >= 16px để iPhone không tự phóng to khi gõ */
     }
-    input:focus {
+    textarea:focus {
       outline: none;
       border-color: var(--border-strong);
       box-shadow: 0 0 0 3px var(--primary-soft);
@@ -504,7 +504,7 @@ export class ChatbotComponent implements OnInit, OnDestroy {
   private readonly backdrop = viewChild<ElementRef<HTMLElement>>('backdrop');
   private readonly launcher = viewChild<ElementRef<HTMLElement>>('launcher');
   private readonly list = viewChild<ElementRef<HTMLElement>>('list');
-  private readonly input = viewChild<ElementRef<HTMLInputElement>>('input');
+  private readonly input = viewChild<ElementRef<HTMLTextAreaElement>>('input');
 
   constructor() {
     if (!this.ready()) {
@@ -520,13 +520,16 @@ export class ChatbotComponent implements OnInit, OnDestroy {
       if (el) this.slideIn(el);
     });
     effect((onCleanup) => {
-      if (this.open() && this.mobile()) onCleanup(freezePage());
+      if (this.open() && this.mobile()) onCleanup(freezePage(() => this.scrollSoon()));
     });
   }
 
   /** Nút mở trượt từ ngoài mép phải vào. */
+  private slid = false;
   private async slideIn(el: HTMLElement): Promise<void> {
-    if (prefersReducedMotion()) return;
+    // chỉ trượt vào LẦN ĐẦU; đóng khung chat xong thì nút hiện lại ngay (không chờ trượt lại)
+    if (this.slid || prefersReducedMotion()) return;
+    this.slid = true;
     el.style.transform = 'translateX(110%)';
     try {
       const { animate } = await loadAnime();
@@ -572,8 +575,33 @@ export class ChatbotComponent implements OnInit, OnDestroy {
     });
   }
 
-  openLink(url: string): void {
-    window.open(url, '_blank', 'noopener');
+  /** Tin chào thứ 2 tách thành chữ + link: {messenger} / {zalo} = chữ tím bấm mở web đó; không có link nào thì ẩn tin. */
+  readonly quickParts = computed(() => {
+    const b = this.booking();
+    const urls = this.links();
+    if (!urls.messenger && !urls.zalo) return [];
+    return (this.c().quickText || '')
+      .split(/(\{messenger\}|\{zalo\})/)
+      .filter(Boolean)
+      .map((t) => {
+        if (t === '{messenger}') return { text: stripRich(b.messengerLabel), url: urls.messenger };
+        if (t === '{zalo}') return { text: stripRich(b.zaloLabel), url: urls.zalo };
+        return { text: t, url: '' };
+      });
+  });
+
+  /** Enter = gửi, Shift + Enter = xuống dòng (đang gõ dấu tiếng Việt thì bỏ qua). */
+  onEnter(e: Event): void {
+    const k = e as KeyboardEvent;
+    if (k.shiftKey || k.isComposing) return;
+    k.preventDefault();
+    this.send();
+  }
+
+  /** Cuộn tới tin mới nhất sau khi khung chat đổi cỡ (bàn phím điện thoại bật). */
+  scrollSoon(): void {
+    requestAnimationFrame(() => this.scrollToBottom());
+    setTimeout(() => this.scrollToBottom(), 350);
   }
 
   async close(): Promise<void> {
@@ -722,7 +750,7 @@ export class ChatbotComponent implements OnInit, OnDestroy {
  * coverHole; hiệu ứng GSAP qua globalTimeline — khung chat dùng anime.js nên không bị ảnh hưởng) và theo dõi vùng còn
  * thấy khi bàn phím mở. Trả về hàm khôi phục.
  */
-function freezePage(): () => void {
+function freezePage(onResize: () => void): () => void {
   const root = document.documentElement;
   let active = true;
   root.classList.add('chat-open');
@@ -736,6 +764,7 @@ function freezePage(): () => void {
     if (!vv) return;
     root.style.setProperty('--vv-h', `${vv.height}px`);
     root.style.setProperty('--vv-top', `${vv.offsetTop}px`);
+    onResize(); // bàn phím bật / tắt: khung chat co lại, cuộn tới tin mới nhất
   };
   fit();
   vv?.addEventListener('resize', fit);

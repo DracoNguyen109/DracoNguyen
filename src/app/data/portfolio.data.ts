@@ -282,8 +282,8 @@ export interface PortfolioData {
     errorMessage: string;
     ownerBadge: string;
     pausedNotice: string;
-    /** Chữ trước 2 nút Messenger / Zalo trong khung chat (cố định). */
-    quickLabel: string;
+    /** Tin chào thứ 2 (cố định): {messenger} / {zalo} = link tím tới Messenger / Zalo của booking. */
+    quickText: string;
   };
   /** "File" yêu cầu khi trả lời. RIÊNG TƯ: /api/portfolio không trả về cho khách, chỉ server chatbot đọc. */
   /** + knowledge = "file" thông tin về chủ trang (bản cũ là mục riêng chatbotKnowledge, tự chuyển vào đây). */
@@ -576,7 +576,7 @@ export const DEFAULT_DATA: PortfolioData = {
     launcherLabel: 'Chat với Draco',
     title: 'Draco',
     subtitle: '',
-    quickLabel: 'Nhắn nhanh qua',
+    quickText: 'Hoặc bạn có thể nhắn qua {messenger} và {zalo} để được Draco phản hồi nhanh nhé.',
     avatar: '',
     greeting: 'Xin chào! Mình là trợ lý của Draco Nguyen, sẽ trả lời giúp trong lúc Draco chưa vào. Bạn muốn hỏi về gói chụp, giá hay dự án? Muốn nhắn trực tiếp với Draco thì cứ nói mình nhé.',
     suggestions: ['Có những gói chụp nào?', 'Làm sao để đặt lịch?', 'Mình muốn nhắn trực tiếp với Draco'],
@@ -584,7 +584,7 @@ export const DEFAULT_DATA: PortfolioData = {
     sendLabel: 'Gửi',
     closeLabel: 'Đóng',
     typingText: 'Đang trả lời...',
-    errorMessage: 'Xin lỗi, trợ lý đang bận. Bạn thử lại sau hoặc nhắn Draco qua Messenger / Zalo ở đầu khung chat nhé.',
+    errorMessage: 'Xin lỗi, trợ lý đang bận. Bạn thử lại sau hoặc nhắn Draco qua Messenger / Zalo (link ở lời chào phía trên) nhé.',
     ownerBadge: 'Trả lời trực tiếp',
     pausedNotice: 'Tin nhắn đã được gửi tới Draco. Bạn chờ chút nhé, mình sẽ trả lời ngay tại đây.',
   },
@@ -646,7 +646,7 @@ const FIXED: Partial<Record<keyof PortfolioData, readonly string[] | '*'>> = {
   gallery: '*',
   site: ['updateMessage', 'updateButton'],
   footer: ['text'],
-  chatbot: ['launcherLabel', 'title', 'subtitle', 'placeholder', 'sendLabel', 'closeLabel', 'typingText', 'errorMessage', 'ownerBadge', 'pausedNotice', 'quickLabel'],
+  chatbot: ['launcherLabel', 'title', 'subtitle', 'placeholder', 'sendLabel', 'closeLabel', 'typingText', 'errorMessage', 'ownerBadge', 'pausedNotice', 'quickText'],
 };
 
 function applyFixed(merged: PortfolioData): void {
