@@ -57,11 +57,16 @@ const GAP = 28;
           @if (bookIdx() === null) {
             @for (row of rows(); track $index) {
               <!-- điện thoại: 1 dãy VUỐT NGANG (lộ 1 phần gói kế bên phải, không thanh cuộn, không lặp vòng) -->
-              <div class="row" [class.dense]="row.length > 3 && !mobile()" [class.strip]="mobile()" (pointerdown)="dragStrip($event)">
+              <div class="row" [class.dense]="row.length > 3 && !mobile()" [class.strip]="mobile()" (scroll)="onStripScroll($event)">
                 @for (i of row; track i) {
                   <ng-container *ngTemplateOutlet="planTpl; context: { $implicit: current()!.plans[i], i: i }" />
                 }
               </div>
+              @if (mobile() && mouse && row.length > 1) {
+                <!-- màn dọc trên máy tính (chuột, không vuốt được): mũi tên ‹ › 2 bên dãy để sang gói trước / kế -->
+                <button type="button" class="strip-nav prev" [disabled]="stripAt() === 'start'" (click)="stepStrip(-1)" aria-label="‹">‹</button>
+                <button type="button" class="strip-nav next" [disabled]="stripAt() === 'end'" (click)="stepStrip(1)" aria-label="›">›</button>
+              }
             }
           } @else {
             <div class="book">
@@ -312,15 +317,16 @@ const GAP = 28;
     .note-wrap { position: relative; }
     .info-btn {
       position: relative;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      /* vòng tròn cao 1.1em, tâm ngang giữa chữ hoa của câu (~0.35em trên đường chân chữ) → không lệch xuống */
+      /* căn theo TÂM vòng tròn (middle = giữa chữ thường của câu), nhích lên 0.09em → tâm ngang giữa chiều cao chữ
+         (không dùng đường chân: nút <button> lấy đường chân theo chữ i bên trong → vòng tròn bị tụt xuống) */
+      display: inline-block;
+      box-sizing: border-box;
       width: 1.1em;
       height: 1.1em;
       margin-left: 0.35em;
       padding: 0;
-      vertical-align: -0.08em;
+      vertical-align: middle;
+      top: -0.09em;
       border: 1px solid currentColor;
       border-radius: 50%;
       background: none;
@@ -332,17 +338,23 @@ const GAP = 28;
     }
     /* vùng bấm rộng hơn hình tròn (dễ chạm trên điện thoại) */
     /* chữ i đơn giản (font thân bài, đứng, không chân); line-height 1 → tâm chữ trùng tâm vòng tròn */
-    .info-btn span { display: block; font-family: var(--font-body); font-size: 0.72em; font-weight: 600; font-style: normal; line-height: 1; }
+    .info-btn span { display: flex; align-items: center; justify-content: center; width: 100%; height: 100%; font-family: var(--font-body); font-size: 0.72em; font-weight: 600; font-style: normal; line-height: 1; }
     .info-btn::before { content: ''; position: absolute; inset: -10px; }
     .info-btn:hover, .info-btn.on { color: var(--text); box-shadow: var(--glow); }
     .info-btn:focus-visible { outline: 2px solid var(--text); outline-offset: 3px; }
     .info-pop {
       position: absolute;
+      --pop-w: min(360px, calc(100vw - 32px));
       left: 50%;
       bottom: calc(100% + 12px);
       z-index: 5;
-      width: 90vw; /* rộng ~90% bề ngang màn hình → cửa sổ thấp, ít dòng */
-      margin-left: -45vw; /* canh giữa màn hình (không dùng translate: anime.js đặt transform) */
+      width: var(--pop-w); /* hộp nhỏ gọn; nội dung dài thì cuộn trong hộp */
+      margin-left: calc(var(--pop-w) / -2); /* canh giữa dòng ghi chú (không dùng translate: anime.js đặt transform) */
+      max-height: min(220px, 45vh);
+      overflow-y: auto;
+      overscroll-behavior: contain;
+      scrollbar-width: thin;
+      scrollbar-color: var(--border-strong) transparent;
       padding: 16px 18px;
       border-radius: 16px;
       text-align: left;
@@ -369,11 +381,30 @@ const GAP = 28;
       scrollbar-width: none;
     }
     :host-context(html.m-ui) .row.strip::-webkit-scrollbar { display: none; }
-    /* chuột (màn dọc trên máy tính): nắm kéo dãy để xem gói kế; lúc kéo tắt dừng-đúng-mép, thả ra mới trượt về mép gói */
-    @media (pointer: fine) {
-      :host-context(html.m-ui) .row.strip { cursor: grab; }
+    /* mũi tên ‹ › (màn dọc trên máy tính): tròn trong suốt, nằm giữa chiều cao dãy, đè lên 2 mép (giống ảnh phóng to Dự án) */
+    .plans { position: relative; }
+    .strip-nav {
+      position: absolute;
+      top: 50%;
+      z-index: 3;
+      width: 48px;
+      height: 48px;
+      margin-top: -24px;
+      padding: 0;
+      border: 1px solid var(--border);
+      border-radius: 50%;
+      background: var(--nav-bg-solid);
+      color: var(--text);
+      font: inherit;
+      font-size: 1.7rem;
+      line-height: 1;
+      cursor: pointer;
+      transition: border-color var(--ease-ui), opacity var(--ease-ui);
     }
-    :host-context(html.m-ui) .row.strip.dragging { cursor: grabbing; scroll-snap-type: none; user-select: none; }
+    .strip-nav:hover { border-color: var(--border-strong); }
+    .strip-nav:disabled { opacity: 0; pointer-events: none; }
+    .strip-nav.prev { left: -12px; }
+    .strip-nav.next { right: -12px; }
     :host-context(html.m-ui) .row.strip .plan { scroll-snap-align: start; }
     /* gói luôn nằm GỌN trong vùng thấy được (dưới thanh menu): --k (≤ 1, fitStrip()) co chữ + khoảng cách của thẻ;
        --k = 1 giữ nguyên cỡ cũ */
@@ -516,15 +547,9 @@ export class PricingComponent {
       if (!el) return;
       const ro = new ResizeObserver((e) => this.width.set(Math.round(e[0].contentRect.width)));
       ro.observe(el);
-      // đổi chiều cao màn hình (xoay máy, thanh địa chỉ) / font tải xong → đo lại dãy gói điện thoại
-      let raf = 0;
-      const onResize = () => {
-        cancelAnimationFrame(raf);
-        raf = requestAnimationFrame(() => this.mobile() && this.fitStrip());
-      };
-      addEventListener('resize', onResize, { passive: true });
-      document.fonts?.ready.then(onResize);
-      this.destroyRef.onDestroy(() => (ro.disconnect(), removeEventListener('resize', onResize), cancelAnimationFrame(raf)));
+      // font tải xong → đo lại 1 lần (chữ đổi font thì cao khác); KHÔNG đo lại khi lướt / resize
+      document.fonts?.ready.then(() => this.mobile() && !this.motion.destroyed && ((this.stripK = 0), this.fitStrip()));
+      this.destroyRef.onDestroy(() => ro.disconnect());
     });
   }
   private readonly destroyRef = inject(DestroyRef);
@@ -533,10 +558,13 @@ export class PricingComponent {
   private readonly refit = effect(() => {
     this.current();
     this.bookIdx();
-    this.width();
     if (!this.mobile()) return;
     afterNextRender(() => this.fitStrip(), { injector: this.injector });
   });
+  /** Chiều cao vùng thấy được, đo 1 LẦN lúc vào web (lướt trang làm thanh địa chỉ co giãn → innerHeight đổi, không theo). */
+  private stripAvail = 0;
+  /** Cỡ chữ đã chốt (--k); chỉ nhỏ thêm khi loại gói khác không vừa, không bao giờ đổi khi lướt trang. */
+  private stripK = 0;
 
   /**
    * Điện thoại: co chữ + khoảng cách các thẻ gói (biến --k trên dãy) để gói CAO NHẤT vẫn nằm trọn trong vùng thấy được
@@ -545,66 +573,52 @@ export class PricingComponent {
   private fitStrip(): void {
     const strip = this.host.nativeElement.querySelector<HTMLElement>('.row.strip');
     if (!strip) return;
-    const bar = document.querySelector('app-navbar .inner')?.getBoundingClientRect().bottom ?? 0;
-    const pad = parseFloat(getComputedStyle(strip).paddingTop) + parseFloat(getComputedStyle(strip).paddingBottom);
-    const avail = innerHeight - Math.max(bar, 56) - pad - 16;
-    let k = 1;
-    strip.style.setProperty('--k', '1');
+    if (!this.stripAvail) {
+      const bar = document.querySelector('app-navbar .inner')?.getBoundingClientRect().height ?? 0;
+      const pad = parseFloat(getComputedStyle(strip).paddingTop) + parseFloat(getComputedStyle(strip).paddingBottom);
+      this.stripAvail = innerHeight - Math.max(bar, 52) - pad - 16;
+    }
+    const avail = this.stripAvail;
+    // đã chốt rồi (loại gói khác): giữ nguyên nếu vẫn vừa, chỉ co thêm khi không vừa
+    let k = this.stripK || 1;
+    strip.style.setProperty('--k', k.toFixed(3));
     for (let n = 0; n < 3; n++) {
       const h = Math.max(...Array.from(strip.querySelectorAll<HTMLElement>('.plan')).map((el) => el.offsetHeight), 1);
       if (h <= avail + 0.5) break;
       k = Math.max(0.55, k * (avail / h));
       strip.style.setProperty('--k', k.toFixed(3));
     }
+    this.stripK = k;
   }
   private readonly cleanInfo = inject(DestroyRef).onDestroy(() => this.closeInfo?.());
 
-  /**
-   * Chuột: nắm kéo dãy gói (giao diện dọc trên máy tính không vuốt được). Kéo > 5px mới tính là kéo (bấm thường vẫn bấm nút được);
-   * thả ra → trượt êm tới mép gói gần nhất, lệch về phía vừa kéo; cú bấm ngay sau khi kéo bị bỏ (không bấm nhầm "Chọn gói").
-   */
-  dragStrip(e: PointerEvent): void {
-    const strip = e.currentTarget as HTMLElement;
-    if (e.pointerType !== 'mouse' || e.button !== 0 || !strip.classList.contains('strip')) return;
-    if (!(e.target as Element).closest('button')) e.preventDefault(); // không bôi đen chữ khi kéo
-    const x0 = e.clientX;
-    const s0 = strip.scrollLeft;
-    let dx = 0;
-    let moved = false;
-    const move = (ev: PointerEvent) => {
-      dx = ev.clientX - x0;
-      if (!moved && Math.abs(dx) > 5) {
-        moved = true;
-        strip.classList.add('dragging');
-      }
-      if (moved) strip.scrollLeft = s0 - dx;
-    };
-    const up = () => {
-      removeEventListener('pointermove', move);
-      removeEventListener('pointerup', up);
-      removeEventListener('pointercancel', up);
-      if (!moved) return;
-      const swallow = (c: Event) => (c.stopPropagation(), c.preventDefault());
-      strip.addEventListener('click', swallow, { capture: true, once: true });
-      setTimeout(() => strip.removeEventListener('click', swallow, { capture: true }), 0);
-      // mép gói gần nhất, lệch 1/4 thẻ về phía vừa kéo → kéo ngắn cũng sang được gói kế
-      const pad = parseFloat(getComputedStyle(strip).paddingLeft) || 0;
-      const base = strip.getBoundingClientRect().left + pad - strip.scrollLeft;
-      const cards = Array.from(strip.querySelectorAll<HTMLElement>('.plan'));
-      const w = cards[0]?.offsetWidth ?? 0;
-      const aim = strip.scrollLeft - Math.sign(dx) * w * 0.25;
-      let best = 0;
-      for (const c of cards) {
-        const left = c.getBoundingClientRect().left - base;
-        if (Math.abs(left - aim) < Math.abs(best - aim)) best = left;
-      }
-      strip.scrollTo({ left: best, behavior: prefersReducedMotion() ? 'instant' : 'smooth' });
-      // bật lại dừng-đúng-mép khi đã trượt tới nơi (bật ngay thì trình duyệt giật về mép cũ)
-      setTimeout(() => strip.classList.remove('dragging'), 450);
-    };
-    addEventListener('pointermove', move);
-    addEventListener('pointerup', up);
-    addEventListener('pointercancel', up);
+  /** Có chuột (màn dọc trên máy tính): dãy gói dùng mũi tên ‹ › thay cho vuốt. */
+  readonly mouse = typeof matchMedia !== 'undefined' && matchMedia('(pointer: fine)').matches;
+  /** Dãy đang ở đầu / cuối (ẩn mũi tên tương ứng). */
+  readonly stripAt = signal<'start' | 'mid' | 'end'>('start');
+  private stripRaf = 0;
+  onStripScroll(e: Event): void {
+    const strip = e.target as HTMLElement;
+    cancelAnimationFrame(this.stripRaf);
+    this.stripRaf = requestAnimationFrame(() => this.syncStripAt(strip));
+  }
+  private syncStripAt(strip: HTMLElement): void {
+    const max = strip.scrollWidth - strip.clientWidth;
+    this.stripAt.set(strip.scrollLeft <= 2 ? 'start' : strip.scrollLeft >= max - 2 ? 'end' : 'mid');
+  }
+  /** Mũi tên: trượt êm sang gói trước / kế (dừng đúng mép gói). */
+  stepStrip(d: number): void {
+    const strip = this.host.nativeElement.querySelector<HTMLElement>('.row.strip');
+    const cards = Array.from(strip?.querySelectorAll<HTMLElement>('.plan') ?? []);
+    if (!strip || !cards.length) return;
+    const pad = parseFloat(getComputedStyle(strip).paddingLeft) || 0;
+    const base = strip.getBoundingClientRect().left + pad - strip.scrollLeft;
+    const lefts = cards.map((c) => c.getBoundingClientRect().left - base);
+    // gói đang ở đầu dãy = gói có mép trái gần vị trí cuộn nhất
+    let cur = 0;
+    lefts.forEach((l, k) => Math.abs(l - strip.scrollLeft) < Math.abs(lefts[cur] - strip.scrollLeft) && (cur = k));
+    const to = Math.max(0, Math.min(cards.length - 1, cur + d));
+    strip.scrollTo({ left: lefts[to], behavior: prefersReducedMotion() ? 'instant' : 'smooth' });
   }
 
   /** Điện thoại: đưa gói i vào đầu dãy vuốt ngang (tức thì); i = 0 → về đầu dãy. */
@@ -614,6 +628,7 @@ export class PricingComponent {
     if (!strip) return;
     const pad = parseFloat(getComputedStyle(strip).paddingLeft) || 0;
     strip.scrollTo({ left: el && i > 0 ? strip.scrollLeft + el.getBoundingClientRect().left - strip.getBoundingClientRect().left - pad : 0, behavior: 'instant' });
+    this.syncStripAt(strip);
   }
 
   /** Có hiệu ứng (không bật "giảm chuyển động"). Gói chụp / thẻ đặt lịch KHÔNG bị hút: chỉ mờ đi / hiện ra. */
