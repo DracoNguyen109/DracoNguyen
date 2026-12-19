@@ -368,10 +368,11 @@ interface Flag {
 
     @if (viewer() !== null) {
       @let img = viewItems()[viewer() ?? 0];
-      <!-- Ảnh phóng to: chuyển ảnh CHỈ bằng nút ‹ ›.
+      <!-- Ảnh phóng to: chuyển ảnh bằng nút ‹ › (cảm ứng: vuốt trái / phải nữa, ảnh đi theo tay như Dự án).
            Máy tính: kính lúp, bấm đúp 150%, lăn chuột phóng to / thu nhỏ (không cuộn trang).
            Cảm ứng: KHÔNG phóng to (giống ảnh phóng to ở Dự án); nút ‹ › giữa 2 mép như Dự án; thanh trên nền đặc, icon sáng rõ. -->
-      <div class="lightbox" [class.touch]="touchUi()" appZoom zoomTarget=".lb-zoom" [zoomKey]="viewer()" [zoomTouch]="!touchUi()" (click)="closeViewer()">
+      <div class="lightbox" [class.touch]="touchUi()" appZoom zoomTarget=".lb-zoom" [zoomKey]="viewer()" [zoomTouch]="!touchUi()" (click)="closeViewer()"
+        (touchstart)="swipeStart($event)" (touchmove)="swipeMove($event)" (touchend)="swipeEnd($event)" (touchcancel)="swipeEnd($event)">
         <div class="lb-top" (click)="$event.stopPropagation()">
           <span class="lb-title">
             <strong>{{ (viewer() ?? 0) + 1 }}/{{ viewItems().length }}</strong>
@@ -1869,6 +1870,33 @@ export class GalleryPageComponent {
     if (this.viewer() === null) return;
     await this.animate('close');
     this.viewer.set(null);
+  }
+
+  /** Cảm ứng: vuốt ngang trên ảnh phóng to → ảnh đi theo tay; vuốt quá 50px = sang ảnh kế / trước (như Dự án). */
+  private swipe: { x: number; y: number; dx: number; on: boolean } | null = null;
+  swipeStart(e: TouchEvent): void {
+    const t = e.touches[0];
+    this.swipe = this.touchUi() && e.touches.length === 1 && t ? { x: t.clientX, y: t.clientY, dx: 0, on: false } : null;
+  }
+  swipeMove(e: TouchEvent): void {
+    const t = e.touches[0];
+    const sw = this.swipe;
+    if (!sw || !t || this.viewItems().length < 2) return;
+    const dx = t.clientX - sw.x;
+    if (!sw.on && Math.abs(dx) > 8 && Math.abs(dx) > Math.abs(t.clientY - sw.y)) sw.on = true;
+    if (!sw.on) return;
+    sw.dx = dx;
+    const frame = this.host.nativeElement.querySelector<HTMLElement>('.lightbox .lb-frame');
+    if (frame) frame.style.transform = `translate3d(${dx.toFixed(0)}px, 0, 0)`;
+  }
+  swipeEnd(e: Event): void {
+    const sw = this.swipe;
+    this.swipe = null;
+    if (!sw?.on) return;
+    e.preventDefault(); // không để cú chạm thành cú bấm đóng ảnh
+    const frame = this.host.nativeElement.querySelector<HTMLElement>('.lightbox .lb-frame');
+    if (frame) frame.style.transform = '';
+    if (Math.abs(sw.dx) > 50) this.step(sw.dx < 0 ? 1 : -1);
   }
 
   step(delta: number, event?: Event): void {

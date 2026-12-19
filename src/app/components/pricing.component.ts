@@ -57,7 +57,7 @@ const GAP = 28;
           @if (bookIdx() === null) {
             @for (row of rows(); track $index) {
               <!-- điện thoại: 1 dãy VUỐT NGANG (lộ 1 phần gói kế bên phải, không thanh cuộn, không lặp vòng) -->
-              <div class="row" [class.dense]="row.length > 3 && !mobile()" [class.strip]="mobile()">
+              <div class="row" [class.dense]="row.length > 3 && !mobile()" [class.strip]="mobile()" (pointerdown)="dragStrip($event)">
                 @for (i of row; track i) {
                   <ng-container *ngTemplateOutlet="planTpl; context: { $implicit: current()!.plans[i], i: i }" />
                 }
@@ -84,24 +84,25 @@ const GAP = 28;
               <span class="badge"><span [innerHTML]="plan.badge | rich"></span></span>
             }
             <h3 class="name" data-fit><span [innerHTML]="plan.name | rich"></span></h3>
+            <!-- các phần LUÔN có mặt (trống thì cao 0) → mỗi phần chung 1 hàng lưới với các gói cùng dãy (subgrid):
+                 gói thiếu / ngắn hơn vẫn chừa chỗ y như gói dài, mọi phần thẳng hàng -->
             @if (plan.oldPrice) {
               <p class="old-price"><s [innerHTML]="vnd(plan.oldPrice) | rich"></s></p>
-            } @else if (oldPriceInRow(i)) {
-              <!-- gói khác cùng hàng có giá gốc: chừa chỗ trống để giá các gói vẫn thẳng hàng -->
-              <p class="old-price" aria-hidden="true">&nbsp;</p>
+            } @else {
+              <p class="old-price none" aria-hidden="true"></p>
             }
             <div class="price">
               <span class="amount"><span [innerHTML]="vnd(plan.price) | rich"></span></span>
               <span class="unit"><span [innerHTML]="plan.unit | rich"></span></span>
             </div>
-            @if (plan.description) {
-              <p class="desc"><span [innerHTML]="plan.description | rich"></span></p>
-            }
-            <ul>
+            <p class="desc" [class.none]="!plan.description"><span [innerHTML]="plan.description | rich"></span></p>
+            <ul class="feats">
               @for (f of plan.features; track $index) {
                 <li [class.bright]="f.bright"><span [innerHTML]="f.text | rich"></span></li>
               }
-              <!-- thêm giờ chụp: canh lề như quyền lợi, cách quyền lợi cuối 1 dòng; mỗi tuỳ chọn 1 dòng -->
+            </ul>
+            <!-- thêm giờ chụp: hàng riêng (các gói cùng dãy bắt đầu cùng độ cao); mỗi tuỳ chọn 1 dòng -->
+            <ul class="extras" [class.none]="!plan.extraTimes.length">
               @if (plan.extraTimes.length === 1 && !plan.extraTimes[0].note) {
                 <!-- chỉ 1 tuỳ chọn, không ghi chú: cùng hàng "Thêm giờ chụp:", giá canh phải -->
                 <li class="extra extra-head x-line"><span class="hourglass" aria-hidden="true"></span><span><span [innerHTML]="d().booking.extraTitle | rich"></span>:</span><span class="x-price">{{ priceOf(plan.extraTimes[0].price) }}{{ d().booking.extraUnit }}</span></li>
@@ -127,7 +128,7 @@ const GAP = 28;
             <p class="note"><span [innerHTML]="pr().note | rich"></span>
               @if (infoLines().length) {
                 <!-- chữ i trong vòng tròn cuối câu: bấm → cửa sổ nhỏ (nội dung sửa ở admin: Chi tiết ghi chú) -->
-                <button type="button" class="info-btn" [class.on]="infoOpen()" [attr.aria-label]="pr().noteInfoLabel | plain" [attr.aria-expanded]="infoOpen()" (click)="toggleInfo($event)">i</button>
+                <button type="button" class="info-btn" [class.on]="infoOpen()" [attr.aria-label]="pr().noteInfoLabel | plain" [attr.aria-expanded]="infoOpen()" (click)="toggleInfo($event)"><span aria-hidden="true">i</span></button>
               }
             </p>
             @if (infoOpen()) {
@@ -201,15 +202,28 @@ const GAP = 28;
     /* khung rộng hơn nội dung thường để 4–5 gói vừa 1 hàng khi màn đủ rộng */
     .container { max-width: 1560px; }
     .plans { display: grid; gap: 28px; }
-    .row { display: flex; justify-content: center; gap: 28px; align-items: stretch; }
+    /* 1 dãy gói = lưới 7 hàng; mỗi thẻ chiếm cả 7 hàng và dùng chung các hàng đó (subgrid)
+       → tên, giá gốc, giá, mô tả, quyền lợi, thêm giờ, nút của mọi gói cùng dãy luôn thẳng hàng */
+    .row {
+      display: grid;
+      grid-auto-flow: column;
+      grid-auto-columns: minmax(0, 360px);
+      grid-template-rows: repeat(7, auto);
+      justify-content: center;
+      column-gap: 28px;
+    }
     .plan {
-      flex: 0 1 360px;
       min-width: 0;
       position: relative;
-      display: flex;
-      flex-direction: column;
+      display: grid;
+      grid-row: span 7;
+      grid-template-rows: subgrid;
+      row-gap: 0;
       padding: 40px 32px 32px;
     }
+    /* thẻ gói đang đặt lịch (không nằm trong dãy): tự chia hàng, phần quyền lợi giãn ra để nút ở đáy */
+    .book-plan .plan { grid-template-rows: auto auto auto auto 1fr auto auto; }
+    .none { margin: 0 !important; padding: 0 !important; border: 0 !important; }
     /* Gói nổi bật: nền gradient tím (tối trên → sáng dưới) + viền tím + quầng tím rõ */
     .plan.highlighted {
       background: var(--plan-hot-bg), var(--glass-lite);
@@ -253,19 +267,12 @@ const GAP = 28;
     .amount { font-family: var(--font-display); font-size: clamp(1.5rem, 2.6vw, 2rem); font-weight: 300; letter-spacing: 0.02em; }
     .unit { color: var(--muted); }
     .desc { color: var(--muted); margin: 12px 0 0; }
-    ul {
-      list-style: none;
-      padding: 20px 0 0;
-      margin: 20px 0 24px;
-      padding-bottom: 24px;
-      border-bottom: 1px solid var(--border); /* đường ngang giữa quyền lợi và nút chọn gói */
-      display: flex;
-      flex-direction: column;
-      gap: 10px;
-      flex: 1;
-      border-top: 1px solid var(--border);
-      align-content: start;
-    }
+    ul { list-style: none; display: flex; flex-direction: column; gap: 10px; }
+    /* quyền lợi: đường ngang phía trên */
+    .feats { margin: 20px 0 0; padding: 20px 0 0; border-top: 1px solid var(--border); }
+    /* thêm giờ chụp: cách quyền lợi cuối 1 dòng; đường ngang phía dưới (giữa thêm giờ và nút chọn gói) */
+    .extras { margin: 0 0 24px; padding: 1.5em 0 24px; border-bottom: 1px solid var(--border); }
+    .extras.none { margin: 0 0 24px !important; padding: 24px 0 0 !important; border-bottom: 1px solid var(--border) !important; } /* không có thêm giờ: vẫn giữ đường ngang trên nút */
     li { padding-left: 26px; position: relative; }
     li::before {
       content: '✓';
@@ -280,13 +287,10 @@ const GAP = 28;
     /* thêm giờ chụp: không dấu ✓, không tô sáng; dòng đầu có icon đồng hồ cát ở cột dấu ✓, cách quyền lợi cuối 1 dòng */
     li.extra::before { content: none; }
     /* dòng thêm giờ: ghi chú canh trái, giá canh phải */
-    li.x-line { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+    li.x-line { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 4px 12px; }
+    /* "Thêm giờ chụp:" không bao giờ gãy chữ; thiếu chỗ thì giá xuống hàng dưới, vẫn canh phải */
+    li.extra-head.x-line > span:not(.x-price):not(.hourglass) { white-space: nowrap; }
     .x-price { margin-left: auto; text-align: right; white-space: nowrap; }
-    /* thêm giờ chụp dồn xuống ĐÁY thẻ (ngay trên nút); quyền lợi dài chạm tới thì vẫn cách 1 dòng */
-    li.extra-head { margin-top: auto; padding-top: 1.5em; }
-    li.extra-head:first-child { padding-top: 0; }
-    li.extra-head .hourglass { top: 1.7em; }
-    li.extra-head:first-child .hourglass { top: 0.2em; }
     .hourglass {
       position: absolute;
       left: 0;
@@ -308,34 +312,37 @@ const GAP = 28;
     .note-wrap { position: relative; }
     .info-btn {
       position: relative;
-      display: inline-grid;
-      place-items: center;
-      width: 1.25em;
-      height: 1.25em;
-      margin-left: 6px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      /* vòng tròn cao 1.1em, tâm ngang giữa chữ hoa của câu (~0.35em trên đường chân chữ) → không lệch xuống */
+      width: 1.1em;
+      height: 1.1em;
+      margin-left: 0.35em;
       padding: 0;
-      vertical-align: -0.15em;
+      vertical-align: -0.08em;
       border: 1px solid currentColor;
       border-radius: 50%;
       background: none;
       color: var(--muted);
-      font: italic 600 0.8em/1 Georgia, 'Times New Roman', serif;
+      font: inherit;
+      line-height: 1;
       cursor: pointer;
       transition: color var(--ease-ui), box-shadow var(--ease-ui);
     }
     /* vùng bấm rộng hơn hình tròn (dễ chạm trên điện thoại) */
+    /* chữ i đơn giản (font thân bài, đứng, không chân); line-height 1 → tâm chữ trùng tâm vòng tròn */
+    .info-btn span { display: block; font-family: var(--font-body); font-size: 0.72em; font-weight: 600; font-style: normal; line-height: 1; }
     .info-btn::before { content: ''; position: absolute; inset: -10px; }
     .info-btn:hover, .info-btn.on { color: var(--text); box-shadow: var(--glow); }
     .info-btn:focus-visible { outline: 2px solid var(--text); outline-offset: 3px; }
     .info-pop {
       position: absolute;
-      left: 0;
-      right: 0;
+      left: 50%;
       bottom: calc(100% + 12px);
       z-index: 5;
-      width: fit-content;
-      max-width: min(380px, calc(100vw - 32px));
-      margin-inline: auto; /* canh giữa trên dòng ghi chú (không dùng translate: anime.js đặt transform) */
+      width: 90vw; /* rộng ~90% bề ngang màn hình → cửa sổ thấp, ít dòng */
+      margin-left: -45vw; /* canh giữa màn hình (không dùng translate: anime.js đặt transform) */
       padding: 16px 18px;
       border-radius: 16px;
       text-align: left;
@@ -349,10 +356,9 @@ const GAP = 28;
 
     /* ===== Điện thoại: dãy gói VUỐT NGANG (mỗi gói ~82% bề ngang → lộ 1 phần gói kế), dừng đúng mép gói, không thanh cuộn ===== */
     :host-context(html.m-ui) .row.strip {
-      flex-direction: row;
-      align-items: stretch;
-      justify-content: flex-start;
-      gap: 14px;
+      grid-auto-columns: min(82%, 340px);
+      justify-content: start;
+      column-gap: 14px;
       margin-inline: -24px; /* tràn ra 2 mép màn hình (bù padding .container) */
       padding: 16px 24px 12px; /* chừa chỗ nhãn nổi bật + quầng sáng của thẻ */
       overflow-x: auto;
@@ -363,7 +369,12 @@ const GAP = 28;
       scrollbar-width: none;
     }
     :host-context(html.m-ui) .row.strip::-webkit-scrollbar { display: none; }
-    :host-context(html.m-ui) .row.strip .plan { flex: 0 0 min(82%, 340px); scroll-snap-align: start; }
+    /* chuột (màn dọc trên máy tính): nắm kéo dãy để xem gói kế; lúc kéo tắt dừng-đúng-mép, thả ra mới trượt về mép gói */
+    @media (pointer: fine) {
+      :host-context(html.m-ui) .row.strip { cursor: grab; }
+    }
+    :host-context(html.m-ui) .row.strip.dragging { cursor: grabbing; scroll-snap-type: none; user-select: none; }
+    :host-context(html.m-ui) .row.strip .plan { scroll-snap-align: start; }
     /* gói luôn nằm GỌN trong vùng thấy được (dưới thanh menu): --k (≤ 1, fitStrip()) co chữ + khoảng cách của thẻ;
        --k = 1 giữ nguyên cỡ cũ */
     :host-context(html.m-ui) .row.strip .plan { font-size: calc(1rem * var(--k, 1)); padding: calc(40px * var(--k, 1)) calc(32px * var(--k, 1)) calc(32px * var(--k, 1)); }
@@ -371,11 +382,9 @@ const GAP = 28;
     :host-context(html.m-ui) .row.strip .old-price { font-size: calc(1.05rem * var(--k, 1)); }
     :host-context(html.m-ui) .row.strip .amount { font-size: calc(1.5rem * var(--k, 1)); }
     :host-context(html.m-ui) .row.strip .desc { margin-top: calc(12px * var(--k, 1)); }
-    :host-context(html.m-ui) .row.strip ul {
-      padding: calc(20px * var(--k, 1)) 0 calc(24px * var(--k, 1));
-      margin: calc(20px * var(--k, 1)) 0 calc(24px * var(--k, 1));
-      gap: calc(10px * var(--k, 1));
-    }
+    :host-context(html.m-ui) .row.strip ul { gap: calc(10px * var(--k, 1)); }
+    :host-context(html.m-ui) .row.strip .feats { margin-top: calc(20px * var(--k, 1)); padding-top: calc(20px * var(--k, 1)); }
+    :host-context(html.m-ui) .row.strip .extras { margin-bottom: calc(24px * var(--k, 1)); padding-bottom: calc(24px * var(--k, 1)); }
     :host-context(html.m-ui) .row.strip .btn { padding-block: calc(12px * var(--k, 1)); }
 
     /* ===== Giao diện điện thoại (html.m-ui) =====
@@ -406,8 +415,6 @@ const GAP = 28;
     }
     .chev { display: inline-block; font-size: 1.4em; line-height: 1; }
     @media (max-width: 760px) {
-      .row { flex-direction: column; align-items: stretch; }
-      .plan { flex: none; }
       .book { grid-template-columns: minmax(0, 1fr); }
       .book-plan { order: -1; }
     }
@@ -502,11 +509,6 @@ export class PricingComponent {
     return out;
   });
 
-  /** Hàng chứa gói i có gói nào ghi giá gốc không. */
-  oldPriceInRow(i: number): boolean {
-    const plans = this.current()?.plans ?? [];
-    return !!this.rows().find((r) => r.includes(i))?.some((k) => plans[k]?.oldPrice);
-  }
 
   constructor() {
     afterNextRender(() => {
@@ -556,6 +558,54 @@ export class PricingComponent {
     }
   }
   private readonly cleanInfo = inject(DestroyRef).onDestroy(() => this.closeInfo?.());
+
+  /**
+   * Chuột: nắm kéo dãy gói (giao diện dọc trên máy tính không vuốt được). Kéo > 5px mới tính là kéo (bấm thường vẫn bấm nút được);
+   * thả ra → trượt êm tới mép gói gần nhất, lệch về phía vừa kéo; cú bấm ngay sau khi kéo bị bỏ (không bấm nhầm "Chọn gói").
+   */
+  dragStrip(e: PointerEvent): void {
+    const strip = e.currentTarget as HTMLElement;
+    if (e.pointerType !== 'mouse' || e.button !== 0 || !strip.classList.contains('strip')) return;
+    if (!(e.target as Element).closest('button')) e.preventDefault(); // không bôi đen chữ khi kéo
+    const x0 = e.clientX;
+    const s0 = strip.scrollLeft;
+    let dx = 0;
+    let moved = false;
+    const move = (ev: PointerEvent) => {
+      dx = ev.clientX - x0;
+      if (!moved && Math.abs(dx) > 5) {
+        moved = true;
+        strip.classList.add('dragging');
+      }
+      if (moved) strip.scrollLeft = s0 - dx;
+    };
+    const up = () => {
+      removeEventListener('pointermove', move);
+      removeEventListener('pointerup', up);
+      removeEventListener('pointercancel', up);
+      if (!moved) return;
+      const swallow = (c: Event) => (c.stopPropagation(), c.preventDefault());
+      strip.addEventListener('click', swallow, { capture: true, once: true });
+      setTimeout(() => strip.removeEventListener('click', swallow, { capture: true }), 0);
+      // mép gói gần nhất, lệch 1/4 thẻ về phía vừa kéo → kéo ngắn cũng sang được gói kế
+      const pad = parseFloat(getComputedStyle(strip).paddingLeft) || 0;
+      const base = strip.getBoundingClientRect().left + pad - strip.scrollLeft;
+      const cards = Array.from(strip.querySelectorAll<HTMLElement>('.plan'));
+      const w = cards[0]?.offsetWidth ?? 0;
+      const aim = strip.scrollLeft - Math.sign(dx) * w * 0.25;
+      let best = 0;
+      for (const c of cards) {
+        const left = c.getBoundingClientRect().left - base;
+        if (Math.abs(left - aim) < Math.abs(best - aim)) best = left;
+      }
+      strip.scrollTo({ left: best, behavior: prefersReducedMotion() ? 'instant' : 'smooth' });
+      // bật lại dừng-đúng-mép khi đã trượt tới nơi (bật ngay thì trình duyệt giật về mép cũ)
+      setTimeout(() => strip.classList.remove('dragging'), 450);
+    };
+    addEventListener('pointermove', move);
+    addEventListener('pointerup', up);
+    addEventListener('pointercancel', up);
+  }
 
   /** Điện thoại: đưa gói i vào đầu dãy vuốt ngang (tức thì); i = 0 → về đầu dãy. */
   private stripTo(i: number): void {
