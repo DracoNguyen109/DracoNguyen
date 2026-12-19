@@ -364,6 +364,19 @@ const GAP = 28;
     }
     :host-context(html.m-ui) .row.strip::-webkit-scrollbar { display: none; }
     :host-context(html.m-ui) .row.strip .plan { flex: 0 0 min(82%, 340px); scroll-snap-align: start; }
+    /* gói luôn nằm GỌN trong vùng thấy được (dưới thanh menu): --k (≤ 1, fitStrip()) co chữ + khoảng cách của thẻ;
+       --k = 1 giữ nguyên cỡ cũ */
+    :host-context(html.m-ui) .row.strip .plan { font-size: calc(1rem * var(--k, 1)); padding: calc(40px * var(--k, 1)) calc(32px * var(--k, 1)) calc(32px * var(--k, 1)); }
+    :host-context(html.m-ui) .row.strip .name { font-size: calc(1.3rem * var(--k, 1)); margin-bottom: calc(18px * var(--k, 1)); }
+    :host-context(html.m-ui) .row.strip .old-price { font-size: calc(1.05rem * var(--k, 1)); }
+    :host-context(html.m-ui) .row.strip .amount { font-size: calc(1.5rem * var(--k, 1)); }
+    :host-context(html.m-ui) .row.strip .desc { margin-top: calc(12px * var(--k, 1)); }
+    :host-context(html.m-ui) .row.strip ul {
+      padding: calc(20px * var(--k, 1)) 0 calc(24px * var(--k, 1));
+      margin: calc(20px * var(--k, 1)) 0 calc(24px * var(--k, 1));
+      gap: calc(10px * var(--k, 1));
+    }
+    :host-context(html.m-ui) .row.strip .btn { padding-block: calc(12px * var(--k, 1)); }
 
     /* ===== Giao diện điện thoại (html.m-ui) =====
        Tiêu đề canh giữa · nút loại gói 1 hàng (co chữ chung) · lời dẫn nhỏ 1 dòng dưới hàng nút · gói xếp 2-2, chữ nhỏ
@@ -501,10 +514,47 @@ export class PricingComponent {
       if (!el) return;
       const ro = new ResizeObserver((e) => this.width.set(Math.round(e[0].contentRect.width)));
       ro.observe(el);
-      this.destroyRef.onDestroy(() => ro.disconnect());
+      // đổi chiều cao màn hình (xoay máy, thanh địa chỉ) / font tải xong → đo lại dãy gói điện thoại
+      let raf = 0;
+      const onResize = () => {
+        cancelAnimationFrame(raf);
+        raf = requestAnimationFrame(() => this.mobile() && this.fitStrip());
+      };
+      addEventListener('resize', onResize, { passive: true });
+      document.fonts?.ready.then(onResize);
+      this.destroyRef.onDestroy(() => (ro.disconnect(), removeEventListener('resize', onResize), cancelAnimationFrame(raf)));
     });
   }
   private readonly destroyRef = inject(DestroyRef);
+
+  /** Điện thoại: đo lại cỡ chữ dãy gói mỗi khi nội dung / loại gói / bề ngang đổi (sau khi Angular vẽ xong). */
+  private readonly refit = effect(() => {
+    this.current();
+    this.bookIdx();
+    this.width();
+    if (!this.mobile()) return;
+    afterNextRender(() => this.fitStrip(), { injector: this.injector });
+  });
+
+  /**
+   * Điện thoại: co chữ + khoảng cách các thẻ gói (biến --k trên dãy) để gói CAO NHẤT vẫn nằm trọn trong vùng thấy được
+   * (từ dưới thanh menu tới đáy màn hình). Đủ chỗ thì --k = 1 (cỡ thường). Đo 3 lần vì phần cố định (nút, nhãn) không co theo.
+   */
+  private fitStrip(): void {
+    const strip = this.host.nativeElement.querySelector<HTMLElement>('.row.strip');
+    if (!strip) return;
+    const bar = document.querySelector('app-navbar .inner')?.getBoundingClientRect().bottom ?? 0;
+    const pad = parseFloat(getComputedStyle(strip).paddingTop) + parseFloat(getComputedStyle(strip).paddingBottom);
+    const avail = innerHeight - Math.max(bar, 56) - pad - 16;
+    let k = 1;
+    strip.style.setProperty('--k', '1');
+    for (let n = 0; n < 3; n++) {
+      const h = Math.max(...Array.from(strip.querySelectorAll<HTMLElement>('.plan')).map((el) => el.offsetHeight), 1);
+      if (h <= avail + 0.5) break;
+      k = Math.max(0.55, k * (avail / h));
+      strip.style.setProperty('--k', k.toFixed(3));
+    }
+  }
   private readonly cleanInfo = inject(DestroyRef).onDestroy(() => this.closeInfo?.());
 
   /** Điện thoại: đưa gói i vào đầu dãy vuốt ngang (tức thì); i = 0 → về đầu dãy. */
