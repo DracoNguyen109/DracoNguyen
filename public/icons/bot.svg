@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none" stroke="#000" stroke-linecap="round" stroke-linejoin="round">
+  <!-- Avatar chatbot (theo bản phác của chủ trang): thân máy vuông bo góc + màn hình mặt cười. Đơn sắc, tô màu bằng CSS mask. -->
+  <rect x="7" y="5" width="50" height="54" rx="11" stroke-width="4"/>
+  <rect x="14" y="12" width="36" height="28" rx="6" stroke-width="3"/>
+  <circle cx="24.5" cy="23.5" r="3" fill="#000" stroke="none"/>
+  <circle cx="39.5" cy="23.5" r="3" fill="#000" stroke="none"/>
+  <path d="M24.5 30.5 Q32 36.5 39.5 30.5" stroke-width="3"/>
+  <path d="M16 50 H24" stroke-width="3"/>
+  <circle cx="45" cy="50" r="3" fill="#000" stroke="none"/>
+</svg>

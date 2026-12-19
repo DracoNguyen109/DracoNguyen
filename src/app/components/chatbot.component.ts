@@ -349,14 +349,14 @@ import { EditTargetDirective } from '../shared/edit-target.directive';
       width: 100%;
       height: 100%;
     }
-    /* icon robot (Flaticon) tô màu bằng mask */
+    /* avatar chatbot: máy màn hình mặt cười (public/icons/bot.svg, vẽ theo bản phác của chủ trang), đơn sắc tím bằng mask */
     .mini.bot::before {
       content: '';
-      width: 15px;
-      height: 15px;
+      width: 17px;
+      height: 17px;
       background: var(--primary-light);
-      -webkit-mask: url('/icons/robot.png') center / contain no-repeat;
-      mask: url('/icons/robot.png') center / contain no-repeat;
+      -webkit-mask: url('/icons/bot.svg') center / contain no-repeat;
+      mask: url('/icons/bot.svg') center / contain no-repeat;
     }
     /* Tin Draco trả lời trực tiếp: thẻ viền tím */
     .msg.owner {
