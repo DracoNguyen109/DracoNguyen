@@ -404,7 +404,6 @@ export const SECTIONS: SectionDef[] = [
     fields: [
       { key: 'enabled', label: 'Hiện khung chat', type: 'checkbox', hint: 'Cần thêm GEMINI_API_KEY trên Vercel thì chatbot mới trả lời giúp được.' },
       { key: 'avatar', label: 'Ảnh đại diện', type: 'image', aspect: '1:1', hint: 'Ảnh của bạn: hiện ở nút "Chat với Draco", đầu khung chat và cạnh tin bạn trả lời. Tin của chatbot luôn dùng icon robot. Để trống sẽ dùng chữ cái đầu của tên.' },
-      { key: 'greeting', label: 'Lời chào', type: 'textarea' },
       { key: 'suggestions', label: 'Câu hỏi gợi ý', type: 'lines', hint: 'Mỗi dòng 1 câu.' },
     ],
   },

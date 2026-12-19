@@ -62,23 +62,15 @@ import { EditTargetDirective } from '../shared/edit-target.directive';
         </header>
 
         <div #list class="messages" aria-live="polite">
-          @if (c().greeting) {
-            <div class="row">
-              <span class="mini bot" aria-hidden="true"></span>
-              @if (greeted()) {
-                <p class="msg model" [innerHTML]="c().greeting | rich"></p>
-              } @else {
-                <p class="msg model typing" [innerHTML]="c().typingText | rich"></p>
-              }
-            </div>
-          }
-          <!-- tin chào thứ 2: Messenger / Zalo là link tím (mở web đó) -->
-          @if (greeted() && quickParts().length) {
-            <div class="row">
-              <span class="mini bot" aria-hidden="true"></span>
-              <p class="msg model">@for (part of quickParts(); track $index) {@if (part.url) {<a class="link" [href]="part.url" target="_blank" rel="noopener">{{ part.text }}</a>} @else {<span>{{ part.text }}</span>}}</p>
-            </div>
-          }
+          <!-- lời chào (1 tin, chữ cố định): Messenger / Zalo là link tím (mở web đó) -->
+          <div class="row">
+            <span class="mini bot" aria-hidden="true"></span>
+            @if (greeted()) {
+              <p class="msg model">@for (part of greetParts(); track $index) {@if (part.url) {<a class="link" [href]="part.url" target="_blank" rel="noopener">{{ part.text }}</a>} @else {<span>{{ part.text }}</span>}}</p>
+            } @else {
+              <p class="msg model typing" [innerHTML]="c().typingText | rich"></p>
+            }
+          </div>
           @for (m of messages(); track $index) {
             @if (m.role === 'user') {
               <p class="msg user" [class.pending]="m.pending">{{ m.text }}</p>
@@ -174,7 +166,7 @@ import { EditTargetDirective } from '../shared/edit-target.directive';
     .panel.over-lock {
       z-index: 2147483001;
     }
-    /* nửa viên nang: chỉ bo tròn bên trái, bên phải liền mép màn hình */
+    /* máy tính: nửa viên nang: chỉ bo tròn bên trái, bên phải liền mép màn hình */
     .launcher {
       right: 0;
       display: flex;
@@ -206,8 +198,24 @@ import { EditTargetDirective } from '../shared/edit-target.directive';
     :host-context(html.m-ui) .launcher-text {
       display: none;
     }
+    /* điện thoại / màn dọc: chỉ 1 vòng tròn logo (không thẻ nửa viên nang) */
     :host-context(html.m-ui) .launcher {
-      padding-right: calc(10px + env(safe-area-inset-right));
+      right: calc(16px + env(safe-area-inset-right));
+      padding: 0;
+      gap: 0;
+      border: 1px solid var(--border-strong);
+      border-radius: 50%;
+      background: var(--nav-bg-solid);
+    }
+    :host-context(html.m-ui) .launcher .avatar {
+      width: 52px;
+      height: 52px;
+      border: 0;
+    }
+    :host-context(html.m-ui) .launcher .badge {
+      position: absolute;
+      top: -4px;
+      right: -4px;
     }
     .launcher-text {
       font-family: var(--font-display);
@@ -526,15 +534,21 @@ export class ChatbotComponent implements OnInit, OnDestroy {
 
   /** Nút mở trượt từ ngoài mép phải vào. */
   private slid = false;
+  /**
+   * Nút mở trượt từ ngoài mép phải vào. Lần đầu: ngay khi chữ hero hiện xong; sau khi đóng khung chat: chờ ~1 giây
+   * (ngoài màn hình) rồi mới trượt ra lại.
+   */
   private async slideIn(el: HTMLElement): Promise<void> {
-    // chỉ trượt vào LẦN ĐẦU; đóng khung chat xong thì nút hiện lại ngay (không chờ trượt lại)
-    if (this.slid || prefersReducedMotion()) return;
+    if (prefersReducedMotion()) return;
+    const delay = this.slid ? 1000 : 0;
     this.slid = true;
-    el.style.transform = 'translateX(110%)';
+    // đẩy hẳn ra ngoài mép phải (nút tròn trên điện thoại cách mép 16px → tính theo vị trí thật)
+    const off = Math.max(el.offsetWidth * 1.1, innerWidth - el.getBoundingClientRect().left + 8);
+    el.style.transform = `translateX(${off}px)`;
     try {
       const { animate } = await loadAnime();
       if (this.motion.destroyed || !el.isConnected) return;
-      await this.motion.add(animate(el, { translateX: ['110%', '0%'], duration: 700, ease: 'outQuart' }));
+      await this.motion.add(animate(el, { translateX: [off, 0], duration: 700, delay, ease: 'outQuart' }));
     } finally {
       el.style.transform = ''; // thư viện lỗi thì nút vẫn hiện
     }
@@ -575,12 +589,19 @@ export class ChatbotComponent implements OnInit, OnDestroy {
     });
   }
 
-  /** Tin chào thứ 2 tách thành chữ + link: {messenger} / {zalo} = chữ tím bấm mở web đó; không có link nào thì ẩn tin. */
-  readonly quickParts = computed(() => {
+  /**
+   * Lời chào tách thành chữ + link: {messenger} / {zalo} = chữ tím bấm mở web đó.
+   * Thiếu 1 link thì bỏ "hoặc …" của link đó; thiếu cả 2 thì bỏ hẳn câu chứa link.
+   */
+  readonly greetParts = computed(() => {
     const b = this.booking();
     const urls = this.links();
-    if (!urls.messenger && !urls.zalo) return [];
-    return (this.c().quickText || '')
+    let text = this.c().greeting || '';
+    if (!urls.messenger && !urls.zalo) text = text.replace(/[^.!?\n]*\{(messenger|zalo)\}[^.!?\n]*[.!?]?[ \t]*/g, '');
+    else if (!urls.zalo) text = text.replace(/\s*hoặc\s*\{zalo\}/, '');
+    else if (!urls.messenger) text = text.replace(/\{messenger\}\s*hoặc\s*/, '');
+    return text
+      .trim()
       .split(/(\{messenger\}|\{zalo\})/)
       .filter(Boolean)
       .map((t) => {

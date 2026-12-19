@@ -282,8 +282,6 @@ export interface PortfolioData {
     errorMessage: string;
     ownerBadge: string;
     pausedNotice: string;
-    /** Tin chào thứ 2 (cố định): {messenger} / {zalo} = link tím tới Messenger / Zalo của booking. */
-    quickText: string;
   };
   /** "File" yêu cầu khi trả lời. RIÊNG TƯ: /api/portfolio không trả về cho khách, chỉ server chatbot đọc. */
   /** + knowledge = "file" thông tin về chủ trang (bản cũ là mục riêng chatbotKnowledge, tự chuyển vào đây). */
@@ -576,9 +574,9 @@ export const DEFAULT_DATA: PortfolioData = {
     launcherLabel: 'Chat với Draco',
     title: 'Draco',
     subtitle: '',
-    quickText: 'Hoặc bạn có thể nhắn qua {messenger} và {zalo} để được Draco phản hồi nhanh nhé.',
     avatar: '',
-    greeting: 'Xin chào! Mình là trợ lý của Draco Nguyen, sẽ trả lời giúp trong lúc Draco chưa vào. Bạn muốn hỏi về gói chụp, giá hay dự án? Muốn nhắn trực tiếp với Draco thì cứ nói mình nhé.',
+    /** Lời chào (cố định, 1 tin): {messenger} / {zalo} = link tím tới Messenger / Zalo của booking. */
+    greeting: 'Xin chào! Mình là trợ lý của Draco. Nếu cần Draco phản hồi sớm hơn, bạn có thể nhắn trực tiếp qua {messenger} hoặc {zalo} nhé.\nBạn muốn tìm hiểu thêm về các gói chụp, bảng giá hay những dự án Draco đã thực hiện?',
     suggestions: ['Có những gói chụp nào?', 'Làm sao để đặt lịch?', 'Mình muốn nhắn trực tiếp với Draco'],
     placeholder: 'Nhập câu hỏi...',
     sendLabel: 'Gửi',
@@ -646,7 +644,7 @@ const FIXED: Partial<Record<keyof PortfolioData, readonly string[] | '*'>> = {
   gallery: '*',
   site: ['updateMessage', 'updateButton'],
   footer: ['text'],
-  chatbot: ['launcherLabel', 'title', 'subtitle', 'placeholder', 'sendLabel', 'closeLabel', 'typingText', 'errorMessage', 'ownerBadge', 'pausedNotice', 'quickText'],
+  chatbot: ['launcherLabel', 'title', 'subtitle', 'placeholder', 'sendLabel', 'closeLabel', 'typingText', 'errorMessage', 'ownerBadge', 'pausedNotice', 'greeting'],
 };
 
 function applyFixed(merged: PortfolioData): void {
