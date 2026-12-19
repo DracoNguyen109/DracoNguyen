@@ -12,7 +12,7 @@ import { slidePanel } from '../shared/space';
 
 /**
  * Phần mở đầu: khung bo lớn trong suốt nhìn xuống NỀN HỐ ĐEN 3D dùng chung của cả trang (góc nhìn quen thuộc,
- * hố đen ở giữa). Tên thương hiệu in hoa cỡ khổng lồ (Michroma), dòng vai trò nhỏ. KHÔNG có nút (đã bỏ 3 nút Dự án / Bảng giá / Liên hệ).
+ * hố đen ở giữa). Tên thương hiệu in hoa cỡ khổng lồ (Unbounded, cùng font tiêu đề mục), dòng vai trò nhỏ. KHÔNG có nút (đã bỏ 3 nút Dự án / Bảng giá / Liên hệ).
  * INTRO (mới mở web): hố đen hình thành — vật chất xoáy từ ngoài vào tạo thành vành sáng — rồi từng từ / nút HIỆN RA
  * tại chỗ (phần duy nhất "hiện ra" thay vì bay vào từ bên phải). Chữ mờ còn 1% (mắt không thấy) chứ không opacity 0 hẳn, để trình duyệt vẫn tính là đã vẽ (LCP).
  * Máy tính (slide): bấm mũi tên phải thì chữ bị hút vào hố đen; quay lại thì hiện ra lại tại chỗ. Điện thoại: cuộn xuống thì bị hút.
@@ -138,22 +138,22 @@ import { slidePanel } from '../shared/space';
     h1 {
       margin: 0;
       color: var(--text);
-      font-family: var(--font-brand);
+      font-family: var(--font-display); /* cùng font với tiêu đề mục (Unbounded) */
       font-size: clamp(28px, min(6.4vw, calc(58vw / (var(--chars, 6) * 1.18))), 120px); /* tên gọn lại, nằm gọn trên đĩa bồi tụ */
       font-weight: 400;
-      letter-spacing: 0.12em;
+      letter-spacing: 0.08em;
       line-height: 1.05;
       text-transform: uppercase;
       text-align: center;
       text-shadow: 0 0 40px rgba(0, 0, 0, 0.7); /* tách chữ khỏi vòng sáng phía sau */
     }
-    .name { display: block; white-space: nowrap; margin-right: -0.12em; } /* bù khoảng giãn chữ sau ký tự cuối → tên canh giữa đúng */
+    .name { display: block; white-space: nowrap; margin-right: -0.08em; } /* bù khoảng giãn chữ sau ký tự cuối → tên canh giữa đúng */
     /* dòng vai trò nhỏ (trắng, không tô màu) */
     .role {
       margin: clamp(10px, 1.4vw, 20px) 0 0;
-      font-family: var(--font-display); /* chữ công nghệ (Unbounded) */
+      font-family: var(--font-display); /* cùng font + độ đậm với tiêu đề mục (Unbounded 400) */
       font-size: clamp(1.4rem, 2.7vw, 2.7rem);
-      font-weight: 300;
+      font-weight: 400;
       letter-spacing: 0.06em;
       line-height: 1.3;
       color: var(--text);

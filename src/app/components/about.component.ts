@@ -219,10 +219,11 @@ import { slidePanel } from '../shared/space';
     .ident-name {
       display: grid;
       margin: 0;
-      font-family: var(--font-brand);
+      font-family: var(--font-display); /* cùng font với tiêu đề mục (Unbounded) */
       font-size: clamp(2rem, 3.4vw, 3.5rem);
+      font-weight: 400;
       line-height: 1.12;
-      letter-spacing: 0.1em;
+      letter-spacing: 0.06em;
       text-transform: uppercase;
       color: var(--text);
       overflow-wrap: normal;
