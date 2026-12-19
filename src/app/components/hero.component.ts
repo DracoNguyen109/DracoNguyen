@@ -151,9 +151,9 @@ import { slidePanel } from '../shared/space';
     /* dòng vai trò nhỏ (trắng, không tô màu) */
     .role {
       margin: clamp(10px, 1.4vw, 20px) 0 0;
-      font-family: var(--font-display); /* cùng font + độ đậm với tiêu đề mục (Unbounded 400) */
+      font-family: var(--font-display); /* chữ công nghệ (Unbounded), mảnh 300 (không đậm) */
       font-size: clamp(1.4rem, 2.7vw, 2.7rem);
-      font-weight: 400;
+      font-weight: 300;
       letter-spacing: 0.06em;
       line-height: 1.3;
       color: var(--text);

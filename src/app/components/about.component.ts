@@ -228,12 +228,12 @@ import { slidePanel } from '../shared/space';
       overflow-wrap: normal;
       word-break: keep-all;
     }
-    /* "Photographer": cùng kiểu chữ với "Photographer" ở hero (Unbounded 400, chữ thường, giãn 0.06em) */
+    /* "Photographer": cùng kiểu chữ với "Photographer" ở hero (Unbounded 300, chữ thường, giãn 0.06em) */
     .ident-role {
       margin: 12px 0 0;
       font-family: var(--font-display);
       font-size: clamp(1.1rem, 1.35vw, 1.35rem);
-      font-weight: 400;
+      font-weight: 300;
       letter-spacing: 0.06em;
       color: var(--primary-light);
     }
