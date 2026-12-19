@@ -540,10 +540,22 @@ export class ChatbotComponent implements OnInit, OnDestroy {
    */
   private async slideIn(el: HTMLElement): Promise<void> {
     if (prefersReducedMotion()) return;
-    const delay = this.slid ? 1000 : 0;
+    const delay = this.slid ? 500 : 0; // đóng khung chat → 0.5 giây sau nút mới hiện lại
     this.slid = true;
-    // đẩy hẳn ra ngoài mép phải (nút tròn trên điện thoại cách mép 16px → tính theo vị trí thật)
-    const off = Math.max(el.offsetWidth * 1.1, innerWidth - el.getBoundingClientRect().left + 8);
+    // điện thoại / màn dọc: nút là 1 vòng tròn → chỉ hiện mờ dần tại chỗ (không trượt từ mép phải)
+    if (this.mobile()) {
+      el.style.opacity = '0';
+      try {
+        const { animate } = await loadAnime();
+        if (this.motion.destroyed || !el.isConnected) return;
+        await this.motion.add(animate(el, { opacity: [0, 1], duration: 450, delay, ease: 'outQuad' }));
+      } finally {
+        el.style.opacity = ''; // thư viện lỗi thì nút vẫn hiện
+      }
+      return;
+    }
+    // máy tính: nửa viên nang trượt từ ngoài mép phải vào
+    const off = el.offsetWidth * 1.1;
     el.style.transform = `translateX(${off}px)`;
     try {
       const { animate } = await loadAnime();

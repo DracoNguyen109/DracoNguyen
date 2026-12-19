@@ -64,8 +64,8 @@ const GAP = 28;
               </div>
               @if (mobile() && mouse && row.length > 1) {
                 <!-- màn dọc trên máy tính (chuột, không vuốt được): mũi tên ‹ › 2 bên dãy để sang gói trước / kế -->
-                <button type="button" class="strip-nav prev" [disabled]="stripAt() === 'start'" (click)="stepStrip(-1)" aria-label="‹">‹</button>
-                <button type="button" class="strip-nav next" [disabled]="stripAt() === 'end'" (click)="stepStrip(1)" aria-label="›">›</button>
+                <button type="button" class="strip-nav prev ico-btn" [disabled]="stripAt() === 'start'" (click)="stepStrip(-1)" aria-label="Gói trước"><span class="ico ico-prev" aria-hidden="true"></span></button>
+                <button type="button" class="strip-nav next ico-btn" [disabled]="stripAt() === 'end'" (click)="stepStrip(1)" aria-label="Gói kế"><span class="ico ico-next" aria-hidden="true"></span></button>
               }
             }
           } @else {

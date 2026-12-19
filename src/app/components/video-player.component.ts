@@ -36,7 +36,7 @@ export interface VideoPlayerLabels {
         <button type="button" class="icon" (click)="download.emit()" [attr.title]="labels().downloadLabel | plain" [attr.aria-label]="labels().downloadLabel | plain">
           <span class="dl-icon" aria-hidden="true"></span>
         </button>
-        <button type="button" class="round close" (click)="close.emit()" [attr.aria-label]="labels().closeLabel | plain">✕</button>
+        <button type="button" class="round close ico-btn" (click)="close.emit()" [attr.aria-label]="labels().closeLabel | plain"><span class="ico ico-close" aria-hidden="true"></span></button>
       </div>
       <div class="title">{{ title() }}</div>
       <div class="stage" [class.show]="controlsShown()" (click)="$event.stopPropagation()" (mousemove)="poke()" (mouseleave)="hideNow()" (touchstart)="poke()">
@@ -70,8 +70,8 @@ export interface VideoPlayerLabels {
           }
         } @else {
           <div class="controls" (mousemove)="poke()">
-            <button type="button" class="play" (click)="toggle()" [attr.aria-label]="(playing() ? labels().pauseLabel : labels().playLabel) | plain">
-              {{ playing() ? '❚❚' : '▶︎' }}
+            <button type="button" class="play ico-btn" (click)="toggle()" [attr.aria-label]="(playing() ? labels().pauseLabel : labels().playLabel) | plain">
+              <span class="ico" [class.ico-pause]="playing()" [class.ico-play]="!playing()" aria-hidden="true"></span>
             </button>
             <span class="time">{{ fmt(current()) }}</span>
             <input

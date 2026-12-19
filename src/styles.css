@@ -541,3 +541,16 @@ html.m-ui app-site-layout app-pricing .section::before {
   background: var(--divider);
   pointer-events: none;
 }
+
+/* ---------- Icon trong nút tròn (Flaticon, public/icons/CREDITS.md) ----------
+   Dùng ảnh + CSS mask thay cho ký tự ‹ › ✕ ▶ (ký tự chữ lệch tâm khác nhau theo font / máy). Nút chứa icon dùng
+   .ico-btn (lưới căn giữa). Cỡ icon theo font-size của nút; màu = currentColor.
+   Mũi tên của Flaticon lệch phải 14/512 (≈2.7%) trong ảnh → kéo về đúng tâm vòng tròn. */
+.ico-btn { display: grid; place-items: center; padding: 0; line-height: 1; }
+.ico { display: block; flex: none; width: 1em; height: 1em; background: currentColor; pointer-events: none; }
+.ico-next, .ico-prev { -webkit-mask: url('/icons/chevron.png') center / contain no-repeat; mask: url('/icons/chevron.png') center / contain no-repeat; }
+.ico-next { transform: translateX(-2.7%); }
+.ico-prev { transform: scaleX(-1) translateX(-2.7%); }
+.ico-close { width: 1.1em; height: 1.1em; -webkit-mask: url('/icons/close.png') center / contain no-repeat; mask: url('/icons/close.png') center / contain no-repeat; }
+.ico-play { width: 0.9em; height: 0.9em; -webkit-mask: url('/icons/play.png') center / contain no-repeat; mask: url('/icons/play.png') center / contain no-repeat; }
+.ico-pause { width: 0.72em; height: 0.72em; -webkit-mask: url('/icons/pause.png') center / contain no-repeat; mask: url('/icons/pause.png') center / contain no-repeat; }

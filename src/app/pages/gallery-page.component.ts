@@ -108,7 +108,7 @@ interface Flag {
                           <span class="fphoto" [style.height.px]="row.h - FLAG_CAP">
                             <img [src]="driveThumb(f.id, 800)" [alt]="f.name" loading="lazy" decoding="async" draggable="false" (load)="measure(f.id, $event)" />
                             @if (f.kind === 'video') {
-                              <span class="play" aria-hidden="true">▶︎</span>
+                              <span class="play" aria-hidden="true"><span class="ico ico-play"></span></span>
                             }
                             @if (f.note) {
                               <span class="note-mark" [attr.title]="f.note">
@@ -268,7 +268,7 @@ interface Flag {
                             (load)="measure(item.id, $event)"
                           />
                           @if (item.kind === 'video') {
-                            <span class="play" aria-hidden="true">▶︎</span>
+                            <span class="play" aria-hidden="true"><span class="ico ico-play"></span></span>
                           }
                           <span class="cap">{{ item.name }}</span>
                         </button>
@@ -386,13 +386,13 @@ interface Flag {
               <button type="button" class="tool lb-icon" (click)="downloadOne(img)" [attr.title]="g().downloadLabel | plain" [attr.aria-label]="g().downloadLabel | plain">
                 <span class="dl-icon" aria-hidden="true"></span>
               </button>
-              <button type="button" class="round lb-close" (click)="closeViewer()" [attr.aria-label]="g().closeLabel | plain">✕</button>
+              <button type="button" class="round lb-close ico-btn" (click)="closeViewer()" [attr.aria-label]="g().closeLabel | plain"><span class="ico ico-close" aria-hidden="true"></span></button>
             </span>
           }
         </div>
         @if (viewItems().length > 1) {
-          <button type="button" class="round lb-nav prev" (click)="step(-1, $event)" aria-label="‹">‹</button>
-          <button type="button" class="round lb-nav next" (click)="step(1, $event)" aria-label="›">›</button>
+          <button type="button" class="round lb-nav prev ico-btn" (click)="step(-1, $event)" aria-label="Ảnh trước"><span class="ico ico-prev" aria-hidden="true"></span></button>
+          <button type="button" class="round lb-nav next ico-btn" (click)="step(1, $event)" aria-label="Ảnh sau"><span class="ico ico-next" aria-hidden="true"></span></button>
         }
         <!-- mỗi ảnh 1 khung MỚI (track theo mã ảnh): hiện ngay ảnh nhỏ đã có trong lưới, ảnh nét tải xong thì hiện đè lên.
              (Đổi src của cùng 1 thẻ ảnh thì trình duyệt giữ ảnh cũ tới khi ảnh mới tải xong → bấm nhanh trông như không đổi ảnh.) -->
@@ -408,7 +408,7 @@ interface Flag {
               @if (videoAsk() === cur.id) {
                 <div class="lb-video-ask" role="status"><span [innerHTML]="g().videoDownloadLabel | rich"></span></div>
               } @else {
-                <button type="button" class="lb-play" (click)="askVideo(cur.id)" [attr.aria-label]="g().playLabel | plain"><span aria-hidden="true">▶︎</span></button>
+                <button type="button" class="lb-play" (click)="askVideo(cur.id)" [attr.aria-label]="g().playLabel | plain"><span class="ico ico-play" aria-hidden="true"></span></button>
               }
             }
           </div>
@@ -664,7 +664,6 @@ interface Flag {
       margin: -26px 0 0 -26px;
       display: grid;
       place-items: center;
-      padding-left: 4px;
       border-radius: 50%;
       border: 1px solid var(--border-strong);
       background: var(--overlay);
@@ -829,7 +828,7 @@ interface Flag {
       margin: -32px 0 0 -32px;
       display: grid;
       place-items: center;
-      padding: 0 0 0 5px;
+      padding: 0;
       border: 1px solid var(--border-strong);
       border-radius: 50%;
       background: var(--overlay);

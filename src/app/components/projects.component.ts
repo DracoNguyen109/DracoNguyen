@@ -188,7 +188,7 @@ interface StripState {
                   <h3 class="roll-title"><span [innerHTML]="r.name | rich"></span></h3>
                 }
                 <div class="film">
-                  <button type="button" class="arrow prev" (click)="scrollRoll($event, -1)" aria-label="Cuộn sang trái">‹</button>
+                  <button type="button" class="arrow prev ico-btn" (click)="scrollRoll($event, -1)" aria-label="Cuộn sang trái"><span class="ico ico-prev" aria-hidden="true"></span></button>
                   <!-- rê chuột vào 1 album → cả vòng (thể loại con) đó ngừng quay -->
                   <!-- điện thoại / màn nhỏ: dãy tự trôi chậm TRÁI → PHẢI thành vòng kín (album lặp), đè + vuốt ngang để kéo (stripDown) -->
                   <div class="strip" (pointerdown)="stripDown($event)">
@@ -221,7 +221,7 @@ interface StripState {
                     }
                     </div>
                   </div>
-                  <button type="button" class="arrow next" (click)="scrollRoll($event, 1)" aria-label="Cuộn sang phải">›</button>
+                  <button type="button" class="arrow next ico-btn" (click)="scrollRoll($event, 1)" aria-label="Cuộn sang phải"><span class="ico ico-next" aria-hidden="true"></span></button>
                 </div>
                 <!-- điện thoại: lời dẫn "Bấm vào album..." nhỏ, xám, dưới mỗi dãy, canh phải -->
                 @if (mobile() && d().projects.intro) {
@@ -254,7 +254,7 @@ interface StripState {
               @if (a.date) {
                 <span class="album-date"><span [innerHTML]="a.date | rich"></span></span>
               }
-              <button type="button" class="round close" (click)="closeAlbum()" [attr.aria-label]="d().projects.closeLabel | plain">✕</button>
+              <button type="button" class="round close ico-btn" (click)="closeAlbum()" [attr.aria-label]="d().projects.closeLabel | plain"><span class="ico ico-close" aria-hidden="true"></span></button>
             </div>
           </header>
           <div class="album-body" #albumBody>
@@ -283,11 +283,11 @@ interface StripState {
     @if (viewer() !== null) {
       <!-- máy tính: kính lúp, bấm đúp 150%, lăn chuột phóng to / thu nhỏ (điện thoại vẫn vuốt để chuyển ảnh) -->
       <div class="lightbox" appZoom zoomTarget=".lb-img" [zoomKey]="viewer()" [zoomTouch]="false" (click)="closeViewer()" (touchstart)="swipeStart($event)" (touchmove)="swipeMove($event)" (touchend)="swipeEnd($event)" (touchcancel)="swipeEnd($event)">
-        <button type="button" class="round lb-close" (click)="closeViewer()" [attr.aria-label]="d().projects.closeLabel | plain">✕</button>
+        <button type="button" class="round lb-close ico-btn" (click)="closeViewer()" [attr.aria-label]="d().projects.closeLabel | plain"><span class="ico ico-close" aria-hidden="true"></span></button>
         <div class="lb-title">{{ (viewer() ?? 0) + 1 }}/{{ photos().length }}</div>
         @if (photos().length > 1) {
-          <button type="button" class="round lb-nav prev" (click)="step(-1, $event)" aria-label="Ảnh trước">‹</button>
-          <button type="button" class="round lb-nav next" (click)="step(1, $event)" aria-label="Ảnh sau">›</button>
+          <button type="button" class="round lb-nav prev ico-btn" (click)="step(-1, $event)" aria-label="Ảnh trước"><span class="ico ico-prev" aria-hidden="true"></span></button>
+          <button type="button" class="round lb-nav next ico-btn" (click)="step(1, $event)" aria-label="Ảnh sau"><span class="ico ico-next" aria-hidden="true"></span></button>
         }
         <app-img class="lb-img" [src]="large(photos()[viewer() ?? 0])" [alt]="album()?.title ?? '' | plain" fit="natural" (click)="$event.stopPropagation()" />
       </div>
