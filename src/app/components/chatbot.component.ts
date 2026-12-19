@@ -350,13 +350,17 @@ import { EditTargetDirective } from '../shared/edit-target.directive';
       height: 100%;
     }
     /* avatar chatbot: máy màn hình mặt cười (public/icons/bot.svg, vẽ theo bản phác của chủ trang), đơn sắc tím bằng mask */
+    /* kiểu ẢNH CHÂN DUNG: hình phủ kín vòng tròn, mặt nằm trọn bên trong, thân bị mép vòng tròn che */
+    .mini.bot {
+      position: relative;
+    }
     .mini.bot::before {
       content: '';
-      width: 17px;
-      height: 17px;
+      position: absolute;
+      inset: 0;
       background: var(--primary-light);
-      -webkit-mask: url('/icons/bot.svg') center / contain no-repeat;
-      mask: url('/icons/bot.svg') center / contain no-repeat;
+      -webkit-mask: url('/icons/bot.svg') center / 100% 100% no-repeat;
+      mask: url('/icons/bot.svg') center / 100% 100% no-repeat;
     }
     /* Tin Draco trả lời trực tiếp: thẻ viền tím */
     .msg.owner {
