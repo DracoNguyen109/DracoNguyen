@@ -45,7 +45,7 @@ const TABLE_LABELS: Record<string, string> = {
   'storage.objects': 'Danh mục file ảnh',
   'storage.buckets': 'Danh sách kho ảnh',
   'public.rate_limits': 'Bộ đếm chống spam / dò mật khẩu',
-  'public.chat_messages': 'Tin nhắn chatbot',
+  'public.chat_messages': 'Tin nhắn',
   'public.chat_conversations': 'Danh sách cuộc trò chuyện',
   'public.keepalive': 'Nhật ký giữ Supabase hoạt động',
 };
@@ -502,7 +502,7 @@ export class AdminComponent {
         this.draft.chatbot.enabled = next;
         this.draftTick.update((n) => n + 1);
       }
-      this.showToast(next ? 'Đã hiện chatbot trên trang.' : 'Đã ẩn chatbot trên trang.');
+      this.showToast(next ? 'Đã hiện khung chat trên trang.' : 'Đã ẩn khung chat trên trang.');
     } catch (e) {
       this.showToast(errorText(e), true);
     } finally {

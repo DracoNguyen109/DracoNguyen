@@ -7,7 +7,7 @@ import { RichPipe } from '../../shared/rich-text';
 const POLL_MS = 15_000;
 
 /**
- * /admin → Chatbot AI → Lịch sử trò chuyện.
+ * /admin → Nhắn tin với Draco → Tin nhắn.
  * Xem từng cuộc trò chuyện của khách với chatbot, trả lời trực tiếp (khách thấy là tin từ chủ trang),
  * tạm dừng/bật lại bot AI cho từng cuộc, xoá cuộc trò chuyện.
  */
@@ -25,7 +25,7 @@ const POLL_MS = 15_000;
           <p class="error">{{ error() }}</p>
         }
         @if (!conversations().length && !loadingList() && !error()) {
-          <p class="empty">Chưa có ai trò chuyện với chatbot.</p>
+          <p class="empty">Chưa có ai nhắn tin.</p>
         }
         @for (c of conversations(); track c.id) {
           <button type="button" class="conv" [class.active]="c.id === activeId()" [class.unread]="c.unread_admin > 0" (click)="open(c.id)">

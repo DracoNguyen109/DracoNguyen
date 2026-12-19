@@ -27,9 +27,9 @@
           (click)="toggleChatbot()"
           [disabled]="busy()"
           [attr.aria-pressed]="chatbotOn()"
-          title="Hiện/ẩn chatbot ở góc dưới phải trang chủ (lưu ngay)"
+          title="Hiện/ẩn khung chat ở góc dưới phải trang (lưu ngay)"
         >
-          <span class="dot"></span>Chatbot: {{ chatbotOn() ? 'Đang hiện' : 'Đang ẩn' }}
+          <span class="dot"></span>Nhắn tin: {{ chatbotOn() ? 'Đang hiện' : 'Đang ẩn' }}
         </button>
         @if (dirty) {
           <span class="dirty">● Chưa lưu</span>

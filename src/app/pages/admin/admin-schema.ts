@@ -126,7 +126,7 @@ export function buildMenu(): MenuGroup[] {
   const offsite = (id: keyof PortfolioData, label: string): MenuItem => ({ id: `${id}-offsite`, label, section: id, fields: sec(id).offsite ?? [] });
   return [
     { label: 'Cài đặt trang', items: [offsite('site', 'Cài đặt trang')] },
-    { label: 'Chatbot AI', items: [{ id: CHATS_TAB, label: 'Lịch sử trò chuyện' }, whole('chatbot'), whole('chatbotRules'), whole('chatbotKnowledge')] },
+    { label: 'Nhắn tin với Draco', items: [{ id: CHATS_TAB, label: 'Tin nhắn' }, whole('chatbot'), whole('chatbotRules'), whole('chatbotKnowledge')] },
     { label: 'Khách hàng', items: [whole('clients', 'Khách hàng')] },
     { label: 'Thư viện ảnh', items: [{ id: LIBRARY_TAB, label: 'Thư viện ảnh' }] },
     { label: 'Lưu trữ & dung lượng', items: [{ id: STORAGE_TAB, label: 'Lưu trữ & dung lượng' }] },
@@ -397,20 +397,20 @@ export const SECTIONS: SectionDef[] = [
     ],
   },
 
-  // ---------------- Chatbot AI ----------------
+  // ---------------- Nhắn tin với Draco (khung chat + chatbot trả lời giúp) ----------------
   {
     id: 'chatbot',
-    label: 'Giao diện chatbot',
+    label: 'Khung chat',
     fields: [
-      { key: 'enabled', label: 'Bật chatbot', type: 'checkbox', hint: 'Cần thêm GEMINI_API_KEY trên Vercel thì chatbot mới trả lời được.' },
-      { key: 'avatar', label: 'Ảnh đại diện', type: 'image', aspect: '1:1', hint: 'Hiện ở nút mở chatbot và trong khung chat. Để trống sẽ dùng chữ cái đầu của tên.' },
+      { key: 'enabled', label: 'Hiện khung chat', type: 'checkbox', hint: 'Cần thêm GEMINI_API_KEY trên Vercel thì chatbot mới trả lời giúp được.' },
+      { key: 'avatar', label: 'Ảnh đại diện', type: 'image', aspect: '1:1', hint: 'Hiện ở nút "Chat với Draco" và trong khung chat. Để trống sẽ dùng chữ cái đầu của tên.' },
       { key: 'greeting', label: 'Lời chào', type: 'textarea' },
       { key: 'suggestions', label: 'Câu hỏi gợi ý', type: 'lines', hint: 'Mỗi dòng 1 câu.' },
     ],
   },
   {
     id: 'chatbotRules',
-    label: 'Yêu cầu khi trả lời',
+    label: 'Chatbot: Yêu cầu khi trả lời',
     fields: [
       {
         key: 'content',
@@ -423,7 +423,7 @@ export const SECTIONS: SectionDef[] = [
   },
   {
     id: 'chatbotKnowledge',
-    label: 'Thông tin của tôi',
+    label: 'Chatbot: Thông tin của tôi',
     fields: [
       {
         key: 'content',
