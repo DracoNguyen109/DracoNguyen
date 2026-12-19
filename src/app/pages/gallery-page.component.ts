@@ -368,9 +368,10 @@ interface Flag {
 
     @if (viewer() !== null) {
       @let img = viewItems()[viewer() ?? 0];
-      <!-- Ảnh phóng to: chuyển ảnh CHỈ bằng nút ‹ › (không vuốt: vuốt / chụm là để phóng to ảnh).
-           Máy tính: kính lúp, bấm đúp 150%, lăn chuột phóng to / thu nhỏ (không cuộn trang). -->
-      <div class="lightbox" appZoom zoomTarget=".lb-zoom" [zoomKey]="viewer()" (click)="closeViewer()">
+      <!-- Ảnh phóng to: chuyển ảnh CHỈ bằng nút ‹ ›.
+           Máy tính: kính lúp, bấm đúp 150%, lăn chuột phóng to / thu nhỏ (không cuộn trang).
+           Cảm ứng: KHÔNG phóng to (giống ảnh phóng to ở Dự án); nút ‹ › giữa 2 mép như Dự án; thanh trên nền đặc, icon sáng rõ. -->
+      <div class="lightbox" [class.touch]="touchUi()" appZoom zoomTarget=".lb-zoom" [zoomKey]="viewer()" [zoomTouch]="!touchUi()" (click)="closeViewer()">
         <div class="lb-top" (click)="$event.stopPropagation()">
           <span class="lb-title">
             <strong>{{ (viewer() ?? 0) + 1 }}/{{ viewItems().length }}</strong>
@@ -876,6 +877,27 @@ interface Flag {
     .lb-flag { color: var(--action); opacity: 0.75; }
     .lb-flag:hover { opacity: 1; }
     .lb-flag.on { color: var(--primary-light); text-shadow: var(--text-glow); opacity: 1; }
+    /* ---- Cảm ứng: ảnh phóng to giống Dự án ----
+       nút ‹ › tròn trong suốt giữa 2 mép (không còn ở đáy); thanh trên nền đặc + viền, chữ / icon trắng rõ (không chìm vào ảnh) */
+    .lightbox.touch { --lb-pad-x: 8px; --lb-pad-b: var(--lb-pad-y); }
+    .lightbox.touch .lb-nav {
+      top: 50%;
+      bottom: auto;
+      margin: -25px 0 0;
+      width: 50px;
+      height: 50px;
+      font-size: 1.8rem;
+      line-height: 1;
+      border-color: var(--border);
+      background: var(--grid-line);
+    }
+    .lightbox.touch .lb-nav.prev { left: 8px; }
+    .lightbox.touch .lb-nav.next { right: 8px; }
+    .lightbox.touch .lb-top { background: var(--nav-bg-solid); border-bottom: 1px solid var(--border); }
+    .lightbox.touch .lb-title { color: var(--text); }
+    .lightbox.touch .lb-icon { color: var(--text); }
+    .lightbox.touch .lb-flag { opacity: 1; }
+    .lightbox.touch .lb-flag.on { color: var(--primary-light); }
     /* icon tải về: ảnh public/icons/download.png tô màu theo màu chữ (CSS mask) */
     .dl-icon {
       display: inline-block;

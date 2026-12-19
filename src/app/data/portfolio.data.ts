@@ -126,6 +126,10 @@ export interface PortfolioData {
     title: string;
     intro: string;
     note: string;
+    /** Bấm chữ ⓘ cuối dòng ghi chú → cửa sổ nhỏ hiện nội dung này (trống = không có ⓘ). Mỗi dòng gõ ở admin = 1 dòng. */
+    noteInfo: string;
+    /** Nhãn cố định cho trình đọc màn hình của nút ⓘ (FIXED). */
+    noteInfoLabel: string;
     /** Phân cấp: Loại gói → Gói chụp (mỗi loại tối đa nên 6 gói: 1 · 2 · 3 · 2-2 · 3-2 · 3-3). */
     categories: PricingCategory[];
   };
@@ -169,6 +173,8 @@ export interface PortfolioData {
     phoneLabel: string;
     /** Thông báo khi bấm email / điện thoại (đã sao chép). */
     copiedLabel: string;
+    /** Điện thoại: nhãn (trình đọc màn hình) của mũi tên mở hết phần Giới thiệu (FIXED). */
+    moreLabel: string;
   };
   // ----- Giao diện chung -----
   site: {
@@ -392,6 +398,8 @@ export const DEFAULT_DATA: PortfolioData = {
     title: 'Bảng giá',
     intro: 'Chọn gói chụp phù hợp với bạn. Có thể tuỳ chỉnh theo nhu cầu.',
     note: 'Giá chưa bao gồm chi phí di chuyển ngoài thành phố.',
+    noteInfo: '',
+    noteInfoLabel: 'Xem chi tiết',
     categories: [
       {
         name: 'Chân dung',
@@ -475,6 +483,7 @@ export const DEFAULT_DATA: PortfolioData = {
     emailLabel: 'Email:',
     phoneLabel: 'Điện thoại:',
     copiedLabel: 'Đã sao chép vào bộ nhớ tạm',
+    moreLabel: 'Xem thêm',
   },
   site: {
     title: 'Draco Nguyen | Photographer',
@@ -629,10 +638,10 @@ function gearItems(v: unknown): GearItem[] {
 const FIXED: Partial<Record<keyof PortfolioData, readonly string[] | '*'>> = {
   profile: ['name', 'role'],
   hero: '*',
-  about: ['title', 'bioTab', 'equipmentTab', 'extraTab', 'locationLabel', 'emailLabel', 'phoneLabel', 'copiedLabel'],
+  about: ['title', 'bioTab', 'equipmentTab', 'extraTab', 'locationLabel', 'emailLabel', 'phoneLabel', 'copiedLabel', 'moreLabel'],
   experience: ['title', 'yearsLabel'],
   projects: ['title', 'intro', 'viewLabel', 'chooseHint', 'emptyCategory', 'emptyAlbum', 'closeLabel'],
-  pricing: ['title'],
+  pricing: ['title', 'noteInfoLabel'],
   booking: ['planLabel', 'extraLabel', 'totalLabel', 'extraTitle', 'extraUnit', 'zaloLabel', 'messengerLabel', 'copiedNotice', 'sendViaLabel', 'chosenLabel', 'bookNowLabel'],
   gallery: '*',
   site: ['updateMessage', 'updateButton'],

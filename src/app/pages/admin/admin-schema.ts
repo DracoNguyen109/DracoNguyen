@@ -245,6 +245,8 @@ export const SECTIONS: SectionDef[] = [
     fields: [
       { key: 'intro', label: 'Lời giới thiệu', type: 'textarea' },
       { key: 'note', label: 'Ghi chú', type: 'textarea' },
+      // nội dung cửa sổ nhỏ khi khách bấm ⓘ cuối dòng ghi chú (trống = không hiện ⓘ)
+      { key: 'noteInfo', label: 'Chi tiết ghi chú (ⓘ)', type: 'textarea', rows: 5, hint: 'Khách bấm chữ ⓘ cuối dòng Ghi chú thì hiện cửa sổ nhỏ với nội dung này. Để trống = không có ⓘ.' },
     ],
     lists: [
       {

@@ -190,7 +190,7 @@ export class HeroComponent implements AfterViewInit {
    * Chữ mờ hẳn ngay từ khung hình đầu cho tới khung hình đầu của hiệu ứng (intro, hoặc vào lại Home từ trang khác)
    * → không nháy chữ rõ rồi mới mờ.
    */
-  readonly waiting = signal(!prefersReducedMotion());
+  readonly waiting = signal(!prefersReducedMotion() && !this.mobile()); // điện thoại: không intro, chữ hiện ngay
 
   /**
    * Hiệu ứng hero (GSAP):
@@ -201,6 +201,9 @@ export class HeroComponent implements AfterViewInit {
    */
   async ngAfterViewInit(): Promise<void> {
     if (prefersReducedMotion()) return;
+    // điện thoại: KHÔNG có intro (nền là ảnh tĩnh) → chữ + menu hiện ngay
+    const still = this.mobile();
+    if (still) setIntroNavShow(1);
     const intro = takeIntro();
     // phòng khi thư viện hiệu ứng không tải được: không để chữ mờ mãi
     const unwait = setTimeout(() => (this.waiting.set(false), setIntroNavShow(1)), 14000);
@@ -230,6 +233,8 @@ export class HeroComponent implements AfterViewInit {
       onHoleReady(start);
       const safety = setTimeout(start, 10000); // nền lỗi hẳn: vẫn hiện nội dung (không có WebGL thì nền báo sẵn sàng ngay)
       this.motion.add({ kill: () => (clearTimeout(safety), setHoleForm(1)) });
+    } else if (still) {
+      show.v = 1;
     } else {
       // vào lại Home sau khi menu bị ẩn (rời Ảnh của bạn): menu hiện lại cùng nhịp với chữ hero
       const navHidden = introNavShow() < 1;

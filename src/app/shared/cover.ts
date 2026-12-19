@@ -25,7 +25,7 @@ export async function closeCover(target?: string): Promise<void> {
     const fx = !prefersReducedMotion();
     const gsap = fx ? (await loadGsap()).gsap : null;
     // 1) bìa (chữ, hố đen, "Đặt lịch ngay") mờ dần
-    const cover = ['app-hero', 'app-book-now', 'app-black-hole'].map((s) => document.querySelector<HTMLElement>(s)).filter((e): e is HTMLElement => !!e);
+    const cover = ['app-hero', 'app-book-now', 'app-black-hole', '.m-hole'].map((s) => document.querySelector<HTMLElement>(s)).filter((e): e is HTMLElement => !!e);
     if (gsap && cover.length) await gsap.to(cover, { opacity: 0, duration: 0.6, ease: 'power2.inOut' });
     // 2) vẽ các phần (đang ẩn) rồi nhảy thẳng tới đích (không cuộn dần)
     const main = document.querySelector<HTMLElement>('app-site-layout main');

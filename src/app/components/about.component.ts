@@ -1,4 +1,4 @@
-import { AfterViewInit, Component, ElementRef, computed, inject, viewChild } from '@angular/core';
+import { AfterViewInit, Component, ElementRef, computed, inject, signal, viewChild } from '@angular/core';
 import { PortfolioService } from '../services/portfolio.service';
 import { RichPipe, PlainPipe, stripRich } from '../shared/rich-text';
 import { CountUpDirective } from '../animations/count-up.directive';
@@ -31,7 +31,8 @@ import { slidePanel } from '../shared/space';
         </header>
 
         <!-- Bố cục: Tiểu sử | Thông tin | Thiết bị → Kinh nghiệm (các ô số xếp ngang) → Địa điểm / email / điện thoại -->
-        <div class="o-item about-card" #card [style.--cols]="cols()">
+        <!-- điện thoại: lúc đầu GẬP — chỉ tên + Tiểu sử + hé 1 phần mục kế (mờ dần); bấm mũi tên xuống mới mở hết -->
+        <div class="o-item about-card" #card [style.--cols]="cols()" [class.fold]="folded()">
           <div class="card-bg glass" data-suck="whole" data-suck-late></div>
 
           <!-- Tên + vai trò bên trái tiểu sử (sửa ở Thông tin cá nhân) -->
@@ -68,7 +69,7 @@ import { slidePanel } from '../shared/space';
 
           <!-- Cột tự đặt tên (giữa Tiểu sử và Thiết bị) -->
           @if (extraText()) {
-            <section class="extra" appEdit="about:extraText" appEditLabel="thông tin">
+            <section class="extra" [class.peek]="folded() && peek() === 'info'" appEdit="about:extraText" appEditLabel="thông tin">
               @if (d().about.extraTab) {
                 <h3 class="block-title"><span class="tick" data-suck="whole"></span><span data-suck="chars" [innerHTML]="d().about.extraTab | rich"></span></h3>
               }
@@ -89,7 +90,7 @@ import { slidePanel } from '../shared/space';
           }
 
           @if (equipment().length) {
-            <section class="gear" appEditAdd="profile/equipment" appEditAddLabel="Thêm mục thiết bị">
+            <section class="gear" [class.peek]="folded() && peek() === 'gear'" appEditAdd="profile/equipment" appEditAddLabel="Thêm mục thiết bị">
               @if (d().about.equipmentTab) {
                 <h3 class="block-title"><span class="tick" data-suck="whole"></span><span data-suck="chars" [innerHTML]="d().about.equipmentTab | rich"></span></h3>
               }
@@ -110,7 +111,7 @@ import { slidePanel } from '../shared/space';
           }
 
           <!-- Kinh nghiệm: tiêu đề + các ô số xếp ngang -->
-          <section class="xp" id="experience" appEdit="experience" appEditLabel="Kinh nghiệm" appEditAdd="experience/highlights" appEditAddLabel="Thêm ô số">
+          <section class="xp" [class.peek]="folded() && peek() === 'xp'" id="experience" appEdit="experience" appEditLabel="Kinh nghiệm" appEditAdd="experience/highlights" appEditAddLabel="Thêm ô số">
             <div class="xp-head">
               @if (xpTitle()) {
                 <h3 class="block-title"><span class="tick" data-suck="whole"></span><span data-suck="chars" [innerHTML]="xpTitle() | rich"></span></h3>
@@ -132,7 +133,7 @@ import { slidePanel } from '../shared/space';
           </section>
 
           @if (p().location || p().email || p().phone) {
-            <section class="contact">
+            <section class="contact" [class.peek]="folded() && peek() === 'contact'">
               <!-- thứ tự: Email · Điện thoại · Địa điểm (địa điểm chỉ hiện nội dung, không nhãn) -->
               @if (p().email) {
                 <div class="item">
@@ -153,6 +154,10 @@ import { slidePanel } from '../shared/space';
               }
               <span class="contact-rule" data-suck="whole"></span>
             </section>
+          }
+          @if (folded()) {
+            <!-- điện thoại: mũi tên xuống — bấm để xổ hết phần Giới thiệu -->
+            <button type="button" class="more" (click)="unfold()" [attr.aria-label]="d().about.moreLabel | plain" [attr.title]="d().about.moreLabel | plain"><span aria-hidden="true">›</span></button>
           }
         </div>
       </div>
@@ -379,6 +384,40 @@ import { slidePanel } from '../shared/space';
       overflow: hidden;
     }
     :host-context(html.m-ui) .stat .value { font-size: calc(1.5rem * var(--fit, 1)); }
+    /* điện thoại, đang GẬP: chỉ tên + Tiểu sử + hé mục kế (cao ~3.4 dòng, mờ dần xuống dưới, không bấm được) + mũi tên xuống */
+    :host-context(html.m-ui) .about-card.fold { grid-template-areas: 'ident' 'bio' 'peek' 'more'; }
+    :host-context(html.m-ui) .about-card.fold .extra:not(.peek),
+    :host-context(html.m-ui) .about-card.fold .contact:not(.peek),
+    :host-context(html.m-ui) .about-card.fold .gear:not(.peek),
+    :host-context(html.m-ui) .about-card.fold .xp:not(.peek) { display: none; }
+    :host-context(html.m-ui) .about-card.fold .peek {
+      grid-area: peek;
+      max-height: 3.4em;
+      overflow: hidden;
+      pointer-events: none;
+      -webkit-mask-image: linear-gradient(to bottom, #000 0%, transparent 100%);
+      mask-image: linear-gradient(to bottom, #000 0%, transparent 100%);
+    }
+    .more { display: none; }
+    :host-context(html.m-ui) .more {
+      grid-area: more;
+      justify-self: center;
+      display: grid;
+      place-items: center;
+      width: 56px;
+      height: 40px;
+      margin: -14px 0 -8px;
+      padding: 0;
+      border: 0;
+      background: none;
+      color: var(--text);
+      font: inherit;
+      font-size: 2rem;
+      line-height: 1;
+      text-shadow: var(--neon);
+      cursor: pointer;
+    }
+    .more span { display: block; transform: rotate(90deg); }
     :host-context(html.m-ui) .stat .eyebrow { text-align: right; font-size: calc(0.8rem * var(--fit, 1)); }
 
     @media (max-width: 900px) {
@@ -405,6 +444,29 @@ export class AboutComponent implements AfterViewInit {
   readonly statCount = computed(() => Math.min(6, 1 + this.e().highlights.length));
   readonly orbit = useOrbitMode();
   readonly mobile = useMobileUi();
+  /** Điện thoại: phần Giới thiệu đang gập (chỉ tên + Tiểu sử + hé mục kế) cho tới khi khách bấm mũi tên xuống. */
+  private readonly opened = signal(false);
+  readonly folded = computed(() => this.mobile() && !this.opened());
+  /** Mục hé ra dưới Tiểu sử khi đang gập = mục đầu tiên có nội dung theo thứ tự trên điện thoại. */
+  readonly peek = computed(() => {
+    const p = this.p();
+    if (this.extraText()) return 'info';
+    if (p.email || p.phone || p.location) return 'contact';
+    if (this.equipment().length) return 'gear';
+    return 'xp';
+  });
+
+  /** Bấm mũi tên xuống: xổ hết, các mục mới hiện dần lần lượt (GSAP, chỉ opacity / transform). */
+  async unfold(): Promise<void> {
+    const card = this.cardRef().nativeElement;
+    const before = new Set(Array.from(card.querySelectorAll<HTMLElement>('.peek')));
+    this.opened.set(true);
+    if (prefersReducedMotion()) return;
+    const { gsap } = await loadGsap();
+    if (this.motion.destroyed) return;
+    const els = Array.from(card.querySelectorAll<HTMLElement>('.extra, .contact, .gear, .xp')).filter((el) => !before.has(el));
+    if (els.length) this.motion.add(gsap.fromTo(els, { opacity: 0, y: 14 }, { opacity: 1, y: 0, duration: 0.5, stagger: 0.08, ease: 'power2.out', clearProps: 'opacity,transform' }));
+  }
 
   readonly extraText = computed(() => (this.d().about.extraText ?? '').trim());
   /** Các cột của thẻ: chỉ cột có nội dung. */

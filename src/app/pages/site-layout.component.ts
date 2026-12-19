@@ -24,10 +24,13 @@ import { downloadPanelShown } from '../shared/download-state';
   imports: [RouterOutlet, NavbarComponent, FooterComponent, ChatbotComponent, BlackHoleComponent, StarFieldComponent, DownloadPanelComponent],
   template: `
     <!-- Nền hố đen 3D cố định, dùng chung cho mọi trang (nằm ngoài @if để hiện ngay từ đầu).
-         Điện thoại: CHỈ ở Home, nằm sau phần Mở đầu và cuộn đi cùng trang; các phần / trang khác là nền gradient vũ trụ (html.m-ui) -->
-    @if (!mobile() || atCover()) {
+         Điện thoại: CHỈ là ảnh tĩnh sau tấm bìa (hero) của Home; các phần / trang khác là nền gradient vũ trụ (html.m-ui) -->
+    @if (!mobile()) {
       <!-- trang Ảnh của bạn: hố đen ẨN + dừng vẽ (giữ lại để về Home hiện lại ngay, không phải khởi động lại) -->
-      <app-black-hole [class.m-hero]="mobile()" [class.off]="onGallery()" />
+      <app-black-hole [class.off]="onGallery()" />
+    } @else if (atCover()) {
+      <!-- điện thoại: hố đen chỉ là ẢNH TĨNH sau tấm bìa (đỡ lag, không WebGL, không intro); tâm hố ~55% chiều cao ảnh -->
+      <img class="m-hole" src="/hero-hole.webp" width="1170" height="2532" alt="" aria-hidden="true" fetchpriority="high" decoding="async" />
     }
     @if (onGallery()) {
       <!-- Ảnh của bạn: nền không gian sao RIÊNG, độc lập với hố đen (tải riêng, không làm nặng bundle đầu) -->
@@ -62,6 +65,8 @@ import { downloadPanelShown } from '../shared/download-state';
     }
   `,
   styles: `
+    /* ảnh tĩnh hố đen (điện thoại): cố định trọn màn, cắt 2 bên theo tỉ lệ màn, giữ tâm hố đúng chỗ chữ hero */
+    .m-hole { position: fixed; inset: 0; z-index: -1; width: 100%; height: 100svh; object-fit: cover; object-position: 50% 55%; pointer-events: none; background: var(--hero-bg); }
     .page-lock { position: fixed; inset: 0; z-index: 2147483000; background: transparent; }
   `,
 })

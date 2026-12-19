@@ -3,11 +3,11 @@ import { projectCategory, sameCategory } from '../shared/category-link';
 import { NgTemplateOutlet } from '@angular/common';
 import { PortfolioService } from '../services/portfolio.service';
 import { vnd } from '../shared/money';
-import { RichPipe } from '../shared/rich-text';
+import { PlainPipe, RichPipe } from '../shared/rich-text';
 import { RevealDirective } from '../animations/reveal.directive';
 import { EditTargetDirective } from '../shared/edit-target.directive';
 import { PricingCategory } from '../data/portfolio.data';
-import { loadGsap, prefersReducedMotion, useMotion } from '../animations/motion';
+import { loadAnime, loadGsap, prefersReducedMotion, useMotion } from '../animations/motion';
 import { BookingFormComponent, BookingState, extraPrice, serviceName } from './booking-form.component';
 import { useMobileUi, useOrbitMode } from '../shared/orbit';
 import { FitTextDirective } from '../shared/fit-text.directive';
@@ -19,9 +19,9 @@ const GAP = 28;
 
 @Component({
   selector: 'app-pricing',
-  imports: [EditTargetDirective, RichPipe, RevealDirective, NgTemplateOutlet, BookingFormComponent, FitTextDirective],
+  imports: [EditTargetDirective, RichPipe, PlainPipe, RevealDirective, NgTemplateOutlet, BookingFormComponent, FitTextDirective],
   template: `
-    <section id="pricing" class="section" appEdit="pricing:intro,note" appEditLabel="mục Bảng giá" appEditAdd="pricing/categories" appEditAddLabel="Thêm loại gói">
+    <section id="pricing" class="section" appEdit="pricing:intro,note,noteInfo" appEditLabel="mục Bảng giá" appEditAdd="pricing/categories" appEditAddLabel="Thêm loại gói">
       <div class="container">
         <!-- đầu mục: tiêu đề bên TRÁI; nút loại gói bên PHẢI, lời dẫn nằm ngay DƯỚI hàng nút (cả máy tính lẫn điện thoại) -->
         <div class="top">
@@ -56,7 +56,8 @@ const GAP = 28;
         <div class="plans" appReveal appFit [fitOn]="mobile()">
           @if (bookIdx() === null) {
             @for (row of rows(); track $index) {
-              <div class="row" [class.dense]="row.length > 3">
+              <!-- điện thoại: 1 dãy VUỐT NGANG (lộ 1 phần gói kế bên phải, không thanh cuộn, không lặp vòng) -->
+              <div class="row" [class.dense]="row.length > 3 && !mobile()" [class.strip]="mobile()">
                 @for (i of row; track i) {
                   <ng-container *ngTemplateOutlet="planTpl; context: { $implicit: current()!.plans[i], i: i }" />
                 }
@@ -122,7 +123,25 @@ const GAP = 28;
           </article>
         </ng-template>
         @if (pr().note) {
-          <p class="note"><span [innerHTML]="pr().note | rich"></span></p>
+          <div class="note-wrap">
+            <p class="note"><span [innerHTML]="pr().note | rich"></span>
+              @if (infoLines().length) {
+                <!-- chữ i trong vòng tròn cuối câu: bấm → cửa sổ nhỏ (nội dung sửa ở admin: Chi tiết ghi chú) -->
+                <button type="button" class="info-btn" [class.on]="infoOpen()" [attr.aria-label]="pr().noteInfoLabel | plain" [attr.aria-expanded]="infoOpen()" (click)="toggleInfo($event)">i</button>
+              }
+            </p>
+            @if (infoOpen()) {
+              <div class="info-pop glass" role="dialog" [attr.aria-label]="pr().noteInfoLabel | plain" (click)="$event.stopPropagation()">
+                @for (line of infoLines(); track $index) {
+                  @if (line) {
+                    <p><span [innerHTML]="line | rich"></span></p>
+                  } @else {
+                    <span class="gap" aria-hidden="true"></span>
+                  }
+                }
+              </div>
+            }
+          </div>
         }
       </div>
     </section>
@@ -284,7 +303,67 @@ const GAP = 28;
     .book-form { display: block; min-width: 0; }
     .book-plan { display: flex; min-width: 0; }
     .book-plan .plan { flex: none; } /* rộng / cao đặt bằng JS = đúng cỡ thẻ lúc còn trong danh sách gói */
-    .note { color: var(--muted); font-size: 0.9rem; margin-top: 32px; text-align: center; }
+    .note { color: var(--muted); font-size: 0.9rem; margin: 32px 0 0; text-align: center; }
+    /* ⓘ cuối dòng ghi chú: chữ i nhỏ trong vòng tròn mảnh; bấm → cửa sổ nhỏ phía trên */
+    .note-wrap { position: relative; }
+    .info-btn {
+      position: relative;
+      display: inline-grid;
+      place-items: center;
+      width: 1.25em;
+      height: 1.25em;
+      margin-left: 6px;
+      padding: 0;
+      vertical-align: -0.15em;
+      border: 1px solid currentColor;
+      border-radius: 50%;
+      background: none;
+      color: var(--muted);
+      font: italic 600 0.8em/1 Georgia, 'Times New Roman', serif;
+      cursor: pointer;
+      transition: color var(--ease-ui), box-shadow var(--ease-ui);
+    }
+    /* vùng bấm rộng hơn hình tròn (dễ chạm trên điện thoại) */
+    .info-btn::before { content: ''; position: absolute; inset: -10px; }
+    .info-btn:hover, .info-btn.on { color: var(--text); box-shadow: var(--glow); }
+    .info-btn:focus-visible { outline: 2px solid var(--text); outline-offset: 3px; }
+    .info-pop {
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: calc(100% + 12px);
+      z-index: 5;
+      width: fit-content;
+      max-width: min(380px, calc(100vw - 32px));
+      margin-inline: auto; /* canh giữa trên dòng ghi chú (không dùng translate: anime.js đặt transform) */
+      padding: 16px 18px;
+      border-radius: 16px;
+      text-align: left;
+      color: var(--text);
+      font-size: 0.88rem;
+      line-height: 1.55;
+    }
+    .info-pop p { margin: 0; }
+    .info-pop .gap { display: block; height: 0.6em; }
+    :host-context(html.m-ui) .info-pop { background: var(--nav-bg-solid); }
+
+    /* ===== Điện thoại: dãy gói VUỐT NGANG (mỗi gói ~82% bề ngang → lộ 1 phần gói kế), dừng đúng mép gói, không thanh cuộn ===== */
+    :host-context(html.m-ui) .row.strip {
+      flex-direction: row;
+      align-items: stretch;
+      justify-content: flex-start;
+      gap: 14px;
+      margin-inline: -24px; /* tràn ra 2 mép màn hình (bù padding .container) */
+      padding: 16px 24px 12px; /* chừa chỗ nhãn nổi bật + quầng sáng của thẻ */
+      overflow-x: auto;
+      overflow-y: hidden;
+      scroll-snap-type: x mandatory;
+      scroll-padding-inline: 24px;
+      overscroll-behavior-x: contain;
+      scrollbar-width: none;
+    }
+    :host-context(html.m-ui) .row.strip::-webkit-scrollbar { display: none; }
+    :host-context(html.m-ui) .row.strip .plan { flex: 0 0 min(82%, 340px); scroll-snap-align: start; }
 
     /* ===== Giao diện điện thoại (html.m-ui) =====
        Tiêu đề canh giữa · nút loại gói 1 hàng (co chữ chung) · lời dẫn nhỏ 1 dòng dưới hàng nút · gói xếp 2-2, chữ nhỏ
@@ -339,6 +418,36 @@ export class PricingComponent {
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly motion = useMotion();
   readonly pr = computed(() => this.d().pricing);
+  /** Nội dung cửa sổ ⓘ: mỗi dòng gõ ở admin = 1 dòng (dòng trống = khoảng cách); trống hẳn = không có ⓘ. */
+  readonly infoLines = computed(() => {
+    const t = (this.pr().noteInfo ?? '').trim();
+    return t ? t.split(/\r?\n/).map((l) => l.trim()) : [];
+  });
+  readonly infoOpen = signal(false);
+  /** Đang mở cửa sổ ⓘ: bấm ra ngoài / Esc = đóng. */
+  private closeInfo?: () => void;
+  async toggleInfo(e: Event): Promise<void> {
+    e.stopPropagation();
+    if (this.infoOpen()) return this.closeInfo?.();
+    this.infoOpen.set(true);
+    const off = () => {
+      this.infoOpen.set(false);
+      document.removeEventListener('click', off);
+      document.removeEventListener('keydown', key);
+      this.closeInfo = undefined;
+    };
+    const key = (k: KeyboardEvent) => k.key === 'Escape' && off();
+    this.closeInfo = off;
+    document.addEventListener('click', off);
+    document.addEventListener('keydown', key);
+    // hiện ra nhẹ (anime.js: hiệu ứng tương tác nhỏ)
+    await this.rendered();
+    const pop = this.host.nativeElement.querySelector<HTMLElement>('.info-pop');
+    if (!pop || !this.fx) return;
+    const { animate } = await loadAnime();
+    if (this.motion.destroyed || !pop.isConnected) return;
+    this.motion.add(animate(pop, { opacity: [0, 1], translateY: [8, 0], scale: [0.96, 1], duration: 220, ease: 'outQuad' }));
+  }
   readonly priceOf = extraPrice;
   readonly vnd = vnd;
   readonly cats = computed(() => this.pr().categories);
@@ -364,8 +473,8 @@ export class PricingComponent {
    */
   readonly rows = computed(() => {
     const n = this.current()?.plans.length ?? 0;
-    // điện thoại: mỗi gói 1 hàng (1 gói vừa 1 màn hình, dễ đọc)
-    if (this.mobile()) return Array.from({ length: n }, (_, k) => [k]);
+    // điện thoại: mọi gói chung 1 dãy vuốt ngang (.row.strip)
+    if (this.mobile()) return [Array.from({ length: n }, (_, k) => k)];
     const fit = Math.max(1, Math.floor((this.width() + GAP) / (CARD_MIN + GAP)));
     if (n <= 5 && n <= fit) return [Array.from({ length: n }, (_, k) => k)];
     const per = Math.min(3, fit);
@@ -396,6 +505,16 @@ export class PricingComponent {
     });
   }
   private readonly destroyRef = inject(DestroyRef);
+  private readonly cleanInfo = inject(DestroyRef).onDestroy(() => this.closeInfo?.());
+
+  /** Điện thoại: đưa gói i vào đầu dãy vuốt ngang (tức thì); i = 0 → về đầu dãy. */
+  private stripTo(i: number): void {
+    const strip = this.host.nativeElement.querySelector<HTMLElement>('.row.strip');
+    const el = strip?.querySelector<HTMLElement>(`.plan[data-plan="${i}"]`);
+    if (!strip) return;
+    const pad = parseFloat(getComputedStyle(strip).paddingLeft) || 0;
+    strip.scrollTo({ left: el && i > 0 ? strip.scrollLeft + el.getBoundingClientRect().left - strip.getBoundingClientRect().left - pad : 0, behavior: 'instant' });
+  }
 
   /** Có hiệu ứng (không bật "giảm chuyển động"). Gói chụp / thẻ đặt lịch KHÔNG bị hút: chỉ mờ đi / hiện ra. */
   private get fx(): boolean {
@@ -422,6 +541,7 @@ export class PricingComponent {
       this.bookIdx.set(null);
       this.state.service.set('');
       await this.rendered();
+      this.stripTo(0);
       await this.fadeIn(this.q('.plan'));
     } finally {
       this.busy = false;
@@ -488,6 +608,7 @@ export class PricingComponent {
       const mine = all.find((el) => el.dataset['plan'] === String(idx));
       const others = all.filter((el) => el !== mine);
       if (this.fx) others.forEach((el) => (el.style.opacity = '0'));
+      this.stripTo(idx); // điện thoại: dãy vuốt ngang mở lại đúng gói vừa xem
       // gói đang chọn về hẳn chỗ cũ rồi các gói khác mới hiện ra (tránh chồng lên nhau lúc đang trượt)
       await this.flip(mine, from);
       await this.fadeIn(others);

@@ -7,17 +7,17 @@ import { prefersReducedMotion } from '../animations/motion';
  * → trôi quanh quỹ đạo → bị hút từng mảnh vào hố đen (shared/spaghetti.ts).
  * Điện thoại / màn nhỏ / giảm chuyển động: xếp thẻ bình thường từ trên xuống, cuộn như thường.
  */
-const QUERY = '(min-width: 1100px) and (min-height: 660px) and (hover: hover) and (pointer: fine)';
+export const ORBIT_QUERY = '(min-width: 1100px) and (min-height: 660px) and (hover: hover) and (pointer: fine)';
 
 /** Lúc này có dùng bố cục quỹ đạo không (đọc 1 lần, không theo dõi). */
 export function orbitActive(): boolean {
-  return !prefersReducedMotion() && matchMedia(QUERY).matches;
+  return !prefersReducedMotion() && matchMedia(ORBIT_QUERY).matches;
 }
 
 /** true = dùng bố cục quỹ đạo (đổi theo kích thước cửa sổ). */
 export function useOrbitMode() {
   const reduced = prefersReducedMotion();
-  const mq = matchMedia(QUERY);
+  const mq = matchMedia(ORBIT_QUERY);
   const on = signal(!reduced && mq.matches);
   if (reduced) return on.asReadonly();
   const fn = () => on.set(mq.matches);
@@ -32,7 +32,7 @@ export function useOrbitMode() {
  * khác là nền gradient vũ trụ tĩnh, không kính mờ (html.m-ui trong styles.css).
  */
 export function useMobileUi() {
-  const mq = matchMedia(QUERY);
+  const mq = matchMedia(ORBIT_QUERY);
   const on = signal(!mq.matches);
   const fn = () => on.set(!mq.matches);
   mq.addEventListener('change', fn);

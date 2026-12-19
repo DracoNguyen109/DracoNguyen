@@ -1,3 +1,4 @@
+import { ORBIT_QUERY } from './orbit';
 /**
  * Máy quay của nền hố đen 3D, dùng chung giữa nền (black-hole.component) và các thẻ "bay quanh quỹ đạo" ở trang Home.
  *
@@ -130,7 +131,7 @@ export function mixCam(a: HoleCam, b: HoleCam, t: number): HoleCam {
 /* ---------------- Hố đen hình thành (intro khi mới vào web) ---------------- */
 
 /**
- * Có chạy intro không: mới mở web ở trang Home, không bật giảm chuyển động, không phải khung xem trước của /admin.
+ * Có chạy intro không: mới mở web ở trang Home, máy tính (bố cục slide), không bật giảm chuyển động, không phải khung xem trước của /admin.
  * Quyết định ngay khi tải trang để khung hình đầu của nền đã là "chưa có vành vật chất" (không nháy).
  */
 const INTRO_PENDING =
@@ -138,7 +139,9 @@ const INTRO_PENDING =
   location.pathname === '/' &&
   !new URLSearchParams(location.search).has('edit') &&
   window.parent === window &&
-  !matchMedia('(prefers-reduced-motion: reduce)').matches;
+  !matchMedia('(prefers-reduced-motion: reduce)').matches &&
+  // điện thoại / màn nhỏ: KHÔNG có intro (nền chỉ là ảnh tĩnh, site-layout)
+  matchMedia(ORBIT_QUERY).matches;
 
 /** 0 = chưa có vành vật chất (vật chất đang bay vào), 1 = hố đen đầy đủ. Nền đọc giá trị này mỗi khung hình. */
 let form = INTRO_PENDING ? 0 : 1;
