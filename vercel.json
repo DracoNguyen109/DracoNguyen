@@ -3,7 +3,10 @@
   "framework": "angular",
   "buildCommand": "npm run build",
   "outputDirectory": "dist/portfolio/browser",
-  "rewrites": [{ "source": "/((?!api/).*)", "destination": "/index.html" }],
+  "rewrites": [
+    { "source": "/img/:path*", "destination": "/api/img?p=:path*" },
+    { "source": "/((?!api/|img/).*)", "destination": "/index.html" }
+  ],
   "crons": [{ "path": "/api/keepalive", "schedule": "0 3 * * *" }],
   "headers": [
     {

@@ -242,12 +242,48 @@ function stripPrivate(data) {
   return data;
 }
 
-/** Đọc toàn bộ nội dung portfolio (kể cả mục riêng tư). Chỉ dùng trong server. */
-async function readPortfolio() {
+// Nhớ nội dung portfolio trong bộ nhớ máy chủ 30 giây: các API công khai (gallery, drive, flags, chat,
+// share-image) không tải lại cả cục JSON từ Supabase mỗi request → bị cào / dội request cũng ít tốn egress.
+const PORTFOLIO_TTL_MS = 30 * 1000;
+let portfolioCache = null; // { at, value }
+
+/** Đọc toàn bộ nội dung portfolio (kể cả mục riêng tư). Chỉ dùng trong server. fresh = bỏ qua bộ nhớ tạm (admin). */
+async function readPortfolio({ fresh = false } = {}) {
+  if (!fresh && portfolioCache && Date.now() - portfolioCache.at < PORTFOLIO_TTL_MS) {
+    return structuredClone(portfolioCache.value); // bản sao: nơi gọi có thể sửa (stripPrivate...)
+  }
   const rows = await supabase('/rest/v1/portfolio?id=eq.1&select=data,updated_at');
   const row = Array.isArray(rows) ? rows[0] : null;
   const data = row && row.data && Object.keys(row.data).length ? row.data : null;
-  return { data, updatedAt: row ? row.updated_at : null };
+  const value = { data, updatedAt: row ? row.updated_at : null };
+  portfolioCache = { at: Date.now(), value };
+  return structuredClone(value);
+}
+
+/** Vừa lưu nội dung mới → quên bản nhớ tạm. */
+function forgetPortfolio() {
+  portfolioCache = null;
+}
+
+/** Đường dẫn ảnh qua CDN của Vercel (api/img.js) thay cho link Supabase Storage. */
+const IMG_PATH = '/img/';
+
+/**
+ * Đổi mọi link ảnh Supabase Storage trong dữ liệu khách nhận thành "/img/...": khách (và bot) tải ảnh
+ * qua CDN của Vercel (cache 1 năm, tên file không bao giờ đổi) → Supabase gần như không mất egress cho ảnh.
+ */
+function toPublicImages(data) {
+  if (!data) return data;
+  const prefix = publicUrl('');
+  return JSON.parse(JSON.stringify(data).split(prefix).join(IMG_PATH));
+}
+
+/** Bot cào dữ liệu / AI / SEO: không cho gọi API (bot xem trước link như Facebook, Zalo vẫn được). */
+const BAD_BOTS =
+  /(GPTBot|ChatGPT-User|OAI-SearchBot|CCBot|ClaudeBot|Claude-Web|anthropic-ai|PerplexityBot|Bytespider|Amazonbot|Applebot-Extended|Google-Extended|meta-externalagent|Diffbot|ImagesiftBot|Omgili|YouBot|AhrefsBot|SemrushBot|MJ12bot|DotBot|BLEXBot|DataForSeoBot|PetalBot|serpstatbot|Barkrowler|scrapy|python-requests|python-urllib|aiohttp|Go-http-client|node-fetch|okhttp|PhantomJS)/i;
+
+function isBadBot(req) {
+  return BAD_BOTS.test(String((req.headers && req.headers['user-agent']) || ''));
 }
 
 function publicUrl(path) {
@@ -266,6 +302,7 @@ function handle(fn) {
     res.setHeader('Cache-Control', 'no-store');
     res.setHeader('X-Content-Type-Options', 'nosniff');
     try {
+      if (isBadBot(req) && !isAdmin(req)) throw new HttpError(403, 'Không được phép.');
       await fn(req, res);
     } catch (e) {
       const status = e instanceof HttpError ? e.status : 500;
@@ -295,6 +332,9 @@ module.exports = {
   resetRateLimit,
   requireSameOrigin,
   readPortfolio,
+  forgetPortfolio,
+  toPublicImages,
+  isBadBot,
   publicUrl,
   handle,
   safeEqual,
