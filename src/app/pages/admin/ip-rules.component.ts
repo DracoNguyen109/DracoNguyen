@@ -97,7 +97,13 @@ import { AdminApiService, IpRule } from '../../services/admin-api.service';
       code { font-family: ui-monospace, Consolas, monospace; font-size: 0.9rem; min-width: 150px; }
       small, .muted { color: var(--muted); }
       small { font-size: 0.8rem; }
-      .add-form input { flex: 1; min-width: 0; }
+      .add-form input {
+        flex: 1; min-width: 0; height: 40px; padding: 0 12px;
+        border: 1px solid var(--border); border-radius: 10px; background: var(--bg);
+        color: var(--text); font: inherit; outline: none;
+      }
+      .add-form input:focus { border-color: var(--border-strong); }
+      .add-form input::placeholder { color: var(--faint); }
       .small { height: 34px; padding: 0 14px; font-size: 0.85rem; }
       .del { background: none; border: 0; color: var(--muted); cursor: pointer; font-size: 1rem; padding: 4px 6px; }
       .del:hover { color: var(--danger); }
@@ -106,9 +112,19 @@ import { AdminApiService, IpRule } from '../../services/admin-api.service';
       .link.danger:hover { color: var(--danger); }
       .empty { color: var(--muted); padding: 14px 0; margin: 0; }
       @media (max-width: 640px) {
-        .row { flex-wrap: wrap; }
+        .lead { font-size: 0.82rem; }
+        .title { margin-top: 18px; }
+        .row { flex-wrap: wrap; gap: 10px; }
         code { min-width: 0; }
+        .add-form input { flex-basis: 100%; height: 44px; font-size: 16px; }
+        .add-form .btn { width: 100%; height: 42px; }
+        .row.mine .btn { width: 100%; height: 42px; }
+        .row.ban { display: grid; grid-template-columns: 1fr auto; align-items: center; }
+        .row.ban .grow { grid-column: 1 / -1; grid-row: 2; }
+        .del { padding: 8px 10px; }
       }
+      /* admin điện thoại: tiêu đề trang đã ở thanh trên */
+      :host-context(.m-admin) { max-width: none; }
     `,
   ],
 })

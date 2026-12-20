@@ -7,6 +7,7 @@ type AskFn = (o: { title: string; message: string; confirmLabel?: string }) => P
 /** /admin → Khách hàng → 1 khách: ảnh / video khách đã gắn cờ trong kho ảnh (kèm ghi chú), gỡ được. */
 @Component({
   selector: 'app-client-flags',
+  host: { '[class.grid]': 'grid()' },
   template: `
     <div class="flags">
       <div class="head">
@@ -19,7 +20,7 @@ type AskFn = (o: { title: string; message: string; confirmLabel?: string }) => P
             {{ flags().length }} ảnh đã gắn cờ
           }
         </span>
-        <button type="button" class="btn btn-outline small" (click)="load()" [disabled]="!code().trim()">Tải lại</button>
+        <button type="button" class="btn btn-outline small reload" (click)="load()" [disabled]="!code().trim()">Tải lại</button>
       </div>
       @if (flags().length) {
         <ul class="list">
@@ -40,7 +41,7 @@ type AskFn = (o: { title: string; message: string; confirmLabel?: string }) => P
                   <p class="note">{{ f.note }}</p>
                 }
               </div>
-              <button type="button" class="btn btn-outline small" (click)="remove(f)">Gỡ</button>
+              <button type="button" class="btn btn-outline small remove" (click)="remove(f)">{{ grid() ? 'Gỡ cờ' : 'Gỡ' }}</button>
             </li>
           }
         </ul>
@@ -69,10 +70,21 @@ type AskFn = (o: { title: string; message: string; confirmLabel?: string }) => P
     .info { display: grid; gap: 2px; min-width: 0; }
     .info strong { overflow-wrap: anywhere; font-size: 0.92rem; }
     .note { margin: 4px 0 0; white-space: pre-wrap; color: var(--primary-light); font-size: 0.88rem; }
+    /* Kiểu lưới 2 cột (admin điện thoại) */
+    :host(.grid) .list { grid-template-columns: 1fr 1fr; gap: 10px; max-height: none; overflow: visible; }
+    :host(.grid) .item { display: flex; flex-direction: column; align-items: stretch; gap: 0; padding: 0; border-radius: 14px; overflow: hidden; }
+    :host(.grid) .thumb { width: 100%; height: auto; aspect-ratio: 4 / 3; border-radius: 0; }
+    :host(.grid) .info { padding: 8px 10px 2px; }
+    :host(.grid) .info strong { font-size: 0.85rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    :host(.grid) .info .muted { display: none; }
+    :host(.grid) .note { font-size: 0.8rem; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+    :host(.grid) .remove { align-self: flex-start; margin: 4px 0 6px; padding: 8px 10px; border: 0; background: none; color: var(--danger); font-size: 0.85rem; }
+    :host(.grid) .reload { padding: 6px 0; border: 0; background: none; color: var(--primary-light); }
+    :host(.grid) .head .muted { font-size: 0.9rem; }
     @media (max-width: 560px) {
-      .item { grid-template-columns: 72px 1fr; }
-      .thumb { width: 72px; height: 54px; }
-      .item .btn { grid-column: 1 / -1; justify-self: start; }
+      :host(:not(.grid)) .item { grid-template-columns: 72px 1fr; }
+      :host(:not(.grid)) .thumb { width: 72px; height: 54px; }
+      :host(:not(.grid)) .item .btn { grid-column: 1 / -1; justify-self: start; }
     }
   `,
 })
@@ -80,6 +92,8 @@ export class ClientFlagsComponent {
   private readonly api = inject(AdminApiService);
   readonly code = input<string>('');
   readonly ask = input<AskFn | null>(null);
+  /** Kiểu lưới 2 cột (admin điện thoại). */
+  readonly grid = input(false);
   readonly flags = signal<ClientFlag[]>([]);
   readonly state = signal<'idle' | 'loading' | 'error'>('idle');
   readonly error = signal('');

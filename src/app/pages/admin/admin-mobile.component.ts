@@ -3,9 +3,11 @@ import { AdminApiService } from '../../services/admin-api.service';
 import { PortfolioData } from '../../data/portfolio.data';
 import { ClientFlagsComponent } from './client-flags.component';
 import { ChatInboxComponent } from './chat-inbox.component';
+import { IpRulesComponent } from './ip-rules.component';
 
 type AskFn = (o: { title: string; message: string; confirmLabel?: string }) => Promise<boolean>;
 type NotifyFn = (text: string, error?: boolean) => void;
+type Tab = 'exp' | 'flags' | 'chat' | 'ip';
 
 /** Ô số "300+" → phần chữ trước, số, phần chữ sau (để tăng / giảm số mà giữ nguyên "+"). */
 function splitValue(v: string): { pre: string; n: number; post: string } | null {
@@ -13,122 +15,240 @@ function splitValue(v: string): { pre: string; n: number; post: string } | null 
   return m ? { pre: m[1], n: Number(m[2]), post: m[3] } : null;
 }
 
+const TABS: { id: Tab; label: string }[] = [
+  { id: 'exp', label: 'Kinh nghiệm' },
+  { id: 'flags', label: 'Ảnh gắn cờ' },
+  { id: 'chat', label: 'Tin nhắn' },
+  { id: 'ip', label: 'Chặn IP' },
+];
+
 /**
- * /admin trên ĐIỆN THOẠI: giao diện đơn giản, chỉ 3 việc.
- * 1. Kinh nghiệm: tăng / giảm số năm + từng ô số (− / + hoặc gõ số), rồi Lưu.
- * 2. Ảnh gắn cờ: chọn khách → xem ảnh khách đã gắn cờ kèm ghi chú (gỡ được).
- * 3. Tin nhắn: hộp thư chat với khách (dùng lại chat-inbox), trả lời trực tiếp / bật tắt bot AI.
+ * /admin trên ĐIỆN THOẠI (≤ 760px): giao diện kiểu ứng dụng, thanh tab cố định ở đáy, 4 việc:
+ * 1. Kinh nghiệm: tăng / giảm số năm + từng ô số (− / + hoặc gõ số); thanh Lưu chỉ hiện khi có thay đổi.
+ * 2. Ảnh gắn cờ: tìm khách → bấm 1 khách = trang riêng, lưới ảnh khách đã gắn cờ kèm ghi chú (gỡ được).
+ * 3. Tin nhắn: hộp thư chat với khách (dùng lại chat-inbox).
+ * 4. Chặn IP: IP đang bị tự chặn (mở chặn) + IP an toàn (dùng lại ip-rules).
  * Mọi việc khác chỉ làm trên máy tính.
  */
 @Component({
   selector: 'app-admin-mobile',
-  imports: [ClientFlagsComponent, ChatInboxComponent],
+  imports: [ClientFlagsComponent, ChatInboxComponent, IpRulesComponent],
   template: `
-    <div class="m-admin" [class.chat]="tab() === 'chat'">
+    <div class="m-admin" [class.has-save]="tab() === 'exp' && (dirty() || busy())">
       <header class="top">
-        <h2>Quản trị</h2>
-        <button type="button" class="link" (click)="logout.emit()">Đăng xuất</button>
-      </header>
-      <nav class="tabs" role="tablist">
-        <button type="button" role="tab" [class.active]="tab() === 'exp'" [attr.aria-selected]="tab() === 'exp'" (click)="tab.set('exp')">Kinh nghiệm</button>
-        <button type="button" role="tab" [class.active]="tab() === 'flags'" [attr.aria-selected]="tab() === 'flags'" (click)="tab.set('flags')">Ảnh gắn cờ</button>
-        <button type="button" role="tab" [class.active]="tab() === 'chat'" [attr.aria-selected]="tab() === 'chat'" (click)="tab.set('chat')">
-          Tin nhắn
-          @if (unread()) {
-            <span class="badge">{{ unread() }}</span>
-          }
-        </button>
-      </nav>
-
-      @if (tab() === 'exp') {
-        @let ex = draft().experience;
-        <div class="rows">
-          <div class="row">
-            <span class="label">{{ ex.yearsLabel || 'Năm kinh nghiệm' }}</span>
-            <span class="stepper">
-              <button type="button" (click)="setYears(ex.years - 1)" aria-label="Giảm">−</button>
-              <input type="number" inputmode="numeric" min="0" [value]="ex.years" (change)="setYears($any($event.target).value)" />
-              <button type="button" (click)="setYears(ex.years + 1)" aria-label="Tăng">+</button>
-            </span>
+        @if (tab() === 'flags' && openClient(); as c) {
+          <button type="button" class="back ico-btn" (click)="open.set('')" aria-label="Quay lại danh sách khách"><span class="ico ico-prev" aria-hidden="true"></span></button>
+          <div class="title">
+            <h1>{{ c.name || 'Khách' }}</h1>
+            <small>{{ c.code }}</small>
           </div>
-          @for (h of ex.highlights; track $index) {
-            @let parts = split(h.value);
-            <div class="row">
-              <span class="label">{{ h.label || '—' }}</span>
-              @if (parts) {
+        } @else {
+          <div class="title"><h1>{{ tabLabel() }}</h1></div>
+        }
+        <button type="button" class="text-btn" (click)="logout.emit()">Đăng xuất</button>
+      </header>
+
+      <main class="body">
+        @switch (tab()) {
+          @case ('exp') {
+            @let ex = draft().experience;
+            <section class="group">
+              <div class="row">
+                <span class="label">{{ ex.yearsLabel || 'Năm kinh nghiệm' }}</span>
                 <span class="stepper">
-                  <button type="button" (click)="setValue(h, parts.n - 1)" aria-label="Giảm">−</button>
-                  <input type="number" inputmode="numeric" min="0" [value]="parts.n" (change)="setValue(h, $any($event.target).value)" />
-                  <button type="button" (click)="setValue(h, parts.n + 1)" aria-label="Tăng">+</button>
-                  @if (parts.pre || parts.post) {
-                    <span class="affix">{{ parts.pre }}…{{ parts.post }}</span>
-                  }
+                  <button type="button" (click)="setYears(ex.years - 1)" [disabled]="ex.years <= 0" aria-label="Giảm">−</button>
+                  <input type="number" inputmode="numeric" min="0" [value]="ex.years" (change)="setYears($any($event.target).value)" aria-label="Số năm" />
+                  <button type="button" (click)="setYears(ex.years + 1)" aria-label="Tăng">+</button>
                 </span>
+              </div>
+              @for (h of ex.highlights; track $index) {
+                @let parts = split(h.value);
+                <div class="row">
+                  <span class="label">
+                    {{ h.label || '—' }}
+                    @if (parts && (parts.pre || parts.post)) {
+                      <small>Hiện trên web: {{ h.value }}</small>
+                    }
+                  </span>
+                  @if (parts) {
+                    <span class="stepper">
+                      <button type="button" (click)="setValue(h, parts.n - 1)" [disabled]="parts.n <= 0" aria-label="Giảm">−</button>
+                      <input type="number" inputmode="numeric" min="0" [value]="parts.n" (change)="setValue(h, $any($event.target).value)" [attr.aria-label]="h.label" />
+                      <button type="button" (click)="setValue(h, parts.n + 1)" aria-label="Tăng">+</button>
+                    </span>
+                  } @else {
+                    <input class="field small" [value]="h.value" (change)="setText(h, $any($event.target).value)" [attr.aria-label]="h.label" />
+                  }
+                </div>
+              }
+            </section>
+            @if (dirty() || busy()) {
+              <div class="save-bar">
+                <span>Có thay đổi chưa lưu</span>
+                <button type="button" class="primary" (click)="save.emit()" [disabled]="busy()">{{ busy() ? 'Đang lưu...' : 'Lưu' }}</button>
+              </div>
+            }
+          }
+          @case ('flags') {
+            @if (openClient(); as c) {
+              <app-client-flags [code]="c.code" [ask]="ask()" [grid]="true" />
+            } @else {
+              <input class="field search" type="search" placeholder="Tìm khách theo tên hoặc mã" [value]="query()" (input)="query.set($any($event.target).value)" aria-label="Tìm khách" />
+              @if (!clients().length) {
+                <p class="empty">Không có khách nào.</p>
               } @else {
-                <input class="text" [value]="h.value" (change)="setText(h, $any($event.target).value)" />
+                <section class="group">
+                  @for (c of clients(); track c.code) {
+                    <button type="button" class="row link-row" (click)="open.set(c.code)">
+                      <span class="label">
+                        {{ c.name || 'Khách' }}
+                        <small>{{ c.code }}</small>
+                      </span>
+                      <span class="ico ico-next chev" aria-hidden="true"></span>
+                    </button>
+                  }
+                </section>
               }
-            </div>
+            }
           }
-        </div>
-        <div class="save-bar">
-          @if (dirty()) {
-            <span class="dirty">● Chưa lưu</span>
+          @case ('chat') {
+            @if (ask() && notify()) {
+              <app-chat-inbox [ask]="ask()!" [notify]="notify()!" />
+            }
           }
-          <button type="button" class="btn btn-primary" (click)="save.emit()" [disabled]="!dirty() || busy()">{{ busy() ? 'Đang lưu...' : 'Lưu' }}</button>
-        </div>
-      } @else if (tab() === 'chat') {
-        @if (ask() && notify()) {
-          <app-chat-inbox [ask]="ask()!" [notify]="notify()!" />
+          @case ('ip') {
+            @if (ask() && notify()) {
+              <app-ip-rules [ask]="ask()!" [notify]="notify()!" />
+            }
+          }
         }
-      } @else {
-        <input class="search" type="search" placeholder="Tìm khách (tên hoặc mã)" [value]="query()" (input)="query.set($any($event.target).value)" />
-        @if (!clients().length) {
-          <p class="muted">Không có khách nào.</p>
+      </main>
+
+      <nav class="tabbar" role="tablist">
+        @for (t of tabs; track t.id) {
+          <button type="button" role="tab" [class.active]="tab() === t.id" [attr.aria-selected]="tab() === t.id" (click)="go(t.id)">
+            <span class="tab-label">{{ t.label }}</span>
+            @if (t.id === 'chat' && unread()) {
+              <span class="badge">{{ unread() }}</span>
+            }
+          </button>
         }
-        <ul class="clients">
-          @for (c of clients(); track c.code) {
-            <li>
-              <button type="button" class="client" [class.open]="open() === c.code" (click)="open.set(open() === c.code ? '' : c.code)">
-                <strong>{{ c.name || 'Khách' }}</strong>
-                <span class="muted">{{ c.code }}</span>
-              </button>
-              @if (open() === c.code) {
-                <div class="flags"><app-client-flags [code]="c.code" [ask]="ask()" /></div>
-              }
-            </li>
-          }
-        </ul>
-      }
+      </nav>
     </div>
   `,
   styles: `
-    .m-admin { min-height: 100svh; padding: 14px 14px calc(96px + env(safe-area-inset-bottom)); display: grid; align-content: start; gap: 16px; }
-    .top { display: flex; align-items: center; justify-content: space-between; }
-    .top h2 { margin: 0; font-size: 1.2rem; }
-    .link { border: 0; background: none; color: var(--muted); font: inherit; font-size: 0.9rem; padding: 8px 0; cursor: pointer; }
-    .tabs { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px; padding: 4px; border: 1px solid var(--border); border-radius: 999px; }
-    .tabs button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 10px 6px; white-space: nowrap; border: 0; border-radius: 999px; background: none; color: var(--muted); font: inherit; font-weight: 600; cursor: pointer; }
-    .badge { min-width: 18px; height: 18px; padding: 0 5px; border-radius: 999px; display: grid; place-items: center; font-size: 0.7rem; font-weight: 800; background: var(--primary); color: var(--text); }
-    /* tab Tin nhắn: không có thanh Lưu ở đáy → bớt khoảng trống dưới */
-    .m-admin.chat { padding-bottom: calc(14px + env(safe-area-inset-bottom)); }
-    .tabs button.active { background: var(--primary-soft); color: var(--text); }
-    .rows { display: grid; gap: 10px; }
-    .row { display: grid; gap: 8px; padding: 14px; border: 1px solid var(--border); border-radius: 14px; background: var(--surface); }
-    .label { font-weight: 600; }
-    .stepper { display: flex; align-items: center; gap: 8px; }
-    .stepper button { flex: none; width: 48px; height: 48px; border: 1px solid var(--border-strong); border-radius: 12px; background: var(--bg); color: var(--text); font-size: 1.4rem; cursor: pointer; }
-    .stepper input { width: 90px; height: 48px; text-align: center; font-size: 1.15rem; }
-    .affix { color: var(--muted); font-size: 0.85rem; }
-    .text { width: 100%; }
-    .save-bar { position: fixed; left: 0; right: 0; bottom: 0; display: flex; align-items: center; justify-content: flex-end; gap: 14px; padding: 12px 14px calc(12px + env(safe-area-inset-bottom)); background: var(--bg); border-top: 1px solid var(--border); }
-    .save-bar .btn { min-width: 120px; }
-    .dirty { color: var(--warning); font-size: 0.9rem; }
-    .search { width: 100%; }
-    .muted { color: var(--muted); font-size: 0.85rem; }
-    .clients { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
-    .client { width: 100%; display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 14px; border: 1px solid var(--border); border-radius: 14px; background: var(--surface); color: var(--text); font: inherit; text-align: left; cursor: pointer; }
-    .client.open { border-color: var(--border-strong); }
-    .flags { padding: 10px 2px 4px; }
+    :host { display: block; }
+    .m-admin {
+      --tabbar-h: calc(62px + env(safe-area-inset-bottom));
+      min-height: 100svh;
+      padding-bottom: calc(var(--tabbar-h) + 16px);
+    }
+    .m-admin.has-save { padding-bottom: calc(var(--tabbar-h) + 88px); }
+
+    /* ---------- Thanh trên ---------- */
+    .top {
+      position: sticky; top: 0; z-index: 5;
+      display: flex; align-items: center; gap: 8px;
+      min-height: 60px; padding: 8px 16px;
+      background: var(--bg); border-bottom: 1px solid var(--border);
+    }
+    .title { flex: 1; min-width: 0; }
+    .title h1 { margin: 0; font-size: 1.25rem; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .title small { display: block; color: var(--muted); font-size: 0.8rem; margin-top: 2px; }
+    .back {
+      flex: none; width: 40px; height: 40px; margin-left: -8px;
+      border: 0; border-radius: 50%; background: none; color: var(--text);
+      font-size: 1.1rem; cursor: pointer;
+    }
+    .back:active { background: var(--primary-soft); }
+    .text-btn { flex: none; border: 0; background: none; color: var(--muted); font: inherit; font-size: 0.9rem; padding: 10px 4px; cursor: pointer; }
+
+    .body { padding: 16px; display: grid; gap: 14px; }
+
+    /* ---------- Nhóm dòng (kiểu cài đặt điện thoại) ---------- */
+    .group { border: 1px solid var(--border); border-radius: 16px; background: var(--surface); overflow: hidden; }
+    .row {
+      display: flex; align-items: center; justify-content: space-between; gap: 12px;
+      width: 100%; min-height: 64px; padding: 10px 14px 10px 16px;
+      border: 0; border-bottom: 1px solid var(--border); background: none; color: var(--text);
+      font: inherit; text-align: left;
+    }
+    .row:last-child { border-bottom: 0; }
+    .label { flex: 1; min-width: 0; font-weight: 600; font-size: 0.98rem; line-height: 1.3; }
+    .label::first-letter { text-transform: uppercase; }
+    .label small { display: block; margin-top: 3px; color: var(--muted); font-weight: 400; font-size: 0.8rem; }
+    .link-row { cursor: pointer; }
+    .link-row:active { background: var(--primary-soft); }
+    .chev { color: var(--muted); font-size: 0.85rem; }
+
+    /* ---------- Bộ tăng / giảm ---------- */
+    .stepper {
+      flex: none; display: inline-flex; align-items: center;
+      height: 42px; border: 1px solid var(--border); border-radius: 999px; background: var(--bg);
+    }
+    .stepper button {
+      width: 42px; height: 42px; border: 0; border-radius: 50%; background: none;
+      color: var(--primary-light); font-size: 1.35rem; line-height: 1; cursor: pointer;
+    }
+    .stepper button:active:not(:disabled) { background: var(--primary-soft); }
+    .stepper button:disabled { color: var(--faint); cursor: default; }
+    .stepper input {
+      width: 52px; height: 42px; padding: 0; border: 0; background: none; outline: none;
+      color: var(--text); font: inherit; font-size: 16px; font-weight: 700; text-align: center;
+      -moz-appearance: textfield; appearance: textfield;
+    }
+    .stepper input::-webkit-outer-spin-button, .stepper input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+
+    /* ---------- Ô nhập ---------- */
+    .field {
+      width: 100%; height: 46px; padding: 0 14px;
+      border: 1px solid var(--border); border-radius: 12px; background: var(--surface);
+      color: var(--text); font: inherit; font-size: 16px; outline: none;
+    }
+    .field:focus { border-color: var(--border-strong); }
+    .field::placeholder { color: var(--faint); }
+    .field.small { width: 120px; height: 40px; }
+    .empty { margin: 8px 2px; color: var(--muted); }
+
+    /* ---------- Thanh Lưu (chỉ khi có thay đổi) ---------- */
+    .save-bar {
+      position: fixed; left: 12px; right: 12px; bottom: calc(var(--tabbar-h) + 10px); z-index: 6;
+      display: flex; align-items: center; justify-content: space-between; gap: 12px;
+      padding: 10px 10px 10px 16px; border: 1px solid var(--border-strong); border-radius: 16px;
+      background: var(--surface); box-shadow: var(--glow);
+    }
+    .save-bar span { color: var(--muted); font-size: 0.9rem; }
+    .primary {
+      min-width: 96px; height: 42px; padding: 0 20px; border: 0; border-radius: 999px;
+      background: var(--primary); color: var(--text); font: inherit; font-weight: 700; cursor: pointer;
+    }
+    .primary:disabled { opacity: 0.6; }
+
+    /* ---------- Thanh tab ở đáy ---------- */
+    .tabbar {
+      position: fixed; left: 0; right: 0; bottom: 0; z-index: 7;
+      display: grid; grid-template-columns: repeat(4, 1fr);
+      height: var(--tabbar-h); padding-bottom: env(safe-area-inset-bottom);
+      background: var(--bg); border-top: 1px solid var(--border);
+    }
+    .tabbar button {
+      position: relative; display: flex; align-items: center; justify-content: center; gap: 5px;
+      border: 0; background: none; color: var(--muted); font: inherit; font-size: 0.82rem; font-weight: 600;
+      cursor: pointer; -webkit-tap-highlight-color: transparent;
+    }
+    .tabbar button.active { color: var(--text); }
+    .tabbar button.active::before {
+      content: ''; position: absolute; top: 0; left: 22%; right: 22%; height: 3px;
+      border-radius: 0 0 3px 3px; background: var(--primary);
+    }
+    .tab-label { white-space: nowrap; }
+    .badge {
+      min-width: 18px; height: 18px; padding: 0 5px; border-radius: 999px; display: grid; place-items: center;
+      background: var(--primary); color: var(--text); font-size: 0.68rem; font-weight: 800;
+    }
+    @media (max-width: 360px) {
+      .tabbar button { font-size: 0.74rem; }
+    }
   `,
 })
 export class AdminMobileComponent {
@@ -144,9 +264,11 @@ export class AdminMobileComponent {
   readonly save = output<void>();
   readonly logout = output<void>();
 
-  readonly tab = signal<'exp' | 'flags' | 'chat'>('exp');
+  readonly tabs = TABS;
+  readonly tab = signal<Tab>('exp');
   readonly query = signal('');
   readonly open = signal('');
+  readonly tabLabel = computed(() => TABS.find((t) => t.id === this.tab())!.label);
 
   /** Khách có mã, lọc theo tên / mã (không phân biệt dấu, hoa thường). */
   readonly clients = computed(() => {
@@ -156,7 +278,16 @@ export class AdminMobileComponent {
       .filter((c) => !q || fold(`${c.name} ${c.code}`).includes(q));
   });
 
+  /** Khách đang mở ở tab Ảnh gắn cờ. */
+  readonly openClient = computed(() => this.draft().clients.items.find((c) => c.code === this.open()) ?? null);
+
   split = splitValue;
+
+  go(t: Tab): void {
+    if (t === this.tab() && t === 'flags') this.open.set(''); // bấm lại tab đang mở = về danh sách khách
+    this.tab.set(t);
+    window.scrollTo({ top: 0, behavior: 'instant' });
+  }
 
   setYears(v: unknown): void {
     this.edit.emit({ obj: this.draft().experience, key: 'years', value: Math.max(0, Math.round(Number(v) || 0)) });

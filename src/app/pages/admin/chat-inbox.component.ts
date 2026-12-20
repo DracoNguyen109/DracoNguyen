@@ -338,6 +338,9 @@ const POLL_MS = 15_000;
         display: inline;
       }
     }
+    /* admin điện thoại: vừa khoảng giữa thanh trên (60px) và thanh tab ở đáy */
+    :host-context(.m-admin) .inbox { margin-top: 0; }
+    :host-context(.m-admin) .thread { height: calc(100dvh - 60px - 62px - env(safe-area-inset-bottom) - 32px); }
   `,
 })
 export class ChatInboxComponent implements OnInit, OnDestroy {
