@@ -1,7 +1,9 @@
 // Lưu trữ & dung lượng (chỉ admin).
 // GET    /api/usage                 : dung lượng Supabase (database + storage) và thông tin Vercel
 // DELETE /api/usage?deployment=ID   : xoá 1 deployment cũ trên Vercel (cần VERCEL_TOKEN)
+// /api/usage?ipRules=1               : Chặn IP (api/_ip-rules.js; gộp vào đây vì Hobby chỉ cho 12 hàm API)
 const { handle, requireAdmin, supabase, getEnv, HttpError } = require('./_lib');
+const ipRules = require('./_ip-rules');
 
 const MB = 1024 * 1024;
 // Giới hạn gói Free của Supabase (tham khảo). Gói khác thì đặt biến môi trường để ghi đè.
@@ -119,6 +121,7 @@ async function vercelUsage() {
 }
 
 module.exports = handle(async (req, res) => {
+  if (req.query && req.query.ipRules) return ipRules(req, res);
   await requireAdmin(req);
 
   if (req.method === 'GET') {

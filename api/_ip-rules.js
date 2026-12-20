@@ -1,10 +1,11 @@
-// /api/ip-rules : CHỈ ADMIN. Quản lý IP bị tự chặn + IP an toàn (không bao giờ chặn).
+// /api/usage?ipRules=1 : CHỈ ADMIN (gộp vào api/usage.js vì gói Hobby của Vercel chỉ cho tối đa 12 hàm API).
+// Quản lý IP bị tự chặn + IP an toàn (không bao giờ chặn).
 // GET                                  → { rules: [...], myIp, banHours }
 // POST { action: 'unban', ip }         → mở chặn 1 IP
 // POST { action: 'unbanAll' }          → mở chặn mọi IP
 // POST { action: 'allow', ip, note }   → thêm IP an toàn (đang bị chặn thì mở luôn)
 // POST { action: 'disallow', ip }      → bỏ IP khỏi danh sách an toàn
-const { handle, requireAdmin, supabase, HttpError, clientIp, forgetIpRules, BAN_HOURS } = require('./_lib');
+const { requireAdmin, supabase, HttpError, clientIp, forgetIpRules, BAN_HOURS } = require('./_lib');
 
 const IP = /^[0-9a-fA-F:.]{2,45}$/;
 
@@ -21,7 +22,7 @@ function ipOf(body) {
   return ip;
 }
 
-module.exports = handle(async (req, res) => {
+module.exports = async function ipRules(req, res) {
   await requireAdmin(req);
 
   if (req.method === 'GET') {
@@ -53,4 +54,4 @@ module.exports = handle(async (req, res) => {
   }
   forgetIpRules(); // máy chủ này cập nhật ngay; máy chủ khác tự cập nhật trong 30 giây
   return res.status(200).json({ ok: true });
-});
+};

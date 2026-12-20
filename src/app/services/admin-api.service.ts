@@ -225,11 +225,11 @@ export class AdminApiService {
 
   // ---------- Chặn IP ----------
   getIpRules(): Promise<{ rules: IpRule[]; myIp: string; banHours: number }> {
-    return this.request('/api/ip-rules', 'GET');
+    return this.request('/api/usage?ipRules=1', 'GET');
   }
 
   async ipRuleAction(action: 'unban' | 'unbanAll' | 'allow' | 'disallow', ip = '', note = ''): Promise<void> {
-    await this.request('/api/ip-rules', 'POST', { action, ip, note });
+    await this.request('/api/usage?ipRules=1', 'POST', { action, ip, note });
   }
 
   async deleteDeployment(id: string): Promise<void> {
