@@ -11,8 +11,10 @@ module.exports = handle(async (req, res) => {
   if (req.method !== 'GET' && req.method !== 'HEAD') throw new HttpError(405, 'Method not allowed');
   const query = req.query || {};
   // Thêm ?abc=... để né cache CDN (mỗi biến thể là 1 lần tải từ Supabase) → không nhận tham số lạ.
-  if (Object.keys(query).some((k) => k !== 'p')) throw new HttpError(400, 'Đường dẫn ảnh không hợp lệ.');
-  const path = String(query.p || '');
+  // Vercel tự gắn tham số "path" (tên trong luật rewrite :path*) bên cạnh "p".
+  if (Object.keys(query).some((k) => k !== 'p' && k !== 'path')) throw new HttpError(400, 'Đường dẫn ảnh không hợp lệ.');
+  const raw = query.p || query.path || '';
+  const path = Array.isArray(raw) ? raw.join('/') : String(raw);
   if (!ALLOWED.test(path)) throw new HttpError(404, 'Không có ảnh.');
 
   // Chỉ chạy khi CDN chưa có ảnh → giới hạn để bot dò tên file lung tung không làm tốn Supabase.
