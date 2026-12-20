@@ -291,6 +291,41 @@ function publicUrl(path) {
   return `${url}/storage/v1/object/public/${BUCKET}/${path.split('/').map(encodeURIComponent).join('/')}`;
 }
 
+// ----- Tự chặn IP dội request (DDoS / bot cào) -----
+// Đếm MỌI request /api/ của mỗi IP trong bộ nhớ máy chủ (không gọi Supabase). Quá FLOOD_MAX request trong
+// FLOOD_WINDOW_MS → chặn IP đó FLOOD_BAN_MS: mọi request bị trả 429 ngay, không đụng tới Supabase / Gemini.
+// Ngưỡng để rộng vì nhiều người dùng 4G chung 1 IP (CGNAT). Admin không bị chặn.
+// Lớp chặn chính nằm ở Vercel Firewall (chặn trước khi tới code); đây là lớp dự phòng.
+const FLOOD_WINDOW_MS = 60 * 1000;
+const FLOOD_MAX = 300; // request /api/ mỗi phút mỗi IP
+const FLOOD_BAN_MS = 30 * 60 * 1000; // chặn 30 phút
+const floodHits = new Map(); // ip -> { start, count }
+const floodBans = new Map(); // ip -> hết hạn chặn (ms)
+
+function floodCheck(req) {
+  const ip = clientIp(req);
+  if (!ip || ip === 'unknown') return;
+  const now = Date.now();
+  const until = floodBans.get(ip);
+  if (until && until > now) throw new HttpError(429, 'Bạn gửi quá nhiều yêu cầu, vui lòng thử lại sau.');
+  if (until) floodBans.delete(ip);
+  let hit = floodHits.get(ip);
+  if (!hit || now - hit.start > FLOOD_WINDOW_MS) {
+    hit = { start: now, count: 0 };
+    floodHits.set(ip, hit);
+  }
+  hit.count += 1;
+  if (hit.count > FLOOD_MAX) {
+    floodBans.set(ip, now + FLOOD_BAN_MS);
+    floodHits.delete(ip);
+    console.warn(`[flood] Chặn IP ${ip} trong ${FLOOD_BAN_MS / 60000} phút (${hit.count} request/phút).`);
+    throw new HttpError(429, 'Bạn gửi quá nhiều yêu cầu, vui lòng thử lại sau.');
+  }
+  // dọn bộ nhớ để bị dội từ nhiều IP cũng không phình mãi
+  if (floodHits.size > 20000) for (const [k, v] of floodHits) if (now - v.start > FLOOD_WINDOW_MS) floodHits.delete(k);
+  if (floodBans.size > 20000) for (const [k, v] of floodBans) if (v <= now) floodBans.delete(k);
+}
+
 /**
  * Bọc handler: trả lỗi dạng JSON, mặc định không cache.
  * Lỗi nội bộ (lỗi code, lỗi chi tiết từ Supabase) chỉ hiện đầy đủ cho admin; khách chỉ thấy câu chung
@@ -302,7 +337,10 @@ function handle(fn) {
     res.setHeader('Cache-Control', 'no-store');
     res.setHeader('X-Content-Type-Options', 'nosniff');
     try {
-      if (isBadBot(req) && !isAdmin(req)) throw new HttpError(403, 'Không được phép.');
+      if (!isAdmin(req)) {
+        floodCheck(req);
+        if (isBadBot(req)) throw new HttpError(403, 'Không được phép.');
+      }
       await fn(req, res);
     } catch (e) {
       const status = e instanceof HttpError ? e.status : 500;
