@@ -27,6 +27,16 @@ export interface VercelDeployment {
   protected: boolean;
 }
 
+/** 1 dòng trong bảng ip_rules: IP bị tự chặn (ban) hoặc IP an toàn (allow). */
+export interface IpRule {
+  ip: string;
+  kind: 'ban' | 'allow';
+  reason: string;
+  hits: number;
+  created_at: string;
+  expires_at: string | null;
+}
+
 export interface ChatConversation {
   id: string;
   created_at: string;
@@ -211,6 +221,15 @@ export class AdminApiService {
 
   async deleteChat(id: string): Promise<void> {
     await this.request(`/api/chats?id=${encodeURIComponent(id)}`, 'DELETE');
+  }
+
+  // ---------- Chặn IP ----------
+  getIpRules(): Promise<{ rules: IpRule[]; myIp: string; banHours: number }> {
+    return this.request('/api/ip-rules', 'GET');
+  }
+
+  async ipRuleAction(action: 'unban' | 'unbanAll' | 'allow' | 'disallow', ip = '', note = ''): Promise<void> {
+    await this.request('/api/ip-rules', 'POST', { action, ip, note });
   }
 
   async deleteDeployment(id: string): Promise<void> {

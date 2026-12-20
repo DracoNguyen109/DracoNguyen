@@ -246,6 +246,48 @@ alter table public.client_flags add column if not exists folder text not null de
 alter table public.client_flags add column if not exists note text not null default '';
 
 
--- 9) KIỂM TRA ------------------------------------------------------------
+-- 9) TỰ CHẶN IP (DDoS / spam / sai mật khẩu nhiều lần) ---------------------
+--    kind = 'ban'   : IP bị chặn (server tự thêm; admin bấm "Mở chặn" để xoá), hết hạn ở expires_at.
+--    kind = 'allow' : IP không bao giờ bị chặn (IP của chủ trang, admin thêm tay).
+--    Bật RLS, không policy → chỉ server Vercel đọc/ghi.
+create table if not exists public.ip_rules (
+  ip         text primary key,
+  kind       text not null check (kind in ('ban', 'allow')),
+  reason     text not null default '',
+  hits       int not null default 1,
+  created_at timestamptz not null default now(),
+  expires_at timestamptz
+);
+alter table public.ip_rules enable row level security;
+
+-- Chặn 1 IP (không bao giờ ghi đè IP đang ở danh sách 'allow'). Chặn lại IP đang bị chặn thì gia hạn + tăng hits.
+create or replace function public.ip_ban(p_ip text, p_reason text, p_hours int)
+returns void
+language plpgsql
+security definer
+set search_path = public, pg_catalog
+as $$
+begin
+  insert into public.ip_rules as t (ip, kind, reason, hits, created_at, expires_at)
+  values (left(p_ip, 64), 'ban', left(p_reason, 200), 1, now(), now() + make_interval(hours => p_hours))
+  on conflict (ip) do update set
+    reason     = excluded.reason,
+    hits       = case when t.expires_at is not null and t.expires_at < now() then 1 else t.hits + 1 end,
+    created_at = case when t.expires_at is not null and t.expires_at < now() then now() else t.created_at end,
+    expires_at = excluded.expires_at
+  where t.kind = 'ban';
+
+  -- dọn IP đã hết hạn chặn quá 30 ngày
+  if random() < 0.05 then
+    delete from public.ip_rules where kind = 'ban' and expires_at < now() - interval '30 days';
+  end if;
+end;
+$$;
+
+revoke all on function public.ip_ban(text, text, int) from public, anon, authenticated;
+grant execute on function public.ip_ban(text, text, int) to service_role;
+
+
+-- 10) KIỂM TRA ------------------------------------------------------------
 --    Kết quả cuối cùng phải hiện 1 dòng: id = 1.
 select id, updated_at, jsonb_typeof(data) as data_type from public.portfolio;

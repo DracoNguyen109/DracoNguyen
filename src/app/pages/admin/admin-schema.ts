@@ -98,6 +98,7 @@ export interface SectionDef {
 export const LIBRARY_TAB = 'library';
 export const STORAGE_TAB = 'storage';
 export const CHATS_TAB = 'chats';
+export const IPS_TAB = 'ip-rules';
 
 export interface MenuItem {
   id: string;
@@ -130,6 +131,7 @@ export function buildMenu(): MenuGroup[] {
     { label: 'Khách hàng', items: [whole('clients', 'Khách hàng')] },
     { label: 'Thư viện ảnh', items: [{ id: LIBRARY_TAB, label: 'Thư viện ảnh' }] },
     { label: 'Lưu trữ & dung lượng', items: [{ id: STORAGE_TAB, label: 'Lưu trữ & dung lượng' }] },
+    { label: 'Chặn IP', items: [{ id: IPS_TAB, label: 'Chặn IP' }] },
   ];
 }
 

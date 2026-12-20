@@ -188,6 +188,8 @@
             <ng-container *ngTemplateOutlet="storage" />
           } @else if (tab() === chatsTab) {
             <app-chat-inbox [ask]="askFn" [notify]="notifyFn" />
+          } @else if (tab() === ipsTab) {
+            <app-ip-rules [ask]="askFn" [notify]="notifyFn" />
           } @else {
             @let v = settingsView();
             @if (v) {

@@ -291,39 +291,131 @@ function publicUrl(path) {
   return `${url}/storage/v1/object/public/${BUCKET}/${path.split('/').map(encodeURIComponent).join('/')}`;
 }
 
-// ----- Tự chặn IP dội request (DDoS / bot cào) -----
-// Đếm MỌI request /api/ của mỗi IP trong bộ nhớ máy chủ (không gọi Supabase). Quá FLOOD_MAX request trong
-// FLOOD_WINDOW_MS → chặn IP đó FLOOD_BAN_MS: mọi request bị trả 429 ngay, không đụng tới Supabase / Gemini.
-// Ngưỡng để rộng vì nhiều người dùng 4G chung 1 IP (CGNAT). Admin không bị chặn.
-// Lớp chặn chính nằm ở Vercel Firewall (chặn trước khi tới code); đây là lớp dự phòng.
+// ---------------------------------------------------------------------
+// TỰ CHẶN IP (DDoS / spam / sai mật khẩu nhiều lần)
+// Bảng public.ip_rules (hàm ip_ban): kind 'ban' = IP bị chặn tới expires_at (admin bấm "Mở chặn" để xoá sớm),
+// kind 'allow' = IP không bao giờ bị chặn (IP của chủ trang). Admin (có token) cũng không bao giờ bị chặn.
+// Mỗi máy chủ đọc lại danh sách 30 giây / lần (1 truy vấn nhỏ), giữa chừng chỉ tra bộ nhớ → gần như không tốn Supabase.
+// Tự chặn khi:
+//  1) Dội request: > FLOOD_MAX request /api/ trong 1 phút (đếm trong bộ nhớ).
+//  2) Spam: bị từ chối vì vượt giới hạn (429) > SPAM_MAX lần trong 10 phút (vẫn cố gửi tiếp).
+//  3) Sai mật khẩu admin LOGIN_FAIL_MAX lần trong 1 giờ (loginFailed() trong api/login.js).
+// Ngưỡng để rộng vì nhiều người dùng 4G chung 1 IP (CGNAT). Lớp chặn trước code: Vercel Firewall (luật Rate Limit /api/).
+// ---------------------------------------------------------------------
+const BAN_HOURS = 24;
 const FLOOD_WINDOW_MS = 60 * 1000;
-const FLOOD_MAX = 300; // request /api/ mỗi phút mỗi IP
-const FLOOD_BAN_MS = 30 * 60 * 1000; // chặn 30 phút
-const floodHits = new Map(); // ip -> { start, count }
-const floodBans = new Map(); // ip -> hết hạn chặn (ms)
+const FLOOD_MAX = 300;
+const SPAM_WINDOW_MS = 10 * 60 * 1000;
+const SPAM_MAX = 20;
+const LOGIN_FAIL_MAX = 10;
+const IP_RULES_TTL_MS = 30 * 1000;
+const BANNED_MESSAGE = 'Địa chỉ IP của bạn đang bị tạm chặn do gửi quá nhiều yêu cầu. Vui lòng thử lại sau hoặc nhắn Draco qua Messenger / Zalo.';
 
-function floodCheck(req) {
-  const ip = clientIp(req);
-  if (!ip || ip === 'unknown') return;
+let ipRules = null; // { at, bans: Map<ip, hết hạn ms>, allow: Set<ip> }
+let ipRulesWarned = false;
+const localBans = new Map(); // IP vừa bị chặn ở máy chủ này (có hiệu lực ngay, không chờ đọc lại bảng)
+const floodHits = new Map(); // ip -> { start, count }
+const spamHits = new Map(); // ip -> { start, count }
+
+async function loadIpRules() {
   const now = Date.now();
-  const until = floodBans.get(ip);
-  if (until && until > now) throw new HttpError(429, 'Bạn gửi quá nhiều yêu cầu, vui lòng thử lại sau.');
-  if (until) floodBans.delete(ip);
-  let hit = floodHits.get(ip);
-  if (!hit || now - hit.start > FLOOD_WINDOW_MS) {
+  if (ipRules && now - ipRules.at < IP_RULES_TTL_MS) return ipRules;
+  try {
+    const rows = await supabase('/rest/v1/ip_rules?select=ip,kind,expires_at&limit=10000');
+    const bans = new Map();
+    const allow = new Set();
+    for (const r of rows || []) {
+      if (r.kind === 'allow') allow.add(r.ip);
+      else {
+        const until = r.expires_at ? Date.parse(r.expires_at) : Infinity;
+        if (until > now) bans.set(r.ip, until);
+      }
+    }
+    ipRules = { at: now, bans, allow };
+  } catch (e) {
+    if (!ipRulesWarned) {
+      ipRulesWarned = true;
+      console.warn(`[ip] Không đọc được public.ip_rules (${e.message}). Hãy chạy lại supabase/setup.sql.`);
+    }
+    ipRules = { at: now, bans: ipRules ? ipRules.bans : new Map(), allow: ipRules ? ipRules.allow : new Set() };
+  }
+  return ipRules;
+}
+
+/** Quên danh sách đã nhớ (admin vừa mở chặn / thêm IP an toàn). */
+function forgetIpRules() {
+  ipRules = null;
+  localBans.clear();
+}
+
+/** Chặn 1 IP BAN_HOURS giờ (bỏ qua nếu IP nằm trong danh sách không chặn). */
+async function banIp(ip, reason) {
+  if (!ip || ip === 'unknown') return;
+  const rules = await loadIpRules();
+  if (rules.allow.has(ip)) return;
+  localBans.set(ip, Date.now() + BAN_HOURS * 3600 * 1000);
+  if (localBans.size > 20000) localBans.clear();
+  console.warn(`[ip] Tự chặn ${ip} ${BAN_HOURS} giờ: ${reason}`);
+  try {
+    await supabase('/rest/v1/rpc/ip_ban', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ p_ip: ip, p_reason: reason, p_hours: BAN_HOURS }),
+    });
+  } catch (e) {
+    console.warn(`[ip] Không lưu được IP bị chặn (${e.message}).`);
+  }
+}
+
+function countIn(map, ip, windowMs) {
+  const now = Date.now();
+  let hit = map.get(ip);
+  if (!hit || now - hit.start > windowMs) {
     hit = { start: now, count: 0 };
-    floodHits.set(ip, hit);
+    map.set(ip, hit);
+    if (map.size > 20000) for (const [k, v] of map) if (now - v.start > windowMs) map.delete(k);
   }
   hit.count += 1;
-  if (hit.count > FLOOD_MAX) {
-    floodBans.set(ip, now + FLOOD_BAN_MS);
-    floodHits.delete(ip);
-    console.warn(`[flood] Chặn IP ${ip} trong ${FLOOD_BAN_MS / 60000} phút (${hit.count} request/phút).`);
-    throw new HttpError(429, 'Bạn gửi quá nhiều yêu cầu, vui lòng thử lại sau.');
+  return hit.count;
+}
+
+/** Chạy đầu mỗi request /api/: IP đang bị chặn → 403; dội request → tự chặn. Admin + IP an toàn bỏ qua. */
+async function ipGuard(req) {
+  if (isAdmin(req)) return (req._ipSafe = true);
+  const ip = clientIp(req);
+  if (!ip || ip === 'unknown') return;
+  const rules = await loadIpRules();
+  if (rules.allow.has(ip)) return (req._ipSafe = true);
+  const until = Math.max(localBans.get(ip) || 0, rules.bans.get(ip) || 0);
+  if (until > Date.now()) {
+    req._ipBanned = true;
+    throw new HttpError(403, BANNED_MESSAGE);
   }
-  // dọn bộ nhớ để bị dội từ nhiều IP cũng không phình mãi
-  if (floodHits.size > 20000) for (const [k, v] of floodHits) if (now - v.start > FLOOD_WINDOW_MS) floodHits.delete(k);
-  if (floodBans.size > 20000) for (const [k, v] of floodBans) if (v <= now) floodBans.delete(k);
+  const count = countIn(floodHits, ip, FLOOD_WINDOW_MS);
+  if (count > FLOOD_MAX) {
+    floodHits.delete(ip);
+    req._ipBanned = true;
+    await banIp(ip, `Dội request: hơn ${FLOOD_MAX} lần / phút`);
+    throw new HttpError(403, BANNED_MESSAGE);
+  }
+}
+
+/** Bị từ chối 429 (vượt giới hạn) mà vẫn cố gửi tiếp nhiều lần → tự chặn. */
+async function spamStrike(req) {
+  if (req._ipSafe || req._ipBanned) return;
+  const ip = clientIp(req);
+  if (!ip || ip === 'unknown') return;
+  if (countIn(spamHits, ip, SPAM_WINDOW_MS) > SPAM_MAX) {
+    spamHits.delete(ip);
+    await banIp(ip, `Spam: vượt giới hạn hơn ${SPAM_MAX} lần / 10 phút`);
+  }
+}
+
+/** Gọi khi sai mật khẩu admin: sai LOGIN_FAIL_MAX lần trong 1 giờ → tự chặn. */
+async function loginFailed(req) {
+  const ip = clientIp(req);
+  const r = await persistentHit(`login-fail:${ip}`, LOGIN_FAIL_MAX - 1, 3600);
+  if (!r.allowed) await banIp(ip, `Sai mật khẩu admin ${LOGIN_FAIL_MAX} lần trong 1 giờ`);
 }
 
 /**
@@ -337,14 +429,13 @@ function handle(fn) {
     res.setHeader('Cache-Control', 'no-store');
     res.setHeader('X-Content-Type-Options', 'nosniff');
     try {
-      if (!isAdmin(req)) {
-        floodCheck(req);
-        if (isBadBot(req)) throw new HttpError(403, 'Không được phép.');
-      }
+      await ipGuard(req);
+      if (!req._ipSafe && isBadBot(req)) throw new HttpError(403, 'Không được phép.');
       await fn(req, res);
     } catch (e) {
       const status = e instanceof HttpError ? e.status : 500;
       if (status >= 500) console.error(e);
+      if (status === 429) await spamStrike(req).catch(() => undefined);
       const internal = !(e instanceof HttpError) || e.supabaseStatus !== undefined;
       const message = internal && !isAdmin(req) ? 'Lỗi máy chủ, vui lòng thử lại sau.' : e.message || 'Lỗi máy chủ.';
       res.setHeader('Cache-Control', 'no-store');
@@ -373,6 +464,10 @@ module.exports = {
   forgetPortfolio,
   toPublicImages,
   isBadBot,
+  banIp,
+  forgetIpRules,
+  loginFailed,
+  BAN_HOURS,
   publicUrl,
   handle,
   safeEqual,
