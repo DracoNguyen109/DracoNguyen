@@ -29,6 +29,10 @@
       "headers": [{ "key": "X-Robots-Tag", "value": "noindex, nofollow" }]
     },
     {
+      "source": "/anh-cua-ban(.*)",
+      "headers": [{ "key": "X-Robots-Tag", "value": "noindex, nofollow" }]
+    },
+    {
       "source": "/api/((?!share-image).*)",
       "headers": [{ "key": "X-Robots-Tag", "value": "noindex" }]
     }

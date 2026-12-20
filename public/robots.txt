@@ -24,3 +24,5 @@ User-agent: DotBot
 User-agent: PetalBot
 User-agent: DataForSeoBot
 Disallow: /
+
+Sitemap: https://draconguyen.vercel.app/sitemap.xml
