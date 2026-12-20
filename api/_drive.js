@@ -2,6 +2,7 @@
 //  - Có GOOGLE_API_KEY: dùng Drive API v3 (chính thức, có kích thước ảnh).
 //  - Không có key: đọc trang xem thư mục công khai của Drive (embeddedfolderview), không cần cài đặt gì thêm.
 // Thư mục phải để "Bất kỳ ai có đường liên kết đều xem được". Mỗi lần đọc 1 cấp: thư mục con + ảnh + video nằm ngay trong thư mục.
+const crypto = require('crypto');
 const { HttpError } = require('./_lib');
 
 /** Lấy mã thư mục từ link Drive (…/folders/ID, …?id=ID) hoặc chính mã. */
@@ -204,12 +205,55 @@ function findClient(data, code) {
   return items.find((c) => c && norm(c.code) === want) || null;
 }
 
+// ---------------------------------------------------------------------
+// ĐƯỜNG DẪN KHO ẢNH KHÔNG LỘ MÃ KHÁCH: /anh-cua-ban/<slug>, slug = HMAC(bí mật, mã) → không đoán ngược ra mã.
+// Có link mà không có mã thì vẫn phải nhập mã (mã = mật khẩu của kho ảnh). Nhập đúng → server cấp TOKEN có chữ ký
+// (lưu trên máy khách) → lần sau máy đó vào thẳng. Đổi mã khách ở admin → slug đổi → link + token cũ tự mất hiệu lực.
+// Bí mật: GALLERY_SECRET (tuỳ chọn), không có thì dùng SUPABASE_SERVICE_ROLE_KEY. Đổi bí mật = mọi link / token cũ mất hiệu lực.
+// ---------------------------------------------------------------------
+const ACCESS_DAYS = 180; // token sống 180 ngày, mỗi lần vào kho ảnh được cấp lại (dùng thường xuyên thì không hết hạn)
+const normCode = (v) => String(v || '').trim().toUpperCase();
+
+function gallerySecret() {
+  const s = process.env.GALLERY_SECRET || process.env.SUPABASE_SERVICE_ROLE_KEY || '';
+  if (!s) throw new Error('Thiếu biến môi trường GALLERY_SECRET / SUPABASE_SERVICE_ROLE_KEY.');
+  return s;
+}
+const hmac = (msg) => crypto.createHmac('sha256', gallerySecret()).update(msg).digest('base64url');
+
+/** Chuỗi thay cho mã trên đường dẫn (16 ký tự, không đoán ngược ra mã). */
+function gallerySlug(code) {
+  return hmac(`gallery-slug:${normCode(code)}`).slice(0, 16);
+}
+
+/** Token truy cập kho ảnh (cấp sau khi nhập đúng mã): slug.hạn.chữ ký */
+function galleryToken(slug, now = Date.now()) {
+  const exp = Math.floor(now / 1000) + ACCESS_DAYS * 86400;
+  return `${slug}.${exp}.${hmac(`gallery-token:${slug}.${exp}`).slice(0, 32)}`;
+}
+
+/** Khách theo token (sai chữ ký / hết hạn / mã đã đổi → null). */
+function clientByToken(data, token) {
+  const parts = String(token || '').slice(0, 200).split('.');
+  if (parts.length !== 3) return null;
+  const [slug, exp, sig] = parts;
+  if (!/^\d+$/.test(exp) || Number(exp) * 1000 < Date.now()) return null;
+  const want = hmac(`gallery-token:${slug}.${exp}`).slice(0, 32);
+  if (sig.length !== want.length || !crypto.timingSafeEqual(Buffer.from(sig), Buffer.from(want))) return null;
+  const items = (data && data.clients && Array.isArray(data.clients.items) && data.clients.items) || [];
+  return items.find((c) => c && normCode(c.code) && gallerySlug(c.code) === slug) || null;
+}
+
+/** Khách theo mã ({ code }) hoặc token ({ token }). */
+function findClientBy(data, { code, token }) {
+  return (token && clientByToken(data, token)) || (code && findClient(data, code)) || null;
+}
+
 /**
  * Thư mục của khách theo mã + đường dẫn (mã các thư mục con từ thư mục gốc). Mỗi bước phải là thư mục con THẬT
  * của bước trước → không dùng ké để đọc thư mục Drive bất kỳ. Trả về { current, listing, trail }.
  */
-async function resolveClientFolder(data, code, rawPath, maxDepth = 12) {
-  const client = findClient(data, code);
+async function resolveClientFolder(data, client, rawPath, maxDepth = 12) {
   const root = client && driveFolderId(client.driveFolder);
   if (!root) throw new HttpError(404, 'Không tìm thấy thư mục.');
   const minutes = refreshMinutes(data);
@@ -230,4 +274,4 @@ async function resolveClientFolder(data, code, rawPath, maxDepth = 12) {
   return { current, listing, trail };
 }
 
-module.exports = { driveFolderId, listDriveFolder, refreshMinutes, findClient, fillSizes, resolveClientFolder };
+module.exports = { driveFolderId, listDriveFolder, refreshMinutes, findClient, findClientBy, gallerySlug, galleryToken, fillSizes, resolveClientFolder };

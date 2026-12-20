@@ -4,12 +4,12 @@ import { GalleryMemory } from './shared/gallery-memory';
 import { EDIT_PREVIEW } from './shared/edit-mode';
 
 /**
- * /anh-cua-ban và /anh-cua-ban/:code là CÙNG 1 route → đổi qua lại (nhập mã, "Nhập mã khác", quay lại từ Home) không dựng lại
+ * /anh-cua-ban và /anh-cua-ban/:slug là CÙNG 1 route (slug = chuỗi mã hoá thay cho mã khách, xem api/_drive.js) → đổi qua lại (nhập mã, "Nhập mã khác", quay lại từ Home) không dựng lại
  * trang (không giật, máy quay không zoom lại từ đầu).
  */
 const galleryMatcher: UrlMatcher = (segs) =>
   segs.length >= 1 && segs.length <= 2 && segs[0].path === 'anh-cua-ban'
-    ? { consumed: segs, posParams: segs[1] ? { code: segs[1] } : ({} as Record<string, never>) }
+    ? { consumed: segs, posParams: segs[1] ? { slug: segs[1] } : ({} as Record<string, never>) }
     : null;
 import { SiteLayoutComponent } from './pages/site-layout.component';
 import { HomeComponent } from './pages/home.component';
@@ -31,8 +31,8 @@ export const routes: Routes = [
         canActivate: [
           (route: { params: Record<string, string> }) => {
             const mem = inject(GalleryMemory);
-            if (route.params['code'] || !mem.code || EDIT_PREVIEW) return true;
-            return inject(Router).createUrlTree(['/anh-cua-ban', mem.code], { queryParams: mem.p ? { p: mem.p } : {} });
+            if (route.params['slug'] || !mem.slug || EDIT_PREVIEW) return true;
+            return inject(Router).createUrlTree(['/anh-cua-ban', mem.slug], { queryParams: mem.p ? { p: mem.p } : {} });
           },
         ],
         // rời sang trang khác (máy tính): nội dung bị hút vào tâm hố đen trước

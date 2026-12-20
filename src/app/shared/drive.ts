@@ -57,12 +57,14 @@ const cache = new Map<string, Promise<DriveListing>>();
 /**
  * Đọc 1 thư mục (lưu tạm trong phiên).
  *  - Album công khai: { folder }.
- *  - Kho ảnh khách: { code, path } — path = mã các thư mục con từ thư mục gốc của khách.
+ *  - Kho ảnh khách: { token, path } — token từ /api/gallery; path = mã các thư mục con từ thư mục gốc của khách.
  */
-export function listDrive(opts: { folder?: string; code?: string; path?: string[] }): Promise<DriveListing> {
+export function listDrive(opts: { folder?: string; token?: string; code?: string; path?: string[] }): Promise<DriveListing> {
   const q = new URLSearchParams();
-  if (opts.code) {
-    q.set('code', opts.code);
+  if (opts.token || opts.code) {
+    // khung xem trước admin không có token → đọc theo mã khách
+    if (opts.token) q.set('token', opts.token);
+    else q.set('code', opts.code!);
     if (opts.path?.length) q.set('path', opts.path.join('.'));
   } else if (opts.folder) q.set('folder', opts.folder);
   const key = q.toString();

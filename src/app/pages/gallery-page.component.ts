@@ -22,8 +22,9 @@ import { justify } from '../shared/justify';
 import { loadGsap, prefersReducedMotion, useMotion } from '../animations/motion';
 
 import { Gallery, GalleryMemory } from '../shared/gallery-memory';
+import { accessToken, dropAccess, saveAccess } from '../shared/gallery-access';
 
-type State = { status: 'idle' | 'loading' | 'notfound' | 'error' } | { status: 'ok'; gallery: Gallery };
+type State = { status: 'idle' | 'loading' | 'locked' | 'notfound' | 'error' } | { status: 'ok'; gallery: Gallery };
 
 /** 1 ảnh / video khách đã gắn cờ (/api/flags). */
 interface Flag {
@@ -38,7 +39,7 @@ interface Flag {
 /**
  * Trang "Ảnh của bạn":
  * - /anh-cua-ban: khách nhập mã khách hàng.
- * - /anh-cua-ban/:code: kho ảnh của khách (/api/gallery) = thư mục Google Drive của khách (/api/drive):
+ * - /anh-cua-ban/:slug (slug = chuỗi mã hoá, KHÔNG phải mã khách; máy chưa từng nhập đúng mã → hiện thẻ nhập mã): kho ảnh của khách (/api/gallery) = thư mục Google Drive của khách (/api/drive):
  *   thư mục con trên Drive tự hiện thành thẻ thư mục, ảnh + video hiện thành lưới xếp theo tên. ?p=ID1.ID2 = thư mục con đang mở.
  * - Chọn như File Explorer: bấm = chọn 1 (khung tím), Ctrl + bấm = thêm / bỏ 1 ảnh, Shift + bấm = thêm / bỏ cả dải, bấm đúp = xem.
  *   Ô tick góc dưới trái: tick 1 ảnh đang chọn thì tick cả nhóm đang chọn.
@@ -51,7 +52,8 @@ interface Flag {
   imports: [FormsModule, NgTemplateOutlet, RichPipe, PlainPipe, RevealDirective, EditedImgComponent, VideoPlayerComponent, ZoomDirective, GalleryHintComponent],
   template: `
     <section class="section page arc-top" [class.touch]="touchUi()" [class.pick]="pickMode()" (click)="backgroundClick($event)">
-      @if (code()) {
+      <!-- có link mà máy chưa nhập đúng mã kho này (status locked) → vẫn phải nhập mã -->
+      @if (slug() && state().status !== 'locked') {
         @let st = state();
         <!-- kho ảnh: rộng gần hết màn hình (lề 2 bên co theo màn hình); trang sai mã / đang tải giữ khung thường -->
         <div class="container" [class.wide]="st.status === 'ok'">
@@ -1090,8 +1092,8 @@ export class GalleryPageComponent {
   /** Máy tính: trang mới dựng thì ẨN từ khung hình đầu cho tới khi hiệu ứng xuất hiện đặt xong trạng thái ban đầu (không nháy). */
   readonly fxWait = signal(this.fx());
   private leaving: Promise<boolean> | null = null;
-  /** Mã khách hàng lấy từ địa chỉ /anh-cua-ban/:code (withComponentInputBinding). */
-  readonly code = input<string>('');
+  /** Chuỗi thay cho mã khách trên địa chỉ /anh-cua-ban/:slug (withComponentInputBinding). Khung xem trước admin: = mã khách. */
+  readonly slug = input<string>('');
   /** Thư mục đang mở: ?p=ID1.ID2 (mã thư mục con từng cấp). */
   readonly p = input<string>('');
   /** ?co=1 → đang xem "thư mục" ảnh đã gắn cờ (cùng trang, như vào 1 thư mục nhỏ). */
@@ -1110,14 +1112,14 @@ export class GalleryPageComponent {
     if (!EDIT_PREVIEW) {
       // kho ảnh đã biết trong tab này (vừa kiểm tra mã ở thẻ nhập mã / quay lại từ Home) → hiện NGAY, không qua thẻ "đang tải"
       const f = this.fetched();
-      const want = (this.code() ?? '').trim().toUpperCase();
+      const want = (this.slug() ?? '').trim();
       const known = this.memory.gallery;
-      if (f.status !== 'ok' && want && known && known.code.trim().toUpperCase() === want) return { status: 'ok', gallery: known };
+      if (f.status !== 'ok' && want && known && known.slug === want) return { status: 'ok', gallery: known };
       return f;
     }
-    const want = (this.code() ?? '').trim().toUpperCase();
+    const want = (this.slug() ?? '').trim().toUpperCase();
     const c = this.data().clients.items.find((x) => x.code.trim().toUpperCase() === want);
-    return c ? { status: 'ok', gallery: { code: c.code, name: c.name, folder: driveFolderId(c.driveFolder) } } : { status: 'notfound' };
+    return c ? { status: 'ok', gallery: { slug: c.code, token: '', name: c.name, folder: driveFolderId(c.driveFolder) } } : { status: 'notfound' };
   });
   readonly gallery = computed(() => {
     const s = this.state();
@@ -1338,7 +1340,7 @@ export class GalleryPageComponent {
     // Máy tính: thẻ nhập mã / kho ảnh đi từ sau màn hình ra (lần đầu chờ máy quay lao vào tâm hố đen)
     let first = true;
     effect(() => {
-      const hasCode = !!(this.code() ?? '').trim();
+      const hasCode = !!(this.slug() ?? '').trim();
       const status = this.state().status;
       if (!untracked(this.fx)) return;
       // lần đầu: máy quay còn đang bay vào (mở thẳng trang này) thì chờ; đã tới nơi (đổi trang từ Home) thì hiện ngay
@@ -1353,18 +1355,18 @@ export class GalleryPageComponent {
       const p = this.path().join('.');
       if (EDIT_PREVIEW) return;
       if (st.status === 'ok') {
-        this.memory.code = st.gallery.code;
+        this.memory.slug = st.gallery.slug;
         this.memory.p = p;
         this.memory.gallery = st.gallery;
       } else if (st.status === 'notfound') {
         this.memory.forget();
       }
     });
-    // Đổi mã → tải thông tin kho ảnh.
+    // Đổi kho ảnh (slug) → tải thông tin kho ảnh bằng token đã lưu trên máy (không có → thẻ nhập mã).
     effect(() => {
-      const code = (this.code() ?? '').trim();
-      if (EDIT_PREVIEW || !code) return;
-      untracked(() => this.loadGallery(code));
+      const slug = (this.slug() ?? '').trim();
+      if (EDIT_PREVIEW || !slug) return;
+      untracked(() => this.loadGallery(slug));
     });
     // Đổi thư mục → đọc thư mục con + ảnh của thư mục đó trên Drive.
     effect(() => {
@@ -1374,8 +1376,8 @@ export class GalleryPageComponent {
     });
     // Vào kho ảnh → tải danh sách ảnh đã gắn cờ.
     effect(() => {
-      const code = this.gallery()?.code ?? '';
-      untracked(() => this.loadFlags(code));
+      const auth = this.flagAuth(this.gallery());
+      untracked(() => this.loadFlags(auth));
     });
     // Đo chiều ngang lưới ảnh để xếp hàng cho vừa.
     effect((onCleanup) => {
@@ -1387,8 +1389,8 @@ export class GalleryPageComponent {
     });
     // Quay lại tab kho ảnh (vd: vừa gỡ cờ ở tab "Đã gắn cờ") → tải lại danh sách cờ.
     const refresh = () => {
-      const code = this.gallery()?.code;
-      if (code && document.visibilityState === 'visible') this.loadFlags(code, true);
+      const auth = this.flagAuth(this.gallery());
+      if (auth && document.visibilityState === 'visible') this.loadFlags(auth, true);
     };
     if (typeof document !== 'undefined') {
       document.addEventListener('visibilitychange', refresh);
@@ -1578,16 +1580,28 @@ export class GalleryPageComponent {
     scrollTo({ top: 0, behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
   }
 
-  private async loadGallery(code: string): Promise<void> {
+  private async loadGallery(slug: string): Promise<void> {
     // quay lại kho ảnh đã mở trong tab này → hiện ngay, không chờ tải lại
     const known = this.memory.gallery;
-    if (known && known.code.trim().toUpperCase() === code.toUpperCase()) {
+    if (known && known.slug === slug) {
       this.fetched.set({ status: 'ok', gallery: known });
       return;
     }
+    // máy chưa từng nhập đúng mã kho này → thẻ nhập mã (có link thôi chưa đủ)
+    const token = accessToken(slug);
+    if (!token) {
+      this.fetched.set({ status: 'locked' });
+      return;
+    }
     this.fetched.set({ status: 'loading' });
-    const st = await fetchGallery(code);
-    if (code === (this.code() ?? '').trim()) this.fetched.set(st);
+    let st = await fetchGallery({ token });
+    if (st.status === 'ok' && st.gallery.slug !== slug) st = { status: 'notfound' };
+    if (st.status === 'ok') saveAccess(slug, st.gallery.token); // gia hạn token
+    else if (st.status === 'notfound') {
+      dropAccess(slug); // token hết hạn / mã đã đổi → nhập lại mã
+      st = { status: 'locked' };
+    }
+    if (slug === (this.slug() ?? '').trim()) this.fetched.set(st);
   }
 
   private async loadListing(g: Gallery | null, path: string[]): Promise<void> {
@@ -1604,7 +1618,7 @@ export class GalleryPageComponent {
     this.listState.set('loading');
     this.pulseSkeleton();
     try {
-      const listing = await listDrive({ code: g.code, path });
+      const listing = await listDrive(EDIT_PREVIEW ? { code: g.slug, path } : { token: g.token, path });
       if (this.path().join('.') !== key) return;
       this.listing.set(listing);
       this.listState.set('idle');
@@ -1627,20 +1641,25 @@ export class GalleryPageComponent {
     }
     this.entryError.set('');
     this.checking.set(true);
-    const st = await fetchGallery(code);
+    const st = await fetchGallery({ code });
     this.checking.set(false);
     if (st.status !== 'ok') {
       this.entryError.set(st.status === 'notfound' ? 'notfound' : 'error');
       return;
     }
-    this.memory.code = st.gallery.code;
-    this.memory.gallery = st.gallery;
-    this.memory.p = '';
+    const gal = st.gallery;
+    if (!EDIT_PREVIEW) saveAccess(gal.slug, gal.token); // máy này đã nhập đúng mã → lần sau vào thẳng
+    // đang mở đúng link của kho này (link được gửi) → mở luôn tại chỗ, giữ thư mục trong link
+    const here = !EDIT_PREVIEW && (this.slug() ?? '').trim() === gal.slug;
+    this.memory.slug = gal.slug;
+    this.memory.gallery = gal;
+    this.memory.p = here ? this.path().join('.') : '';
     if (this.fx()) {
       lockFor(SUCK_S + 0.25 + EMERGE_S + 0.8);
       await this.suckIn('.entry-card');
     }
-    this.router.navigate(['/anh-cua-ban', code]);
+    if (here) this.fetched.set(st);
+    else this.router.navigate(['/anh-cua-ban', EDIT_PREVIEW ? code : gal.slug]); // không bao giờ đưa mã khách lên đường dẫn (trừ khung xem trước admin)
   }
 
   /** "Nhập mã khác": (máy tính) giao diện kho ảnh / thẻ báo lỗi bị hút vào tâm hố đen rồi mới hiện lại thẻ nhập mã. */
@@ -1961,7 +1980,7 @@ export class GalleryPageComponent {
     if (list.length === 1) return this.downloadOne(list[0]);
     if (!this.touchUi()) {
       const folder = this.trail().length ? this.trail()[this.trail().length - 1].name : '';
-      const name = [stripRich(gal.name) || gal.code, folder].filter(Boolean).join(' - ').replace(/[\\/:*?"<>|]+/g, '_');
+      const name = [stripRich(gal.name) || 'Draco', folder].filter(Boolean).join(' - ').replace(/[\\/:*?"<>|]+/g, '_');
       queueZip({ name, files: list.map((f) => ({ id: f.id, name: f.name, kind: f.kind })) });
       return;
     }
@@ -1990,12 +2009,18 @@ export class GalleryPageComponent {
 
   // ---------------- Gắn cờ ----------------
 
-  private async loadFlags(code: string, keep = false): Promise<void> {
+  /** Quyền gọi /api/flags: token (khách) — khung xem trước admin dùng mã khách. */
+  private flagAuth(g: Gallery | null): string {
+    if (!g) return '';
+    return EDIT_PREVIEW ? (g.slug ? `code=${encodeURIComponent(g.slug)}` : '') : g.token ? `token=${encodeURIComponent(g.token)}` : '';
+  }
+
+  private async loadFlags(auth: string, keep = false): Promise<void> {
     if (!keep) this.flags.set(new Map());
-    if (!code) return;
+    if (!auth) return;
     try {
-      const res = await fetch(`/api/flags?code=${encodeURIComponent(code)}`, { signal: AbortSignal.timeout(20000) });
-      if (!res.ok || code !== this.gallery()?.code) return;
+      const res = await fetch(`/api/flags?${auth}`, { signal: AbortSignal.timeout(20000) });
+      if (!res.ok || auth !== this.flagAuth(this.gallery())) return;
       this.setFlags((await res.json())?.flags);
     } catch {
       /* chưa tải được thì coi như chưa có cờ */
@@ -2018,14 +2043,16 @@ export class GalleryPageComponent {
    * lỗi thì báo và tải lại danh sách thật từ server.
    */
   private async postFlags(body: Record<string, unknown>): Promise<boolean> {
-    const code = this.gallery()?.code;
-    if (!code) return false;
+    const g = this.gallery();
+    const auth = this.flagAuth(g);
+    if (!g || !auth) return false;
+    const who = EDIT_PREVIEW ? { code: g.slug } : { token: g.token };
     const op = ++this.flagOps;
     try {
       const res = await fetch('/api/flags', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ code, ...body }),
+        body: JSON.stringify({ ...who, ...body }),
         signal: AbortSignal.timeout(20000),
       });
       const json = await res.json().catch(() => null);
@@ -2033,14 +2060,14 @@ export class GalleryPageComponent {
         // lỗi có hướng dẫn cụ thể (thao tác quá nhanh, chưa tạo bảng...) thì hiện luôn
         const msg = typeof json?.error === 'string' && (res.status < 500 || /setup\.sql/.test(json.error)) ? json.error : this.g().flagError;
         this.say(msg);
-        this.loadFlags(code, true);
+        this.loadFlags(auth, true);
         return false;
       }
       if (op === this.flagOps) this.setFlags(json?.flags);
       return true;
     } catch {
       this.say(this.g().flagError);
-      this.loadFlags(code, true);
+      this.loadFlags(auth, true);
       return false;
     }
   }
@@ -2283,10 +2310,10 @@ function readSeenHints(): Set<HintKind> {
 /** Bật lại hiệu ứng hố đen của trang Ảnh của bạn (máy tính). Hiện TẮT: giao diện đơn giản. */
 const GALLERY_FX = false;
 
-/** Hỏi /api/gallery thông tin kho ảnh của mã khách. */
-async function fetchGallery(code: string): Promise<State> {
+/** Hỏi /api/gallery thông tin kho ảnh: kiểm tra mã khách vừa nhập ({ code }) hoặc token đã lưu trên máy ({ token }). */
+async function fetchGallery(by: { code: string } | { token: string }): Promise<State> {
   try {
-    const res = await fetch(`/api/gallery?code=${encodeURIComponent(code)}`, { signal: AbortSignal.timeout(20000) });
+    const res = await fetch(`/api/gallery?${new URLSearchParams(by)}`, { signal: AbortSignal.timeout(20000) });
     if (res.status === 404) return { status: 'notfound' };
     if (!res.ok) return { status: 'error' };
     return { status: 'ok', gallery: (await res.json()) as Gallery };

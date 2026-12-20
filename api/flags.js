@@ -1,12 +1,12 @@
 // Ảnh / video khách gắn cờ trong kho ảnh (để Draco biết ảnh nào cần hậu kỳ, kèm ghi chú).
-// GET  /api/flags?code=MÃ                         : danh sách cờ của khách (khách hoặc admin)
+// GET  /api/flags?code=MÃ  (khách: ?token=TOK)    : danh sách cờ của khách (khách hoặc admin)
 // GET  /api/flags                                 : (admin) toàn bộ cờ của mọi khách
 // POST /api/flags { code, action: 'add',    items: [{ id, name, kind, folder }] }
 // POST /api/flags { code, action: 'remove', ids: [id, ...] }
 // POST /api/flags { code, action: 'note',   id, note }
-// Khách chỉ đụng được cờ của mã mình (phải đúng mã khách hàng). Có giới hạn tần suất.
+// Khách chỉ đụng được cờ của mã mình (token từ /api/gallery, hoặc đúng mã khách hàng; POST gửi { token } thay cho { code }). Có giới hạn tần suất.
 const { handle, readPortfolio, HttpError, rateLimit, clientIp, requireSameOrigin, isAdmin, supabase } = require('./_lib');
-const { findClient } = require('./_drive');
+const { findClientBy } = require('./_drive');
 
 const ID = /^[\w-]{10,120}$/;
 const MAX_PER_CLIENT = 3000;
@@ -21,7 +21,7 @@ function explain(e) {
   throw e;
 }
 
-const rowOut = (r) => ({ code: r.code, id: r.file_id, name: r.name, kind: r.kind, folder: r.folder, note: r.note, created_at: r.created_at });
+const rowOut = (r, admin) => ({ ...(admin ? { code: r.code } : {}), id: r.file_id, name: r.name, kind: r.kind, folder: r.folder, note: r.note, created_at: r.created_at });
 const text = (v, max) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
 
 module.exports = handle(async (req, res) => {
@@ -37,24 +37,26 @@ module.exports = handle(async (req, res) => {
 
   const q = req.query || {};
   const body = (req.method === 'POST' && req.body) || {};
-  const rawCode = String((req.method === 'GET' ? q.code : body.code) || '').slice(0, 64);
+  const src = req.method === 'GET' ? q : body;
+  const rawCode = String(src.code || '').slice(0, 64);
+  const token = String(src.token || '').slice(0, 200);
 
-  if (req.method === 'GET' && !rawCode) {
+  if (req.method === 'GET' && !rawCode && !token) {
     if (!admin) throw new HttpError(400, 'Thiếu mã khách hàng.');
     const rows = await supabase(`/rest/v1/client_flags?${SELECT}&order=code.asc,name.asc&limit=10000`).catch(explain);
-    return res.status(200).json({ flags: (rows || []).map(rowOut) });
+    return res.status(200).json({ flags: (rows || []).map((r) => rowOut(r, admin)) });
   }
 
   // Mã phải là mã khách hàng thật (admin cũng vậy, để không ghi rác).
   const { data } = await readPortfolio();
-  const client = findClient(data, rawCode);
+  const client = findClientBy(data, { code: rawCode, token });
   if (!client) throw new HttpError(404, 'Không tìm thấy mã khách hàng.');
   const code = String(client.code).trim().toUpperCase();
   const byCode = `code=eq.${encodeURIComponent(code)}`;
 
   if (req.method === 'GET') {
     const rows = await supabase(`/rest/v1/client_flags?${byCode}&${SELECT}&order=name.asc&limit=${MAX_PER_CLIENT}`).catch(explain);
-    return res.status(200).json({ flags: (rows || []).map(rowOut) });
+    return res.status(200).json({ flags: (rows || []).map((r) => rowOut(r, admin)) });
   }
   if (req.method !== 'POST') throw new HttpError(405, 'Method not allowed');
 
@@ -97,5 +99,5 @@ module.exports = handle(async (req, res) => {
   }
 
   const rows = await supabase(`/rest/v1/client_flags?${byCode}&${SELECT}&order=name.asc&limit=${MAX_PER_CLIENT}`).catch(explain);
-  return res.status(200).json({ flags: (rows || []).map(rowOut) });
+  return res.status(200).json({ flags: (rows || []).map((r) => rowOut(r, admin)) });
 });
