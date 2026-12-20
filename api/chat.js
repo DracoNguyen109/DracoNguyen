@@ -18,8 +18,10 @@ const MAX_BODY_CHARS = 5000; // chặn body quá lớn
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 // Chống spam / bảo vệ quota Gemini (đếm chung cho mọi máy chủ Vercel qua bảng rate_limits):
 const IP_PER_10_MIN = 20; // mỗi IP tối đa 20 câu / 10 phút
-const IP_PER_DAY = 100; // mỗi IP tối đa 100 câu / ngày
-const DEFAULT_DAILY_LIMIT = 1000; // cả trang tối đa 1000 câu / ngày (đổi bằng biến CHAT_DAILY_LIMIT)
+const IP_PER_DAY = 40; // mỗi IP tối đa 40 câu / ngày (1 người không ăn hết lượt của người khác)
+// Gói miễn phí Gemini 3.5 Flash Lite (AI Studio → Rate limit, 12/2026): 15 câu/phút, 500 câu/ngày → để dư 1 ít.
+const DEFAULT_DAILY_LIMIT = 480; // cả trang tối đa 480 câu / ngày (đổi bằng biến CHAT_DAILY_LIMIT)
+const ALL_PER_MIN = 14; // cả trang tối đa 14 câu / phút (đổi bằng biến CHAT_MINUTE_LIMIT)
 
 /** Gemini thêm chuỗi này vào cuối câu trả lời khi khách muốn nhắn trực tiếp với Draco → server tắt bot ở cuộc trò chuyện đó. */
 const HANDOFF = '[[GAP_DRACO]]';
@@ -214,9 +216,11 @@ module.exports = handle(async (req, res) => {
 
   const ip = clientIp(req);
   const dailyLimit = Math.max(1, Number(process.env.CHAT_DAILY_LIMIT) || DEFAULT_DAILY_LIMIT);
+  const minuteLimit = Math.max(1, Number(process.env.CHAT_MINUTE_LIMIT) || ALL_PER_MIN);
   await rateLimit(req, [
     { key: `chat-ip:${ip}`, max: IP_PER_10_MIN, windowSec: 600, message: 'Bạn hỏi hơi nhanh, vui lòng thử lại sau ít phút.' },
     { key: `chat-ip-day:${ip}`, max: IP_PER_DAY, windowSec: 86400, message: 'Bạn đã hỏi nhiều trong hôm nay, vui lòng quay lại vào ngày mai hoặc liên hệ trực tiếp.' },
+    { key: 'chat-all-min', max: minuteLimit, windowSec: 60, message: 'Chatbot đang trả lời nhiều người cùng lúc, bạn đợi khoảng 1 phút rồi hỏi lại nhé.' },
     { key: 'chat-all-day', max: dailyLimit, windowSec: 86400, message: 'Chatbot đã hết lượt trả lời hôm nay, bạn vui lòng nhắn Draco qua Messenger / Zalo (link ở lời chào đầu khung chat) nhé.' },
   ]);
 
