@@ -280,7 +280,7 @@ function toPublicImages(data) {
 
 /** Bot cào dữ liệu / AI / SEO: không cho gọi API (bot xem trước link như Facebook, Zalo vẫn được). */
 const BAD_BOTS =
-  /(GPTBot|ChatGPT-User|OAI-SearchBot|CCBot|ClaudeBot|Claude-Web|anthropic-ai|PerplexityBot|Bytespider|Amazonbot|Applebot-Extended|Google-Extended|meta-externalagent|Diffbot|ImagesiftBot|Omgili|YouBot|AhrefsBot|SemrushBot|MJ12bot|DotBot|BLEXBot|DataForSeoBot|PetalBot|serpstatbot|Barkrowler|scrapy|python-requests|python-urllib|aiohttp|Go-http-client|node-fetch|okhttp|PhantomJS)/i;
+  /(GPTBot|ChatGPT-User|OAI-SearchBot|CCBot|ClaudeBot|Claude-Web|anthropic-ai|PerplexityBot|Bytespider|Amazonbot|Applebot-Extended|Google-Extended|Diffbot|ImagesiftBot|Omgili|YouBot|AhrefsBot|SemrushBot|MJ12bot|DotBot|BLEXBot|DataForSeoBot|PetalBot|serpstatbot|Barkrowler|scrapy|python-requests|python-urllib|aiohttp|Go-http-client|node-fetch|okhttp|PhantomJS)/i;
 
 function isBadBot(req) {
   return BAD_BOTS.test(String((req.headers && req.headers['user-agent']) || ''));
