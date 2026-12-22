@@ -775,7 +775,8 @@ export class ChatbotComponent implements OnInit, OnDestroy {
       });
       const json = res.headers.get('content-type')?.includes('application/json') ? await res.json() : null;
       if (res.ok && Array.isArray(json?.messages)) {
-        this.messages.update((list) => list.filter((m) => !m.pending));
+        // reset = admin đã xoá cuộc trò chuyện cũ → bỏ lịch sử cũ, chỉ giữ tin của cuộc mới
+        this.messages.update((list) => (json.reset ? [] : list.filter((m) => !m.pending)));
         this.append(toMessages(json.messages));
         this.paused.set(Boolean(json.botPaused));
       } else {
@@ -817,6 +818,25 @@ export class ChatbotComponent implements OnInit, OnDestroy {
     });
   }
 
+  /**
+   * Admin đã xoá cuộc trò chuyện → bên khách mất MỌI THỨ của chat (tin, mã cuộc trò chuyện, tên, đã mở chat) như người mới:
+   * mở chat lại phải nhập tên, nút máy tính lại có chữ "Chat với Draco".
+   */
+  private forgetConversation(): void {
+    clearTimeout(this.pollTimer);
+    this.conversationId = '';
+    this.messages.set([]);
+    this.paused.set(false);
+    this.unread.set(0);
+    this.name.set('');
+    this.nameDraft.set('');
+    this.greeted.set(false);
+    if (!this.open()) this.dockCircle.set(false);
+    try {
+      [CONVERSATION_KEY, HISTORY_KEY, NAME_KEY, OPENED_KEY].forEach((k) => localStorage.removeItem(k));
+    } catch {}
+  }
+
   /** Hỏi server có tin mới không (chủ trang trả lời từ /admin). Chỉ chạy khi tab đang hiển thị. */
   private schedulePoll(delay: number): void {
     clearTimeout(this.pollTimer);
@@ -837,6 +857,10 @@ export class ChatbotComponent implements OnInit, OnDestroy {
       });
       if (res.ok) {
         const json = await res.json();
+        if (json?.gone && this.messages().some((m) => m.id > 0)) {
+          this.forgetConversation();
+          return;
+        }
         const items = toMessages(Array.isArray(json?.messages) ? json.messages : []);
         const before = this.lastId();
         this.append(items);

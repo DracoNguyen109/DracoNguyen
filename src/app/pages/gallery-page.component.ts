@@ -1588,7 +1588,7 @@ export class GalleryPageComponent {
       this.fetched.set({ status: 'ok', gallery: known });
       return;
     }
-    // máy chưa từng nhập đúng mã kho này → thẻ nhập mã (có link thôi chưa đủ)
+    // tab này chưa nhập đúng mã kho này → thẻ nhập mã (có link thôi chưa đủ)
     const token = accessToken(slug);
     if (!token) {
       this.fetched.set({ status: 'locked' });
@@ -1649,7 +1649,7 @@ export class GalleryPageComponent {
       return;
     }
     const gal = st.gallery;
-    if (!EDIT_PREVIEW) saveAccess(gal.slug, gal.token); // máy này đã nhập đúng mã → lần sau vào thẳng
+    if (!EDIT_PREVIEW) saveAccess(gal.slug, gal.token); // tab này đã nhập đúng mã → F5 / quay lại từ Home vào thẳng (đóng tab là mất)
     // đang mở đúng link của kho này (link được gửi) → mở luôn tại chỗ, giữ thư mục trong link
     const here = !EDIT_PREVIEW && (this.slug() ?? '').trim() === gal.slug;
     this.memory.slug = gal.slug;
@@ -1666,6 +1666,8 @@ export class GalleryPageComponent {
   /** "Nhập mã khác": (máy tính) giao diện kho ảnh / thẻ báo lỗi bị hút vào tâm hố đen rồi mới hiện lại thẻ nhập mã. */
   async otherCode(): Promise<void> {
     if (this.swapping) return;
+    const slug = this.memory.slug || (this.slug() ?? '').trim();
+    if (slug) dropAccess(slug); // bỏ quyền vào kho này khỏi tab → muốn vào lại phải nhập mã
     this.memory.forget();
     this.value = '';
     this.entryError.set('');

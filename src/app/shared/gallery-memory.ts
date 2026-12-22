@@ -15,7 +15,7 @@ export interface Gallery {
 /**
  * Nhớ kho ảnh đang mở + thư mục đang mở trong bộ nhớ của tab: sang Home rồi quay lại "Ảnh của bạn" thì vào THẲNG
  * kho ảnh (chuyển ngay từ route, không hiện thẻ nhập mã, không chờ tải lại). Tải lại trang (F5) thì dùng token đã lưu
- * trên máy (shared/gallery-access.ts) để vào lại.
+ * trong tab (sessionStorage, shared/gallery-access.ts) để vào lại; đóng tab là mất.
  */
 @Injectable({ providedIn: 'root' })
 export class GalleryMemory {

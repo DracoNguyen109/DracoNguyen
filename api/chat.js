@@ -153,9 +153,11 @@ async function pauseBot(conversationId) {
   });
 }
 
-async function botPausedOf(conversationId) {
-  const rows = await supabase(`/rest/v1/chat_conversations?id=eq.${conversationId}&select=bot_paused`);
-  return Boolean(rows && rows[0] && rows[0].bot_paused);
+/** Cuộc trò chuyện còn không (admin xoá thì khách cũng phải mất) + bot có đang tạm dừng. null = không đọc được. */
+async function conversationInfo(conversationId) {
+  const rows = await supabase(`/rest/v1/chat_conversations?id=eq.${conversationId}&select=bot_paused`).catch(() => null);
+  if (!Array.isArray(rows)) return null;
+  return { exists: rows.length > 0, botPaused: Boolean(rows[0] && rows[0].bot_paused) };
 }
 
 async function loadMessages(conversationId, after = 0, limit = 200) {
@@ -212,11 +214,12 @@ module.exports = handle(async (req, res) => {
     requireSameOrigin(req, { allowMissingOrigin: true });
     await rateLimit(req, [{ key: `chat-poll:${clientIp(req)}`, max: 120, windowSec: 600, memoryOnly: true }]);
     const conversationId = conversationIdOf(req.query && req.query.c);
-    const [messages, botPaused] = await Promise.all([
+    const [messages, info] = await Promise.all([
       loadMessages(conversationId, afterOf(req.query && req.query.after)),
-      botPausedOf(conversationId).catch(() => false),
+      conversationInfo(conversationId),
     ]);
-    return res.status(200).json({ messages, botPaused });
+    // gone = admin đã xoá cuộc trò chuyện → khách xoá lịch sử trên máy, lần nhắn sau bắt đầu cuộc mới
+    return res.status(200).json({ messages, botPaused: Boolean(info && info.botPaused), gone: Boolean(info && !info.exists) });
   }
 
   if (req.method !== 'POST') throw new HttpError(405, 'Method not allowed');
@@ -224,7 +227,7 @@ module.exports = handle(async (req, res) => {
   if (JSON.stringify(req.body || {}).length > MAX_BODY_CHARS) throw new HttpError(413, 'Tin nhắn quá dài.');
   const body = req.body || {};
   const conversationId = conversationIdOf(body.conversationId);
-  const after = afterOf(body.after);
+  let after = afterOf(body.after);
   const text = typeof body.text === 'string' ? body.text.trim().slice(0, MAX_TEXT) : '';
   if (!text) throw new HttpError(400, 'Chưa có câu hỏi.');
   const name = nameOf(body.name);
@@ -239,6 +242,13 @@ module.exports = handle(async (req, res) => {
     { key: 'chat-all-day', max: dailyLimit, windowSec: 86400, message: 'Chatbot đã hết lượt trả lời hôm nay, bạn vui lòng nhắn Draco qua Messenger / Zalo (link ở lời chào đầu khung chat) nhé.' },
   ]);
 
+  // 0) Khách còn giữ lịch sử của cuộc trò chuyện admin đã xoá → tin này mở lại cuộc mới; trả về đủ tin để khách bỏ lịch sử cũ.
+  let reset = false;
+  if (after > 0) {
+    const info = await conversationInfo(conversationId);
+    if (info && !info.exists) (reset = true), (after = 0);
+  }
+
   // 1) Lưu tin của khách. Chưa chạy lại setup.sql (chưa có bảng) thì vẫn trả lời, chỉ là không lưu lịch sử.
   let saved = null;
   try {
@@ -250,7 +260,7 @@ module.exports = handle(async (req, res) => {
 
   // 2) Admin đã tạm dừng bot ở cuộc trò chuyện này (đang tự trả lời) → không gọi Gemini.
   if (saved && saved.bot_paused) {
-    return res.status(200).json({ messages: await loadMessages(conversationId, after), botPaused: true });
+    return res.status(200).json({ messages: await loadMessages(conversationId, after), botPaused: true, reset });
   }
 
   const [{ data }, history] = await Promise.all([
@@ -267,5 +277,5 @@ module.exports = handle(async (req, res) => {
   }
   await addMessage(conversationId, 'model', reply);
   if (handoff) await pauseBot(conversationId).catch((e) => console.warn(`[chat] Không tắt được bot (${e.message}).`));
-  res.status(200).json({ messages: await loadMessages(conversationId, after), botPaused: handoff });
+  res.status(200).json({ messages: await loadMessages(conversationId, after), botPaused: handoff, reset });
 });
