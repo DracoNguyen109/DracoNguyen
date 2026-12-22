@@ -231,7 +231,7 @@ function requireSameOrigin(req, { allowMissingOrigin = false } = {}) {
 }
 
 /** Các mục chỉ admin + server được đọc (khớp PRIVATE_KEYS trong portfolio.data.ts). */
-const PRIVATE_KEYS = ['chatbotRules', 'chatbotKnowledge', 'clients'];
+const PRIVATE_KEYS = ['chatbotRules', 'chatbotKnowledge', 'clients', 'notify'];
 
 /** Bỏ mọi phần riêng tư trước khi trả cho khách: mục riêng tư + "Thông tin cho chatbot" của từng gói. */
 function stripPrivate(data) {

@@ -127,7 +127,7 @@ export function buildMenu(): MenuGroup[] {
   const offsite = (id: keyof PortfolioData, label: string): MenuItem => ({ id: `${id}-offsite`, label, section: id, fields: sec(id).offsite ?? [] });
   return [
     { label: 'Cài đặt trang', items: [offsite('site', 'Cài đặt trang')] },
-    { label: 'Nhắn tin với Draco', items: [{ id: CHATS_TAB, label: 'Tin nhắn' }, whole('chatbot'), whole('chatbotRules')] },
+    { label: 'Nhắn tin với Draco', items: [{ id: CHATS_TAB, label: 'Tin nhắn' }, whole('chatbot'), whole('chatbotRules'), whole('notify')] },
     { label: 'Khách hàng', items: [whole('clients', 'Khách hàng')] },
     { label: 'Thư viện ảnh', items: [{ id: LIBRARY_TAB, label: 'Thư viện ảnh' }] },
     { label: 'Lưu trữ & dung lượng', items: [{ id: STORAGE_TAB, label: 'Lưu trữ & dung lượng' }] },
@@ -427,6 +427,14 @@ export const SECTIONS: SectionDef[] = [
         rows: 14,
         hint: 'Những điều chatbot cần biết thêm về bạn (thiết bị, chính sách cọc, lịch làm việc...). Nội dung đang hiện trên trang chatbot đã TỰ ĐỌC được, không cần chép lại. RIÊNG TƯ như ô trên.',
       },
+    ],
+  },
+  {
+    id: 'notify',
+    label: 'Thông báo Telegram',
+    fields: [
+      { key: 'telegramToken', label: 'Token bot', type: 'text', hint: 'Lấy từ @BotFather (/newbot), dạng 123456:ABC... RIÊNG TƯ: khách không xem được. Trống = không báo.' },
+      { key: 'telegramChatId', label: 'Chat ID', type: 'text', hint: 'Bấm Start với bot, rồi mở https://api.telegram.org/bot<token>/getUpdates → số trong "chat":{"id": ...}' },
     ],
   },
 ];

@@ -9,6 +9,8 @@
 //   2) "Thông tin của tôi"    (data.chatbotRules.knowledge, cùng tab; dữ liệu cũ chưa lưu lại: data.chatbotKnowledge.content)
 //   3) TOÀN BỘ nội dung đang hiện trên trang portfolio (thông tin cá nhân, dự án, bảng giá, liên hệ...)
 // CHỈ chạy trên server: GEMINI_API_KEY không bao giờ được gửi xuống trình duyệt.
+// Báo Telegram cho Draco khi có khách nhắn (token + chat id nhập ở admin → Thông báo Telegram; dự phòng TELEGRAM_BOT_TOKEN + TELEGRAM_CHAT_ID trên Vercel): chỉ 1 dòng
+// "Tin nhắn mới từ: <tên> - <số phiên>", báo khi cuộc trò chuyện vừa có tin chưa đọc đầu tiên (đọc ở admin xong mới báo lại).
 const { handle, readPortfolio, supabase, HttpError, rateLimit, clientIp, requireSameOrigin } = require('./_lib');
 
 const DEFAULT_MODEL = 'gemini-2.5-flash';
@@ -58,6 +60,7 @@ function visibleContent(data) {
   delete copy.chatbotRules;
   delete copy.chatbotKnowledge;
   delete copy.clients; // mã khách hàng + kho ảnh: riêng tư
+  delete copy.notify; // token Telegram: riêng tư
   if (copy.site) {
     delete copy.site.introEnabled;
     delete copy.site.introSignature;
@@ -143,6 +146,33 @@ async function setName(conversationId, name) {
     headers: { 'Content-Type': 'application/json', Prefer: 'return=minimal' },
     body: JSON.stringify({ name }),
   });
+}
+
+/**
+ * Báo Telegram: chỉ khi tin này là tin CHƯA ĐỌC ĐẦU TIÊN của cuộc trò chuyện (unread_admin = 1) → khách nhắn liên tục
+ * không bị spam; Draco mở cuộc trò chuyện ở admin (đánh dấu đã đọc) rồi khách nhắn tiếp thì báo lại. Không bao giờ lỗi.
+ */
+async function notifyOwner(conversationId, name) {
+  try {
+    // ưu tiên token / chat id nhập ở admin (Nhắn tin với Draco → Thông báo Telegram), trống thì dùng biến Vercel
+    const n = ((await readPortfolio().catch(() => null)) || {}).data?.notify || {};
+    const token = String(n.telegramToken || process.env.TELEGRAM_BOT_TOKEN || '').trim();
+    const chatId = String(n.telegramChatId || process.env.TELEGRAM_CHAT_ID || '').trim();
+    if (!token || !chatId || !/^\d+:[\w-]+$/.test(token)) return;
+    const rows = await supabase(`/rest/v1/chat_conversations?id=eq.${conversationId}&select=*`);
+    const c = rows && rows[0];
+    if (!c || c.unread_admin !== 1) return;
+    const who = `${(c.name || name || 'Khách').trim()} - ${c.seq || '#' + conversationId.slice(0, 6)}`;
+    const r = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ chat_id: chatId, text: `Tin nhắn mới từ: ${who}`, disable_web_page_preview: true }),
+      signal: AbortSignal.timeout(4000),
+    });
+    if (!r.ok) console.warn(`[chat] Telegram báo lỗi ${r.status}: ${(await r.text().catch(() => '')).slice(0, 200)}`);
+  } catch (e) {
+    console.warn(`[chat] Không gửi được thông báo Telegram (${e.message}).`);
+  }
 }
 
 async function pauseBot(conversationId) {
@@ -258,16 +288,25 @@ module.exports = handle(async (req, res) => {
     console.warn(`[chat] Không lưu được lịch sử (${e.message}). Hãy chạy lại supabase/setup.sql.`);
   }
 
+  // báo Telegram chạy song song với Gemini; luôn chờ xong TRƯỚC khi trả lời (Vercel dừng hàm ngay sau khi trả lời)
+  const notified = saved ? notifyOwner(conversationId, name) : Promise.resolve();
+
   // 2) Admin đã tạm dừng bot ở cuộc trò chuyện này (đang tự trả lời) → không gọi Gemini.
   if (saved && saved.bot_paused) {
-    return res.status(200).json({ messages: await loadMessages(conversationId, after), botPaused: true, reset });
+    const [messages] = await Promise.all([loadMessages(conversationId, after), notified]);
+    return res.status(200).json({ messages, botPaused: true, reset });
   }
 
-  const [{ data }, history] = await Promise.all([
-    readPortfolio(),
-    saved ? loadMessages(conversationId, 0, MAX_MESSAGES) : Promise.resolve([{ role: 'user', text }]),
-  ]);
-  const raw = await askGemini(data, toGeminiContents(history), name);
+  let raw;
+  try {
+    const [{ data }, history] = await Promise.all([
+      readPortfolio(),
+      saved ? loadMessages(conversationId, 0, MAX_MESSAGES) : Promise.resolve([{ role: 'user', text }]),
+    ]);
+    raw = await askGemini(data, toGeminiContents(history), name);
+  } finally {
+    await notified; // Gemini lỗi vẫn báo Telegram xong rồi mới trả lỗi
+  }
   // khách muốn nhắn trực tiếp với Draco → bỏ chuỗi đánh dấu, tắt bot ở cuộc trò chuyện này (Draco trả lời từ admin)
   const handoff = raw.includes(HANDOFF);
   const reply = raw.split(HANDOFF).join('').trim() || 'Mình đã chuyển tin nhắn của bạn cho Draco, Draco sẽ trả lời ngay tại đây nhé.';
