@@ -46,6 +46,10 @@ export interface ChatConversation {
   message_count: number;
   unread_admin: number;
   bot_paused: boolean;
+  /** Tên khách nhập khi mở chat (trống = khách cũ chưa nhập). */
+  name?: string;
+  /** Số phiên dễ nhớ (100001, 100002...); chưa chạy lại setup.sql thì chưa có. */
+  seq?: number;
 }
 
 /** 1 ảnh / video khách gắn cờ (bảng client_flags). */

@@ -30,7 +30,7 @@ module.exports = handle(async (req, res) => {
 
   if (req.method === 'GET' && !q.id) {
     const conversations = await supabase(
-      '/rest/v1/chat_conversations?select=id,created_at,updated_at,last_message,last_role,message_count,unread_admin,bot_paused&order=updated_at.desc&limit=300',
+      '/rest/v1/chat_conversations?select=*&order=updated_at.desc&limit=300',
     ).catch(explain);
     const unread = (conversations || []).reduce((sum, c) => sum + (c.unread_admin || 0), 0);
     return res.status(200).json({ conversations: conversations || [], unread });

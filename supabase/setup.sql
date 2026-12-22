@@ -166,6 +166,11 @@ create table if not exists public.chat_conversations (
   bot_paused    boolean not null default false
 );
 alter table public.chat_conversations enable row level security;
+-- Tên khách nhập khi mở khung chat + số phiên dễ nhớ (admin thấy "Toại Công - 100031"); trùng tên vẫn phân biệt bằng số.
+create sequence if not exists public.chat_conversation_seq start 100001;
+alter table public.chat_conversations add column if not exists name text not null default '';
+alter table public.chat_conversations add column if not exists seq bigint not null default nextval('public.chat_conversation_seq');
+grant usage, select on sequence public.chat_conversation_seq to service_role;
 create index if not exists chat_conversations_updated_idx on public.chat_conversations (updated_at desc);
 
 create table if not exists public.chat_messages (

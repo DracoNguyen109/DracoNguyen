@@ -1,5 +1,5 @@
 // Chatbot AI (Google Gemini) cho khách xem trang + lưu lịch sử trò chuyện để admin xem/trả lời.
-// POST /api/chat  { conversationId, text, after } : khách gửi tin. Server lưu tin, gọi Gemini (trừ khi admin
+// POST /api/chat  { conversationId, text, after, name } : khách gửi tin (name = tên khách nhập khi mở chat, admin thấy "Tên - số phiên"). Server lưu tin, gọi Gemini (trừ khi admin
 //                  đã tạm dừng bot ở cuộc trò chuyện này), lưu câu trả lời, trả về các tin mới có id > after.
 // GET  /api/chat?c=<conversationId>&after=<id>    : lấy tin mới (vd: chủ trang vừa trả lời từ /admin).
 // role: 'user' = khách, 'model' = chatbot AI, 'owner' = chủ trang trả lời trực tiếp.
@@ -131,6 +131,20 @@ async function addMessage(conversationId, role, text) {
 }
 
 /** Tắt bot AI ở cuộc trò chuyện (khách muốn nhắn trực tiếp với Draco). Draco bật lại ở admin bằng nút "Bot AI". */
+/** Tên khách: bỏ ký tự điều khiển, gộp khoảng trắng, tối đa 40 ký tự. */
+function nameOf(value) {
+  return typeof value === 'string' ? value.replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 40) : '';
+}
+
+/** Ghi tên khách vào cuộc trò chuyện (chỉ khi chưa có tên → mỗi phiên giữ 1 tên). */
+async function setName(conversationId, name) {
+  await supabase(`/rest/v1/chat_conversations?id=eq.${conversationId}&name=eq.`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', Prefer: 'return=minimal' },
+    body: JSON.stringify({ name }),
+  });
+}
+
 async function pauseBot(conversationId) {
   await supabase(`/rest/v1/chat_conversations?id=eq.${conversationId}`, {
     method: 'PATCH',
@@ -151,7 +165,7 @@ async function loadMessages(conversationId, after = 0, limit = 200) {
   return (rows || []).reverse();
 }
 
-async function askGemini(data, contents) {
+async function askGemini(data, contents, name = '') {
   const apiKey = (process.env.GEMINI_API_KEY || '').trim();
   const model = (process.env.GEMINI_MODEL || DEFAULT_MODEL).trim();
   if (!apiKey) throw new HttpError(503, 'Chatbot chưa được cấu hình (thiếu GEMINI_API_KEY trên Vercel).');
@@ -164,7 +178,7 @@ async function askGemini(data, contents) {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
         body: JSON.stringify({
-          systemInstruction: { parts: [{ text: buildSystemPrompt(data) }] },
+          systemInstruction: { parts: [{ text: buildSystemPrompt(data) + (name ? `\n\nTên khách đang trò chuyện (khách tự nhập): ${name}. Có thể gọi khách bằng tên này cho thân thiện.` : '') }] },
           contents,
           generationConfig: { temperature: 0.6 },
         }),
@@ -213,6 +227,7 @@ module.exports = handle(async (req, res) => {
   const after = afterOf(body.after);
   const text = typeof body.text === 'string' ? body.text.trim().slice(0, MAX_TEXT) : '';
   if (!text) throw new HttpError(400, 'Chưa có câu hỏi.');
+  const name = nameOf(body.name);
 
   const ip = clientIp(req);
   const dailyLimit = Math.max(1, Number(process.env.CHAT_DAILY_LIMIT) || DEFAULT_DAILY_LIMIT);
@@ -228,6 +243,7 @@ module.exports = handle(async (req, res) => {
   let saved = null;
   try {
     saved = await addMessage(conversationId, 'user', text);
+    if (name) await setName(conversationId, name).catch((e) => console.warn(`[chat] Không lưu được tên khách (${e.message}).`));
   } catch (e) {
     console.warn(`[chat] Không lưu được lịch sử (${e.message}). Hãy chạy lại supabase/setup.sql.`);
   }
@@ -241,7 +257,7 @@ module.exports = handle(async (req, res) => {
     readPortfolio(),
     saved ? loadMessages(conversationId, 0, MAX_MESSAGES) : Promise.resolve([{ role: 'user', text }]),
   ]);
-  const raw = await askGemini(data, toGeminiContents(history));
+  const raw = await askGemini(data, toGeminiContents(history), name);
   // khách muốn nhắn trực tiếp với Draco → bỏ chuỗi đánh dấu, tắt bot ở cuộc trò chuyện này (Draco trả lời từ admin)
   const handoff = raw.includes(HANDOFF);
   const reply = raw.split(HANDOFF).join('').trim() || 'Mình đã chuyển tin nhắn của bạn cho Draco, Draco sẽ trả lời ngay tại đây nhé.';

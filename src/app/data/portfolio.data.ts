@@ -282,6 +282,10 @@ export interface PortfolioData {
     errorMessage: string;
     ownerBadge: string;
     pausedNotice: string;
+    /** Hỏi tên trước khi chat (chữ cố định). */
+    namePrompt: string;
+    namePlaceholder: string;
+    nameButton: string;
   };
   /** "File" yêu cầu khi trả lời. RIÊNG TƯ: /api/portfolio không trả về cho khách, chỉ server chatbot đọc. */
   /** + knowledge = "file" thông tin về chủ trang (bản cũ là mục riêng chatbotKnowledge, tự chuyển vào đây). */
@@ -585,6 +589,9 @@ export const DEFAULT_DATA: PortfolioData = {
     errorMessage: 'Xin lỗi, trợ lý đang bận. Bạn thử lại sau hoặc nhắn Draco qua Messenger / Zalo (link ở lời chào phía trên) nhé.',
     ownerBadge: 'Trả lời trực tiếp',
     pausedNotice: 'Tin nhắn đã được gửi tới Draco. Bạn chờ chút nhé, mình sẽ trả lời ngay tại đây.',
+    namePrompt: 'Xin chào! Trước khi bắt đầu, bạn cho mình biết tên của bạn nhé.',
+    namePlaceholder: 'Tên của bạn',
+    nameButton: 'Bắt đầu',
   },
   chatbotRules: {
     content: [
@@ -644,7 +651,7 @@ const FIXED: Partial<Record<keyof PortfolioData, readonly string[] | '*'>> = {
   gallery: '*',
   site: ['updateMessage', 'updateButton'],
   footer: ['text'],
-  chatbot: ['launcherLabel', 'title', 'subtitle', 'placeholder', 'sendLabel', 'closeLabel', 'typingText', 'errorMessage', 'ownerBadge', 'pausedNotice', 'greeting'],
+  chatbot: ['launcherLabel', 'title', 'subtitle', 'placeholder', 'sendLabel', 'closeLabel', 'typingText', 'errorMessage', 'ownerBadge', 'pausedNotice', 'greeting', 'namePrompt', 'namePlaceholder', 'nameButton'],
 };
 
 function applyFixed(merged: PortfolioData): void {

@@ -1,4 +1,4 @@
-import { Component, ElementRef, HostListener, OnDestroy, OnInit, computed, effect, inject, signal, viewChild } from '@angular/core';
+import { Component, ElementRef, HostListener, OnDestroy, OnInit, computed, effect, inject, signal, untracked, viewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { PortfolioService } from '../services/portfolio.service';
 import { UpdateService } from '../services/update.service';
@@ -22,6 +22,9 @@ const HISTORY_KEY = 'chatbot-history-v2';
 const CONVERSATION_KEY = 'chatbot-conversation';
 /** Khách đã từng mở khung chat trên máy này → nút mở chỉ còn vòng tròn ảnh đại diện. */
 const OPENED_KEY = 'chatbot-opened';
+/** Tên khách đã nhập (bắt buộc trước khi chat). */
+const NAME_KEY = 'chatbot-name';
+const MAX_NAME = 40;
 const MAX_INPUT = 1000;
 const POLL_OPEN_MS = 10_000; // đang mở khung chat: hỏi tin mới mỗi 10 giây
 const POLL_CLOSED_MS = 60_000; // đang thu gọn: mỗi 60 giây (để hiện số tin mới trên nút)
@@ -65,6 +68,13 @@ import { EditTargetDirective } from '../shared/edit-target.directive';
         </header>
 
         <div #list class="messages" aria-live="polite">
+          @if (!name()) {
+          <!-- chưa có tên: hỏi tên trước, nhập xong mới chat được (admin thấy "Tên - số phiên") -->
+          <div class="row">
+            <span class="mini bot" aria-hidden="true"></span>
+            <p class="msg model" [innerHTML]="c().namePrompt | rich"></p>
+          </div>
+          } @else {
           <!-- lời chào (1 tin, chữ cố định): Messenger / Zalo là link tím (mở web đó) -->
           <div class="row">
             <span class="mini bot" aria-hidden="true"></span>
@@ -111,9 +121,29 @@ import { EditTargetDirective } from '../shared/edit-target.directive';
               }
             </div>
           }
+          }
         </div>
 
         <!-- textarea (không phải input) + form autocomplete off: Chrome điện thoại không hiện thanh gợi ý mật khẩu / thẻ / địa chỉ trên bàn phím -->
+        @if (!name()) {
+          <form (ngSubmit)="saveName()" autocomplete="off">
+            <input
+              #nameInput
+              type="text"
+              name="chat-name"
+              autocomplete="off"
+              autocapitalize="words"
+              enterkeyhint="go"
+              (focus)="scrollSoon()"
+              [maxlength]="maxName"
+              [placeholder]="c().namePlaceholder | plain"
+              [attr.aria-label]="c().namePlaceholder | plain"
+              [ngModel]="nameDraft()"
+              (ngModelChange)="nameDraft.set($event)"
+            />
+            <button type="submit" class="btn btn-primary" [disabled]="!cleanName(nameDraft())" [innerHTML]="c().nameButton | rich"></button>
+          </form>
+        } @else {
         <form (ngSubmit)="send()" autocomplete="off">
           <textarea
             #input
@@ -131,6 +161,7 @@ import { EditTargetDirective } from '../shared/edit-target.directive';
           ></textarea>
           <button type="submit" class="btn btn-primary" [disabled]="loading() || !draft().trim()" [innerHTML]="c().sendLabel | rich"></button>
         </form>
+        }
       </section>
     } @else if (ready() && !atCover()) {
       <button #launcher type="button" class="launcher" appEdit="chatbot" appEditLabel="chatbot" [class.dock-circle]="dockCircle()" [class.raised]="updates.available()" [class.over-lock]="locked()" [attr.aria-label]="c().launcherLabel | plain" (click)="toggle()">
@@ -211,6 +242,7 @@ import { EditTargetDirective } from '../shared/edit-target.directive';
       border-radius: 50%;
       background: var(--nav-bg-solid);
     }
+    .launcher.dock-circle:hover { border-color: var(--primary-light); } /* viền phải cũng sáng (không thiếu 1/4 vòng) */
     .launcher.dock-circle .avatar { width: 46px; height: 46px; border: 0; }
     .launcher.dock-circle .badge { position: absolute; top: -4px; right: -4px; }
     /* điện thoại / màn dọc: chỉ 1 vòng tròn logo (không thẻ nửa viên nang) */
@@ -440,6 +472,22 @@ import { EditTargetDirective } from '../shared/edit-target.directive';
       padding: 12px;
       border-top: 1px solid var(--border);
     }
+    form input {
+      flex: 1;
+      min-width: 0;
+      padding: 10px 14px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      font: inherit;
+      font-size: 16px; /* >= 16px để iPhone không tự phóng to khi gõ */
+    }
+    form input:focus {
+      outline: none;
+      border-color: var(--border-strong);
+      box-shadow: 0 0 0 3px var(--primary-soft);
+    }
     textarea {
       resize: none;
       overflow: hidden;
@@ -519,6 +567,11 @@ export class ChatbotComponent implements OnInit, OnDestroy {
   /** Lời chào đã hiện: lần đầu mở khung chat (chưa có tin) thì "đang trả lời..." một chút rồi mới chào. */
   readonly greeted = signal(readHistory().length > 0);
   readonly maxInput = MAX_INPUT;
+  readonly maxName = MAX_NAME;
+  /** Tên khách (bắt buộc trước khi chat; lưu trên máy, gửi kèm mỗi tin để admin thấy "Tên - số phiên"). Trùng tên không sao. */
+  readonly name = signal(readName());
+  readonly nameDraft = signal('');
+  readonly cleanName = cleanName;
   readonly stripText = stripRich;
 
   readonly open = signal(false);
@@ -542,6 +595,7 @@ export class ChatbotComponent implements OnInit, OnDestroy {
   private readonly launcher = viewChild<ElementRef<HTMLElement>>('launcher');
   private readonly list = viewChild<ElementRef<HTMLElement>>('list');
   private readonly input = viewChild<ElementRef<HTMLTextAreaElement>>('input');
+  private readonly nameInput = viewChild<ElementRef<HTMLInputElement>>('nameInput');
 
   constructor() {
     if (!this.ready()) {
@@ -559,6 +613,10 @@ export class ChatbotComponent implements OnInit, OnDestroy {
     effect((onCleanup) => {
       if (this.open() && this.mobile()) onCleanup(freezePage(() => this.scrollSoon()));
     });
+    // điện thoại: quay lại tấm bìa (hero) thì đóng khung chat đang mở (bìa không có chat)
+    effect(() => {
+      if (this.atCover() && untracked(this.open)) this.close();
+    });
   }
 
   /** Nút mở trượt từ ngoài mép phải vào. */
@@ -571,8 +629,8 @@ export class ChatbotComponent implements OnInit, OnDestroy {
     if (prefersReducedMotion()) return;
     const delay = this.slid ? 500 : 0; // đóng khung chat → 0.5 giây sau nút mới hiện lại
     this.slid = true;
-    // điện thoại / màn dọc: nút là 1 vòng tròn → chỉ hiện mờ dần tại chỗ (không trượt từ mép phải)
-    if (this.mobile()) {
+    // nút là 1 vòng tròn (điện thoại / màn dọc, hoặc máy tính sau lần mở chat đầu) → chỉ hiện mờ dần tại chỗ (không trượt từ mép phải)
+    if (this.mobile() || this.dockCircle()) {
       el.style.opacity = '0';
       try {
         const { animate } = await loadAnime();
@@ -584,7 +642,7 @@ export class ChatbotComponent implements OnInit, OnDestroy {
       return;
     }
     // máy tính: nửa viên nang trượt từ ngoài mép phải vào
-    const off = el.offsetWidth * 1.1 + 24; // + lề phải của vòng tròn
+    const off = el.offsetWidth * 1.1;
     el.style.transform = `translateX(${off}px)`;
     try {
       const { animate } = await loadAnime();
@@ -618,21 +676,40 @@ export class ChatbotComponent implements OnInit, OnDestroy {
         localStorage.setItem(OPENED_KEY, '1');
       } catch {}
     }
-    if (!this.greeted()) {
-      if (this.messages().length || prefersReducedMotion()) this.greeted.set(true);
-      else
-        setTimeout(() => {
-          this.greeted.set(true);
-          requestAnimationFrame(() => this.animateLastMessage());
-        }, 900);
-    }
+    if (this.name()) this.greet();
     this.unread.set(0);
     this.schedulePoll(POLL_OPEN_MS);
     requestAnimationFrame(() => {
       this.scrollToBottom();
       // điện thoại: không tự mở bàn phím, để khách đọc lời chào + câu gợi ý trước
-      if (!this.mobile()) this.input()?.nativeElement.focus();
+      if (!this.mobile()) (this.input() ?? this.nameInput())?.nativeElement.focus();
       this.animatePanel(true);
+    });
+  }
+
+  /** Lần đầu (chưa có tin): "đang trả lời..." một chút rồi mới chào. */
+  private greet(): void {
+    if (this.greeted()) return;
+    if (this.messages().length || prefersReducedMotion()) this.greeted.set(true);
+    else
+      setTimeout(() => {
+        this.greeted.set(true);
+        requestAnimationFrame(() => this.animateLastMessage());
+      }, 900);
+  }
+
+  /** Khách nhập tên xong → lưu trên máy, hiện lời chào + ô chat. */
+  saveName(): void {
+    const n = cleanName(this.nameDraft());
+    if (!n) return;
+    this.name.set(n);
+    try {
+      localStorage.setItem(NAME_KEY, n);
+    } catch {}
+    this.greet();
+    requestAnimationFrame(() => {
+      this.scrollToBottom();
+      if (!this.mobile()) this.input()?.nativeElement.focus();
     });
   }
 
@@ -693,7 +770,7 @@ export class ChatbotComponent implements OnInit, OnDestroy {
       const res = await fetch('/api/chat', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ conversationId: this.conversationId, text: question, after: this.lastId() }),
+        body: JSON.stringify({ conversationId: this.conversationId, text: question, after: this.lastId(), name: this.name() }),
         signal: AbortSignal.timeout(40000),
       });
       const json = res.headers.get('content-type')?.includes('application/json') ? await res.json() : null;
@@ -893,5 +970,18 @@ function readOpened(): boolean {
     return localStorage.getItem(OPENED_KEY) === '1';
   } catch {
     return false;
+  }
+}
+
+/** Tên gọn: bỏ ký tự điều khiển, gộp khoảng trắng, tối đa 40 ký tự. */
+function cleanName(v: string): string {
+  return (v || '').replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, MAX_NAME);
+}
+
+function readName(): string {
+  try {
+    return cleanName(localStorage.getItem(NAME_KEY) || '');
+  } catch {
+    return '';
   }
 }

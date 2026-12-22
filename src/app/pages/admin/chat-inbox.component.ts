@@ -30,7 +30,7 @@ const POLL_MS = 15_000;
         @for (c of conversations(); track c.id) {
           <button type="button" class="conv" [class.active]="c.id === activeId()" [class.unread]="c.unread_admin > 0" (click)="open(c.id)">
             <span class="conv-top">
-              <strong>Khách #{{ c.id.slice(0, 6) }}</strong>
+              <strong>{{ label(c) }}</strong>
               <small>{{ timeAgo(c.updated_at) }}</small>
             </span>
             <span class="preview">{{ rolePrefix(c.last_role) }}{{ c.last_message }}</span>
@@ -52,7 +52,7 @@ const POLL_MS = 15_000;
           <header>
             <button type="button" class="link back" (click)="activeId.set(null)">← Danh sách</button>
             <div class="thread-title">
-              <strong>Khách #{{ c.id.slice(0, 6) }}</strong>
+              <strong>{{ label(c) }}</strong>
               <small>Bắt đầu {{ fullTime(c.created_at) }}</small>
             </div>
             <button type="button" class="btn btn-outline bot-toggle" [class.on]="!botPaused()" (click)="toggleBot()" [disabled]="busy()"
@@ -352,6 +352,11 @@ export class ChatInboxComponent implements OnInit, OnDestroy {
   readonly notify = input.required<(text: string, error?: boolean) => void>();
 
   readonly conversations = signal<ChatConversation[]>([]);
+  /** "Tên - số phiên" (vd "Toại Công - 100031"); trùng tên vẫn phân biệt bằng số. Khách cũ chưa nhập tên = "Khách". */
+  label(c: ChatConversation): string {
+    const num = c.seq ? String(c.seq) : '#' + c.id.slice(0, 6);
+    return `${c.name?.trim() || 'Khách'} - ${num}`;
+  }
   readonly activeId = signal<string | null>(null);
   readonly active = computed(() => this.conversations().find((c) => c.id === this.activeId()) ?? null);
   readonly messages = signal<ChatMessageRow[]>([]);
@@ -474,7 +479,7 @@ export class ChatInboxComponent implements OnInit, OnDestroy {
     if (!c) return;
     const ok = await this.ask()({
       title: 'Xoá cuộc trò chuyện?',
-      message: `Xoá vĩnh viễn cuộc trò chuyện với Khách #${c.id.slice(0, 6)} (${c.message_count} tin). Không thể hoàn tác.`,
+      message: `Xoá vĩnh viễn cuộc trò chuyện với ${this.label(c)} (${c.message_count} tin). Không thể hoàn tác.`,
       confirmLabel: 'Xoá',
     });
     if (!ok) return;
