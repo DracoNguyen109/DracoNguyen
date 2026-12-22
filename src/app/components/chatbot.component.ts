@@ -22,8 +22,6 @@ const CONVERSATION_KEY = 'chatbot-conversation';
 const MAX_INPUT = 1000;
 const POLL_OPEN_MS = 10_000; // đang mở khung chat: hỏi tin mới mỗi 10 giây
 const POLL_CLOSED_MS = 60_000; // đang thu gọn: mỗi 60 giây (để hiện số tin mới trên nút)
-/** Trình duyệt trong app không báo bàn phím: khung chat chỉ cao ~55% màn hình khi đang gõ (bàn phím ~45%). */
-const KB_GUESS = 0.55;
 
 /**
  * "Chat với Draco" ở góc dưới phải: nơi khách nhắn tin cho Draco trên web. Bot AI trả lời giúp cho tới khi Draco trả lời
@@ -799,60 +797,18 @@ function freezePage(onResize: () => void): () => void {
   });
 
   const vv = window.visualViewport;
-  // chiều cao màn hình lúc chưa có bàn phím
-  const base = Math.max(vv?.height ?? 0, innerHeight);
-  /**
-   * Trình duyệt trong app (Messenger, Threads, Instagram...): bàn phím đè lên trang mà KHÔNG báo gì (visualViewport và
-   * innerHeight không đổi) → ô nhập bị che. Ô nhập đang được chọn mà màn hình không co → tự đoán bàn phím chiếm
-   * ~45% màn hình, khung chat co lại cho ô nhập nằm trên bàn phím. Trình duyệt báo đúng thì dùng số thật.
-   */
-  let guess = false;
   const fit = () => {
-    const h = Math.min(vv?.height ?? innerHeight, innerHeight);
-    if (guess && h < base * 0.8) guess = false;
-    root.style.setProperty('--vv-h', `${guess ? Math.round(base * KB_GUESS) : h}px`);
-    root.style.setProperty('--vv-top', `${guess ? 0 : (vv?.offsetTop ?? 0)}px`);
+    if (!vv) return;
+    root.style.setProperty('--vv-h', `${vv.height}px`);
+    root.style.setProperty('--vv-top', `${vv.offsetTop}px`);
     onResize(); // bàn phím bật / tắt: khung chat co lại, cuộn tới tin mới nhất
   };
   fit();
   vv?.addEventListener('resize', fit);
   vv?.addEventListener('scroll', fit);
-  addEventListener('resize', fit);
-
-  const touch = matchMedia('(pointer: coarse)').matches;
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  const typing = () => document.activeElement instanceof HTMLTextAreaElement && !!document.activeElement.closest('app-chatbot');
-  const onFocusIn = () => {
-    if (!touch || !typing()) return;
-    clearTimeout(timer);
-    // chờ bàn phím bật xong (~0.3–0.5 giây) rồi mới xem màn hình có co lại không
-    timer = setTimeout(() => {
-      const h = Math.min(vv?.height ?? innerHeight, innerHeight);
-      if (typing() && !guess && h >= base * 0.8) {
-        guess = true;
-        fit();
-      }
-    }, 650);
-  };
-  const onFocusOut = () => {
-    clearTimeout(timer);
-    // bấm nút Gửi thì ô nhập mất focus rồi được chọn lại ngay → chờ chút mới bỏ đoán
-    timer = setTimeout(() => {
-      if (guess && !typing()) {
-        guess = false;
-        fit();
-      }
-    }, 250);
-  };
-  document.addEventListener('focusin', onFocusIn);
-  document.addEventListener('focusout', onFocusOut);
 
   return () => {
     active = false;
-    clearTimeout(timer);
-    document.removeEventListener('focusin', onFocusIn);
-    document.removeEventListener('focusout', onFocusOut);
-    removeEventListener('resize', fit);
     root.classList.remove('chat-open');
     coverHole(false);
     loadGsap().then(({ gsap }) => {
