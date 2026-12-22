@@ -7,7 +7,7 @@ import { RichPipe } from '../../shared/rich-text';
 const POLL_MS = 15_000;
 
 /**
- * /admin → Nhắn tin với Draco → Tin nhắn.
+ * /admin → Chat → Tin nhắn.
  * Xem từng cuộc trò chuyện của khách với chatbot, trả lời trực tiếp (khách thấy là tin từ chủ trang),
  * tạm dừng/bật lại bot AI cho từng cuộc, xoá cuộc trò chuyện.
  */

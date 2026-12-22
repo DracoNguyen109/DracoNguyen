@@ -52,7 +52,7 @@ import { EditTargetDirective } from '../shared/edit-target.directive';
       @if (mobile()) {
         <div #backdrop class="backdrop" (click)="close()"></div>
       }
-      <section #panel class="panel glass" appEdit="chatbot" appEditLabel="chatbot" role="dialog" [attr.aria-modal]="mobile() || null" [class.over-lock]="locked()" [attr.aria-label]="c().title | plain" [class.raised]="updates.available()">
+      <section #panel class="panel glass" [class.asking]="!name()" appEdit="chatbot" appEditLabel="chatbot" role="dialog" [attr.aria-modal]="mobile() || null" [class.over-lock]="locked()" [attr.aria-label]="c().title | plain" [class.raised]="updates.available()">
         <header>
           <span class="avatar">
             @if (avatar()) {
@@ -68,13 +68,6 @@ import { EditTargetDirective } from '../shared/edit-target.directive';
         </header>
 
         <div #list class="messages" aria-live="polite">
-          @if (!name()) {
-          <!-- chưa có tên: hỏi tên trước, nhập xong mới chat được (admin thấy "Tên - số phiên") -->
-          <div class="row">
-            <span class="mini bot" aria-hidden="true"></span>
-            <p class="msg model" [innerHTML]="c().namePrompt | rich"></p>
-          </div>
-          } @else {
           <!-- lời chào (1 tin, chữ cố định): Messenger / Zalo là link tím (mở web đó) -->
           <div class="row">
             <span class="mini bot" aria-hidden="true"></span>
@@ -121,13 +114,15 @@ import { EditTargetDirective } from '../shared/edit-target.directive';
               }
             </div>
           }
-          }
         </div>
 
         <!-- textarea (không phải input) + form autocomplete off: Chrome điện thoại không hiện thanh gợi ý mật khẩu / thẻ / địa chỉ trên bàn phím -->
         @if (!name()) {
-          <form (ngSubmit)="saveName()" autocomplete="off">
+          <!-- chưa có tên: lớp mờ đè lên TOÀN BỘ khung chat (nút ✕ vẫn nổi trên), nhập tên + Xác nhận mới vào chat (admin thấy "Tên - số phiên") -->
+          <form #nameVeil class="name-veil" (ngSubmit)="saveName()" autocomplete="off">
+            <label class="name-ask" for="chat-name" [innerHTML]="c().namePrompt | rich"></label>
             <input
+              id="chat-name"
               #nameInput
               type="text"
               name="chat-name"
@@ -143,8 +138,8 @@ import { EditTargetDirective } from '../shared/edit-target.directive';
             />
             <button type="submit" class="btn btn-primary" [disabled]="!cleanName(nameDraft())" [innerHTML]="c().nameButton | rich"></button>
           </form>
-        } @else {
-        <form (ngSubmit)="send()" autocomplete="off">
+        }
+        <form (ngSubmit)="send()" autocomplete="off" [attr.inert]="name() ? null : ''">
           <textarea
             #input
             rows="1"
@@ -161,7 +156,6 @@ import { EditTargetDirective } from '../shared/edit-target.directive';
           ></textarea>
           <button type="submit" class="btn btn-primary" [disabled]="loading() || !draft().trim()" [innerHTML]="c().sendLabel | rich"></button>
         </form>
-        }
       </section>
     } @else if (ready() && !atCover()) {
       <button #launcher type="button" class="launcher" appEdit="chatbot" appEditLabel="chatbot" [class.dock-circle]="dockCircle()" [class.raised]="updates.available()" [class.over-lock]="locked()" [attr.aria-label]="c().launcherLabel | plain" (click)="toggle()">
@@ -317,6 +311,8 @@ import { EditTargetDirective } from '../shared/edit-target.directive';
       line-height: 1.3;
     }
     .close {
+      position: relative;
+      z-index: 3; /* nổi trên lớp hỏi tên → vẫn đóng được */
       border: none;
       background: none;
       color: var(--muted);
@@ -472,21 +468,53 @@ import { EditTargetDirective } from '../shared/edit-target.directive';
       padding: 12px;
       border-top: 1px solid var(--border);
     }
-    form input {
-      flex: 1;
-      min-width: 0;
-      padding: 10px 14px;
-      border-radius: 12px;
-      border: 1px solid var(--border);
-      background: var(--surface);
+    /* lớp hỏi tên: đè + làm mờ cả khung chat */
+    .name-veil {
+      position: absolute;
+      inset: 0;
+      z-index: 2;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 22px;
+      padding: 28px;
+      border: 0;
+      background: var(--chat-veil);
+      text-align: center;
+    }
+    /* phía sau lớp hỏi tên: mờ nhoè (filter trên từng phần, không dùng backdrop-filter vì điện thoại đã tắt kính mờ) */
+    .asking .messages,
+    .asking > form:not(.name-veil),
+    .asking header .avatar,
+    .asking .head-text {
+      filter: blur(4px);
+      opacity: 0.55;
+    }
+    .name-ask {
+      font-size: 1.05rem;
+      color: var(--text);
+    }
+    /* ô nhập tên: không khung, chỉ gạch dưới */
+    .name-veil input {
+      flex: none;
+      width: min(240px, 100%);
+      padding: 6px 2px;
+      border: 0;
+      border-bottom: 1px solid var(--border-strong);
+      border-radius: 0;
+      background: transparent;
       color: var(--text);
       font: inherit;
-      font-size: 16px; /* >= 16px để iPhone không tự phóng to khi gõ */
+      font-size: max(1rem, 16px); /* >= 16px để iPhone không tự phóng to khi gõ */
+      text-align: center;
     }
-    form input:focus {
+    .name-veil input:focus {
       outline: none;
-      border-color: var(--border-strong);
-      box-shadow: 0 0 0 3px var(--primary-soft);
+      border-bottom-color: var(--primary-light);
+    }
+    .name-veil input::placeholder {
+      color: var(--faint);
     }
     textarea {
       resize: none;
@@ -572,6 +600,7 @@ export class ChatbotComponent implements OnInit, OnDestroy {
   readonly name = signal(readName());
   readonly nameDraft = signal('');
   readonly cleanName = cleanName;
+  private naming = false;
   readonly stripText = stripRich;
 
   readonly open = signal(false);
@@ -596,6 +625,7 @@ export class ChatbotComponent implements OnInit, OnDestroy {
   private readonly list = viewChild<ElementRef<HTMLElement>>('list');
   private readonly input = viewChild<ElementRef<HTMLTextAreaElement>>('input');
   private readonly nameInput = viewChild<ElementRef<HTMLInputElement>>('nameInput');
+  private readonly nameVeil = viewChild<ElementRef<HTMLElement>>('nameVeil');
 
   constructor() {
     if (!this.ready()) {
@@ -682,7 +712,7 @@ export class ChatbotComponent implements OnInit, OnDestroy {
     requestAnimationFrame(() => {
       this.scrollToBottom();
       // điện thoại: không tự mở bàn phím, để khách đọc lời chào + câu gợi ý trước
-      if (!this.mobile()) (this.input() ?? this.nameInput())?.nativeElement.focus();
+      if (!this.mobile()) (this.name() ? this.input() : this.nameInput())?.nativeElement.focus();
       this.animatePanel(true);
     });
   }
@@ -699,9 +729,21 @@ export class ChatbotComponent implements OnInit, OnDestroy {
   }
 
   /** Khách nhập tên xong → lưu trên máy, hiện lời chào + ô chat. */
-  saveName(): void {
+  async saveName(): Promise<void> {
     const n = cleanName(this.nameDraft());
-    if (!n) return;
+    if (!n || this.naming) return;
+    this.naming = true;
+    // lớp hỏi tên mờ dần rồi mới gỡ
+    const veil = this.nameVeil()?.nativeElement;
+    if (veil && !prefersReducedMotion()) {
+      try {
+        const { animate } = await loadAnime();
+        await this.motion.add(animate(veil, { opacity: [1, 0], duration: 280, ease: 'outQuad' }));
+      } catch {
+        /* thư viện lỗi → gỡ luôn */
+      }
+    }
+    this.naming = false;
     this.name.set(n);
     try {
       localStorage.setItem(NAME_KEY, n);

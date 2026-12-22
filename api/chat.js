@@ -5,12 +5,13 @@
 // role: 'user' = khách, 'model' = chatbot AI, 'owner' = chủ trang trả lời trực tiếp.
 // Lịch sử lấy từ database nên khách không thể giả mạo câu trả lời của bot/chủ trang.
 // Server tự ghép "lời dặn" cho Gemini từ:
-//   1) "Yêu cầu khi trả lời"  (data.chatbotRules.content, sửa ở /admin → Nhắn tin với Draco → Chatbot)
+//   1) "Yêu cầu khi trả lời"  (data.chatbotRules.content, sửa ở /admin → Chat → Chatbot)
 //   2) "Thông tin của tôi"    (data.chatbotRules.knowledge, cùng tab; dữ liệu cũ chưa lưu lại: data.chatbotKnowledge.content)
 //   3) TOÀN BỘ nội dung đang hiện trên trang portfolio (thông tin cá nhân, dự án, bảng giá, liên hệ...)
 // CHỈ chạy trên server: GEMINI_API_KEY không bao giờ được gửi xuống trình duyệt.
-// Báo Telegram cho Draco khi có khách nhắn (token + chat id nhập ở admin → Thông báo Telegram; dự phòng TELEGRAM_BOT_TOKEN + TELEGRAM_CHAT_ID trên Vercel): chỉ 1 dòng
-// "Tin nhắn mới từ: <tên> - <số phiên>", báo khi cuộc trò chuyện vừa có tin chưa đọc đầu tiên (đọc ở admin xong mới báo lại).
+// Báo Telegram cho Draco khi có khách nhắn (token + chat id nhập ở admin → Chat → Cài đặt Chat; dự phòng TELEGRAM_BOT_TOKEN +
+// TELEGRAM_CHAT_ID trên Vercel): "<tên> [<số phiên>]: <nội dung>" + dòng trạng thái bot. Bot đang trả lời: chỉ báo tin chưa đọc
+// ĐẦU TIÊN (đọc ở admin xong mới báo lại); bot đã ngưng (Draco tự trả lời): báo MỌI tin.
 const { handle, readPortfolio, supabase, HttpError, rateLimit, clientIp, requireSameOrigin } = require('./_lib');
 
 const DEFAULT_MODEL = 'gemini-2.5-flash';
@@ -149,24 +150,27 @@ async function setName(conversationId, name) {
 }
 
 /**
- * Báo Telegram: chỉ khi tin này là tin CHƯA ĐỌC ĐẦU TIÊN của cuộc trò chuyện (unread_admin = 1) → khách nhắn liên tục
- * không bị spam; Draco mở cuộc trò chuyện ở admin (đánh dấu đã đọc) rồi khách nhắn tiếp thì báo lại. Không bao giờ lỗi.
+ * Báo Telegram. Bot đang trả lời: chỉ khi tin này là tin CHƯA ĐỌC ĐẦU TIÊN (unread_admin = 1) → khách nhắn liên tục không bị
+ * spam; Draco mở cuộc trò chuyện ở admin (đã đọc) rồi khách nhắn tiếp thì báo lại. Bot đã ngưng: báo mọi tin. Không bao giờ lỗi.
+ * Không dùng dấu # (Telegram biến thành hashtag), gửi chữ thường (không parse_mode) để nội dung khách gõ không vỡ định dạng.
  */
-async function notifyOwner(conversationId, name) {
+async function notifyOwner(conversationId, name, text, botPaused) {
   try {
-    // ưu tiên token / chat id nhập ở admin (Nhắn tin với Draco → Thông báo Telegram), trống thì dùng biến Vercel
+    // ưu tiên token / chat id nhập ở admin (Chat → Cài đặt Chat → Thông báo Telegram), trống thì dùng biến Vercel
     const n = ((await readPortfolio().catch(() => null)) || {}).data?.notify || {};
     const token = String(n.telegramToken || process.env.TELEGRAM_BOT_TOKEN || '').trim();
     const chatId = String(n.telegramChatId || process.env.TELEGRAM_CHAT_ID || '').trim();
     if (!token || !chatId || !/^\d+:[\w-]+$/.test(token)) return;
     const rows = await supabase(`/rest/v1/chat_conversations?id=eq.${conversationId}&select=*`);
     const c = rows && rows[0];
-    if (!c || c.unread_admin !== 1) return;
-    const who = `${(c.name || name || 'Khách').trim()} - ${c.seq || '#' + conversationId.slice(0, 6)}`;
+    if (!c || (!botPaused && c.unread_admin !== 1)) return;
+    const who = `${(c.name || name || 'Khách').trim()} [${c.seq || conversationId.slice(0, 6)}]`;
+    const body = text.length > 800 ? text.slice(0, 800) + '…' : text;
+    const status = botPaused ? '\u{1F464} bot ngưng trả lời' : '\u{1F916} bot đang trả lời';
     const r = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ chat_id: chatId, text: `Tin nhắn mới từ: ${who}`, disable_web_page_preview: true }),
+      body: JSON.stringify({ chat_id: chatId, text: `${who}: ${body}\n${status}`, disable_web_page_preview: true }),
       signal: AbortSignal.timeout(4000),
     });
     if (!r.ok) console.warn(`[chat] Telegram báo lỗi ${r.status}: ${(await r.text().catch(() => '')).slice(0, 200)}`);
@@ -289,7 +293,7 @@ module.exports = handle(async (req, res) => {
   }
 
   // báo Telegram chạy song song với Gemini; luôn chờ xong TRƯỚC khi trả lời (Vercel dừng hàm ngay sau khi trả lời)
-  const notified = saved ? notifyOwner(conversationId, name) : Promise.resolve();
+  const notified = saved ? notifyOwner(conversationId, name, text, Boolean(saved.bot_paused)) : Promise.resolve();
 
   // 2) Admin đã tạm dừng bot ở cuộc trò chuyện này (đang tự trả lời) → không gọi Gemini.
   if (saved && saved.bot_paused) {

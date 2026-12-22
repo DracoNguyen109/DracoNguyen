@@ -204,6 +204,14 @@
               <h2 class="list-title">{{ l.label }} <button type="button" class="compact-add" (click)="addList(list(v.section.id, l.key), l, null)" [title]="'Thêm ' + l.itemName" [attr.aria-label]="'Thêm ' + l.itemName">+</button></h2>
               <ng-container *ngTemplateOutlet="listBlock; context: { $implicit: l, items: list(v.section.id, l.key), depth: 0 }" />
             }
+            @for (x of v.extras; track x.section.id) {
+              <h2 class="list-title">{{ x.title }}</h2>
+              <div class="panel">
+                @for (f of x.section.fields; track f.key) {
+                  <ng-container *ngTemplateOutlet="field; context: { $implicit: f, obj: group(x.section.id) }" />
+                }
+              </div>
+            }
             }
           }
         </main>
@@ -502,7 +510,7 @@
             <button type="button" (click)="stepText(obj, f, 1, $event)" aria-label="Tăng">+</button>
           </div>
         } @else {
-          <input [type]="f.type === 'email' ? 'email' : f.type === 'url' ? 'url' : 'text'" [appMoney]="f.money ? 'đ' : null" [ngModel]="obj[f.key]" (ngModelChange)="update(obj, f.key, $event)" (blur)="f.money && tidyMoney(obj, f.key)" />
+          <input [type]="f.secret ? 'password' : f.type === 'email' ? 'email' : f.type === 'url' ? 'url' : 'text'" [attr.autocomplete]="f.secret ? 'new-password' : null" [attr.spellcheck]="f.secret ? false : null" [appMoney]="f.money ? 'đ' : null" [ngModel]="obj[f.key]" (ngModelChange)="update(obj, f.key, $event)" (blur)="f.money && tidyMoney(obj, f.key)" />
         }
       }
     }

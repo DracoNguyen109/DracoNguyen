@@ -591,9 +591,9 @@ export const DEFAULT_DATA: PortfolioData = {
     errorMessage: 'Xin lỗi, trợ lý đang bận. Bạn thử lại sau hoặc nhắn Draco qua Messenger / Zalo (link ở lời chào phía trên) nhé.',
     ownerBadge: 'Trả lời trực tiếp',
     pausedNotice: 'Tin nhắn đã được gửi tới Draco. Bạn chờ chút nhé, mình sẽ trả lời ngay tại đây.',
-    namePrompt: 'Xin chào! Trước khi bắt đầu, bạn cho mình biết tên của bạn nhé.',
+    namePrompt: 'Xin chào, mình gọi bạn là:',
     namePlaceholder: 'Tên của bạn',
-    nameButton: 'Bắt đầu',
+    nameButton: 'Xác nhận',
   },
   chatbotRules: {
     content: [

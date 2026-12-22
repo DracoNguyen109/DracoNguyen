@@ -70,7 +70,8 @@ module.exports = handle(async (req, res) => {
     await supabase(`/rest/v1/chat_conversations?id=eq.${id}`, {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json', Prefer: 'return=minimal' },
-      body: JSON.stringify({ bot_paused: Boolean(body.botPaused) }),
+      // bật lại bot → coi như đã đọc hết (đang mở cuộc trò chuyện) → tin chưa đọc đầu tiên sau đó được báo Telegram
+      body: JSON.stringify(body.botPaused ? { bot_paused: true } : { bot_paused: false, unread_admin: 0 }),
     }).catch(explain);
     return res.status(200).json({ ok: true });
   }

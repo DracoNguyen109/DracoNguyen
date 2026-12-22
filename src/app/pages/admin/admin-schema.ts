@@ -24,6 +24,8 @@ export interface FieldDef {
   label: string;
   type: FieldType;
   hint?: string;
+  /** Ô bí mật (token...): hiện chấm tròn, không có nút hiện. */
+  secret?: boolean;
   min?: number;
   max?: number;
   /** Số dòng của ô textarea (mặc định 3). */
@@ -106,6 +108,8 @@ export interface MenuItem {
   /** Mục nội dung: sửa các ô của mục này (fields: chỉ vài ô; không ghi = mọi ô + danh sách). */
   section?: keyof PortfolioData;
   fields?: string[];
+  /** Thêm các ô của mục khác (vd mục RIÊNG TƯ) vào cùng trang, dưới 1 tiêu đề nhỏ. */
+  extra?: { section: keyof PortfolioData; title: string }[];
 }
 
 export interface MenuGroup {
@@ -127,7 +131,7 @@ export function buildMenu(): MenuGroup[] {
   const offsite = (id: keyof PortfolioData, label: string): MenuItem => ({ id: `${id}-offsite`, label, section: id, fields: sec(id).offsite ?? [] });
   return [
     { label: 'Cài đặt trang', items: [offsite('site', 'Cài đặt trang')] },
-    { label: 'Nhắn tin với Draco', items: [{ id: CHATS_TAB, label: 'Tin nhắn' }, whole('chatbot'), whole('chatbotRules'), whole('notify')] },
+    { label: 'Chat', items: [{ id: CHATS_TAB, label: 'Tin nhắn' }, { ...whole('chatbot'), extra: [{ section: 'notify', title: 'Thông báo Telegram' }] }, whole('chatbotRules')] },
     { label: 'Khách hàng', items: [whole('clients', 'Khách hàng')] },
     { label: 'Thư viện ảnh', items: [{ id: LIBRARY_TAB, label: 'Thư viện ảnh' }] },
     { label: 'Lưu trữ & dung lượng', items: [{ id: STORAGE_TAB, label: 'Lưu trữ & dung lượng' }] },
@@ -399,10 +403,10 @@ export const SECTIONS: SectionDef[] = [
     ],
   },
 
-  // ---------------- Nhắn tin với Draco (khung chat + chatbot trả lời giúp) ----------------
+  // ---------------- Chat (khung chat + chatbot trả lời giúp) ----------------
   {
     id: 'chatbot',
-    label: 'Khung chat',
+    label: 'Cài đặt Chat',
     fields: [
       { key: 'enabled', label: 'Hiện khung chat', type: 'checkbox', hint: 'Cần thêm GEMINI_API_KEY trên Vercel thì chatbot mới trả lời giúp được.' },
       { key: 'avatar', label: 'Ảnh đại diện', type: 'image', aspect: '1:1', hint: 'Ảnh của bạn: hiện ở nút "Chat với Draco", đầu khung chat và cạnh tin bạn trả lời. Tin của chatbot luôn dùng icon robot. Để trống sẽ dùng chữ cái đầu của tên.' },
@@ -433,7 +437,7 @@ export const SECTIONS: SectionDef[] = [
     id: 'notify',
     label: 'Thông báo Telegram',
     fields: [
-      { key: 'telegramToken', label: 'Token bot', type: 'text', hint: 'Lấy từ @BotFather (/newbot), dạng 123456:ABC... RIÊNG TƯ: khách không xem được. Trống = không báo.' },
+      { key: 'telegramToken', label: 'Token bot', type: 'text', secret: true, hint: 'Lấy từ @BotFather (/newbot), dạng 123456:ABC... RIÊNG TƯ: khách không xem được. Trống = không báo.' },
       { key: 'telegramChatId', label: 'Chat ID', type: 'text', hint: 'Bấm Start với bot, rồi mở https://api.telegram.org/bot<token>/getUpdates → số trong "chat":{"id": ...}' },
     ],
   },
