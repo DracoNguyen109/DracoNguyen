@@ -45,6 +45,9 @@ import { FooterComponent } from './footer.component';
       scrollbar-width: thin;
     }
     :host(.deck) ::ng-deep #pricing { padding-top: clamp(48px, 7vh, 80px); }
+    /* chừa 2 mép cho mũi tên chuyển phần (deck-nav: lề clamp(8px, 1.6vw, 28px) + rộng 52px) → mũi tên không đè lên thẻ gói */
+    :host(.deck) ::ng-deep #pricing > .container,
+    :host(.deck) app-footer ::ng-deep .container { padding-inline: calc(clamp(8px, 1.6vw, 28px) + 60px); }
     :host(.deck) app-footer { display: block; margin-top: 24px; }
     :host(.deck) app-footer.compact ::ng-deep .line { display: none; }
   `,

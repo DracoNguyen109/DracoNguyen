@@ -7,7 +7,10 @@ import { prefersReducedMotion } from '../animations/motion';
  * → trôi quanh quỹ đạo → bị hút từng mảnh vào hố đen (shared/spaghetti.ts).
  * Điện thoại / màn nhỏ / giảm chuyển động: xếp thẻ bình thường từ trên xuống, cuộn như thường.
  */
-export const ORBIT_QUERY = '(min-width: 1100px) and (min-height: 660px) and (hover: hover) and (pointer: fine)';
+/** Giao diện MÁY TÍNH (đủ rộng + có chuột). Cửa sổ rộng nhưng THẤP vẫn là máy tính: chỉ không dùng trang dạng slide. */
+export const DESKTOP_QUERY = '(min-width: 1100px) and (hover: hover) and (pointer: fine)';
+/** Trang dạng slide: máy tính + đủ cao (từ 560px; 560–660px thì các phần tự co theo chiều cao). */
+export const ORBIT_QUERY = '(min-width: 1100px) and (min-height: 560px) and (hover: hover) and (pointer: fine)';
 
 /** Lúc này có dùng bố cục quỹ đạo không (đọc 1 lần, không theo dõi). */
 export function orbitActive(): boolean {
@@ -27,12 +30,12 @@ export function useOrbitMode() {
 }
 
 /**
- * true = giao diện ĐIỆN THOẠI / màn nhỏ (không đủ điều kiện màn hình cho bố cục quỹ đạo, KHÔNG tính "giảm chuyển động"
+ * true = giao diện ĐIỆN THOẠI / màn nhỏ (không phải máy tính theo DESKTOP_QUERY, KHÔNG tính chiều cao và "giảm chuyển động"
  * để máy tính bật giảm chuyển động vẫn giữ giao diện máy tính): hố đen chỉ nằm sau phần Mở đầu ở Home, các phần / trang
  * khác là nền gradient vũ trụ tĩnh, không kính mờ (html.m-ui trong styles.css).
  */
 export function useMobileUi() {
-  const mq = matchMedia(ORBIT_QUERY);
+  const mq = matchMedia(DESKTOP_QUERY);
   const on = signal(!mq.matches);
   const fn = () => on.set(!mq.matches);
   mq.addEventListener('change', fn);

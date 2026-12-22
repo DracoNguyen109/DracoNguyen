@@ -241,7 +241,7 @@ const GAP = 28;
       left: 28px;
       padding: 4px 14px;
       border-radius: 999px;
-      font-size: 11px;
+      font-size: 0.75rem;
       font-weight: 600;
       letter-spacing: 0.14em;
       text-transform: uppercase;
@@ -339,7 +339,7 @@ const GAP = 28;
     /* vùng bấm rộng hơn hình tròn (dễ chạm trên điện thoại) */
     /* chữ i đơn giản (font thân bài, đứng, không chân); line-height 1 → tâm chữ trùng tâm vòng tròn */
     .info-btn span { display: flex; align-items: center; justify-content: center; width: 100%; height: 100%; font-family: var(--font-body); font-size: 0.72em; font-weight: 600; font-style: normal; line-height: 1; }
-    .info-btn::before { content: ''; position: absolute; inset: -10px; }
+    .info-btn::before { content: ''; position: absolute; left: 50%; top: 50%; width: 44px; height: 44px; transform: translate(-50%, -50%); } /* vùng bấm 44 × 44 (nút nhìn thấy vẫn nhỏ) */
     .info-btn:hover, .info-btn.on { color: var(--text); box-shadow: var(--glow); }
     .info-btn:focus-visible { outline: 2px solid var(--text); outline-offset: 3px; }
     .info-pop {
@@ -423,10 +423,10 @@ const GAP = 28;
        để 1 hàng 2 gói vừa 1 màn hình · chọn gói → chỉ còn thẻ đặt lịch + "Chọn gói khác" phía trên. */
     :host-context(html.m-ui) .top { flex-direction: column; align-items: stretch; gap: 14px; margin-bottom: 22px; }
     :host-context(html.m-ui) .top .section-head { text-align: center; max-width: none; }
-    :host-context(html.m-ui) .pills { width: 100%; flex-wrap: nowrap; overflow: hidden; justify-content: center; gap: calc(6px * var(--fit, 1)); margin: 0; padding: 0; }
-    :host-context(html.m-ui) .pill { --pad-x: calc(14px * var(--fit, 1)); flex: none; white-space: nowrap; padding: calc(8px * var(--fit, 1)) var(--pad-x); font-size: calc(0.85rem * var(--fit, 1)); }
+    :host-context(html.m-ui) .pills { width: 100%; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; justify-content: safe center; /* chữ ≥ 0.75rem không vừa → vuốt ngang, không cắt mép trái */ gap: calc(6px * var(--fit, 1)); margin: 0; padding: 0; }
+    :host-context(html.m-ui) .pill { --pad-x: calc(14px * var(--fit, 1)); flex: none; white-space: nowrap; min-height: 44px; padding: calc(8px * var(--fit, 1)) var(--pad-x); font-size: max(0.75rem, calc(0.85rem * var(--fit, 1))); }
     .m-intro { width: 100%; }
-    .m-intro p { margin: 0; text-align: center; white-space: nowrap; overflow: hidden; color: var(--muted); font-size: calc(0.8rem * var(--fit, 1)); }
+    .m-intro p { margin: 0; text-align: center; color: var(--muted); font-size: max(0.75rem, calc(0.8rem * var(--fit, 1))); } /* ≥ 0.75rem; màn quá hẹp thì xuống dòng thay vì nhỏ hơn */
     :host-context(html.m-ui) .plans { gap: 20px; }
     :host-context(html.m-ui) .book { grid-template-columns: minmax(0, 1fr); gap: 10px; }
     .back {
@@ -585,7 +585,7 @@ export class PricingComponent {
     for (let n = 0; n < 3; n++) {
       const h = Math.max(...Array.from(strip.querySelectorAll<HTMLElement>('.plan')).map((el) => el.offsetHeight), 1);
       if (h <= avail + 0.5) break;
-      k = Math.max(0.55, k * (avail / h));
+      k = Math.max(0.75, k * (avail / h)); // ≥ 0.75: chữ trong thẻ không nhỏ hơn 0.75rem (thẻ quá cao thì trang cuộn)
       strip.style.setProperty('--k', k.toFixed(3));
     }
     this.stripK = k;

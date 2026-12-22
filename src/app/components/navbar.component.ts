@@ -79,6 +79,8 @@ import { EditTargetDirective } from '../shared/edit-target.directive';
     .logo {
       justify-self: start;
       display: flex;
+      min-width: 44px;
+      min-height: 44px; /* vùng bấm ≥ 44px dù ảnh logo nhỏ (điện thoại 15px) */
       align-items: center;
       font-family: var(--font-display);
       font-weight: 400;
@@ -144,7 +146,7 @@ import { EditTargetDirective } from '../shared/edit-target.directive';
       background: none;
       border: 0;
     }
-    :host-context(html.m-ui) .tab { --pad-x: 12px; padding: 8px var(--pad-x); font-size: 0.72rem; }
+    :host-context(html.m-ui) .tab { --pad-x: 12px; min-height: 44px; padding: 8px var(--pad-x); font-size: 0.8rem; }
     @media (max-width: 767px) {
       .inner { grid-template-columns: 1fr auto; padding: 0 8px 0 18px; }
       .toggle { display: block; grid-column: 2; }

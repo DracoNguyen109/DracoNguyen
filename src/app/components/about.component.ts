@@ -250,7 +250,7 @@ import { slidePanel } from '../shared/space';
       align-items: center;
       gap: 10px;
       margin: 0 0 12px;
-      font-size: 11px;
+      font-size: 0.75rem;
       font-weight: 500;
       letter-spacing: 0.18em;
       text-transform: uppercase;
@@ -367,7 +367,7 @@ import { slidePanel } from '../shared/space';
     :host-context(html.m-ui) .item { font-size: 0.8rem; white-space: normal; overflow-wrap: anywhere; }
     :host-context(html.m-ui) .copy { min-height: 0; text-align: left; color: var(--text); }
     :host-context(html.m-ui) .item { min-height: 0; }
-    :host-context(html.m-ui) .block-title { margin-bottom: 8px; font-size: 10px; gap: 8px; }
+    :host-context(html.m-ui) .block-title { margin-bottom: 8px; font-size: 0.75rem; gap: 8px; }
     :host-context(html.m-ui) .tick { width: 16px; }
     :host-context(html.m-ui) .lead,
     :host-context(html.m-ui) .lead:first-of-type { font-size: 0.82rem; line-height: 1.5; }
@@ -405,8 +405,8 @@ import { slidePanel } from '../shared/space';
       display: grid;
       place-items: center;
       width: 56px;
-      height: 40px;
-      margin: -14px 0 -8px;
+      height: 44px;
+      margin: -16px 0 -10px;
       padding: 0;
       border: 0;
       background: none;
@@ -418,7 +418,7 @@ import { slidePanel } from '../shared/space';
       cursor: pointer;
     }
     .more span { display: block; transform: rotate(90deg); }
-    :host-context(html.m-ui) .stat .eyebrow { text-align: right; font-size: calc(0.8rem * var(--fit, 1)); }
+    :host-context(html.m-ui) .stat .eyebrow { text-align: right; font-size: max(0.75rem, calc(0.8rem * var(--fit, 1))); }
 
     @media (max-width: 900px) {
       .about-card { grid-template-columns: minmax(0, 1fr); }

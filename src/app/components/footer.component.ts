@@ -32,7 +32,7 @@ import { EditTargetDirective } from '../shared/edit-target.directive';
     /* Chân trang 1 dòng: viền trên mảnh, chữ xám 50%; vệt sáng indigo mờ từ đáy trang */
     footer {
       position: relative;
-      padding: 28px 0 96px; /* chừa chỗ nút chatbot cố định ở góc dưới phải */
+      padding: 28px 0 calc(var(--chat-safe) + 12px); /* chừa chỗ nút chatbot cố định ở góc dưới phải */
       color: var(--label);
       font-size: 0.85rem;
       overflow: hidden;
@@ -65,6 +65,7 @@ import { EditTargetDirective } from '../shared/edit-target.directive';
       display: inline-flex;
       align-items: center;
       gap: 6px;
+      min-height: 44px; /* vùng bấm tối thiểu 44px (chữ vẫn nhỏ) */
       padding: 6px 8px;
       color: var(--muted);
       font-size: 0.82rem;
@@ -74,8 +75,9 @@ import { EditTargetDirective } from '../shared/edit-target.directive';
     .social:hover { color: var(--text); }
     .social img { display: block; }
     .copy { font-size: 0.82rem; letter-spacing: 0.02em; }
-    /* Gọn (nằm cuối phần Bảng giá của trang Home dạng slide): không chừa chỗ chatbot, không vệt sáng đáy */
-    :host(.compact) footer { padding: 14px 0 0; }
+    /* Gọn (nằm cuối phần Bảng giá của trang Home dạng slide): không vệt sáng đáy; vẫn chừa chỗ nút chat ở đáy để
+       link mạng xã hội (canh phải) cuộn lên được trên nút, không bị che */
+    :host(.compact) footer { padding: 14px 0 var(--chat-safe); }
     :host(.compact) footer::after { display: none; }
     /* (phong cách 1 dòng: tên cỡ lớn mờ dần được ẩn đi) */
     .wordmark { display: none; }

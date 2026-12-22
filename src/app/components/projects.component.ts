@@ -393,7 +393,7 @@ interface StripState {
     .card {
       position: relative;
       flex: none;
-      width: clamp(240px, 28vw, 340px);
+      width: min(clamp(240px, 28vw, 340px), max(180px, 55svh)); /* cửa sổ thấp: album không cao quá ~37% màn hình */
       aspect-ratio: 3 / 2;
       padding: 0;
       overflow: hidden;
@@ -420,7 +420,7 @@ interface StripState {
       position: absolute;
       top: 16px;
       left: 18px;
-      font-size: 11px;
+      font-size: 0.75rem;
       font-weight: 500;
       letter-spacing: 0.18em;
       text-transform: uppercase;
@@ -436,7 +436,7 @@ interface StripState {
       overflow: hidden;
       text-overflow: ellipsis;
       white-space: nowrap;
-      font-size: 11px;
+      font-size: 0.75rem;
       font-weight: 500;
       letter-spacing: 0.14em;
       text-transform: uppercase;
@@ -454,7 +454,7 @@ interface StripState {
       padding: 16px 18px;
     }
     /* tên album luôn 1 dòng (dài quá thì "…", rê chuột xem đủ tên) */
-    .name { min-width: 0; flex: 1; font-weight: 500; font-size: calc(1rem * var(--fit, 1)); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .name { min-width: 0; flex: 1; font-weight: 500; font-size: max(0.75rem, calc(1rem * var(--fit, 1))); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
     .arrow {
       position: absolute;
@@ -513,7 +513,7 @@ interface StripState {
       border-bottom: 1px solid var(--border);
     }
     .album-name { display: grid; gap: 2px; min-width: 0; }
-    .album-name h3 { margin: 0; font-family: var(--font-display); font-size: calc(clamp(1.2rem, 2.8vw, 1.75rem) * var(--fit, 1)); font-weight: 400; letter-spacing: 0.06em; text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .album-name h3 { margin: 0; font-family: var(--font-display); font-size: max(0.75rem, calc(clamp(1.2rem, 2.8vw, 1.75rem) * var(--fit, 1))); font-weight: 400; letter-spacing: 0.06em; text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .album-right { display: flex; align-items: center; gap: 14px; }
     .album-date { font-size: clamp(0.95rem, 2.2vw, 1.25rem); font-weight: 400; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
     .album-body {
@@ -585,19 +585,20 @@ interface StripState {
     :host-context(html.m-ui) .head { flex-direction: column; align-items: stretch; gap: 16px; }
     :host-context(html.m-ui) .lead { text-align: center; }
     :host-context(html.m-ui) .filters { width: 100%; max-width: 100%; align-items: center; padding: 0; }
-    :host-context(html.m-ui) .pills { width: 100%; flex-wrap: nowrap; overflow: hidden; justify-content: center; gap: calc(6px * var(--fit, 1)); padding: 0; }
-    :host-context(html.m-ui) .pill { --pad-x: calc(14px * var(--fit, 1)); flex: none; white-space: nowrap; padding: calc(8px * var(--fit, 1)) var(--pad-x); font-size: calc(0.85rem * var(--fit, 1)); }
+    :host-context(html.m-ui) .pills { width: 100%; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; justify-content: safe center; /* chữ ≥ 0.75rem không vừa → vuốt ngang, không cắt mép trái */ gap: calc(6px * var(--fit, 1)); padding: 0; }
+    :host-context(html.m-ui) .pill { --pad-x: calc(14px * var(--fit, 1)); flex: none; white-space: nowrap; min-height: 44px; padding: calc(8px * var(--fit, 1)) var(--pad-x); font-size: max(0.75rem, calc(0.85rem * var(--fit, 1))); }
     :host-context(html.m-ui) .head-wrap,
     :host-context(html.m-ui) .roll-title { width: calc(100% - 32px); }
     :host-context(html.m-ui) .rings { gap: 22px; margin-top: 22px; }
     :host-context(html.m-ui) .roll-title { margin-bottom: 10px; font-size: 0.85rem; }
     /* 2.5 album vừa 1 màn hình */
     :host-context(html.m-ui) .track { gap: 10px; }
-    :host-context(html.m-ui) .card { width: calc((100vw - 16px - 20px) / 2.5); border-radius: 14px; }
-    :host-context(html.m-ui) .date { top: 9px; left: 10px; font-size: 8px; letter-spacing: 0.12em; }
+    :host-context(html.m-ui) .card { width: min(calc((100vw - 16px - 20px) / 2.5), max(140px, 55svh)); border-radius: 14px; } /* màn ngang thấp (vd 844 × 390): không to quá */
+    :host-context(html.m-ui) .date { top: 9px; left: 10px; font-size: 0.75rem; letter-spacing: 0.08em; }
     :host-context(html.m-ui) .foot { padding: 8px 10px; }
-    :host-context(html.m-ui) .name { font-size: calc(0.8rem * var(--fit, 1)); }
-    .roll-hint { width: calc(100% - 32px); margin: 8px auto 0; text-align: right; font-size: 0.72rem; color: var(--faint); }
+    /* tên album: co chung cho vừa 1 dòng nhưng KHÔNG nhỏ hơn 0.75rem; màn quá hẹp (vd 320px) thì tên dài xuống tối đa 2 dòng */
+    :host-context(html.m-ui) .name { font-size: max(0.75rem, calc(0.8rem * var(--fit, 1))); white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; line-height: 1.25; }
+    .roll-hint { width: calc(100% - 32px); margin: 8px auto 0; text-align: right; font-size: 0.75rem; color: var(--faint); }
 
     @media (max-width: 720px) {
       .filters { align-items: flex-start; max-width: 100%; }

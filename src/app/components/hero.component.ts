@@ -198,6 +198,11 @@ import { slidePanel } from '../shared/space';
     @media (max-width: 720px) {
       :host-context(html.m-cover) .explore { bottom: 43px; }
     }
+    /* màn rất hẹp (≤ 360px): nút gọn lại để không chạm vùng nút chat ở góc dưới phải */
+    @media (max-width: 360px) {
+      :host-context(html.m-ui) .explore { padding-inline: 12px; letter-spacing: 0.28em; }
+      :host-context(html.m-ui) .explore::after { left: 12px; right: calc(12px + 0.28em); }
+    }
   `,
 })
 export class HeroComponent implements AfterViewInit {

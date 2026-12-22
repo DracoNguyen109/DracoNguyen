@@ -339,7 +339,7 @@ import { EditTargetDirective } from '../shared/edit-target.directive';
       height: 26px;
       border-radius: 50%;
       overflow: hidden;
-      font-size: 0.72rem;
+      font-size: 0.75rem;
       font-weight: 800;
       color: var(--primary-light);
       background: var(--primary-soft);

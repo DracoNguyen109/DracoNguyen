@@ -140,6 +140,8 @@
   --radius: 18px; /* admin; trang khách dùng 28px (đặt ở app-site-layout) */
   --radius-sm: 12px;
   --max-width: 1240px;
+  /* Vùng an toàn của nút chat cố định ở góc dưới phải (khoảng cách đáy + cao nút + 12px): nội dung cuối trang chừa chỗ này */
+  --chat-safe: 84px;
 
   /* Trang trí: lưới mảnh, vạch chia mục */
   --grid-line: rgba(255, 255, 255, 0.05);
@@ -273,10 +275,10 @@ app-site-layout :is(app-about, app-projects, app-schedule, app-contact, app-book
   background: transparent;
 }
 
-/* Nhãn nhỏ: 11px, in hoa, giãn chữ .18em, trắng 50% */
+/* Nhãn nhỏ: 0.75rem (= 12px, lớn theo cỡ chữ trình duyệt; tối thiểu để đọc được), in hoa, giãn chữ .18em, trắng 50% */
 .eyebrow {
   display: block;
-  font-size: 11px;
+  font-size: 0.75rem;
   font-weight: 500;
   letter-spacing: 0.18em;
   text-transform: uppercase;
@@ -312,7 +314,7 @@ app-site-layout :is(app-about, app-projects, app-schedule, app-contact, app-book
 /* Chế độ nhẹ (máy chậm: black-hole.component.ts measure() thêm html.perf-lite): bỏ kính mờ — làm mờ lại nền hố đen
    đang chuyển động mỗi khung hình rất nặng với card đồ hoạ yếu — thay bằng nền tối gần đặc, chữ vẫn rõ. */
 html.perf-lite,
-html.m-ui { --nav-bg: rgba(12, 11, 20, 0.92); }
+html.m-ui { --nav-bg: rgba(12, 11, 20, 0.92); --chat-safe: 84px; }
 html.perf-lite .glass,
 html.m-ui app-site-layout .glass { background: var(--glass), var(--glass-lite); }
 html.perf-lite app-site-layout *,

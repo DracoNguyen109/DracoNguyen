@@ -542,7 +542,7 @@ interface Flag {
     label {
       display: grid;
       gap: 8px;
-      font-size: 11px;
+      font-size: 0.75rem;
       font-weight: 500;
       letter-spacing: 0.18em;
       text-transform: uppercase;
@@ -1043,7 +1043,7 @@ interface Flag {
       .folders { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
       .folder-name { font-size: 0.98rem; }
       .hit { padding: 7px 7px 0; }
-      .cap { height: 25px; line-height: 25px; font-size: 0.68rem; }
+      .cap { height: 25px; line-height: 25px; font-size: 0.75rem; }
       .tick { left: 10px; bottom: 35px; width: 28px; height: 28px; }
       .flag-mark { top: 10px; right: 10px; }
       .play { width: 40px; height: 40px; margin: -20px 0 0 -20px; font-size: 0.95rem; }
@@ -1058,7 +1058,7 @@ interface Flag {
       .note-photo app-img { --img-max-h: 45vh; }
       .note-field textarea { min-height: 120px; }
       .lb-nav { top: auto; bottom: 14px; margin: 0; }
-      .fname { font-size: 0.7rem; }
+      .fname { font-size: 0.75rem; }
       /* nút về đầu trang: giữa đáy; thanh công cụ đang hiện thì nằm ngay trên thanh */
       .to-top { left: 50%; bottom: calc(16px + env(safe-area-inset-bottom)); margin-left: -20px; width: 40px; height: 40px; font-size: 1.2rem; }
       .to-top.raised { bottom: calc(84px + env(safe-area-inset-bottom)); }
