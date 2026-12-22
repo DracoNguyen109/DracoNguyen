@@ -5,8 +5,8 @@ import { UpdateService } from '../services/update.service';
 import { loadAnime, loadGsap, prefersReducedMotion, useMotion } from '../animations/motion';
 import { coverHole, introNavShow, onIntroNav } from '../shared/hole-camera';
 import { pageLocked } from '../shared/page-transition';
-import { useMobileUi, useOrbitMode } from '../shared/orbit';
-import { deckIndex } from '../shared/deck';
+import { useMobileUi } from '../shared/orbit';
+import { coverOn } from '../shared/cover';
 import { PlainPipe, RichPipe, stripRich } from '../shared/rich-text';
 
 interface ChatMessage {
@@ -20,6 +20,8 @@ interface ChatMessage {
 
 const HISTORY_KEY = 'chatbot-history-v2';
 const CONVERSATION_KEY = 'chatbot-conversation';
+/** Khách đã từng mở khung chat trên máy này → nút mở chỉ còn vòng tròn ảnh đại diện. */
+const OPENED_KEY = 'chatbot-opened';
 const MAX_INPUT = 1000;
 const POLL_OPEN_MS = 10_000; // đang mở khung chat: hỏi tin mới mỗi 10 giây
 const POLL_CLOSED_MS = 60_000; // đang thu gọn: mỗi 60 giây (để hiện số tin mới trên nút)
@@ -130,7 +132,7 @@ import { EditTargetDirective } from '../shared/edit-target.directive';
           <button type="submit" class="btn btn-primary" [disabled]="loading() || !draft().trim()" [innerHTML]="c().sendLabel | rich"></button>
         </form>
       </section>
-    } @else if (ready()) {
+    } @else if (ready() && !atCover()) {
       <button #launcher type="button" class="launcher" appEdit="chatbot" appEditLabel="chatbot" [class.dock-circle]="dockCircle()" [class.raised]="updates.available()" [class.over-lock]="locked()" [attr.aria-label]="c().launcherLabel | plain" (click)="toggle()">
         <span class="avatar">
           @if (avatar()) {
@@ -200,7 +202,7 @@ import { EditTargetDirective } from '../shared/edit-target.directive';
     .launcher.dock-circle .launcher-text {
       display: none;
     }
-    /* máy tính đang ở Bảng giá (slide): vòng tròn 48px, cách mép phải 16px (nằm trong lề chừa cho mũi tên chuyển phần) */
+    /* máy tính, khách đã mở khung chat 1 lần: vòng tròn 48px, cách mép phải 16px (như điện thoại) */
     .launcher.dock-circle {
       right: calc(16px + env(safe-area-inset-right));
       padding: 0;
@@ -495,11 +497,12 @@ export class ChatbotComponent implements OnInit, OnDestroy {
   private readonly motion = useMotion();
 
   readonly mobile = useMobileUi();
-  private readonly deck = useOrbitMode();
-  /** Máy tính, trang slide, đang ở Bảng giá: nút mở thu thành vòng tròn nhỏ (không có chữ) để không che thẻ gói bên phải. */
-  readonly dockCircle = computed(() => this.deck() && deckIndex() === 3);
+  /** Máy tính: nút mở có chữ "Chat với Draco" cho tới lần đầu khách bấm mở; sau đó (cả lần vào sau) chỉ còn vòng tròn ảnh đại diện như điện thoại. */
+  readonly dockCircle = signal(readOpened());
   /** Đang chuyển cảnh (màn hình bị khoá bấm) → nút mở + khung chat nổi lên trên lớp khoá. */
   readonly locked = pageLocked;
+  /** Điện thoại / màn dọc đang ở tấm bìa (hero): KHÔNG hiện nút mở chat; rời bìa thì nút mới hiện dần. */
+  readonly atCover = computed(() => this.mobile() && coverOn());
   /** Chữ hero đã hiện xong (hoặc không chạy intro) → nút mở mới trượt vào; sau đó không ẩn lại nữa. */
   readonly ready = signal(introNavShow() >= 1);
 
@@ -581,7 +584,7 @@ export class ChatbotComponent implements OnInit, OnDestroy {
       return;
     }
     // máy tính: nửa viên nang trượt từ ngoài mép phải vào
-    const off = el.offsetWidth * 1.1;
+    const off = el.offsetWidth * 1.1 + 24; // + lề phải của vòng tròn
     el.style.transform = `translateX(${off}px)`;
     try {
       const { animate } = await loadAnime();
@@ -609,6 +612,12 @@ export class ChatbotComponent implements OnInit, OnDestroy {
 
   toggle(): void {
     this.open.set(true);
+    if (!this.dockCircle()) {
+      this.dockCircle.set(true);
+      try {
+        localStorage.setItem(OPENED_KEY, '1');
+      } catch {}
+    }
     if (!this.greeted()) {
       if (this.messages().length || prefersReducedMotion()) this.greeted.set(true);
       else
@@ -877,4 +886,12 @@ function plainText(text: string): string {
     .replace(/^#{1,6}\s+/gm, '')
     .replace(/^\s*\*\s+/gm, '- ')
     .trim();
+}
+
+function readOpened(): boolean {
+  try {
+    return localStorage.getItem(OPENED_KEY) === '1';
+  } catch {
+    return false;
+  }
 }
