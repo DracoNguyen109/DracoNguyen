@@ -469,6 +469,21 @@ html.deck-mode,
 html.deck-mode body { overflow: hidden; }
 html.deck-mode app-site-layout > app-footer { display: none; }
 
+/* Trang khách: KHÔNG cho bôi đen / sao chép chữ (lướt trên điện thoại không bị coi là nhấn giữ để chọn chữ;
+   email / điện thoại đã có nút bấm để sao chép), không hiện menu nhấn giữ (iOS) và không hiện ô màu khi chạm nút.
+   Ô nhập vẫn chọn được chữ để sửa. Admin (/expired) không áp dụng. */
+app-site-layout {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+}
+app-site-layout :is(input, textarea, [contenteditable='true']) {
+  -webkit-user-select: text;
+  user-select: text;
+  -webkit-touch-callout: default;
+}
+
 /* Ô nhập trên trang khách: kính, bo 12px, focus viền indigo + vòng mờ */
 app-site-layout :is(input, textarea, select):not([type='checkbox']):not([type='radio']) {
   font-size: max(1rem, 16px); /* ≥ 16px: iPhone không tự phóng to trang khi bấm vào ô */

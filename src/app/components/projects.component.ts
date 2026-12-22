@@ -1,5 +1,5 @@
 import { largeImageUrl } from '../shared/drive';
-import { AfterViewInit, Component, ElementRef, HostListener, OnDestroy, computed, effect, inject, signal, viewChild } from '@angular/core';
+import { AfterViewInit, Component, DestroyRef, ElementRef, HostListener, OnDestroy, computed, effect, inject, signal, viewChild } from '@angular/core';
 import { projectCategory } from '../shared/category-link';
 import { Project } from '../data/portfolio.data';
 import { PortfolioService } from '../services/portfolio.service';
@@ -193,10 +193,12 @@ interface StripState {
                   <!-- điện thoại / màn nhỏ: dãy tự trôi chậm TRÁI → PHẢI thành vòng kín (album lặp), đè + vuốt ngang để kéo (stripDown) -->
                   <div class="strip" (pointerdown)="stripDown($event)">
                     <div class="track" [attr.data-n]="r.items.length">
-                    @for (project of orbit() ? r.items : loopOf(r.items); track $index) {
+                    <!-- máy tính (quỹ đạo): tái dùng thẻ theo vị trí (thẻ mới chưa được đặt chỗ sẽ nháy ở góc); điện thoại: khoá theo thể loại
+                         → đổi thể loại thì thẻ cũ bị gỡ NGAY, thẻ mới hiện khung chờ (pending) tới khi ảnh tải xong -->
+                    @for (project of orbit() ? r.items : loopOf(r.items); track orbit() ? $index : selected() + ':' + $index) {
                       <button
                         type="button"
-                        class="card"
+                        class="card pending"
                         [attr.tabindex]="$index >= r.items.length ? -1 : null"
                         (click)="cardClick($event, { ci: r.ci, gi: r.gi, ai: $index % r.items.length })"
                         (pointerdown)="grab($event)"
@@ -206,6 +208,8 @@ interface StripState {
                         @if (project.cover || project.images[0]) {
                           <app-img class="card-img" [src]="project.cover || project.images[0]" [alt]="project.title | plain" fit="cover" [width]="300" [height]="200" loading="lazy" />
                         }
+                        <!-- khung chờ (skeleton) khi ảnh bìa chưa tải xong; bỏ lớp pending khi ảnh tải xong / lỗi (onCardImg) -->
+                        <span class="sk-card" aria-hidden="true"></span>
                         <span class="shade"></span>
                         @if (orbit() && r.name) {
                           <!-- tên thể loại con ở góc trên phải mỗi album -->
@@ -319,6 +323,12 @@ interface StripState {
     :host(.orbit) .arrow { display: none; }
     :host(.orbit) .strip { display: block; overflow: visible; padding: 0; touch-action: auto; cursor: auto; }
     :host(.orbit) .card { position: absolute; left: 0; top: 0; width: var(--cw, 300px); pointer-events: auto; scroll-snap-align: none; touch-action: none; }
+    /* album đổi cỡ (0.6–1) + xoay + mờ dần ở 2 mép mỗi khung hình: giữ mỗi album là 1 lớp riêng đã vẽ sẵn để trình duyệt
+       chỉ co / xoay lớp đó, không vẽ lại ảnh mỗi khung (vẽ lại không kịp → thẻ trống 1 khung = chớp nháy) */
+    :host(.orbit) .card { will-change: transform, opacity; backface-visibility: hidden; }
+    /* thẻ vừa được tạo (thể loại mới nhiều album hơn) chưa được tick() đặt chỗ → ẩn, không nháy ở góc trên trái 1 khung.
+       tick() luôn ghi opacity / visibility trực tiếp lên thẻ nên quy tắc này chỉ có tác dụng tới khung hình đầu. */
+    :host(.orbit) .card:not([style*='opacity']) { visibility: hidden; }
     :host(.orbit) .card.floating { z-index: 3; cursor: grab; }
     :host(.orbit) .card.dragging { cursor: grabbing; }
     :host(.orbit) .empty-wrap { position: absolute; left: 0; right: 0; top: 60%; text-align: center; pointer-events: auto; }
@@ -416,6 +426,10 @@ interface StripState {
     }
     .card:hover .card-img { transform: scale(1.04); }
     .shade { position: absolute; inset: 0; background: var(--card-shade); }
+    /* khung chờ: ảnh bìa chưa tải xong → ẩn ảnh, hiện ô nền "thở" (GSAP, pulsePending) */
+    .sk-card { display: none; position: absolute; inset: 0; background: var(--cell-ticked); }
+    .card.pending .sk-card { display: block; }
+    .card.pending .card-img { opacity: 0; }
     .date {
       position: absolute;
       top: 16px;
@@ -620,6 +634,30 @@ interface StripState {
 export class ProjectsComponent implements AfterViewInit, OnDestroy {
   readonly d = inject(PortfolioService).data;
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  /** Ảnh bìa album tải xong / lỗi (load không nổi bọt → bắt ở pha capture trên host): bỏ khung chờ, ảnh hiện dần. */
+  private readonly cardImgDone = (() => {
+    const on = (e: Event) => {
+      const img = e.target as HTMLElement;
+      if (img.tagName !== 'IMG') return;
+      const card = img.closest<HTMLElement>('.card.pending');
+      if (!card) return;
+      card.classList.remove('pending');
+      if (prefersReducedMotion()) return;
+      const pic = card.querySelector<HTMLElement>('.card-img');
+      loadGsap().then(({ gsap }) => {
+        gsap.killTweensOf(card.querySelector('.sk-card'));
+        if (pic && e.type === 'load') gsap.fromTo(pic, { opacity: 0 }, { opacity: 1, duration: 0.35, ease: 'power2.out', clearProps: 'opacity' });
+      });
+    };
+    const el = this.host.nativeElement;
+    el.addEventListener('load', on, true);
+    el.addEventListener('error', on, true);
+    inject(DestroyRef).onDestroy(() => {
+      el.removeEventListener('load', on, true);
+      el.removeEventListener('error', on, true);
+    });
+    return true;
+  })();
   private readonly motion = useMotion();
 
   readonly orbit = useOrbitMode();
@@ -799,11 +837,16 @@ export class ProjectsComponent implements AfterViewInit, OnDestroy {
         onComplete: () => {
           const next = this.pendingCat();
           this.pendingCat.set(null);
-          this.spin.leave = 0;
           if (next && next !== this.selected()) {
+            // KHÔNG đặt lại leave ở đây: onComplete chạy TRONG khung hình của GSAP, trước tick() vẽ album → nếu leave = 0
+            // ngay mà đoàn album chưa được xếp lại ra ngoài mép trái thì album cũ hiện rõ lại đúng 1 khung (nháy sáng).
+            // fresh = true → tick() kế tiếp xếp đoàn mới ra ngoài mép trái (ẩn) rồi mới đặt leave = 0.
+            this.spin.fresh = true;
             this.chosen.set(next);
             this.dropFloats();
             this.animateRolls();
+          } else {
+            this.spin.leave = 0;
           }
         },
       });
@@ -930,6 +973,7 @@ export class ProjectsComponent implements AfterViewInit, OnDestroy {
       pin.style.setProperty('--cw', `${cw.toFixed(0)}px`);
       if (this.spin.fresh) {
         this.spin.phase = [];
+        this.spin.leave = 0; // đoàn mới đã xếp ngoài mép trái (ẩn) → bỏ lớp mờ của lần đổi thể loại
         if (this.floats.size) this.dropFloats();
       }
       const settled = enter >= 1 && exit <= 0;
@@ -1431,14 +1475,29 @@ export class ProjectsComponent implements AfterViewInit, OnDestroy {
       // album của thể loại mới bay vào từ bên phải (dùng chung đường bay "xuất hiện")
       this.spin.fresh = true;
       gsap.fromTo(this.spin, { appear: 0 }, { appear: 1, duration: 1.4, ease: 'none', overwrite: true });
+      // thẻ được tái dùng (theo vị trí) đã đổi ảnh nhưng ảnh mới chưa tải xong → trình duyệt vẫn vẽ ảnh CŨ:
+      // đưa về khung chờ để đoàn mới bay vào không mang ảnh của thể loại trước
+      await new Promise(requestAnimationFrame);
+      if (this.motion.destroyed) return;
+      for (const img of this.host.nativeElement.querySelectorAll<HTMLImageElement>('.rings .card .card-img img')) {
+        if (!img.complete) img.closest('.card')?.classList.add('pending');
+      }
+      this.pulsePending(gsap);
       return;
     }
     await new Promise(requestAnimationFrame);
     const root = this.host.nativeElement.querySelector<HTMLElement>('.rings');
     if (!root || this.motion.destroyed) return;
+    this.pulsePending(gsap);
     const cards = root.querySelectorAll('.card');
     gsap.killTweensOf(cards);
     gsap.fromTo(cards, { opacity: 0, x: -40 }, { opacity: 1, x: 0, duration: 0.6, stagger: 0.04, ease: 'power3.out', clearProps: 'transform,opacity' });
+  }
+
+  /** Khung chờ của album chưa tải ảnh "thở" nhẹ (chỉ opacity); dừng từng ô khi ảnh của nó tải xong. */
+  private pulsePending(gsap: typeof import('gsap').gsap): void {
+    const sk = this.host.nativeElement.querySelectorAll<HTMLElement>('.card.pending .sk-card');
+    if (sk.length) this.motion.add(gsap.fromTo(sk, { opacity: 0.45 }, { opacity: 1, duration: 0.8, ease: 'sine.inOut', repeat: -1, yoyo: true, stagger: 0.06, overwrite: true }));
   }
 
   /** Cửa sổ album mở/đóng, ảnh phóng to mở/đóng/chuyển ảnh (GSAP). */
