@@ -5,7 +5,8 @@ import { UpdateService } from '../services/update.service';
 import { loadAnime, loadGsap, prefersReducedMotion, useMotion } from '../animations/motion';
 import { coverHole, introNavShow, onIntroNav } from '../shared/hole-camera';
 import { pageLocked } from '../shared/page-transition';
-import { useMobileUi } from '../shared/orbit';
+import { useMobileUi, useOrbitMode } from '../shared/orbit';
+import { deckIndex } from '../shared/deck';
 import { PlainPipe, RichPipe, stripRich } from '../shared/rich-text';
 
 interface ChatMessage {
@@ -130,7 +131,7 @@ import { EditTargetDirective } from '../shared/edit-target.directive';
         </form>
       </section>
     } @else if (ready()) {
-      <button #launcher type="button" class="launcher" appEdit="chatbot" appEditLabel="chatbot" [class.raised]="updates.available()" [class.over-lock]="locked()" [attr.aria-label]="c().launcherLabel | plain" (click)="toggle()">
+      <button #launcher type="button" class="launcher" appEdit="chatbot" appEditLabel="chatbot" [class.dock-circle]="dockCircle()" [class.raised]="updates.available()" [class.over-lock]="locked()" [attr.aria-label]="c().launcherLabel | plain" (click)="toggle()">
         <span class="avatar">
           @if (avatar()) {
             <app-img [src]="avatar()" fit="cover" [width]="34" [height]="34" />
@@ -153,13 +154,13 @@ import { EditTargetDirective } from '../shared/edit-target.directive';
     .panel {
       position: fixed;
       right: var(--chat-gap);
-      bottom: var(--chat-gap);
+      bottom: calc(var(--chat-gap) + env(safe-area-inset-bottom, 0px)); /* iPhone: chừa thanh Home */
       z-index: 55;
     }
     /* Khi có thông báo bản cập nhật ở góc dưới phải thì đẩy chatbot lên trên. */
     .launcher.raised,
     .panel.raised {
-      bottom: calc(var(--chat-gap) + 84px);
+      bottom: calc(var(--chat-gap) + 84px + env(safe-area-inset-bottom, 0px));
     }
     /* đang chuyển cảnh: nổi trên lớp chặn bấm .page-lock (site-layout) → vẫn bấm được */
     .launcher.over-lock,
@@ -195,9 +196,21 @@ import { EditTargetDirective } from '../shared/edit-target.directive';
       height: 34px;
     }
     /* điện thoại / màn dọc: nút mở chỉ còn ảnh đại diện */
-    :host-context(html.m-ui) .launcher-text {
+    :host-context(html.m-ui) .launcher-text,
+    .launcher.dock-circle .launcher-text {
       display: none;
     }
+    /* máy tính đang ở Bảng giá (slide): vòng tròn 48px, cách mép phải 16px (nằm trong lề chừa cho mũi tên chuyển phần) */
+    .launcher.dock-circle {
+      right: calc(16px + env(safe-area-inset-right));
+      padding: 0;
+      gap: 0;
+      border-right: 1px solid var(--border-strong);
+      border-radius: 50%;
+      background: var(--nav-bg-solid);
+    }
+    .launcher.dock-circle .avatar { width: 46px; height: 46px; border: 0; }
+    .launcher.dock-circle .badge { position: absolute; top: -4px; right: -4px; }
     /* điện thoại / màn dọc: chỉ 1 vòng tròn logo (không thẻ nửa viên nang) */
     :host-context(html.m-ui) .launcher {
       right: calc(16px + env(safe-area-inset-right));
@@ -460,13 +473,19 @@ import { EditTargetDirective } from '../shared/edit-target.directive';
     :host-context(html.m-ui) .panel {
       --edge: 12px;
       z-index: 1401;
-      top: calc(var(--vv-top, 0px) + var(--edge));
+      top: calc(var(--vv-top, 0px) + var(--edge) + env(safe-area-inset-top, 0px));
       bottom: auto;
-      left: var(--edge);
-      right: var(--edge);
+      left: calc(var(--edge) + env(safe-area-inset-left, 0px));
+      right: calc(var(--edge) + env(safe-area-inset-right, 0px));
       width: auto;
-      height: calc(var(--vv-h, 100dvh) - 2 * var(--edge));
+      /* trừ vùng an toàn trên (tai thỏ) + dưới (thanh Home) để ô nhập không nằm dưới thanh Home */
+      height: calc(var(--vv-h, 100dvh) - 2 * var(--edge) - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
       background: var(--surface);
+    }
+    /* cảm ứng: vùng bấm ≥ 44px (nút đóng, câu gợi ý); dùng chuột giữ gọn */
+    @media (pointer: coarse) {
+      .close { min-width: 44px; min-height: 44px; }
+      .suggestions .chip { min-height: 44px; }
     }
   `,
 })
@@ -476,6 +495,9 @@ export class ChatbotComponent implements OnInit, OnDestroy {
   private readonly motion = useMotion();
 
   readonly mobile = useMobileUi();
+  private readonly deck = useOrbitMode();
+  /** Máy tính, trang slide, đang ở Bảng giá: nút mở thu thành vòng tròn nhỏ (không có chữ) để không che thẻ gói bên phải. */
+  readonly dockCircle = computed(() => this.deck() && deckIndex() === 3);
   /** Đang chuyển cảnh (màn hình bị khoá bấm) → nút mở + khung chat nổi lên trên lớp khoá. */
   readonly locked = pageLocked;
   /** Chữ hero đã hiện xong (hoặc không chạy intro) → nút mở mới trượt vào; sau đó không ẩn lại nữa. */

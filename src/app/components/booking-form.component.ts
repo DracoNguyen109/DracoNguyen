@@ -152,7 +152,7 @@ const MAX_EXTRA = 120;
     .extra { display: grid; grid-template-columns: minmax(0, 1fr) auto auto minmax(6.5em, auto); align-items: center; gap: 14px; min-height: 40px; }
     .note { min-width: 0; overflow-wrap: anywhere; color: var(--muted); }
     .dur { min-width: 7.5em; text-align: right; font-variant-numeric: tabular-nums; }
-    .cost { text-align: right; font-variant-numeric: tabular-nums; }
+    .cost { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
     .arrows { display: grid; gap: 2px; }
     .arrows button {
       width: 30px;
@@ -170,7 +170,9 @@ const MAX_EXTRA = 120;
     .arrows button:hover:not(:disabled) { border-color: var(--border-strong); }
     .arrows button:disabled { color: var(--faint); cursor: default; }
     .rule { height: 1px; background: var(--border); }
-    .sum { font-family: var(--font-display); font-size: clamp(1.15rem, 1.8vw, 1.4rem); font-weight: 300; letter-spacing: 0.02em; }
+    /* tổng tạm tính: số tiền không bao giờ xuống dòng giữa chừng, co cỡ theo bề ngang; nhãn bên trái nhường chỗ (xuống dòng nếu cần) */
+    .total .lbl { flex: 1 1 auto; min-width: 0; }
+    .sum { flex: none; overflow-wrap: normal; white-space: nowrap; font-variant-numeric: tabular-nums; font-family: var(--font-display); font-size: clamp(1rem, 0.75rem + 1.4vw, 1.4rem); font-weight: 300; letter-spacing: 0.02em; }
     .send-wrap { margin-top: auto; display: grid; gap: 10px; }
     /* đường ngang giữa "Đặt qua" và 2 nút Messenger / Zalo */
     .send { border-top: 1px solid var(--border); padding-top: 14px; margin-top: 4px; }
@@ -198,14 +200,14 @@ const MAX_EXTRA = 120;
     .m-x { display: grid; gap: 4px; }
     .m-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 36px; }
     .m-row .note { flex: 1; text-align: left; }
-    .m-cost { text-align: right; font-variant-numeric: tabular-nums; color: var(--muted); }
+    .m-cost { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; color: var(--muted); }
     .m-ctrl { display: inline-flex; align-items: center; gap: 8px; flex: none; }
     .m-ctrl .dur { min-width: 6.2em; text-align: center; font-variant-numeric: tabular-nums; }
     .m-ctrl button {
-      width: 44px; /* vùng bấm cảm ứng tối thiểu 44 × 44 */
-      height: 44px;
+      width: 34px;
+      height: 34px;
       padding: 0;
-      border-radius: 12px;
+      border-radius: 10px;
       border: 1px solid var(--border);
       background: transparent;
       color: var(--text);
@@ -213,6 +215,7 @@ const MAX_EXTRA = 120;
       line-height: 1;
       cursor: pointer;
     }
+    @media (pointer: coarse) { .m-ctrl button { width: 44px; height: 44px; border-radius: 12px; } } /* cảm ứng: vùng bấm 44 × 44 */
     .m-ctrl button:disabled { color: var(--faint); cursor: default; }
   `,
 })

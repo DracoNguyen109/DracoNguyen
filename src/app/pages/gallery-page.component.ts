@@ -348,6 +348,7 @@ interface Flag {
                 [placeholder]="g().codePlaceholder | plain"
                 autocomplete="off"
                 autocapitalize="characters"
+                enterkeyhint="go"
                 spellcheck="false"
                 maxlength="64"
               />

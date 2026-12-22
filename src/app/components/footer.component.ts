@@ -52,6 +52,9 @@ import { EditTargetDirective } from '../shared/edit-target.directive';
       z-index: -1;
     }
     .inner {
+      /* iPhone xoay ngang: chừa tai thỏ 2 bên */
+      padding-left: max(24px, env(safe-area-inset-left, 0px));
+      padding-right: max(24px, env(safe-area-inset-right, 0px));
       display: flex;
       flex-direction: row-reverse;
       align-items: center;
@@ -65,7 +68,6 @@ import { EditTargetDirective } from '../shared/edit-target.directive';
       display: inline-flex;
       align-items: center;
       gap: 6px;
-      min-height: 44px; /* vùng bấm tối thiểu 44px (chữ vẫn nhỏ) */
       padding: 6px 8px;
       color: var(--muted);
       font-size: 0.82rem;
@@ -73,6 +75,7 @@ import { EditTargetDirective } from '../shared/edit-target.directive';
       transition: color var(--ease-ui);
     }
     .social:hover { color: var(--text); }
+    @media (pointer: coarse) { .social { min-width: 44px; min-height: 44px; justify-content: center; } } /* cảm ứng: vùng bấm ≥ 44px, chữ vẫn nhỏ */
     .social img { display: block; }
     .copy { font-size: 0.82rem; letter-spacing: 0.02em; }
     /* Gọn (nằm cuối phần Bảng giá của trang Home dạng slide): không vệt sáng đáy; vẫn chừa chỗ nút chat ở đáy để

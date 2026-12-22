@@ -693,11 +693,11 @@
           <div class="bar"><div class="fill" [class.warn]="percent(u.supabase.storageBytes, u.supabase.limits.storageBytes) > 80" [style.width.%]="percent(u.supabase.storageBytes, u.supabase.limits.storageBytes)"></div></div>
         </div>
         @if (u.supabase.buckets?.length) {
-          <table class="table">
+          <table class="table cards">
             <thead><tr><th>Kho ảnh (bucket)</th><th>Số file</th><th>Dung lượng</th></tr></thead>
             <tbody>
               @for (bk of u.supabase.buckets; track bk.id) {
-                <tr><td>{{ bk.id }}</td><td>{{ bk.files }}</td><td>{{ formatSize(bk.bytes) }}</td></tr>
+                <tr><td data-label="Kho ảnh">{{ bk.id }}</td><td data-label="Số file">{{ bk.files }}</td><td data-label="Dung lượng">{{ formatSize(bk.bytes) }}</td></tr>
               }
             </tbody>
           </table>
@@ -732,16 +732,16 @@
           <p class="error">{{ u.vercel.error }}</p>
         } @else {
           <p class="muted">{{ u.vercel.deployments?.length ?? 0 }} bản deploy gần nhất · {{ oldDeployments().length }} bản cũ có thể xoá.</p>
-          <table class="table">
+          <table class="table cards">
             <thead><tr><th>Thời gian</th><th>Loại</th><th>Trạng thái</th><th>Commit</th><th></th></tr></thead>
             <tbody>
               @for (d of u.vercel.deployments; track d.id) {
                 <tr>
-                  <td>{{ formatDate(d.createdAt) }}</td>
-                  <td>{{ d.target }}</td>
-                  <td>{{ d.state }}</td>
-                  <td class="ellipsis" [title]="d.message || ''">{{ d.message || d.url }}</td>
-                  <td>
+                  <td data-label="Thời gian">{{ formatDate(d.createdAt) }}</td>
+                  <td data-label="Loại">{{ d.target }}</td>
+                  <td data-label="Trạng thái">{{ d.state }}</td>
+                  <td class="ellipsis" data-label="Commit" [title]="d.message || ''">{{ d.message || d.url }}</td>
+                  <td class="actions-cell">
                     @if (d.protected) {
                       <span class="badge">Đang chạy</span>
                     } @else {

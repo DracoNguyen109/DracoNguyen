@@ -194,9 +194,9 @@ import { slidePanel } from '../shared/space';
     :host-context(html.m-cover) .role { position: absolute; left: 50%; top: calc(var(--hc) + var(--hr) * 0.3); translate: -50% -50%; margin: 0; white-space: nowrap; font-size: clamp(1.1rem, 5.4vw, 2.2rem); }
     /* "Khám phá" (điện thoại / màn dọc): ở ĐÁY màn hình, cùng tâm dọc với vòng tròn chat góc dưới phải (vòng tròn 54px
        cách đáy --chat-gap 16px khi ≤ 720px / 24px rộng hơn → tâm cách đáy 43px / 51px); hiện ngay cùng chữ hero, thay cho "Đặt lịch ngay" */
-    :host-context(html.m-cover) .explore { position: absolute; left: 50%; top: auto; bottom: 51px; translate: -50% 50%; margin: 0; white-space: nowrap; }
+    :host-context(html.m-cover) .explore { position: absolute; left: 50%; top: auto; bottom: calc(51px + env(safe-area-inset-bottom, 0px)); translate: -50% 50%; margin: 0; white-space: nowrap; }
     @media (max-width: 720px) {
-      :host-context(html.m-cover) .explore { bottom: 43px; }
+      :host-context(html.m-cover) .explore { bottom: calc(43px + env(safe-area-inset-bottom, 0px)); } /* cùng tâm dọc với nút chat (cũng cộng vùng an toàn) */
     }
     /* màn rất hẹp (≤ 360px): nút gọn lại để không chạm vùng nút chat ở góc dưới phải */
     @media (max-width: 360px) {

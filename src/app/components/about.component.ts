@@ -6,7 +6,7 @@ import { loadGsap, loadSplitText, prefersReducedMotion, useMotion } from '../ani
 import { FitTextDirective } from '../shared/fit-text.directive';
 import { EditTargetDirective } from '../shared/edit-target.directive';
 import { tickHoleCam } from '../shared/hole-camera';
-import { unplace, useMobileUi, useOrbitMode } from '../shared/orbit';
+import { ORBIT_QUERY, unplace, useMobileUi, useOrbitMode } from '../shared/orbit';
 import { slideState } from '../shared/deck';
 import { Swallow, holeNow } from '../shared/spaghetti';
 import { slidePanel } from '../shared/space';
@@ -405,8 +405,8 @@ import { slidePanel } from '../shared/space';
       display: grid;
       place-items: center;
       width: 56px;
-      height: 44px;
-      margin: -16px 0 -10px;
+      height: 40px;
+      margin: -14px 0 -8px;
       padding: 0;
       border: 0;
       background: none;
@@ -417,6 +417,7 @@ import { slidePanel } from '../shared/space';
       text-shadow: var(--neon);
       cursor: pointer;
     }
+    @media (pointer: coarse) { :host-context(html.m-ui) .more { height: 44px; margin: -16px 0 -10px; } } /* cảm ứng: vùng bấm 44px */
     .more span { display: block; transform: rotate(90deg); }
     :host-context(html.m-ui) .stat .eyebrow { text-align: right; font-size: max(0.75rem, calc(0.8rem * var(--fit, 1))); }
 
@@ -543,7 +544,7 @@ export class AboutComponent implements AfterViewInit {
 
     // Bố cục xếp chồng (điện thoại): tiêu đề + thẻ hiện dần, trượt lên nhẹ khi cuộn tới (nhẹ, không bay xoay).
     const mm = gsap.matchMedia();
-    mm.add('(max-width: 1099px), (max-height: 659px), (hover: none), (pointer: coarse)', () => {
+    mm.add(`not all and ${ORBIT_QUERY}`, () => { // đúng NGƯỢC điều kiện trang slide (orbit.ts), không ghi cứng ngưỡng
       [head, card].forEach((el) =>
         gsap.from(el, { opacity: 0, y: 28, duration: 0.7, ease: 'power2.out', scrollTrigger: { trigger: el, start: 'top 90%', once: true } }),
       );

@@ -141,7 +141,7 @@
   --radius-sm: 12px;
   --max-width: 1240px;
   /* Vùng an toàn của nút chat cố định ở góc dưới phải (khoảng cách đáy + cao nút + 12px): nội dung cuối trang chừa chỗ này */
-  --chat-safe: 84px;
+  --chat-safe: calc(84px + env(safe-area-inset-bottom, 0px));
 
   /* Trang trí: lưới mảnh, vạch chia mục */
   --grid-line: rgba(255, 255, 255, 0.05);
@@ -314,7 +314,7 @@ app-site-layout :is(app-about, app-projects, app-schedule, app-contact, app-book
 /* Chế độ nhẹ (máy chậm: black-hole.component.ts measure() thêm html.perf-lite): bỏ kính mờ — làm mờ lại nền hố đen
    đang chuyển động mỗi khung hình rất nặng với card đồ hoạ yếu — thay bằng nền tối gần đặc, chữ vẫn rõ. */
 html.perf-lite,
-html.m-ui { --nav-bg: rgba(12, 11, 20, 0.92); --chat-safe: 84px; }
+html.m-ui { --nav-bg: rgba(12, 11, 20, 0.92); }
 html.perf-lite .glass,
 html.m-ui app-site-layout .glass { background: var(--glass), var(--glass-lite); }
 html.perf-lite app-site-layout *,
@@ -471,6 +471,7 @@ html.deck-mode app-site-layout > app-footer { display: none; }
 
 /* Ô nhập trên trang khách: kính, bo 12px, focus viền indigo + vòng mờ */
 app-site-layout :is(input, textarea, select):not([type='checkbox']):not([type='radio']) {
+  font-size: max(1rem, 16px); /* ≥ 16px: iPhone không tự phóng to trang khi bấm vào ô */
   background: var(--card);
   border-color: var(--border);
   border-radius: var(--radius-sm);
@@ -488,7 +489,7 @@ app-site-layout select option { background: var(--surface); }
 }
 
 /* Khung tiến trình tải ZIP ở góc dưới phải (download-panel): nhấc nút mở chatbot lên trên khung (--dl-h = phần khung đang thấy). */
-body:has(app-download-panel .dock) app-chatbot .launcher { bottom: calc(var(--chat-gap) + var(--dl-h, 0px)); }
+body:has(app-download-panel .dock) app-chatbot .launcher { bottom: calc(var(--chat-gap) + var(--dl-h, 0px) + env(safe-area-inset-bottom, 0px)); }
 
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }

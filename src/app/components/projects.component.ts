@@ -586,7 +586,8 @@ interface StripState {
     :host-context(html.m-ui) .lead { text-align: center; }
     :host-context(html.m-ui) .filters { width: 100%; max-width: 100%; align-items: center; padding: 0; }
     :host-context(html.m-ui) .pills { width: 100%; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; justify-content: safe center; /* chữ ≥ 0.75rem không vừa → vuốt ngang, không cắt mép trái */ gap: calc(6px * var(--fit, 1)); padding: 0; }
-    :host-context(html.m-ui) .pill { --pad-x: calc(14px * var(--fit, 1)); flex: none; white-space: nowrap; min-height: 44px; padding: calc(8px * var(--fit, 1)) var(--pad-x); font-size: max(0.75rem, calc(0.85rem * var(--fit, 1))); }
+    @media (pointer: coarse) { .pill { min-height: 44px; } } /* cảm ứng: nút thể loại cao ≥ 44px */
+    :host-context(html.m-ui) .pill { --pad-x: calc(14px * var(--fit, 1)); flex: none; white-space: nowrap; padding: calc(8px * var(--fit, 1)) var(--pad-x); font-size: max(0.75rem, calc(0.85rem * var(--fit, 1))); }
     :host-context(html.m-ui) .head-wrap,
     :host-context(html.m-ui) .roll-title { width: calc(100% - 32px); }
     :host-context(html.m-ui) .rings { gap: 22px; margin-top: 22px; }
@@ -608,6 +609,11 @@ interface StripState {
       .pill { flex: none; }
       .lightbox { padding: 56px 8px; }
       .album-head { padding: 14px 16px; }
+    }
+    /* cảm ứng: nút đóng cửa sổ album / ảnh phóng to ≥ 44px */
+    @media (pointer: coarse) {
+      .close { width: 44px; height: 44px; }
+      .lb-close { width: 44px; height: 44px; }
     }
   `,
 })

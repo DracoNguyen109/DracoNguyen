@@ -846,6 +846,17 @@ figcaption {
   font-weight: 600;
 }
 
+/* Bảng nhiều cột, màn < 640px: mỗi hàng thành 1 thẻ, mỗi ô 1 dòng "nhãn · giá trị" (nhãn lấy từ data-label) */
+@media (max-width: 639px) {
+  .table.cards thead { display: none; }
+  .table.cards, .table.cards tbody, .table.cards tr, .table.cards td { display: block; width: 100%; }
+  .table.cards tr { margin: 0 0 10px; padding: 8px 12px; border: 1px solid var(--border); border-radius: var(--radius-sm, 12px); background: var(--surface); }
+  .table.cards td { display: flex; justify-content: space-between; gap: 12px; padding: 6px 0; border-bottom: 1px solid var(--border); text-align: right; max-width: none; }
+  .table.cards td:last-child { border-bottom: 0; }
+  .table.cards td[data-label]::before { content: attr(data-label); flex: none; color: var(--muted); font-weight: 600; text-align: left; }
+  .table.cards td.actions-cell { justify-content: flex-end; }
+}
+
 .ellipsis {
   max-width: 260px;
   overflow: hidden;

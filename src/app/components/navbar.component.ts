@@ -79,8 +79,6 @@ import { EditTargetDirective } from '../shared/edit-target.directive';
     .logo {
       justify-self: start;
       display: flex;
-      min-width: 44px;
-      min-height: 44px; /* vùng bấm ≥ 44px dù ảnh logo nhỏ (điện thoại 15px) */
       align-items: center;
       font-family: var(--font-display);
       font-weight: 400;
@@ -132,8 +130,8 @@ import { EditTargetDirective } from '../shared/edit-target.directive';
     .toggle img { display: block; margin: auto; }
     /* Giao diện điện thoại (html.m-ui): thanh NGANG trọn màn hình dính mép trên (không còn viên thuốc), logo nhỏ,
        2 tab hiện luôn (không giấu trong ☰), tab đang xem sáng như máy tính */
-    :host-context(html.m-ui) .navbar { top: 0; left: 0; right: 0; border-radius: 0; border-width: 0 0 1px; }
-    :host-context(html.m-ui) .inner { height: 52px; padding: 0 8px 0 16px; grid-template-columns: auto 1fr; column-gap: 12px; }
+    :host-context(html.m-ui) .navbar { top: 0; left: 0; right: 0; border-radius: 0; border-width: 0 0 1px; padding-top: env(safe-area-inset-top, 0px); } /* iPhone: thanh nằm dưới tai thỏ, nền vẫn phủ lên vùng đó */
+    :host-context(html.m-ui) .inner { height: 52px; padding: 0 max(8px, env(safe-area-inset-right, 0px)) 0 max(16px, env(safe-area-inset-left, 0px)); grid-template-columns: auto 1fr; column-gap: 12px; }
     :host-context(html.m-ui) .logo-img { height: 15px; --img-h: 15px; max-width: 34vw; }
     :host-context(html.m-ui) .toggle { display: none !important; }
     :host-context(html.m-ui) nav {
@@ -146,7 +144,12 @@ import { EditTargetDirective } from '../shared/edit-target.directive';
       background: none;
       border: 0;
     }
-    :host-context(html.m-ui) .tab { --pad-x: 12px; min-height: 44px; padding: 8px var(--pad-x); font-size: 0.8rem; }
+    :host-context(html.m-ui) .tab { --pad-x: 12px; padding: 8px var(--pad-x); font-size: 0.8rem; }
+    /* màn cảm ứng: vùng bấm ≥ 44 × 44 (logo ảnh nhỏ, tab); dùng chuột thì giữ gọn */
+    @media (pointer: coarse) {
+      .logo { min-width: 44px; min-height: 44px; }
+      .tab { min-height: 44px; }
+    }
     @media (max-width: 767px) {
       .inner { grid-template-columns: 1fr auto; padding: 0 8px 0 18px; }
       .toggle { display: block; grid-column: 2; }

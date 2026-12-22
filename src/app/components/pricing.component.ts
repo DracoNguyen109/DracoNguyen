@@ -267,9 +267,9 @@ const GAP = 28;
     .plan.highlighted .name { color: var(--primary-light); }
     /* giá gốc (giảm giá): nhỏ, xám, gạch ngang mảnh 1px nhưng sáng hơn số (không che số), nằm giữa tên gói và giá */
     .old-price { margin: -8px 0 4px; font-family: var(--font-display); font-size: 1.05rem; font-weight: 400; letter-spacing: 0.02em; line-height: 1.3; color: var(--muted); }
-    .old-price s { text-decoration: line-through; text-decoration-color: var(--price-strike); text-decoration-thickness: 1px; }
+    .old-price s { white-space: nowrap; font-variant-numeric: tabular-nums; text-decoration: line-through; text-decoration-color: var(--price-strike); text-decoration-thickness: 1px; }
     .price { display: flex; align-items: baseline; gap: 6px; flex-wrap: wrap; }
-    .amount { font-family: var(--font-display); font-size: clamp(1.5rem, 2.6vw, 2rem); font-weight: 300; letter-spacing: 0.02em; }
+    .amount { font-family: var(--font-display); font-size: clamp(1.5rem, 2.6vw, 2rem); font-weight: 300; letter-spacing: 0.02em; white-space: nowrap; font-variant-numeric: tabular-nums; } /* số tiền không bao giờ tách "500.000" / "đ" */
     .unit { color: var(--muted); }
     .desc { color: var(--muted); margin: 12px 0 0; }
     ul { list-style: none; display: flex; flex-direction: column; gap: 10px; }
@@ -293,9 +293,11 @@ const GAP = 28;
     li.extra::before { content: none; }
     /* dòng thêm giờ: ghi chú canh trái, giá canh phải */
     li.x-line { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 4px 12px; }
+    /* cụm giá "75.000đ/30 phút" luôn liền nhau; thiếu chỗ thì xuống dòng và canh TRÁI thẳng chữ nhãn ở trên
+       (space-between: còn 1 mục trên dòng thì nằm ở đầu dòng) */
     /* "Thêm giờ chụp:" không bao giờ gãy chữ; thiếu chỗ thì giá xuống hàng dưới, vẫn canh phải */
     li.extra-head.x-line > span:not(.x-price):not(.hourglass) { white-space: nowrap; }
-    .x-price { margin-left: auto; text-align: right; white-space: nowrap; }
+    .x-price { white-space: nowrap; font-variant-numeric: tabular-nums; }
     .hourglass {
       position: absolute;
       left: 0;
@@ -307,6 +309,23 @@ const GAP = 28;
       mask: url('/icons/hourglass.png') center / contain no-repeat;
     }
     .btn { text-align: center; }
+    /* Máy tính, trang dạng slide, màn THẤP (< 900px): thẻ gói co khoảng cách + chữ theo chiều cao màn hình để thấy được
+       nhiều thẻ hơn (tới nút "Chọn gói"); chữ thân thẻ không dưới 0.8125rem. Màn cao giữ nguyên. */
+    @media (max-height: 899px) {
+      :host-context(html.deck-mode) .top { margin-bottom: clamp(20px, 4.5vh, 48px); }
+      :host-context(html.deck-mode) .plan { font-size: clamp(0.8125rem, 0.2rem + 1.65vh, 1rem); line-height: 1.4; }
+      :host-context(html.deck-mode) .row .plan,
+      :host-context(html.deck-mode) .book-plan .plan { padding: clamp(22px, 4.6vh, 40px) clamp(18px, 1.8vw, 32px) clamp(16px, 3.6vh, 32px); }
+      :host-context(html.deck-mode) .name { margin-bottom: clamp(6px, 1.8vh, 18px); font-size: clamp(1.05rem, 0.4rem + 1.9vh, 1.65rem); }
+      :host-context(html.deck-mode) .amount { font-size: clamp(1.25rem, 0.5rem + 2.3vh, 2rem); }
+      :host-context(html.deck-mode) .old-price { font-size: clamp(0.9rem, 0.3rem + 1.4vh, 1.05rem); margin-top: -4px; }
+      :host-context(html.deck-mode) .desc { margin-top: clamp(4px, 1.2vh, 12px); }
+      :host-context(html.deck-mode) .feats { margin-top: clamp(10px, 2.2vh, 20px); padding-top: clamp(10px, 2.2vh, 20px); }
+      :host-context(html.deck-mode) ul { gap: clamp(4px, 1vh, 10px); }
+      :host-context(html.deck-mode) .extras { margin-bottom: clamp(10px, 2.6vh, 24px); padding-top: clamp(10px, 2.4vh, 1.5em); padding-bottom: clamp(10px, 2.6vh, 24px); }
+      :host-context(html.deck-mode) .extras.none { margin-bottom: clamp(10px, 2.6vh, 24px) !important; padding-top: clamp(10px, 2.6vh, 24px) !important; }
+      :host-context(html.deck-mode) .btn.keep-pill { min-height: 38px; }
+    }
     /* Đang đặt lịch: thẻ đặt lịch bên trái, gói đang chọn bên phải */
     .book { display: grid; grid-template-columns: minmax(0, 560px) auto; justify-content: center; align-items: stretch; gap: 28px; } /* thẻ đặt lịch cao bằng thẻ gói */
     .book-form { display: block; min-width: 0; }
@@ -424,7 +443,8 @@ const GAP = 28;
     :host-context(html.m-ui) .top { flex-direction: column; align-items: stretch; gap: 14px; margin-bottom: 22px; }
     :host-context(html.m-ui) .top .section-head { text-align: center; max-width: none; }
     :host-context(html.m-ui) .pills { width: 100%; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; justify-content: safe center; /* chữ ≥ 0.75rem không vừa → vuốt ngang, không cắt mép trái */ gap: calc(6px * var(--fit, 1)); margin: 0; padding: 0; }
-    :host-context(html.m-ui) .pill { --pad-x: calc(14px * var(--fit, 1)); flex: none; white-space: nowrap; min-height: 44px; padding: calc(8px * var(--fit, 1)) var(--pad-x); font-size: max(0.75rem, calc(0.85rem * var(--fit, 1))); }
+    @media (pointer: coarse) { .pill { min-height: 44px; } } /* cảm ứng: nút thể loại cao ≥ 44px */
+    :host-context(html.m-ui) .pill { --pad-x: calc(14px * var(--fit, 1)); flex: none; white-space: nowrap; padding: calc(8px * var(--fit, 1)) var(--pad-x); font-size: max(0.75rem, calc(0.85rem * var(--fit, 1))); }
     .m-intro { width: 100%; }
     .m-intro p { margin: 0; text-align: center; color: var(--muted); font-size: max(0.75rem, calc(0.8rem * var(--fit, 1))); } /* ≥ 0.75rem; màn quá hẹp thì xuống dòng thay vì nhỏ hơn */
     :host-context(html.m-ui) .plans { gap: 20px; }
@@ -449,6 +469,8 @@ const GAP = 28;
       .book { grid-template-columns: minmax(0, 1fr); }
       .book-plan { order: -1; }
     }
+    /* cảm ứng: "‹ Chọn gói khác" cao ≥ 44px */
+    @media (pointer: coarse) { .back { min-height: 44px; } }
   `,
 })
 export class PricingComponent {
