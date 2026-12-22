@@ -27,12 +27,13 @@ import { slidePanel } from '../shared/space';
         <!-- phía sau là nền hố đen 3D dùng chung của cả trang (app-black-hole trong site-layout) -->
 
         <div class="content" #content [class.intro-wait]="waiting()">
-          <h1 [style.--chars]="nameChars()" [style.--word]="nameWord()">
+          <!-- điện thoại: bấm tên / "Photographer" = như bấm "Khám phá" (khách hay bấm vào chữ này) -->
+          <h1 [style.--chars]="nameChars()" [style.--word]="nameWord()" (click)="tapTitle()">
             <span class="name" #name><span data-suck="chars" [innerHTML]="d().profile.name | rich"></span></span>
           </h1>
           <!-- đường sáng mảnh giữa tên và vai trò: làm tên nổi lên mà không phát sáng chữ -->
           <span class="line" data-suck="whole" aria-hidden="true"></span>
-          <p class="role"><span data-suck="chars" [innerHTML]="d().profile.role | rich"></span></p>
+          <p class="role" (click)="tapTitle()"><span data-suck="chars" [innerHTML]="d().profile.role | rich"></span></p>
           @if (d().hero.exploreLabel) {
             <!-- "Khám phá": sang phần kế (slide) / cuộn tới Giới thiệu (điện thoại) -->
             <button type="button" class="explore" (click)="explore()">
@@ -186,6 +187,9 @@ import { slidePanel } from '../shared/space';
       font-size: clamp(18px, calc(88vw / (var(--chars, 12) * 1.18)), 64px);
     }
     :host-context(html.m-cover) .name { white-space: nowrap; }
+    /* bấm được (= "Khám phá"), không nháy ô xanh khi chạm */
+    :host-context(html.m-cover) h1,
+    :host-context(html.m-cover) .role { cursor: pointer; -webkit-tap-highlight-color: transparent; user-select: none; }
     :host-context(html.m-cover) .line { position: absolute; left: 50%; top: var(--hc); width: min(60vw, 420px); margin: 0; translate: -50% -50%; }
     :host-context(html.m-cover) .role { position: absolute; left: 50%; top: calc(var(--hc) + var(--hr) * 0.3); translate: -50% -50%; margin: 0; white-space: nowrap; font-size: clamp(1.1rem, 5.4vw, 2.2rem); }
     /* "Khám phá" (điện thoại / màn dọc): ở ĐÁY màn hình, cùng tâm dọc với vòng tròn chat góc dưới phải (vòng tròn 54px
@@ -204,6 +208,10 @@ export class HeroComponent implements AfterViewInit {
     else document.getElementById('about')?.scrollIntoView({ behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
   }
   private readonly mobile = useMobileUi();
+  /** Điện thoại / màn dọc: bấm tên hoặc "Photographer" cũng vào trang như "Khám phá" (máy tính: không làm gì). */
+  tapTitle(): void {
+    if (this.mobile()) this.explore();
+  }
 
   readonly d = inject(PortfolioService).data;
   /** Số ký tự của tên / của từ dài nhất → CSS tự co cỡ chữ cho vừa bề ngang. */

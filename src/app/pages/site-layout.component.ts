@@ -40,9 +40,15 @@ import { downloadPanelShown } from '../shared/download-state';
     }
     @if (portfolio.loaded()) {
       <app-navbar />
+    }
+    <!-- điện thoại ở tấm bìa: chữ hero (chữ cố định, không phụ thuộc dữ liệu đã lưu) hiện NGAY, không chờ /api/portfolio
+         (máy yếu / mạng chậm thì ảnh hố đen hiện trước rất lâu mới có chữ) -->
+    @if (showMain()) {
       <main>
         <router-outlet />
       </main>
+    }
+    @if (portfolio.loaded()) {
       @if (!atCover()) {
         <app-footer />
       }
@@ -93,6 +99,9 @@ export class SiteLayoutComponent {
   readonly onGallery = computed(() => this.path().split(/[?#]/)[0].startsWith('/anh-cua-ban'));
   /** Điện thoại đang ở tấm bìa (hero) của Home: khoá cuộn, ẩn chân trang (shared/cover.ts). */
   readonly atCover = computed(() => this.mobile() && this.onHome() && coverOn());
+  /** Đã hiện nội dung trang thì giữ luôn (rời bìa trước khi dữ liệu về cũng không dựng lại trang). */
+  private mainShown = false;
+  readonly showMain = computed(() => (this.mainShown ||= this.portfolio.loaded() || (!EDIT_PREVIEW && this.atCover())));
 
   constructor() {
     effect(() => document.documentElement.classList.toggle('m-ui', this.mobile()));
