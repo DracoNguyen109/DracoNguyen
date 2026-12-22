@@ -120,7 +120,7 @@ import { EditTargetDirective } from '../shared/edit-target.directive';
         @if (!name()) {
           <!-- chưa có tên: lớp mờ đè lên TOÀN BỘ khung chat (nút ✕ vẫn nổi trên), nhập tên + Xác nhận mới vào chat (admin thấy "Tên - số phiên") -->
           <form #nameVeil class="name-veil" (ngSubmit)="saveName()" autocomplete="off">
-            <label class="name-ask" for="chat-name" [innerHTML]="c().namePrompt | rich"></label>
+            <label class="name-ask" for="chat-name"><span class="mini bot" aria-hidden="true"></span><span [innerHTML]="c().namePrompt | rich"></span></label>
             <input
               id="chat-name"
               #nameInput
@@ -131,7 +131,6 @@ import { EditTargetDirective } from '../shared/edit-target.directive';
               enterkeyhint="go"
               (focus)="scrollSoon()"
               [maxlength]="maxName"
-              [placeholder]="c().namePlaceholder | plain"
               [attr.aria-label]="c().namePlaceholder | plain"
               [ngModel]="nameDraft()"
               (ngModelChange)="nameDraft.set($event)"
@@ -492,6 +491,9 @@ import { EditTargetDirective } from '../shared/edit-target.directive';
       opacity: 0.55;
     }
     .name-ask {
+      display: flex;
+      align-items: center;
+      gap: 10px;
       font-size: 1.05rem;
       color: var(--text);
     }
@@ -504,17 +506,18 @@ import { EditTargetDirective } from '../shared/edit-target.directive';
       border-bottom: 1px solid var(--border-strong);
       border-radius: 0;
       background: transparent;
-      color: var(--text);
+      color: var(--primary-light); /* tên gõ vào màu tím */
+      caret-color: var(--primary-light);
       font: inherit;
       font-size: max(1rem, 16px); /* >= 16px để iPhone không tự phóng to khi gõ */
       text-align: center;
     }
-    .name-veil input:focus {
+    /* không khung vuông khi bấm vào: chỉ gạch dưới sáng tím */
+    .name-veil input:focus,
+    .name-veil input:focus-visible {
       outline: none;
+      box-shadow: none;
       border-bottom-color: var(--primary-light);
-    }
-    .name-veil input::placeholder {
-      color: var(--faint);
     }
     textarea {
       resize: none;
