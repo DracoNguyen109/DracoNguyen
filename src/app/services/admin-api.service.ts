@@ -145,6 +145,12 @@ export class AdminApiService {
     if (full.data) this.portfolio.set(mergeWithDefaults(full.data));
     this.token = res.token;
     this.loggedIn.set(true);
+    // máy này là máy của chủ trang → không đếm vào Thống kê truy cập (shared/visit.ts). Chỉ là cờ, không phải mật khẩu / token.
+    try {
+      localStorage.setItem('visit-skip', '1');
+    } catch {
+      /* trình duyệt chặn lưu trữ */
+    }
     return { weakPassword: Boolean(res.weakPassword) };
   }
 

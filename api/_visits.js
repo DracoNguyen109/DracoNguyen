@@ -8,7 +8,23 @@
 //
 // POST { r: host trang dẫn tới, qr: 0|1, utm: utm_source, zar: 0|1, fb: 0|1 }  (khách, 1 lần / tab) → 204
 // GET  ?days=30  (chỉ admin) → { today: 'YYYY-MM-DD', rows: [{ day, source, hits }] }
-const { requireAdmin, requireSameOrigin, rateLimit, supabase, HttpError, clientIp } = require('./_lib');
+const { requireAdmin, requireSameOrigin, supabase, HttpError, clientIp } = require('./_lib');
+
+// Giới hạn mỗi IP (bộ nhớ máy chủ). Vượt thì BỎ QUA trong im lặng (204), KHÔNG trả 429: 429 lặp lại sẽ bị
+// spamStrike() tự chặn IP, mà nhiều khách 4G dùng chung 1 IP (CGNAT) → không được chặn oan.
+const PER_IP_MAX = 60;
+const PER_IP_WINDOW_MS = 10 * 60 * 1000;
+const perIp = new Map(); // ip -> { start, count }
+function overLimit(ip) {
+  const now = Date.now();
+  let hit = perIp.get(ip);
+  if (!hit || now - hit.start > PER_IP_WINDOW_MS) {
+    hit = { start: now, count: 0 };
+    perIp.set(ip, hit);
+    if (perIp.size > 20000) for (const [k, v] of perIp) if (now - v.start > PER_IP_WINDOW_MS) perIp.delete(k);
+  }
+  return ++hit.count > PER_IP_MAX;
+}
 
 const SOURCES = ['facebook', 'messenger', 'instagram', 'threads', 'zalo', 'tiktok', 'search', 'qr', 'direct', 'other'];
 
@@ -62,7 +78,7 @@ module.exports = async function visits(req, res) {
     requireSameOrigin(req);
     // Admin đang đăng nhập + IP an toàn (IP của chủ trang) không tính.
     if (req._ipSafe) return res.status(204).end();
-    await rateLimit(req, [{ key: `visit-ip:${clientIp(req)}`, max: 15, windowSec: 600, memoryOnly: true }]);
+    if (overLimit(clientIp(req))) return res.status(204).end();
     const body = req.body && typeof req.body === 'object' ? req.body : {};
     const ownHost = String(req.headers['x-forwarded-host'] || req.headers.host || '').toLowerCase();
     const source = classify(body, String(req.headers['user-agent'] || ''), ownHost);

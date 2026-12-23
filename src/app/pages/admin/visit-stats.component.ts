@@ -176,8 +176,8 @@ function niceStep(max: number): number {
       <h2>Cách tính nguồn</h2>
       <p>
         Dùng chung 1 link <code>{{ origin }}</code>, không cần link riêng. Web tự nhận ra khách mở từ trong app Facebook, Messenger, Instagram,
-        Threads, Zalo, TikTok, hoặc từ Google / trang khác dẫn tới. Mỗi tab chỉ tính 1 lượt (tải lại trang không tính thêm). Lúc bạn đang đăng nhập
-        admin và các IP an toàn (mục Chặn IP) không được tính.
+        Threads, Zalo, TikTok, hoặc từ Google / trang khác dẫn tới. Mỗi tab chỉ tính 1 lượt (tải lại trang không tính thêm). Máy / trình duyệt đã
+        từng đăng nhập admin và các IP an toàn (mục Chặn IP) không được tính.
       </p>
       <p>
         <b>Mã QR:</b> camera điện thoại mở link không để lại dấu vết gì, nên quét QR thường bị tính là "Trực tiếp" (như gõ địa chỉ).

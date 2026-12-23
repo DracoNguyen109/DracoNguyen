@@ -2,7 +2,8 @@
 // Không cần link riêng cho từng nơi: server (api/_visits.js) đoán nguồn từ trình duyệt trong app (Facebook, Zalo,
 // Threads...), trang dẫn tới và các tham số app tự gắn (utm_source, zarsrc, fbclid). Mã QR in ra dùng "/?qr".
 // Các tham số này bị xoá khỏi thanh địa chỉ ngay → khách luôn thấy đúng draconguyen.vercel.app.
-// Mỗi tab chỉ tính 1 lượt (F5 không tính thêm). Không tính trang quản trị + khung xem trước admin.
+// Mỗi tab chỉ tính 1 lượt (F5 không tính thêm). Không tính trang quản trị + khung xem trước admin
+// + máy đã từng đăng nhập admin (localStorage 'visit-skip', đặt trong AdminApiService.login()).
 
 const SENT = 'visit-sent';
 const DROP = /^(qr|fbclid|zarsrc|gclid|utm_[a-z]+)$/i;
@@ -25,7 +26,7 @@ export function trackVisit(): void {
       history.replaceState(history.state, '', url.pathname + url.search + url.hash);
     }
     if (window.parent !== window || location.pathname.startsWith('/expired')) return;
-    if (sessionStorage.getItem(SENT)) return;
+    if (sessionStorage.getItem(SENT) || localStorage.getItem('visit-skip')) return;
     sessionStorage.setItem(SENT, '1');
     // gửi lúc trang đã rảnh: không tranh mạng với nội dung đầu trang (LCP)
     const send = () =>
