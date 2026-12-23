@@ -360,7 +360,7 @@ import { slidePanel } from '../shared/space';
     :host-context(html.m-ui) .contact-rule { display: none; }
     /* nhãn Email / Điện thoại viết như các dòng Thông tin: "Email: ..." */
     :host-context(html.m-ui) .contact .eyebrow { font-size: inherit; font-weight: 400; letter-spacing: 0; text-transform: none; color: var(--text); }
-    :host-context(html.m-ui) .contact .item { gap: 6px; }
+    :host-context(html.m-ui) .contact .item { gap: 0.28em; } /* = 1 dấu cách, như "Năm sinh: 2005" ở các dòng Thông tin */
     :host-context(html.m-ui) .info-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 16px; }
     :host-context(html.m-ui) .info-grid .wide,
     :host-context(html.m-ui) .info-grid .gap { grid-column: 1 / -1; }

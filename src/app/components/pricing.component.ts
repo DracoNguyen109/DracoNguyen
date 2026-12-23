@@ -391,7 +391,10 @@ const GAP = 28;
       justify-content: start;
       column-gap: 14px;
       margin-inline: -24px; /* tràn ra 2 mép màn hình (bù padding .container) */
-      padding: 16px 24px 12px; /* chừa chỗ nhãn nổi bật + quầng sáng của thẻ */
+      /* cuộn ngang thì trên / dưới cũng bị cắt → chừa đủ chỗ cho quầng sáng gói nổi bật (--glow-strong 48px),
+         margin âm bù lại để bố cục không đổi (fitStrip() trừ cả padding lẫn margin) */
+      padding: 52px 24px 52px;
+      margin-block: -36px -40px;
       overflow-x: auto;
       overflow-y: hidden;
       scroll-snap-type: x mandatory;
@@ -400,6 +403,9 @@ const GAP = 28;
       scrollbar-width: none;
     }
     :host-context(html.m-ui) .row.strip::-webkit-scrollbar { display: none; }
+    /* vùng chừa cho quầng sáng tràn lên / xuống phần bên cạnh: trong suốt với cú bấm, chỉ thẻ gói nhận bấm / vuốt */
+    :host-context(html.m-ui) .row.strip { pointer-events: none; }
+    :host-context(html.m-ui) .row.strip > * { pointer-events: auto; }
     /* mũi tên ‹ › (màn dọc trên máy tính): tròn trong suốt, nằm giữa chiều cao dãy, đè lên 2 mép (giống ảnh phóng to Dự án) */
     .plans { position: relative; }
     .strip-nav {
@@ -597,7 +603,9 @@ export class PricingComponent {
     if (!strip) return;
     if (!this.stripAvail) {
       const bar = document.querySelector('app-navbar .inner')?.getBoundingClientRect().height ?? 0;
-      const pad = parseFloat(getComputedStyle(strip).paddingTop) + parseFloat(getComputedStyle(strip).paddingBottom);
+      const cs = getComputedStyle(strip);
+      // chỗ thật sự chiếm trong trang = padding + margin (margin âm bù phần chừa cho quầng sáng)
+      const pad = parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom) + parseFloat(cs.marginTop) + parseFloat(cs.marginBottom);
       this.stripAvail = innerHeight - Math.max(bar, 52) - pad - 16;
     }
     const avail = this.stripAvail;

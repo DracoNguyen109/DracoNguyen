@@ -167,7 +167,8 @@ import { EditTargetDirective } from '../shared/edit-target.directive';
         </span>
         <span class="launcher-text" [innerHTML]="c().launcherLabel | rich"></span>
         @if (unread()) {
-          <span class="badge" [attr.aria-label]="unread() + ' tin mới'">{{ unread() }}</span>
+          <!-- khung chat đang đóng mà bot / Draco trả lời → chấm tím nhỏ -->
+          <span #dot class="dot" role="status" [attr.aria-label]="unread() + ' tin mới'"></span>
         }
       </button>
     }
@@ -237,7 +238,7 @@ import { EditTargetDirective } from '../shared/edit-target.directive';
     }
     .launcher.dock-circle:hover { border-color: var(--primary-light); } /* viền phải cũng sáng (không thiếu 1/4 vòng) */
     .launcher.dock-circle .avatar { width: 46px; height: 46px; border: 0; }
-    .launcher.dock-circle .badge { position: absolute; top: -4px; right: -4px; }
+
     /* điện thoại / màn dọc: chỉ 1 vòng tròn logo (không thẻ nửa viên nang) */
     :host-context(html.m-ui) .launcher {
       right: calc(16px + env(safe-area-inset-right));
@@ -251,11 +252,6 @@ import { EditTargetDirective } from '../shared/edit-target.directive';
       width: 52px;
       height: 52px;
       border: 0;
-    }
-    :host-context(html.m-ui) .launcher .badge {
-      position: absolute;
-      top: -4px;
-      right: -4px;
     }
     .launcher-text {
       font-family: var(--font-display);
@@ -426,18 +422,20 @@ import { EditTargetDirective } from '../shared/edit-target.directive';
       font-size: 0.8rem;
       color: var(--muted);
     }
-    .badge {
-      display: grid;
-      place-items: center;
-      min-width: 22px;
-      height: 22px;
-      padding: 0 6px;
-      border-radius: 999px;
-      font-size: 0.75rem;
-      font-weight: 800;
-      color: var(--primary-deep);
-      background: var(--text);
+    /* chấm báo tin mới: tròn tím nhỏ, viền màu nền để tách khỏi ảnh đại diện; nằm góc trên phải ảnh / vòng tròn */
+    .dot {
+      position: absolute;
+      top: 4px;
+      left: 32px; /* nút có chữ: góc trên phải ảnh đại diện 34px */
+      width: 11px;
+      height: 11px;
+      border-radius: 50%;
+      background: var(--primary-light);
+      box-shadow: 0 0 0 2px var(--nav-bg-solid), var(--line-bright-glow);
+      pointer-events: none;
     }
+    .launcher.dock-circle .dot,
+    :host-context(html.m-ui) .launcher .dot { left: auto; top: 1px; right: 1px; }
     .typing {
       color: var(--muted);
     }
@@ -629,6 +627,7 @@ export class ChatbotComponent implements OnInit, OnDestroy {
   private readonly input = viewChild<ElementRef<HTMLTextAreaElement>>('input');
   private readonly nameInput = viewChild<ElementRef<HTMLInputElement>>('nameInput');
   private readonly nameVeil = viewChild<ElementRef<HTMLElement>>('nameVeil');
+  private readonly dot = viewChild<ElementRef<HTMLElement>>('dot');
 
   constructor() {
     if (!this.ready()) {
@@ -642,6 +641,16 @@ export class ChatbotComponent implements OnInit, OnDestroy {
     effect(() => {
       const el = this.launcher()?.nativeElement;
       if (el) this.slideIn(el);
+    });
+    // chấm tin mới vừa hiện → bật lên nhẹ (anime.js)
+    effect(() => {
+      const el = this.dot()?.nativeElement;
+      if (!el || prefersReducedMotion()) return;
+      loadAnime()
+        .then(({ animate }) => {
+          if (!this.motion.destroyed && el.isConnected) this.motion.add(animate(el, { scale: [0, 1.35, 1], duration: 420, ease: 'outBack' }));
+        })
+        .catch(() => undefined);
     });
     effect((onCleanup) => {
       if (this.open() && this.mobile()) onCleanup(freezePage(() => this.scrollSoon()));
@@ -822,7 +831,10 @@ export class ChatbotComponent implements OnInit, OnDestroy {
       if (res.ok && Array.isArray(json?.messages)) {
         // reset = admin đã xoá cuộc trò chuyện cũ → bỏ lịch sử cũ, chỉ giữ tin của cuộc mới
         this.messages.update((list) => (json.reset ? [] : list.filter((m) => !m.pending)));
-        this.append(toMessages(json.messages));
+        const replies = toMessages(json.messages);
+        this.append(replies);
+        // khách đã đóng khung chat trong lúc chờ → chấm tin mới ở nút
+        if (!this.open()) this.unread.update((n) => n + replies.filter((m) => m.role !== 'user').length);
         this.paused.set(Boolean(json.botPaused));
       } else {
         this.markSent();
@@ -910,11 +922,10 @@ export class ChatbotComponent implements OnInit, OnDestroy {
         const before = this.lastId();
         this.append(items);
         if (typeof json?.botPaused === 'boolean') this.paused.set(json.botPaused);
-        const ownerNew = items.filter((m) => m.role === 'owner' && m.id > before).length;
-        if (ownerNew) {
-          this.paused.set(true);
-          if (!this.open()) this.unread.update((n) => n + ownerNew);
-        }
+        const fresh = items.filter((m) => m.role !== 'user' && m.id > before);
+        if (fresh.some((m) => m.role === 'owner')) this.paused.set(true);
+        // tin mới của Draco / bot lúc khung chat đang đóng → chấm tin mới ở nút
+        if (fresh.length && !this.open()) this.unread.update((n) => n + fresh.length);
       }
     } catch {
       /* mạng lỗi → thử lại lần sau */
