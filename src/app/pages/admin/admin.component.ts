@@ -1336,9 +1336,56 @@ export class AdminComponent {
   /** Tải ảnh mới ngay trong hộp chọn: vào thư viện trước, rồi gán vào ô / thêm vào album. */
   async uploadInPicker(event: Event): Promise<void> {
     const input = event.target as HTMLInputElement;
-    const p = this.picker();
-    const images = await this.uploadFiles(input.files);
+    const files = Array.from(input.files ?? []);
     input.value = '';
+    await this.uploadPicked(files);
+  }
+
+  /** Đang kéo file từ ngoài vào hộp chọn ảnh → hiện lớp "Thả ảnh vào để tải lên". */
+  readonly pickDrag = signal(false);
+
+  private hasFiles(e: DragEvent): boolean {
+    return Array.from(e.dataTransfer?.types ?? []).includes('Files');
+  }
+
+  pickDragOver(e: DragEvent): void {
+    if (!this.hasFiles(e)) return;
+    e.preventDefault();
+    if (e.dataTransfer) e.dataTransfer.dropEffect = 'copy';
+    if (!this.pickDrag()) this.pickDrag.set(true);
+  }
+
+  pickDragLeave(e: DragEvent): void {
+    const box = e.currentTarget as HTMLElement;
+    const to = e.relatedTarget as Node | null;
+    if (to && box.contains(to)) return;
+    this.pickDrag.set(false);
+  }
+
+  /** Thả file ngoài vùng hộp chọn: chặn trình duyệt mở ảnh thay cho trang admin. */
+  blockFileDrop(e: DragEvent): void {
+    if (!this.hasFiles(e)) return;
+    e.preventDefault();
+    if (e.type === 'dragover' && e.dataTransfer) e.dataTransfer.dropEffect = 'none';
+  }
+
+  pickDrop(e: DragEvent): void {
+    if (!this.hasFiles(e)) return;
+    e.preventDefault();
+    e.stopPropagation();
+    this.pickDrag.set(false);
+    const files = Array.from(e.dataTransfer?.files ?? []).filter((f) => f.type.startsWith('image/'));
+    if (!files.length) {
+      this.showToast('Chỉ nhận file ảnh.', true);
+      return;
+    }
+    const p = this.picker();
+    void this.uploadPicked(p?.mode === 'append' ? files : files.slice(0, 1));
+  }
+
+  private async uploadPicked(files: File[]): Promise<void> {
+    const p = this.picker();
+    const images = await this.uploadFiles(files);
     if (!p || this.picker() !== p || !images.length) return;
     if (p.mode === 'append') {
       (p.obj[p.key] as string[]).push(...images.map((i) => i.url));
@@ -1373,7 +1420,7 @@ export class AdminComponent {
    * Tải ảnh lên thư viện: luôn lưu ẢNH GỐC (chuyển WebP). Cắt / chỉnh làm riêng ở từng ô ảnh
    * và chỉ lưu thông số trong ô đó, nên thư viện không có bản chỉnh thừa. Trả về các ảnh đã tải, đúng thứ tự đã chọn.
    */
-  async uploadFiles(files: FileList | null): Promise<LibraryImage[]> {
+  async uploadFiles(files: FileList | File[] | null): Promise<LibraryImage[]> {
     const list = Array.from(files ?? []);
     const done = (await Promise.all(list.map((f) => this.uploadOne(f)))).filter((x): x is LibraryImage => x !== null);
     if (done.length) this.showToast(`Đã thêm ${done.length} ảnh vào thư viện.`);

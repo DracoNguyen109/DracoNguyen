@@ -175,7 +175,7 @@ interface StripState {
 
         @if (selected()) {
           <!-- tên album luôn 1 dòng: 1 tên dài quá thì mọi tên cùng co chữ (appFit, cả máy tính) -->
-          <div class="rings" id="project-rolls" role="tabpanel" appFit>
+          <div class="rings" id="project-rolls" role="tabpanel" appFit [fitGroups]="fitGroups">
             @for (r of rolls(); track $index; let ri = $index) {
               <div
                 class="ring"
@@ -211,12 +211,16 @@ interface StripState {
                         <!-- khung chờ (skeleton) khi ảnh bìa chưa tải xong; bỏ lớp pending khi ảnh tải xong / lỗi (onCardImg) -->
                         <span class="sk-card" aria-hidden="true"></span>
                         <span class="shade"></span>
-                        @if (orbit() && r.name) {
-                          <!-- tên thể loại con ở góc trên phải mỗi album -->
-                          <span class="sub"><span [innerHTML]="r.name | rich"></span></span>
-                        }
-                        @if (project.date) {
-                          <span class="date"><span [innerHTML]="project.date | rich"></span></span>
+                        <!-- hàng trên: "Góc trái" (date) + tên thể loại con góc phải; luôn 1 dòng, co chung với tên album (appFit của .rings) -->
+                        @if (project.date || (orbit() && r.name)) {
+                          <span class="top">
+                            @if (project.date) {
+                              <span class="date" data-fit="date"><span [innerHTML]="project.date | rich"></span></span>
+                            }
+                            @if (orbit() && r.name) {
+                              <span class="sub" data-fit="sub"><span [innerHTML]="r.name | rich"></span></span>
+                            }
+                          </span>
                         }
                         <span class="foot">
                           <span class="name" data-fit [attr.title]="project.title | plain"><span [innerHTML]="project.title | rich"></span></span>
@@ -430,30 +434,36 @@ interface StripState {
     .sk-card { display: none; position: absolute; inset: 0; background: var(--cell-ticked); }
     .card.pending .sk-card { display: block; }
     .card.pending .card-img { opacity: 0; }
-    .date {
+    /* hàng trên của thẻ: "Góc trái" | tên thể loại con (góc phải). Mọi chữ trên thẻ luôn 1 dòng: chữ dài thì
+       MỌI thẻ cùng co, MỖI LOẠI co riêng (--fit-date / --fit-sub / --fit của tên album, fitGroups của .rings); chữ đã ở cỡ tối thiểu 0.75rem thì co khoảng giãn chữ,
+       vẫn không vừa mới "…" */
+    .top {
       position: absolute;
       top: 16px;
       left: 18px;
-      font-size: 0.75rem;
-      font-weight: 500;
-      letter-spacing: 0.18em;
-      text-transform: uppercase;
-      font-variant-numeric: tabular-nums;
-      color: var(--muted);
-    }
-    /* tên thể loại con: góc trên phải album */
-    .sub {
-      position: absolute;
-      top: 16px;
       right: 18px;
-      max-width: 55%;
+      display: flex;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .date,
+    .sub {
+      min-width: 0;
       overflow: hidden;
       text-overflow: ellipsis;
       white-space: nowrap;
       font-size: 0.75rem;
       font-weight: 500;
-      letter-spacing: 0.14em;
       text-transform: uppercase;
+    }
+    .date {
+      letter-spacing: calc(0.18em * var(--fit-date, 1));
+      font-variant-numeric: tabular-nums;
+      color: var(--muted);
+    }
+    .sub {
+      margin-left: auto;
+      letter-spacing: calc(0.14em * var(--fit-sub, 1));
       color: var(--text);
     }
     .foot {
@@ -609,10 +619,11 @@ interface StripState {
     /* 2.5 album vừa 1 màn hình */
     :host-context(html.m-ui) .track { gap: 10px; }
     :host-context(html.m-ui) .card { width: min(calc((100vw - 16px - 20px) / 2.5), max(140px, 55svh)); border-radius: 14px; } /* màn ngang thấp (vd 844 × 390): không to quá */
-    :host-context(html.m-ui) .date { top: 9px; left: 10px; font-size: 0.75rem; letter-spacing: 0.08em; }
+    :host-context(html.m-ui) .top { top: 9px; left: 10px; right: 10px; gap: 6px; }
+    :host-context(html.m-ui) .date { letter-spacing: calc(0.08em * var(--fit-date, 1)); }
     :host-context(html.m-ui) .foot { padding: 8px 10px; }
-    /* tên album: co chung cho vừa 1 dòng nhưng KHÔNG nhỏ hơn 0.75rem; màn quá hẹp (vd 320px) thì tên dài xuống tối đa 2 dòng */
-    :host-context(html.m-ui) .name { font-size: max(0.75rem, calc(0.8rem * var(--fit, 1))); white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; line-height: 1.25; }
+    /* tên album: co chung cho vừa 1 dòng, KHÔNG xuống dòng, không nhỏ hơn 0.75rem (vẫn không vừa thì "…") */
+    :host-context(html.m-ui) .name { font-size: max(0.75rem, calc(0.8rem * var(--fit, 1))); }
     .roll-hint { width: calc(100% - 32px); margin: 8px auto 0; text-align: right; font-size: 0.75rem; color: var(--faint); }
 
     @media (max-width: 720px) {
@@ -717,6 +728,8 @@ export class ProjectsComponent implements AfterViewInit, OnDestroy {
   /** Vị trí ảnh đang phóng to (null = đóng). */
   readonly viewer = signal<number | null>(null);
 
+  /** nhóm co chữ trên thẻ album: '' = tên album, 'date' = góc trái, 'sub' = góc phải (mỗi loại cùng cỡ ở mọi album) */
+  readonly fitGroups = ['', 'date', 'sub'];
   readonly categories = computed(() => [...new Set(this.d().projects.categories.map((c) => c.name.trim()).filter(Boolean))]);
 
   /** Các cuộn phim của thể loại đang chọn = các thể loại con có album (gộp nếu trùng tên thể loại). */

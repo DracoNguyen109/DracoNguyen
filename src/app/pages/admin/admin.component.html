@@ -221,8 +221,16 @@
   }
 
   @if (picker(); as p) {
-    <div class="modal-backdrop" (click)="picker.set(null)">
-      <div class="modal" (click)="$event.stopPropagation()">
+    <div class="modal-backdrop" (click)="picker.set(null)" (dragover)="blockFileDrop($event)" (drop)="blockFileDrop($event)">
+      <div
+        class="pick-wrap"
+        (click)="$event.stopPropagation()"
+        (dragenter)="pickDragOver($event)"
+        (dragover)="pickDragOver($event)"
+        (dragleave)="pickDragLeave($event)"
+        (drop)="pickDrop($event)"
+      >
+      <div class="modal">
         <header>
           <div>
             <h2>{{ p.mode === 'append' ? 'Thêm ảnh vào album' : 'Chọn ảnh' }}</h2>
@@ -246,6 +254,10 @@
           }
         </header>
         <ng-container *ngTemplateOutlet="library; context: { pick: true }" />
+      </div>
+      <div class="drop-veil" [class.on]="pickDrag()" aria-hidden="true">
+        <span>{{ p.mode === 'append' ? 'Thả ảnh vào để tải lên' : 'Thả 1 ảnh vào để tải lên' }}</span>
+      </div>
       </div>
     </div>
   }

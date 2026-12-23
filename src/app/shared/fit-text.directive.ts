@@ -16,6 +16,11 @@ export class FitTextDirective implements AfterViewInit, OnDestroy {
   readonly appFit = input<'items' | 'row' | ''>('items');
   readonly fitOn = input(true);
   readonly fitMin = input(0.45);
+  /**
+   * Chế độ `items`: các NHÓM co riêng. Nhóm '' = `[data-fit]` (không giá trị) → biến `--fit`; nhóm 'x' = `[data-fit="x"]`
+   * → biến `--fit-x`. Mỗi nhóm co theo chữ dài nhất CỦA NHÓM ĐÓ (vd mọi "góc trái" cùng cỡ, không bị tên album kéo nhỏ theo).
+   */
+  readonly fitGroups = input<string[]>(['']);
 
   private readonly el = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
   private ro?: ResizeObserver;
@@ -56,16 +61,24 @@ export class FitTextDirective implements AfterViewInit, OnDestroy {
     });
   }
 
-  private items(): HTMLElement[] {
-    return this.appFit() === 'row' ? [this.el] : Array.from(this.el.querySelectorAll<HTMLElement>('[data-fit]'));
+  private groups(): { name: string; items: HTMLElement[] }[] {
+    if (this.appFit() === 'row') return [{ name: '--fit', items: [this.el] }];
+    return this.fitGroups().map((g) => ({
+      name: g ? `--fit-${g}` : '--fit',
+      items: Array.from(this.el.querySelectorAll<HTMLElement>(`[data-fit="${g}"]`)),
+    }));
   }
 
   private measure(): void {
+    const groups = this.groups();
     if (!this.fitOn()) {
-      this.el.style.removeProperty('--fit');
+      for (const g of groups) this.el.style.removeProperty(g.name);
       return;
     }
-    const items = this.items();
+    for (const g of groups) this.measureGroup(g.name, g.items);
+  }
+
+  private measureGroup(name: string, items: HTMLElement[]): void {
     // theo dõi cỡ từng chữ (khung của chữ đổi mà khung ngoài không đổi, vd thẻ album trên quỹ đạo)
     for (const it of items) {
       if (!this.observed.has(it)) {
@@ -73,8 +86,8 @@ export class FitTextDirective implements AfterViewInit, OnDestroy {
         this.ro?.observe(it);
       }
     }
-    const prev = this.el.style.getPropertyValue('--fit');
-    this.el.style.setProperty('--fit', '1');
+    const prev = this.el.style.getPropertyValue(name);
+    this.el.style.setProperty(name, '1');
     let r = 1;
     // lề / khoảng cách không co theo chữ → lặp vài lần cho sát
     for (let k = 0; k < 4; k++) {
@@ -86,11 +99,11 @@ export class FitTextDirective implements AfterViewInit, OnDestroy {
       }
       if (worst >= 1) break;
       r = Math.max(this.fitMin(), r * worst * 0.99);
-      this.el.style.setProperty('--fit', r.toFixed(3));
+      this.el.style.setProperty(name, r.toFixed(3));
       if (r <= this.fitMin()) break;
     }
     const next = r.toFixed(3);
-    if (r >= 1) this.el.style.removeProperty('--fit');
-    else if (prev !== next) this.el.style.setProperty('--fit', next);
+    if (r >= 1) this.el.style.removeProperty(name);
+    else if (prev !== next) this.el.style.setProperty(name, next);
   }
 }

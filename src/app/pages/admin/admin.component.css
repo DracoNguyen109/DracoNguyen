@@ -1158,6 +1158,12 @@ figcaption {
   border: 1px solid var(--border);
 }
 
+/* Kéo thả ảnh */
+.pick-wrap{position:relative;width:min(900px,100%)}
+.pick-wrap:has(.on) .modal{filter:blur(3px)}
+.drop-veil{position:absolute;inset:0;display:grid;place-items:center;border-radius:var(--radius);border:2px dashed var(--primary);background:var(--drop-veil);font-size:1.25rem;pointer-events:none;opacity:0;visibility:hidden;transition:.15s}
+.drop-veil.on{opacity:1;visibility:visible}
+
 .modal header {
   display: flex;
   justify-content: space-between;
