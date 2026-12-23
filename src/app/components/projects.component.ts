@@ -616,9 +616,11 @@ interface StripState {
     :host-context(html.m-ui) .roll-title { width: calc(100% - 32px); }
     :host-context(html.m-ui) .rings { gap: 22px; margin-top: 22px; }
     :host-context(html.m-ui) .roll-title { margin-bottom: 10px; font-size: 0.85rem; }
-    /* 2.5 album vừa 1 màn hình */
+    /* thẻ album to: màn dọc hẹp (điện thoại) ~1.5 album / màn hình, màn rộng hơn (tỉ lệ ≥ 3:4, máy tính bảng / màn ngang) ~2 album;
+       màn ngang thấp (vd 844 × 390) giới hạn theo chiều cao để không to quá */
     :host-context(html.m-ui) .track { gap: 10px; }
-    :host-context(html.m-ui) .card { width: min(calc((100vw - 16px - 20px) / 2.5), max(140px, 55svh)); border-radius: 14px; } /* màn ngang thấp (vd 844 × 390): không to quá */
+    :host-context(html.m-ui) .card { --per: 1.5; width: min(calc((100vw - 16px - 10px) / var(--per)), max(160px, 65svh)); border-radius: 14px; }
+    @media (min-aspect-ratio: 3/4) { :host-context(html.m-ui) .card { --per: 2; } }
     :host-context(html.m-ui) .top { top: 9px; left: 10px; right: 10px; gap: 6px; }
     :host-context(html.m-ui) .date { letter-spacing: calc(0.08em * var(--fit-date, 1)); }
     :host-context(html.m-ui) .foot { padding: 8px 10px; }
