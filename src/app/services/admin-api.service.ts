@@ -37,6 +37,13 @@ export interface IpRule {
   expires_at: string | null;
 }
 
+/** 1 ô thống kê: số lượt vào web trong 1 ngày (giờ VN) từ 1 nguồn (bảng visit_stats). */
+export interface VisitRow {
+  day: string;
+  source: string;
+  hits: number;
+}
+
 export interface ChatConversation {
   id: string;
   created_at: string;
@@ -225,6 +232,11 @@ export class AdminApiService {
 
   async deleteChat(id: string): Promise<void> {
     await this.request(`/api/chats?id=${encodeURIComponent(id)}`, 'DELETE');
+  }
+
+  // ---------- Thống kê nguồn truy cập ----------
+  getVisits(days: number): Promise<{ today: string; rows: VisitRow[] }> {
+    return this.request(`/api/usage?visits=1&days=${days}`, 'GET');
   }
 
   // ---------- Chặn IP ----------

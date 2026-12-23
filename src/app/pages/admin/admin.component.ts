@@ -7,7 +7,8 @@ import { vnd } from '../../shared/money';
 import { PortfolioService } from '../../services/portfolio.service';
 import { UpdateService } from '../../services/update.service';
 import { AdminApiService, LibraryImage, UsageReport, VercelDeployment } from '../../services/admin-api.service';
-import { CHATS_TAB, FieldDef, IPS_TAB, LIBRARY_TAB, ListDef, SECTIONS, STORAGE_TAB, buildMenu } from './admin-schema';
+import { CHATS_TAB, FieldDef, IPS_TAB, LIBRARY_TAB, ListDef, SECTIONS, STORAGE_TAB, VISITS_TAB, buildMenu } from './admin-schema';
+import { VisitStatsComponent } from './visit-stats.component';
 import { Crumb, DrawerBlock, pathCrumbs, resolveList, resolveTarget, withIndex } from './visual-edit';
 import type { EditOption, FromPreview } from '../../shared/edit-mode';
 import { MoneyInputDirective } from './money-input.directive';
@@ -56,7 +57,7 @@ const SHORT_TYPES = new Set<FieldDef['type']>(['text', 'email', 'url', 'number',
 
 @Component({
   selector: 'app-admin',
-  imports: [MoneyInputDirective, FormsModule, NgTemplateOutlet, ChatInboxComponent, IpRulesComponent, ClientFlagsComponent, AdminMobileComponent, AdminGateComponent, ClientCodeComponent, ImageEditorComponent, EditedImgComponent],
+  imports: [MoneyInputDirective, FormsModule, NgTemplateOutlet, ChatInboxComponent, IpRulesComponent, VisitStatsComponent, ClientFlagsComponent, AdminMobileComponent, AdminGateComponent, ClientCodeComponent, ImageEditorComponent, EditedImgComponent],
   templateUrl: './admin.component.html',
   styleUrl: './admin.component.css',
 })
@@ -71,6 +72,7 @@ export class AdminComponent {
   readonly storageTab = STORAGE_TAB;
   readonly chatsTab = CHATS_TAB;
   readonly ipsTab = IPS_TAB;
+  readonly visitsTab = VISITS_TAB;
   /** Truyền cho hộp thư trò chuyện: dùng chung hộp xác nhận + thông báo của trang admin. */
   /** Màn điện thoại (≤ 760px): admin đơn giản (admin-mobile). */
   readonly phone = signal(typeof matchMedia !== 'undefined' && matchMedia('(max-width: 760px)').matches);

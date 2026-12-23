@@ -293,6 +293,32 @@ revoke all on function public.ip_ban(text, text, int) from public, anon, authent
 grant execute on function public.ip_ban(text, text, int) to service_role;
 
 
+-- 9.1) THỐNG KÊ NGUỒN TRUY CẬP (admin → Thống kê truy cập) ------------------
+--    Mỗi lượt khách mở web (1 lần / tab) cộng 1 vào ô (ngày giờ VN, nguồn): facebook, zalo, threads, qr...
+--    Chỉ lưu số đếm theo ngày, không lưu IP / thông tin khách. Bật RLS, không policy → chỉ server dùng được.
+create table if not exists public.visit_stats (
+  day    date not null,
+  source text not null,
+  hits   int  not null default 0,
+  primary key (day, source)
+);
+alter table public.visit_stats enable row level security;
+
+create or replace function public.visit_hit(p_source text)
+returns void
+language sql
+security definer
+set search_path = public, pg_catalog
+as $$
+  insert into public.visit_stats as t (day, source, hits)
+  values ((now() at time zone 'Asia/Ho_Chi_Minh')::date, left(p_source, 20), 1)
+  on conflict (day, source) do update set hits = t.hits + 1;
+$$;
+
+revoke all on function public.visit_hit(text) from public, anon, authenticated;
+grant execute on function public.visit_hit(text) to service_role;
+
+
 -- 10) KIỂM TRA ------------------------------------------------------------
 --    Kết quả cuối cùng phải hiện 1 dòng: id = 1.
 select id, updated_at, jsonb_typeof(data) as data_type from public.portfolio;

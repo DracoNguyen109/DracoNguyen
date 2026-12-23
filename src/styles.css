@@ -113,6 +113,20 @@
   --border-ghost: rgba(255, 255, 255, 0.22);
   --border-strong: rgba(139, 92, 246, 0.6);
 
+  /* Biểu đồ nguồn truy cập (admin → Thống kê truy cập): màu theo NGUỒN, cố định, không xoay vòng.
+     8 màu phân biệt được cả với người mù màu (bảng dark mode đã kiểm), Trực tiếp / Khác là xám. */
+  --src-facebook: #338ced;
+  --src-zalo: #e76624;
+  --src-threads: #00a888;
+  --src-instagram: #d28e05;
+  --src-messenger: #e24d8b;
+  --src-qr: #0aac23;
+  --src-search: #9887ef;
+  --src-tiktok: #eb6263;
+  --src-direct: #c9c9c9;
+  --src-other: #7a7a7a;
+  --chart-grid: rgba(255, 255, 255, 0.08);
+
   /* Trạng thái */
   --success: #4ade80;
   --warning: #fbbf24;

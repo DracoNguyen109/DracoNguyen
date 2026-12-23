@@ -101,6 +101,7 @@ export const LIBRARY_TAB = 'library';
 export const STORAGE_TAB = 'storage';
 export const CHATS_TAB = 'chats';
 export const IPS_TAB = 'ip-rules';
+export const VISITS_TAB = 'visits';
 
 export interface MenuItem {
   id: string;
@@ -130,6 +131,7 @@ export function buildMenu(): MenuGroup[] {
   const whole = (id: keyof PortfolioData, label = sec(id).label): MenuItem => ({ id, label, section: id });
   const offsite = (id: keyof PortfolioData, label: string): MenuItem => ({ id: `${id}-offsite`, label, section: id, fields: sec(id).offsite ?? [] });
   return [
+    { label: 'Thống kê truy cập', items: [{ id: VISITS_TAB, label: 'Thống kê truy cập' }] },
     { label: 'Cài đặt trang', items: [offsite('site', 'Cài đặt trang')] },
     { label: 'Chat', items: [{ id: CHATS_TAB, label: 'Tin nhắn' }, { ...whole('chatbot'), extra: [{ section: 'notify', title: 'Thông báo Telegram' }] }, whole('chatbotRules')] },
     { label: 'Khách hàng', items: [whole('clients', 'Khách hàng')] },
