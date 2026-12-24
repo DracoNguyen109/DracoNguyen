@@ -319,6 +319,15 @@ revoke all on function public.visit_hit(text) from public, anon, authenticated;
 grant execute on function public.visit_hit(text) to service_role;
 
 
--- 10) KIỂM TRA ------------------------------------------------------------
+-- 10) THÔNG BÁO ĐẨY CHO APP "DRACO ADMIN" ---------------------------------
+--    Mỗi dòng = 1 điện thoại đã đăng nhập app. Bật RLS, không policy → chỉ server Vercel đọc/ghi.
+create table if not exists public.push_tokens (
+  token      text primary key,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+alter table public.push_tokens enable row level security;
+
+-- 11) KIỂM TRA ------------------------------------------------------------
 --    Kết quả cuối cùng phải hiện 1 dòng: id = 1.
 select id, updated_at, jsonb_typeof(data) as data_type from public.portfolio;

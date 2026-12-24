@@ -5,7 +5,9 @@
 //                                          Bot AI tự tạm dừng ở cuộc trò chuyện này.
 // PATCH  /api/chats  { id, botPaused }   : tạm dừng / bật lại bot AI cho cuộc trò chuyện
 // DELETE /api/chats?id=<uuid>            : xoá cuộc trò chuyện (kèm toàn bộ tin)
+// POST   /api/chats?push=1 { action, token } : app Draco Admin đăng ký / huỷ / thử thông báo đẩy (api/_push.js)
 const { handle, requireAdmin, supabase, HttpError } = require('./_lib');
+const { pushAction } = require('./_push');
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const MAX_REPLY = 4000;
@@ -27,6 +29,12 @@ function explain(e) {
 module.exports = handle(async (req, res) => {
   await requireAdmin(req);
   const q = req.query || {};
+
+  // Điện thoại cài app Draco Admin: đăng ký / huỷ / gửi thử thông báo (gộp vào đây vì đã hết 12 hàm API)
+  if (q.push) {
+    if (req.method !== 'POST') throw new HttpError(405, 'Method not allowed');
+    return res.status(200).json(await pushAction(req.body));
+  }
 
   if (req.method === 'GET' && !q.id) {
     const conversations = await supabase(

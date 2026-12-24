@@ -13,6 +13,7 @@
 // TELEGRAM_CHAT_ID trên Vercel): "<tên> [<số phiên>]: <nội dung>" + dòng trạng thái bot. Bot đang trả lời: chỉ báo tin chưa đọc
 // ĐẦU TIÊN (đọc ở admin xong mới báo lại); bot đã ngưng (Draco tự trả lời): báo MỌI tin.
 const { handle, readPortfolio, supabase, HttpError, rateLimit, clientIp, requireSameOrigin } = require('./_lib');
+const { notifyApp } = require('./_push');
 
 const DEFAULT_MODEL = 'gemini-2.5-flash';
 const MAX_MESSAGES = 16; // chỉ gửi 16 tin gần nhất cho Gemini
@@ -292,8 +293,13 @@ module.exports = handle(async (req, res) => {
     console.warn(`[chat] Không lưu được lịch sử (${e.message}). Hãy chạy lại supabase/setup.sql.`);
   }
 
-  // báo Telegram chạy song song với Gemini; luôn chờ xong TRƯỚC khi trả lời (Vercel dừng hàm ngay sau khi trả lời)
-  const notified = saved ? notifyOwner(conversationId, name, text, Boolean(saved.bot_paused)) : Promise.resolve();
+  // báo Telegram + app Draco Admin chạy song song với Gemini; luôn chờ xong TRƯỚC khi trả lời (Vercel dừng hàm ngay sau khi trả lời)
+  const notified = saved
+    ? Promise.all([
+        notifyOwner(conversationId, name, text, Boolean(saved.bot_paused)),
+        notifyApp(conversationId, name, text, Boolean(saved.bot_paused)),
+      ])
+    : Promise.resolve();
 
   // 2) Admin đã tạm dừng bot ở cuộc trò chuyện này (đang tự trả lời) → không gọi Gemini.
   if (saved && saved.bot_paused) {
