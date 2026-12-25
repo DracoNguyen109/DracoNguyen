@@ -61,6 +61,7 @@ function visibleContent(data) {
   delete copy.chatbotRules;
   delete copy.chatbotKnowledge;
   delete copy.clients; // mã khách hàng + kho ảnh: riêng tư
+  delete copy.gallery; // chữ nút / thông báo trang Ảnh của bạn: bot không cần (điều cần biết ghi ở "Thông tin của tôi")
   delete copy.notify; // token Telegram cũ (đã bỏ Telegram, dữ liệu cũ có thể còn): riêng tư
   if (copy.site) {
     delete copy.site.introEnabled;
@@ -91,7 +92,7 @@ function buildSystemPrompt(data) {
     'Dạng JSON. profile = thông tin cá nhân (bio = tiểu sử, equipment = thiết bị), experience = kinh nghiệm, projects = các dự án đã chụp, phân cấp categories (thể loại) → groups (thể loại con) → albums (từng album/buổi chụp), ' +
       'pricing = bảng giá, phân cấp categories (loại gói) → plans (gói): price = giá hiện tại, oldPrice = giá gốc trước khi giảm (trống = không giảm giá), features = quyền lợi, extraTimes = các tuỳ chọn thêm giờ chụp (price = giá mỗi 30 phút, note = ghi chú; tối đa thêm 2 giờ mỗi tuỳ chọn), ' +
       'chatInfo = THÔNG TIN NỘI BỘ của gói chỉ dành cho bạn (khách KHÔNG thấy trên trang): dùng để trả lời chính xác về gói đó, được phép nói lại nội dung cho khách nhưng đừng nhắc là "thông tin ẩn". ' +
-      'booking = đặt lịch (ở phần Bảng giá cuối trang Home: khách bấm "Chọn gói", chọn thêm giờ nếu muốn, xem tổng tiền tạm tính rồi bấm Messenger / Zalo, nội dung đặt lịch được sao chép sẵn để gửi cho Draco; trang KHÔNG có lịch / giờ bận, muốn biết ngày còn trống không thì khách nhắn trực tiếp cho Draco),hero = phần mở đầu, about = giới thiệu, gallery = trang "Ảnh của bạn" (khách nhập mã khách hàng để xem kho ảnh), nav = menu (các trang: Home, Ảnh của bạn; Bảng giá là phần cuối trang Home), footer = chân trang & mạng xã hội.',
+      'booking = đặt lịch (ở phần Bảng giá cuối trang Home: khách bấm "Chọn gói", chọn thêm giờ nếu muốn, xem tổng tiền tạm tính rồi bấm Messenger / Zalo, nội dung đặt lịch được sao chép sẵn để gửi cho Draco; trang KHÔNG có lịch / giờ bận, muốn biết ngày còn trống không thì khách nhắn trực tiếp cho Draco),hero = phần mở đầu, about = giới thiệu, nav = menu (các trang: Home, Ảnh của bạn; Bảng giá là phần cuối trang Home), footer = chân trang & mạng xã hội.',
     JSON.stringify(visibleContent(data)),
     '',
     '# LƯU Ý CHUNG',

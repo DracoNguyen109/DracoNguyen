@@ -545,7 +545,7 @@ export const DEFAULT_DATA: PortfolioData = {
     photosTabLabel: 'Ảnh',
     flaggedLabel: 'Gắn cờ',
     flaggedTitle: 'Ảnh đã gắn cờ',
-    flaggedEmpty: 'Bạn chưa gắn cờ ảnh nào. Mở ảnh phóng to rồi bấm biểu tượng cờ để Draco biết ảnh bạn muốn hậu kỳ.',
+    flaggedEmpty: 'Bạn chưa gắn cờ ảnh nào. Mở ảnh phóng to rồi bấm biểu tượng cờ để Draco biết ảnh bạn muốn retouch.',
     notePlaceholder: 'Ghi chú cho Draco (không bắt buộc)',
     noteButtonLabel: 'Ghi chú',
     saveNoteLabel: 'Lưu',
