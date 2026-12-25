@@ -290,11 +290,10 @@ export interface PortfolioData {
   /** "File" yêu cầu khi trả lời. RIÊNG TƯ: /api/portfolio không trả về cho khách, chỉ server chatbot đọc. */
   /** + knowledge = "file" thông tin về chủ trang (bản cũ là mục riêng chatbotKnowledge, tự chuyển vào đây). */
   chatbotRules: { content: string; knowledge: string };
-  /** Báo Telegram khi khách nhắn (token bot + chat id). RIÊNG TƯ: chỉ admin + server đọc. Trống = dùng biến Vercel / không báo. */
-  notify: { telegramToken: string; telegramChatId: string };
 }
 
-/** Các mục chỉ admin + server được đọc (không gửi cho khách xem trang). */
+/** Các mục chỉ admin + server được đọc (không gửi cho khách xem trang).
+ *  "notify" = token Telegram cũ (đã bỏ thông báo Telegram): dữ liệu cũ trong database có thể còn → vẫn giữ riêng tư. */
 export const PRIVATE_KEYS = ['chatbotRules', 'clients', 'notify'] as const;
 
 export const newHighlight = (): Highlight => ({ value: '0', label: 'Thành tích mới' });
@@ -614,7 +613,6 @@ export const DEFAULT_DATA: PortfolioData = {
       'Thời gian giao ảnh: (vd: 7-14 ngày sau buổi chụp)',
     ].join('\n'),
   },
-  notify: { telegramToken: '', telegramChatId: '' },
 };
 
 /** Ghép dữ liệu đã lưu với mặc định để trường mới thêm sau này luôn có giá trị. */
@@ -674,6 +672,8 @@ export function mergeWithDefaults(saved: unknown): PortfolioData {
   const old = (saved as any)?.chatbotKnowledge?.content;
   if (typeof old === 'string' && typeof (saved as any)?.chatbotRules?.knowledge !== 'string') merged.chatbotRules.knowledge = old;
   delete (merged as any).chatbotKnowledge;
+  // Đã bỏ thông báo Telegram: xoá token / chat id cũ (lần lưu sau sẽ mất hẳn khỏi database)
+  delete (merged as any).notify;
   // Đã xoá vĩnh viễn: mục Liên hệ + nút "Bảng giá" ở menu → bỏ khỏi dữ liệu cũ (lần lưu sau sẽ mất hẳn).
   delete (merged as any).contact;
   delete (merged as any).projects?.photosLabel;

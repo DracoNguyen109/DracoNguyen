@@ -230,7 +230,7 @@ function requireSameOrigin(req, { allowMissingOrigin = false } = {}) {
   if (originHost !== host) throw new HttpError(403, 'Không được phép.');
 }
 
-/** Các mục chỉ admin + server được đọc (khớp PRIVATE_KEYS trong portfolio.data.ts). */
+/** Các mục chỉ admin + server được đọc (khớp PRIVATE_KEYS trong portfolio.data.ts). notify = token Telegram cũ, vẫn giữ riêng tư. */
 const PRIVATE_KEYS = ['chatbotRules', 'chatbotKnowledge', 'clients', 'notify'];
 
 /** Bỏ mọi phần riêng tư trước khi trả cho khách: mục riêng tư + "Thông tin cho chatbot" của từng gói. */

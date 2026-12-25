@@ -103,11 +103,7 @@ export class AdminComponent {
     const section = item?.section ? SECTIONS.find((s) => s.id === item!.section) : undefined;
     if (!item || !section) return null;
     const only = item.fields;
-    const extras = (item.extra ?? []).flatMap((e) => {
-      const s = SECTIONS.find((x) => x.id === e.section);
-      return s ? [{ section: s, title: e.title }] : [];
-    });
-    return { section, fields: only ? section.fields.filter((f) => only.includes(f.key)) : section.fields, lists: only ? [] : (section.lists ?? []), extras };
+    return { section, fields: only ? section.fields.filter((f) => only.includes(f.key)) : section.fields, lists: only ? [] : (section.lists ?? []) };
   });
 
   // ---------- Tab "Trên trang web": trang thật trong khung xem trước + khung sửa ----------

@@ -24,8 +24,6 @@ export interface FieldDef {
   label: string;
   type: FieldType;
   hint?: string;
-  /** Ô bí mật (token...): hiện chấm tròn, không có nút hiện. */
-  secret?: boolean;
   min?: number;
   max?: number;
   /** Số dòng của ô textarea (mặc định 3). */
@@ -109,8 +107,6 @@ export interface MenuItem {
   /** Mục nội dung: sửa các ô của mục này (fields: chỉ vài ô; không ghi = mọi ô + danh sách). */
   section?: keyof PortfolioData;
   fields?: string[];
-  /** Thêm các ô của mục khác (vd mục RIÊNG TƯ) vào cùng trang, dưới 1 tiêu đề nhỏ. */
-  extra?: { section: keyof PortfolioData; title: string }[];
 }
 
 export interface MenuGroup {
@@ -133,7 +129,7 @@ export function buildMenu(): MenuGroup[] {
   return [
     { label: 'Thống kê truy cập', items: [{ id: VISITS_TAB, label: 'Thống kê truy cập' }] },
     { label: 'Cài đặt trang', items: [offsite('site', 'Cài đặt trang')] },
-    { label: 'Chat', items: [{ id: CHATS_TAB, label: 'Tin nhắn' }, { ...whole('chatbot'), extra: [{ section: 'notify', title: 'Thông báo Telegram' }] }, whole('chatbotRules')] },
+    { label: 'Chat', items: [{ id: CHATS_TAB, label: 'Tin nhắn' }, whole('chatbot'), whole('chatbotRules')] },
     { label: 'Khách hàng', items: [whole('clients', 'Khách hàng')] },
     { label: 'Thư viện ảnh', items: [{ id: LIBRARY_TAB, label: 'Thư viện ảnh' }] },
     { label: 'Lưu trữ & dung lượng', items: [{ id: STORAGE_TAB, label: 'Lưu trữ & dung lượng' }] },
@@ -433,14 +429,6 @@ export const SECTIONS: SectionDef[] = [
         rows: 14,
         hint: 'Những điều chatbot cần biết thêm về bạn (thiết bị, chính sách cọc, lịch làm việc...). Nội dung đang hiện trên trang chatbot đã TỰ ĐỌC được, không cần chép lại. RIÊNG TƯ như ô trên.',
       },
-    ],
-  },
-  {
-    id: 'notify',
-    label: 'Thông báo Telegram',
-    fields: [
-      { key: 'telegramToken', label: 'Token bot', type: 'text', secret: true, hint: 'Lấy từ @BotFather (/newbot), dạng 123456:ABC... RIÊNG TƯ: khách không xem được. Trống = không báo.' },
-      { key: 'telegramChatId', label: 'Chat ID', type: 'text', hint: 'Bấm Start với bot, rồi mở https://api.telegram.org/bot<token>/getUpdates → số trong "chat":{"id": ...}' },
     ],
   },
 ];
