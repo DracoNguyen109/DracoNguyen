@@ -328,6 +328,41 @@ create table if not exists public.push_tokens (
 );
 alter table public.push_tokens enable row level security;
 
+-- 12) SERA ORBIT → APP "DRACO ADMIN" ---------------------------------------
+--    sera_items : bài SeRa (app quét trên máy tính) gửi lên + cảnh báo; state = trạng thái nút Tim,
+--                 dirty = điện thoại vừa bấm mà SeRa chưa nhận. Tự xoá sau 14 ngày.
+--    sera_device: 1 dòng duy nhất: khoá của máy tính đã kết nối (chỉ lưu dạng băm) + mã kết nối đang chờ.
+--    Bật RLS, không policy → chỉ server Vercel đọc/ghi.
+create table if not exists public.sera_items (
+  id         text primary key,                      -- 12 ký tự, SeRa tính từ link bài
+  kind       text not null default 'post' check (kind in ('post', 'alert')),
+  page       text not null default '',              -- threads / facebook
+  url        text not null default '',
+  author     text not null default '',
+  content    text not null default '',
+  seller     boolean not null default false,        -- nghi quảng cáo
+  far        boolean not null default false,        -- có thể ngoài khu vực
+  posted_at  timestamptz not null default now(),    -- lúc đăng bài (SeRa đọc được)
+  scanned_at timestamptz not null default now(),    -- giờ lượt quét
+  created_at timestamptz not null default now(),
+  state      text not null default 'none',
+  state_at   timestamptz not null default now(),
+  prior      boolean not null default false,        -- clone đã tim sẵn từ trước
+  dirty      boolean not null default false,
+  seen       boolean not null default false
+);
+alter table public.sera_items enable row level security;
+create index if not exists sera_items_created_idx on public.sera_items (created_at desc);
+
+create table if not exists public.sera_device (
+  id           int primary key default 1 check (id = 1),
+  key_hash     text,
+  pair_hash    text,
+  pair_expires timestamptz,
+  last_seen    timestamptz
+);
+alter table public.sera_device enable row level security;
+
 -- 11) KIỂM TRA ------------------------------------------------------------
 --    Kết quả cuối cùng phải hiện 1 dòng: id = 1.
 select id, updated_at, jsonb_typeof(data) as data_type from public.portfolio;

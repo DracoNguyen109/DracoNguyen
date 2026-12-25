@@ -1,0 +1,257 @@
+// SERA ORBIT (app quét bài trên máy tính) ↔ APP ĐIỆN THOẠI "Draco Admin".
+// Web đứng giữa: giữ bài SeRa gửi lên + trạng thái nút Tim, và gửi thông báo tới điện thoại.
+// Gọi từ api/chats.js qua /api/chats?sera=1 (gộp vào đây vì đã hết 12 hàm API). Bảng: sera_items, sera_device (setup.sql).
+//
+// 3 kiểu người gọi:
+//  - SeRa chưa kết nối : POST { action: 'connect', code }                     (mã 8 số lấy trên điện thoại, dùng 1 lần, hạn 10 phút)
+//  - SeRa đã kết nối   : POST + header x-sera-key: { action: 'post' | 'alert' | 'sync' | 'test', ... }. Khoá này KHÔNG mở được gì khác.
+//  - App (admin)       : GET (danh sách) · POST { action: 'act' | 'seen' | 'pair' | 'unpair', ... }
+//
+// Nút Tim: điện thoại bấm → đổi `state` + bật `dirty`; SeRa hỏi 'sync' thấy dirty thì làm theo rồi xác nhận (ack) → tắt dirty.
+// Nhờ vậy tắt máy tính bao lâu thì lệnh vẫn chờ, không bị mất.
+const crypto = require('crypto');
+const { requireAdmin, supabase, HttpError, rateLimit } = require('./_lib');
+const { notifyPhones } = require('./_push');
+
+const KEEP_DAYS = 14;
+const LIST_MAX = 200;
+const ID = /^[0-9a-f]{12}$/;
+const PAGES = { threads: 'Threads', facebook: 'Facebook' };
+const STATES = ['none', 'pending', 'queued', 'liked', 'unqueued', 'skipped', 'failed', 'expired', 'done'];
+
+/** Nút bấm trên điện thoại: thao tác → các trạng thái được phép bấm + trạng thái mới (giống hệt nút Telegram của SeRa). */
+const ACTS = {
+  like: { from: ['pending', 'skipped', 'failed'], to: 'queued' },
+  skip: { from: ['pending', 'queued'], to: 'skipped' },
+  cancel: { from: ['queued'], to: 'pending' },
+  unlike: { from: ['liked'], to: 'unqueued' },
+  keep: { from: ['unqueued'], to: 'liked' },
+};
+
+const JSON_HEADERS = { 'Content-Type': 'application/json' };
+const sha = (s) => crypto.createHash('sha256').update(String(s)).digest('hex');
+const sameHash = (a, b) => Boolean(a && b && a.length === b.length && crypto.timingSafeEqual(Buffer.from(a), Buffer.from(b)));
+/** Chữ từ mạng xã hội: bỏ ký tự rỗng (database không nhận) + cắt độ dài. */
+const clean = (v, max) => (typeof v === 'string' ? v.replace(/\u0000/g, '').trim().slice(0, max) : '');
+const isoOf = (v) => (Number.isFinite(Date.parse(v)) ? new Date(v).toISOString() : new Date().toISOString());
+
+/** Bảng chưa tạo (chưa chạy lại setup.sql) → báo rõ cách sửa. */
+function explain(e) {
+  if (e.supabaseStatus === 404 || /(does not exist|schema cache)/i.test(e.message)) {
+    throw new HttpError(500, 'Chưa có bảng lưu bài SeRa. Hãy chạy lại file supabase/setup.sql trên Supabase.');
+  }
+  throw e;
+}
+const db = (path, options) => supabase(`/rest/v1/${path}`, options).catch(explain);
+const patch = (path, body, back = false) =>
+  db(path, { method: 'PATCH', headers: { ...JSON_HEADERS, Prefer: back ? 'return=representation' : 'return=minimal' }, body: JSON.stringify(body) });
+
+async function device() {
+  return ((await db('sera_device?id=eq.1&select=*')) || [])[0] || null;
+}
+const saveDevice = (body) =>
+  db('sera_device?on_conflict=id', {
+    method: 'POST',
+    headers: { ...JSON_HEADERS, Prefer: 'resolution=merge-duplicates,return=minimal' },
+    body: JSON.stringify({ id: 1, ...body }),
+  });
+
+/** "12 phút trước" / "3 giờ trước" / "2 ngày trước" tính tới lúc này. */
+function agoText(iso) {
+  const minutes = Math.max(0, Math.round((Date.now() - Date.parse(iso)) / 60000));
+  if (minutes < 1) return 'vừa xong';
+  if (minutes < 60) return `${minutes} phút trước`;
+  if (minutes < 24 * 60) return `${Math.round(minutes / 60)} giờ trước`;
+  return `${Math.floor(minutes / 1440)} ngày trước`;
+}
+
+// ---------- SeRa (máy tính) ----------
+
+async function connect(req, body) {
+  // đếm chung cho mọi IP: mã 8 số mà chỉ thử được 10 lần / 10 phút thì không dò nổi
+  await rateLimit(req, [{ key: 'sera-connect', max: 10, windowSec: 600, message: 'Thử mã quá nhiều lần, hãy đợi 10 phút rồi lấy mã mới.' }]);
+  const d = await device();
+  const code = String(body.code || '').replace(/\D/g, '');
+  if (!d || !d.pair_hash || Date.parse(d.pair_expires) < Date.now() || !sameHash(d.pair_hash, sha(code))) {
+    throw new HttpError(400, 'Mã không đúng hoặc đã hết hạn. Hãy lấy mã mới trong app Draco Admin.');
+  }
+  const key = crypto.randomBytes(32).toString('base64url');
+  await saveDevice({ key_hash: sha(key), pair_hash: null, pair_expires: null, last_seen: new Date().toISOString() });
+  return { key };
+}
+
+async function requireSera(req) {
+  const d = await device();
+  if (!d || !sameHash(d.key_hash, sha(req.headers['x-sera-key'] || ''))) {
+    throw new HttpError(401, 'SeRa chưa được kết nối hoặc đã bị ngắt. Hãy kết nối lại bằng mã trong app Draco Admin.');
+  }
+  // ghi "liên lạc gần nhất" tối đa 1 lần / phút cho nhẹ database
+  if (!d.last_seen || Date.now() - Date.parse(d.last_seen) > 60000) await patch('sera_device?id=eq.1', { last_seen: new Date().toISOString() });
+}
+
+/** SeRa gửi 1 bài. Gửi trùng (mất mạng rồi gửi lại) thì không báo lần 2, chỉ trả trạng thái đang có. */
+async function addPost(b) {
+  if (!ID.test(b.id) || !PAGES[b.page] || !/^https:\/\//.test(b.url || '')) throw new HttpError(400, 'Bài không hợp lệ.');
+  const row = {
+    id: b.id,
+    kind: 'post',
+    page: b.page,
+    url: clean(b.url, 1000),
+    author: clean(b.author, 200),
+    content: clean(b.content, 2000),
+    seller: Boolean(b.seller),
+    far: Boolean(b.far),
+    posted_at: isoOf(b.posted_at),
+    scanned_at: isoOf(b.scanned_at),
+    state: b.buttons ? 'pending' : 'none',
+  };
+  const added = await db('sera_items?on_conflict=id', {
+    method: 'POST',
+    headers: { ...JSON_HEADERS, Prefer: 'resolution=ignore-duplicates,return=representation' },
+    body: JSON.stringify(row),
+  });
+  if (!added || !added.length) {
+    const old = await db(`sera_items?id=eq.${b.id}&select=state`);
+    return { state: (old && old[0] && old[0].state) || row.state, duplicate: true };
+  }
+  const warn = [row.seller && '⚠️ Nghi quảng cáo', row.far && '📍 Có thể ngoài khu vực'].filter(Boolean).join(' · ');
+  await notifyPhones({
+    channelId: 'sera',
+    title: `${PAGES[row.page]} · đăng ${agoText(row.posted_at)}`,
+    body: [warn, row.author, row.content.length > 400 ? row.content.slice(0, 400) + '…' : row.content].filter(Boolean).join('\n'),
+    data: { seraId: row.id },
+    tag: `sera-${row.id}`,
+  });
+  if (Math.random() < 0.05) {
+    const old = new Date(Date.now() - KEEP_DAYS * 86400000).toISOString();
+    await db(`sera_items?created_at=lt.${old}`, { method: 'DELETE' }).catch(() => undefined);
+  }
+  return { state: row.state };
+}
+
+/** Cảnh báo (phiên đăng nhập hết hạn, đọc 0 bài...). */
+async function addAlert(b) {
+  const text = clean(b.text, 1000);
+  if (!text) throw new HttpError(400, 'Cảnh báo trống.');
+  const id = crypto.randomBytes(6).toString('hex');
+  const now = new Date().toISOString();
+  await db('sera_items', {
+    method: 'POST',
+    headers: { ...JSON_HEADERS, Prefer: 'return=minimal' },
+    body: JSON.stringify({ id, kind: 'alert', page: PAGES[b.page] ? b.page : '', content: text, posted_at: now, scanned_at: now, state: 'none' }),
+  });
+  await notifyPhones({ channelId: 'sera', title: 'SeRa Orbit', body: text, data: { seraId: id }, tag: `sera-${id}` });
+  return { ok: true };
+}
+
+const RESULT_TEXT = {
+  liked: '❤️ Đã tim',
+  unliked: '💔 Đã gỡ tim',
+  like_failed: '⚠️ Không tim được',
+  unlike_failed: '⚠️ Không gỡ tim được',
+};
+
+/**
+ * SeRa hỏi định kỳ. body = { states: [{ id, state, prior, result? }], ack: [{ id, state }] }
+ *  - states có `result` = clone vừa làm xong → là sự thật, ghi đè luôn. Không có result (bấm trên Telegram, hết hạn) → nhường lệnh mới trên điện thoại.
+ *  - ack = lệnh SeRa đã nhận. Chỉ tắt dirty nếu trạng thái chưa đổi thêm lần nữa.
+ * Trả về các lệnh điện thoại chưa được nhận.
+ */
+async function sync(b) {
+  const list = (v) => (Array.isArray(v) ? v : []).filter((x) => x && ID.test(x.id) && STATES.includes(x.state)).slice(0, 50);
+  for (const s of list(b.states)) {
+    const body = { state: s.state, prior: Boolean(s.prior), state_at: new Date().toISOString() };
+    if (RESULT_TEXT[s.result]) {
+      const rows = await patch(`sera_items?id=eq.${s.id}`, { ...body, dirty: false }, true);
+      const it = rows && rows[0];
+      if (it) {
+        await notifyPhones({
+          channelId: /failed/.test(s.result) ? 'sera' : 'sera_quiet', // xong việc thì báo lặng, lỗi mới kêu
+          title: `${RESULT_TEXT[s.result]} · ${PAGES[it.page] || ''}`,
+          body: [it.author, it.content.slice(0, 200)].filter(Boolean).join('\n'),
+          data: { seraId: it.id },
+          tag: `sera-${it.id}`, // thay thông báo cũ của chính bài đó
+        });
+      }
+    } else {
+      await patch(`sera_items?id=eq.${s.id}&dirty=is.false`, body);
+    }
+  }
+  for (const a of list(b.ack)) await patch(`sera_items?id=eq.${a.id}&state=eq.${a.state}`, { dirty: false });
+  const items = await db('sera_items?dirty=is.true&kind=eq.post&order=state_at.asc&limit=50&select=id,page,url,author,state,prior');
+  return { items: items || [] };
+}
+
+// ---------- App Draco Admin ----------
+
+async function listForApp() {
+  const [items, d] = await Promise.all([
+    db(`sera_items?select=id,kind,page,url,author,content,seller,far,posted_at,scanned_at,created_at,state,prior,seen&order=created_at.desc&limit=${LIST_MAX}`),
+    device(),
+  ]);
+  return {
+    items: items || [],
+    unread: (items || []).filter((x) => !x.seen).length,
+    connected: Boolean(d && d.key_hash),
+    pairing: Boolean(d && d.pair_hash && Date.parse(d.pair_expires) > Date.now()),
+    lastSeen: (d && d.last_seen) || null,
+  };
+}
+
+async function act(b) {
+  const a = ACTS[b.do];
+  if (!ID.test(b.id) || !a) throw new HttpError(400, 'Thao tác không hợp lệ.');
+  const rows = await patch(
+    `sera_items?id=eq.${b.id}&state=in.(${a.from.join(',')})`,
+    { state: a.to, dirty: true, state_at: new Date().toISOString() },
+    true,
+  );
+  if (rows && rows.length) return { state: a.to };
+  const now = await db(`sera_items?id=eq.${b.id}&select=state`);
+  if (!now || !now.length) throw new HttpError(404, 'Bài này không còn trong danh sách.');
+  if (now[0].state === a.to) return { state: a.to }; // bấm 2 lần
+  throw new HttpError(409, 'Bài vừa đổi trạng thái, hãy xem lại rồi bấm lần nữa.');
+}
+
+module.exports = async function seraHandler(req, res) {
+  const b = (req.method === 'POST' && req.body) || {};
+  if (b.action === 'connect') return res.status(200).json(await connect(req, b));
+
+  if (req.headers['x-sera-key'] !== undefined) {
+    await requireSera(req);
+    const run = { post: () => addPost(b), alert: () => addAlert(b), sync: () => sync(b), test: testFromSera }[b.action];
+    if (!run) throw new HttpError(400, 'Thao tác không hợp lệ.');
+    return res.status(200).json(await run());
+  }
+
+  await requireAdmin(req);
+  if (req.method === 'GET') return res.status(200).json(await listForApp());
+  if (req.method !== 'POST') throw new HttpError(405, 'Method not allowed');
+  if (b.action === 'act') return res.status(200).json(await act(b));
+  if (b.action === 'seen') {
+    // chỉ đánh dấu tới bài mới nhất app ĐÃ hiện, bài vừa tới sau đó vẫn là chưa xem
+    // (giữ nguyên chuỗi server đã trả: đổi qua Date sẽ mất phần triệu giây và sót đúng bài mới nhất)
+    if (!Number.isFinite(Date.parse(b.until))) throw new HttpError(400, 'Thiếu mốc thời gian.');
+    await patch(`sera_items?seen=is.false&created_at=lte.${encodeURIComponent(b.until)}`, { seen: true });
+    return res.status(200).json({ ok: true });
+  }
+  if (b.action === 'pair') {
+    const code = String(crypto.randomInt(0, 1e8)).padStart(8, '0');
+    const expires = new Date(Date.now() + 10 * 60000).toISOString();
+    await saveDevice({ pair_hash: sha(code), pair_expires: expires });
+    return res.status(200).json({ code, expires });
+  }
+  if (b.action === 'unpair') {
+    await saveDevice({ key_hash: null, pair_hash: null, pair_expires: null });
+    return res.status(200).json({ ok: true });
+  }
+  throw new HttpError(400, 'Thao tác không hợp lệ.');
+};
+
+/** Nút "Gửi thử" trong SeRa: báo số điện thoại đã nhận lệnh để biết có ai nhận không. */
+async function testFromSera() {
+  const { phones, errors } = await notifyPhones({ channelId: 'sera', title: 'SeRa Orbit', body: 'SeRa đã kết nối với app Draco Admin.', tag: 'sera-test' });
+  if (!phones) throw new HttpError(409, 'Chưa có điện thoại nào bật thông báo. Mở app Draco Admin, vào Thêm và bật Thông báo.');
+  if (errors.length) throw new HttpError(502, `Không gửi được thông báo: ${errors[0]}`);
+  return { ok: true };
+}

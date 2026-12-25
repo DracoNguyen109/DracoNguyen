@@ -96,4 +96,20 @@ async function pushAction(body) {
   return { push: true };
 }
 
-module.exports = { notifyApp, pushAction };
+/**
+ * Gửi 1 thông báo tới MỌI điện thoại đã đăng ký (SeRa dùng, api/_sera.js). message có thể đặt channelId riêng.
+ * Không bao giờ lỗi: trả { phones, errors } để nơi gọi tự quyết định.
+ */
+async function notifyPhones(message) {
+  try {
+    const phones = (await supabase('/rest/v1/push_tokens?select=token&limit=20')) || [];
+    const errors = await sendPush(phones.map((p) => p.token), message);
+    if (errors.length) console.warn(`[push] ${errors.join(' | ').slice(0, 300)}`);
+    return { phones: phones.length, errors };
+  } catch (e) {
+    console.warn(`[push] Không gửi được thông báo tới app (${e.message}).`);
+    return { phones: -1, errors: [e.message] };
+  }
+}
+
+module.exports = { notifyApp, notifyPhones, pushAction };

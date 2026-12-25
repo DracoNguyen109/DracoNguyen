@@ -6,8 +6,10 @@
 // PATCH  /api/chats  { id, botPaused }   : tạm dừng / bật lại bot AI cho cuộc trò chuyện
 // DELETE /api/chats?id=<uuid>            : xoá cuộc trò chuyện (kèm toàn bộ tin)
 // POST   /api/chats?push=1 { action, token } : app Draco Admin đăng ký / huỷ / thử thông báo đẩy (api/_push.js)
+// *      /api/chats?sera=1               : SeRa Orbit gửi bài + tab SeRa trong app Draco Admin (api/_sera.js)
 const { handle, requireAdmin, supabase, HttpError } = require('./_lib');
 const { pushAction } = require('./_push');
+const seraHandler = require('./_sera');
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const MAX_REPLY = 4000;
@@ -27,8 +29,11 @@ function explain(e) {
 }
 
 module.exports = handle(async (req, res) => {
-  await requireAdmin(req);
   const q = req.query || {};
+  // SeRa Orbit (máy tính) + tab SeRa trong app: tự kiểm tra quyền bên trong (SeRa dùng khoá riêng, không phải admin)
+  if (q.sera) return seraHandler(req, res);
+
+  await requireAdmin(req);
 
   // Điện thoại cài app Draco Admin: đăng ký / huỷ / gửi thử thông báo (gộp vào đây vì đã hết 12 hàm API)
   if (q.push) {
