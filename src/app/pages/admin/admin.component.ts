@@ -5,6 +5,7 @@ import { FormsModule } from '@angular/forms';
 import { PortfolioData } from '../../data/portfolio.data';
 import { vnd } from '../../shared/money';
 import { PortfolioService } from '../../services/portfolio.service';
+import { merge3, same } from '../../shared/merge';
 import { UpdateService } from '../../services/update.service';
 import { AdminApiService, LibraryImage, UsageReport, VercelDeployment } from '../../services/admin-api.service';
 import { CHATS_TAB, FieldDef, IPS_TAB, LIBRARY_TAB, ListDef, SECTIONS, STORAGE_TAB, VISITS_TAB, buildMenu } from './admin-schema';
@@ -40,6 +41,20 @@ type DialogOptions = Omit<ConfirmDialog, 'resolve' | 'confirmLabel' | 'danger'> 
 
 /** Phím tắt định dạng chữ → ký hiệu (xem shared/rich-text.ts). */
 const FORMAT_KEYS: Record<string, string> = { KeyB: '**', KeyI: '*', KeyU: '__' };
+
+/** Tên dễ hiểu cho các mục nội dung (khoá gốc trong PortfolioData). */
+const SECTION_NAMES: Record<string, string> = {
+  experience: 'Kinh nghiệm',
+  chatbot: 'Chatbot',
+  chatbotRules: 'Chatbot',
+  clients: 'Khách hàng',
+  pricing: 'Bảng giá',
+  projects: 'Dự án',
+  about: 'Giới thiệu',
+  hero: 'Mở đầu',
+  site: 'Cài đặt trang',
+  layout: 'Vị trí đã kéo lệch',
+};
 
 /** Tên dễ hiểu cho các bảng trong database. */
 const TABLE_LABELS: Record<string, string> = {
@@ -207,6 +222,8 @@ export class AdminComponent {
 
   draft: PortfolioData = structuredClone(this.portfolio.data());
   dirty = false;
+  /** Bản nội dung mà bản nháp đang dựa trên: lúc lưu so với nó để biết mình đã đổi những gì. */
+  private base: PortfolioData = structuredClone(this.draft);
   /** Tăng mỗi khi bản nháp thay đổi → các computed bên dưới tự tính lại (không tính trong template). */
   private readonly draftTick = signal(0);
   private libraryLoaded = false;
@@ -275,6 +292,7 @@ export class AdminComponent {
   private resetDraft(data: PortfolioData = this.portfolio.data()): void {
     const old = this.draft;
     this.draft = structuredClone(data);
+    this.base = structuredClone(data);
     this.carryOpenState(old, this.draft);
     this.dirty = false;
     this.draftTick.update((n) => n + 1);
@@ -495,15 +513,18 @@ export class AdminComponent {
   /** Bật/tắt chatbot và lưu ngay, không đụng tới các thay đổi khác đang chưa lưu. */
   async toggleChatbot(): Promise<void> {
     const next = !this.chatbotOn();
-    const saved = structuredClone(this.portfolio.data());
-    saved.chatbot.enabled = next;
+    const current = this.portfolio.data();
+    const mine = structuredClone(current);
+    mine.chatbot.enabled = next;
     this.busy.set(true);
     try {
-      await this.api.save(saved);
+      const saved = await this.api.save(current, mine, (s) => this.pickVersion(s));
+      if (!saved) return;
       const wasDirty = this.dirty;
       this.portfolio.set(saved); // chưa sửa gì → bản nháp tự cập nhật theo
       if (wasDirty) {
         this.draft.chatbot.enabled = next;
+        this.base.chatbot.enabled = next; // phần khác của bản nháp vẫn dựa trên bản cũ, lúc Lưu sẽ gộp tiếp
         this.draftTick.update((n) => n + 1);
       }
       this.showToast(next ? 'Đã hiện khung chat trên trang.' : 'Đã ẩn khung chat trên trang.');
@@ -537,16 +558,39 @@ export class AdminComponent {
     this.busy.set(true);
     try {
       await this.syncShareJpg();
-      await this.api.save(this.draft);
-      this.dirty = false;
-      this.portfolio.set(this.draft);
-      this.draftTick.update((n) => n + 1);
+      const sent = structuredClone(this.draft);
+      const saved = await this.api.save(this.base, sent, (s) => this.pickVersion(s));
+      if (!saved) return;
+      this.portfolio.set(saved);
+      if (same(this.draft, sent)) {
+        this.resetDraft(saved);
+      } else {
+        // gõ thêm trong lúc đang lưu: giữ phần đó trên bản vừa lưu, vẫn tính là chưa lưu
+        const old = this.draft;
+        this.draft = merge3(sent, old, saved).value;
+        this.base = structuredClone(saved);
+        this.carryOpenState(old, this.draft);
+        this.draftTick.update((n) => n + 1);
+      }
       this.showToast('Đã lưu! Trang portfolio đã được cập nhật.');
     } catch (e) {
       this.showToast(errorText(e), true);
     } finally {
       this.busy.set(false);
     }
+  }
+
+  /** Máy này và nơi khác (app, máy khác) cùng sửa 1 mục → hỏi giữ bản nào. */
+  private async pickVersion(sections: string[]): Promise<'mine' | 'theirs' | null> {
+    const choice = await this.askChoice({
+      title: 'Mục này vừa được sửa ở nơi khác',
+      message: 'App hoặc máy khác đã sửa cùng mục bạn đang sửa. Giữ bản nào? (Bấm Huỷ thì chưa lưu gì.)',
+      details: sections.map((s) => SECTION_NAMES[s] ?? s),
+      confirmLabel: 'Giữ của tôi',
+      altLabel: 'Lấy bản kia',
+      danger: false,
+    });
+    return choice === 'ok' ? 'mine' : choice === 'alt' ? 'theirs' : null;
   }
 
   /** Ảnh chia sẻ link đổi → tạo lại bản JPEG (Messenger / Zalo không đọc WebP); bỏ ảnh → bỏ luôn bản JPEG. */

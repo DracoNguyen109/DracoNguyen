@@ -1,6 +1,7 @@
 import { Injectable, inject, signal } from '@angular/core';
 import { PortfolioData, mergeWithDefaults } from '../data/portfolio.data';
 import { PortfolioService } from './portfolio.service';
+import { merge3 } from '../shared/merge';
 
 export interface LibraryImage {
   path: string;
@@ -159,8 +160,26 @@ export class AdminApiService {
     this.loggedIn.set(false);
   }
 
-  async save(data: PortfolioData): Promise<void> {
-    await this.request('/api/portfolio', 'PUT', { data });
+  /**
+   * Lưu nội dung. PUT ghi đè TOÀN BỘ trang → tải bản mới nhất trước rồi chỉ đắp phần mình đã đổi (so với `base`) lên đó,
+   * để không mất những gì vừa sửa ở app Draco Admin / máy khác. Cả 2 cùng sửa 1 mục → hỏi `pick`.
+   * Trả về bản đã lưu; null = người dùng bấm Huỷ, chưa lưu gì.
+   */
+  async save(
+    base: PortfolioData,
+    mine: PortfolioData,
+    pick: (sections: string[]) => Promise<'mine' | 'theirs' | null>,
+  ): Promise<PortfolioData | null> {
+    const latest = await this.request<{ data: unknown }>('/api/portfolio?full=1', 'GET');
+    const theirs = latest.data ? mergeWithDefaults(latest.data) : base;
+    let merged = merge3(base, mine, theirs);
+    if (merged.conflicts.length) {
+      const choice = await pick(merged.conflicts);
+      if (!choice) return null;
+      merged = merge3(base, mine, theirs, choice);
+    }
+    await this.request('/api/portfolio', 'PUT', { data: merged.value });
+    return merged.value;
   }
 
   async listImages(): Promise<LibraryImage[]> {
