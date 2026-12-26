@@ -4,7 +4,7 @@
 //
 // 3 kiểu người gọi:
 //  - SeRa chưa kết nối : POST { action: 'connect', code }                     (mã 8 số lấy trên điện thoại, dùng 1 lần, hạn 10 phút)
-//  - SeRa đã kết nối   : POST + header x-sera-key: { action: 'post' | 'alert' | 'sync' | 'test', ... }. Khoá này KHÔNG mở được gì khác.
+//  - SeRa đã kết nối   : POST + header x-sera-key: { action: 'post' | 'alert' | 'sync' | 'test' | 'stop', ... }. Khoá này KHÔNG mở được gì khác.
 //  - App (admin)       : GET (danh sách) · POST { action: 'act' | 'seen' | 'pair' | 'unpair', ... }
 //
 // Nút Tim: điện thoại bấm → đổi `state` + bật `dirty`; SeRa hỏi 'sync' thấy dirty thì làm theo rồi xác nhận (ack) → tắt dirty.
@@ -80,13 +80,31 @@ async function connect(req, body) {
   return { key };
 }
 
+// SeRa báo đã tắt (action 'stop'): đánh dấu bằng mốc 1970 ở ô pair_expires khi không có mã ghép nào đang chờ
+// (mượn ô sẵn có để khỏi phải chạy lại setup.sql). last_seen giữ nguyên ý nghĩa.
+const STOPPED_AT = '1970-01-01T00:00:00.000Z';
+const RUNNING_MS = 6.5 * 60000; // SeRa hỏi 5 phút / lần khi rảnh + trễ ghi last_seen tối đa 1 phút
+const isStopped = (d) => Boolean(d && !d.pair_hash && d.pair_expires && Date.parse(d.pair_expires) === 0);
+
 async function requireSera(req) {
   const d = await device();
   if (!d || !sameHash(d.key_hash, sha(req.headers['x-sera-key'] || ''))) {
     throw new HttpError(401, 'SeRa chưa được kết nối hoặc đã bị ngắt. Hãy kết nối lại bằng mã trong app Draco Admin.');
   }
   // ghi "liên lạc gần nhất" tối đa 1 lần / phút cho nhẹ database
-  if (!d.last_seen || Date.now() - Date.parse(d.last_seen) > 60000) await patch('sera_device?id=eq.1', { last_seen: new Date().toISOString() });
+  const stopped = isStopped(d);
+  // SeRa gửi gì khác 'stop' sau khi đã báo tắt = đang chạy lại → xoá dấu ngay, không chờ hết 1 phút
+  if (stopped && req.body && req.body.action !== 'stop') {
+    await patch('sera_device?id=eq.1', { pair_expires: null, last_seen: new Date().toISOString() });
+  } else if (!d.last_seen || Date.now() - Date.parse(d.last_seen) > 60000) {
+    await patch('sera_device?id=eq.1', { last_seen: new Date().toISOString() });
+  }
+}
+
+/** SeRa vừa tắt. Đang chờ mã ghép thì không đụng tới ô đó. */
+async function stop() {
+  await patch('sera_device?id=eq.1&pair_hash=is.null', { pair_expires: STOPPED_AT });
+  return { ok: true };
 }
 
 /** SeRa gửi 1 bài. Gửi trùng (mất mạng rồi gửi lại) thì không báo lần 2, chỉ trả trạng thái đang có. */
@@ -197,6 +215,7 @@ async function listForApp() {
     connected: Boolean(d && d.key_hash),
     pairing: Boolean(d && d.pair_hash && Date.parse(d.pair_expires) > Date.now()),
     lastSeen: (d && d.last_seen) || null,
+    running: Boolean(d && d.key_hash && !isStopped(d) && d.last_seen && Date.now() - Date.parse(d.last_seen) < RUNNING_MS),
   };
 }
 
@@ -221,7 +240,7 @@ module.exports = async function seraHandler(req, res) {
 
   if (req.headers['x-sera-key'] !== undefined) {
     await requireSera(req);
-    const run = { post: () => addPost(b), alert: () => addAlert(b), sync: () => sync(b), test: testFromSera }[b.action];
+    const run = { post: () => addPost(b), alert: () => addAlert(b), sync: () => sync(b), test: testFromSera, stop }[b.action];
     if (!run) throw new HttpError(400, 'Thao tác không hợp lệ.');
     return res.status(200).json(await run());
   }
