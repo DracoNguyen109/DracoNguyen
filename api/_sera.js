@@ -158,7 +158,8 @@ async function addAlert(b) {
     headers: { ...JSON_HEADERS, Prefer: 'return=minimal' },
     body: JSON.stringify({ id, kind: 'alert', page: PAGES[b.page] ? b.page : '', content: text, posted_at: now, scanned_at: now, state: 'none' }),
   });
-  await notifyPhones({ channelId: 'sera', title: 'SeRa Orbit', body: text, data: { seraId: id }, tag: `sera-${id}` });
+  // tài khoản clone bị chặn: kênh riêng (âm riêng, app Draco Admin từ 1.2.0)
+  await notifyPhones({ channelId: text.includes('(checkpoint)') ? 'sera_blocked' : 'sera', title: 'SeRa Orbit', body: text, data: { seraId: id }, tag: `sera-${id}` });
   return { ok: true };
 }
 
