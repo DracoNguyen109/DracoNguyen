@@ -84,7 +84,7 @@ const GAP = 28;
           }
         </div>
         <ng-template #planTpl let-plan let-i="i">
-          <article class="plan glass" [attr.data-plan]="i" [class.highlighted]="plan.highlighted" [appEdit]="'pricing/categories/' + active() + '/plans/' + i" appEditLabel="gói chụp">
+          <article class="plan glass dense" [attr.data-plan]="i" [class.highlighted]="plan.highlighted" [appEdit]="'pricing/categories/' + active() + '/plans/' + i" appEditLabel="gói chụp">
             @if (plan.badge) {
               <span class="badge"><span [innerHTML]="plan.badge | rich"></span></span>
             }
@@ -137,7 +137,7 @@ const GAP = 28;
               }
             </p>
             @if (infoOpen()) {
-              <div class="info-pop glass" role="dialog" [attr.aria-label]="pr().noteInfoLabel | plain" (click)="$event.stopPropagation()">
+              <div class="info-pop glass dense" role="dialog" [attr.aria-label]="pr().noteInfoLabel | plain" (click)="$event.stopPropagation()">
                 @for (line of infoLines(); track $index) {
                   @if (line) {
                     <p><span [innerHTML]="line | rich"></span></p>

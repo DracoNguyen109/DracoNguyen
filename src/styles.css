@@ -47,8 +47,8 @@
   --surface: #0c0b15; /* nền đặc cho ô nhập, ô nhỏ (admin, hộp thoại) */
   --bg-alt: rgba(255, 255, 255, 0.04);
   --card: rgba(255, 255, 255, 0.04); /* nền thẻ kính */
-  --orbit-card: rgba(12, 8, 26, 0.58); /* thẻ trôi quanh hố đen: tối hơn để chữ đọc rõ trên vành sáng */
-  --orbit-cell: rgba(8, 5, 18, 0.72); /* ô số Kinh nghiệm trong thẻ quỹ đạo */
+  --glass-under: rgba(12, 8, 26, 0.65); /* lớp lót của kính mờ (.glass.dense): chỗ nhiều chữ / nằm trên vành sáng */
+  --orbit-cell: rgba(8, 5, 18, 0.45); /* ô số Kinh nghiệm trong thẻ quỹ đạo */
 
   /* Kính: nền trắng 4% + làm mờ 12px */
   --glass:
@@ -57,21 +57,21 @@
   --glass-blur: blur(12px) saturate(140%);
   --glass-lite: rgba(10, 7, 20, 0.86); /* nền thẻ ở chế độ nhẹ (không kính mờ) */
   /* Thẻ gói nổi bật: gradient tím tối ở trên → tím sáng dần xuống đáy */
-  --plan-hot-bg: linear-gradient(180deg, rgba(26, 13, 51, 0.55) 0%, rgba(76, 29, 149, 0.42) 55%, rgba(124, 58, 237, 0.5) 100%);
-  --plan-hot-border: rgba(167, 139, 250, 0.75);
+  --plan-hot-bg: linear-gradient(180deg, rgba(26, 13, 51, 0.55) 0%, rgba(76, 29, 149, 0.42) 55%, rgba(139, 92, 246, 0.5) 100%);
+  --plan-hot-border: rgba(139, 92, 246, 0.75);
   /* Nền vũ trụ tĩnh của giao diện điện thoại (html.m-ui): tinh vân tím + sao */
   --space-neb-1: rgba(76, 29, 149, 0.34);
-  --space-neb-2: rgba(124, 58, 237, 0.16);
+  --space-neb-2: rgba(139, 92, 246, 0.16);
   --space-neb-3: rgba(26, 13, 51, 0.85);
   --space-star: rgba(236, 230, 255, 0.55);
   --space-star-dim: rgba(236, 230, 255, 0.28);
-  --glass-shadow: inset 0 1px 0 rgba(221, 214, 254, 0.12), 0 20px 60px -30px rgba(124, 58, 237, 0.45);
-  --border-lit: rgba(167, 139, 250, 0.2); /* viền thẻ: tím mảnh */
+  --glass-shadow: inset 0 1px 0 rgba(236, 230, 255, 0.12), 0 20px 60px -30px rgba(139, 92, 246, 0.45);
+  --border-lit: rgba(139, 92, 246, 0.25); /* viền thẻ: tím mảnh */
 
   /* Đốm sáng nền (app-ambient — chỉ còn ở /admin; trang khách không có đốm) */
   --blob-1: rgba(139, 92, 246, 0.22);
   --blob-2: rgba(76, 29, 149, 0.42);
-  --blob-3: rgba(124, 58, 237, 0.14);
+  --blob-3: rgba(139, 92, 246, 0.14);
   --blob-4: rgba(139, 92, 246, 0.1);
 
   /* Chữ */
@@ -87,21 +87,21 @@
   --faint: rgba(255, 255, 255, 0.28); /* ngày đã qua / nút chưa dùng được */
 
   /* Tím: tím điện · tím chính · tím sâu · nền tím đêm · lõi quầng sáng */
-  --electric: #7c3aed;
+  --electric: #8b5cf6;
   --indigo: #8b5cf6;
   --violet-deep: #4c1d95;
   --navy: #1a0d33;
   --halo-core: #ece6ff;
   --primary: #8b5cf6;
-  --primary-hover: #a78bfa;
+  --primary-hover: #c4b5fd;
   --primary-light: #c4b5fd;
   --price-strike: #ece6ff; /* gạch ngang giá gốc: mảnh nhưng sáng hơn số */
   --primary-deep: #4c1d95;
   --primary-soft: rgba(139, 92, 246, 0.2);
   --pill-active-border: rgba(255, 255, 255, 0.6);
   --pill-active-glow: 0 0 18px rgba(139, 92, 246, 0.35);
-  --tick-bright: #ddd6fe;
-  --tick-bright-glow: 0 0 8px rgba(167, 139, 250, 0.9), 0 0 2px rgba(255, 255, 255, 0.8);
+  --tick-bright: #ece6ff;
+  --tick-bright-glow: 0 0 8px rgba(139, 92, 246, 0.9), 0 0 2px rgba(255, 255, 255, 0.8);
   --line-bright-glow: 0 0 10px rgba(139, 92, 246, 0.75);
   --ring-label-glow: 0 0 12px rgba(139, 92, 246, 0.8);
   --glow: 0 0 40px rgba(139, 92, 246, 0.35);
@@ -147,7 +147,7 @@
   --halo-low: rgba(139, 92, 246, 0.04);
   --hover-glow: 0 0 24px rgba(139, 92, 246, 0.3);
   --portrait-shadow: 0 0 0 transparent;
-  --logo-glow: 0 0 10px rgba(221, 214, 254, 0.6);
+  --logo-glow: 0 0 10px rgba(236, 230, 255, 0.6);
   --film: transparent; /* (đã bỏ dải cuộn phim) */
   --film-hole: transparent;
   --card-shade: linear-gradient(180deg, rgba(0, 0, 0, 0.35) 0%, rgba(0, 0, 0, 0) 28%, rgba(0, 0, 0, 0) 48%, rgba(0, 0, 0, 0.88) 100%);
@@ -161,13 +161,13 @@
 
   /* Trang trí: lưới mảnh, vạch chia mục */
   --grid-line: rgba(255, 255, 255, 0.05);
-  --arc-edge: rgba(221, 214, 254, 0.85);
+  --arc-edge: rgba(236, 230, 255, 0.85);
   --arc-glow: rgba(139, 92, 246, 0.55);
   --grain: rgba(255, 255, 255, 0.9);
-  --divider: linear-gradient(90deg, transparent, rgba(167, 139, 250, 0.45) 30%, rgba(236, 230, 255, 0.7) 50%, rgba(167, 139, 250, 0.45) 70%, transparent);
+  --divider: linear-gradient(90deg, transparent, rgba(139, 92, 246, 0.45) 30%, rgba(236, 230, 255, 0.7) 50%, rgba(139, 92, 246, 0.45) 70%, transparent);
   /* Quầng sáng hero: lõi trắng tím → tím điện → tím sâu */
   --ring-hot: #ece6ff;
-  --ring-core: #7c3aed;
+  --ring-core: #8b5cf6;
   --ring-bloom: #4c1d95;
   --ring-deep: rgba(76, 29, 149, 0.6);
   --btn-glow: 0 0 40px rgba(139, 92, 246, 0.35);
@@ -265,7 +265,7 @@ app-site-layout :is(app-about, app-projects, app-schedule, app-contact, app-book
   height: 420px;
   transform: translateX(-50%);
   border-radius: 50%;
-  background: radial-gradient(closest-side, rgba(124, 58, 237, 0.2), rgba(124, 58, 237, 0.06) 55%, transparent);
+  background: radial-gradient(closest-side, rgba(139, 92, 246, 0.2), rgba(139, 92, 246, 0.06) 55%, transparent);
   pointer-events: none;
 }
 
@@ -327,6 +327,10 @@ app-site-layout :is(app-about, app-projects, app-schedule, app-contact, app-book
   -webkit-backdrop-filter: var(--glass-blur);
 }
 
+/* 2 mức kính (thiết kế chuẩn): .glass = kính trong (thẻ ít chữ, tiêu đề, con số); thêm .dense = kính mờ
+   (bảng giá, chat, danh sách, thẻ nằm trên vành sáng). */
+.glass.dense { background: var(--glass), linear-gradient(var(--glass-under), var(--glass-under)); }
+
 /* Chế độ nhẹ (máy chậm: black-hole.component.ts measure() thêm html.perf-lite): bỏ kính mờ — làm mờ lại nền hố đen
    đang chuyển động mỗi khung hình rất nặng với card đồ hoạ yếu — thay bằng nền tối gần đặc, chữ vẫn rõ. */
 html.perf-lite,
@@ -370,7 +374,7 @@ html.m-ui app-site-layout .glass {
 
 .btn-primary {
   background: linear-gradient(180deg, var(--primary-hover) -30%, var(--primary) 45%, var(--primary-deep) 130%);
-  border-color: rgba(221, 214, 254, 0.3);
+  border-color: rgba(236, 230, 255, 0.3);
   color: #fff;
   box-shadow: var(--glow);
 }

@@ -13,7 +13,7 @@ import { DlJob, cancelDownload, dismissDownload, downloadJobs, downloadPanelShow
   selector: 'app-download-panel',
   imports: [RichPipe],
   template: `
-    <aside #dock class="dock glass" role="region" [attr.aria-label]="g().dlTitle">
+    <aside #dock class="dock glass dense" role="region" [attr.aria-label]="g().dlTitle">
       <div class="head">
         <span class="title" [innerHTML]="g().dlTitle | rich"></span>
         <span class="sum">{{ summary() }}</span>

@@ -54,7 +54,7 @@ const MAX_EXTRA = 120;
   imports: [RichPipe, NgTemplateOutlet, FitTextDirective, EditTargetDirective],
   template: `
     @let b = d().booking;
-    <div id="booking" class="glass box form" appEdit="booking">
+    <div id="booking" class="glass dense box form" appEdit="booking">
       @if (mobile()) {
         <!-- điện thoại: chỉ tên gói (không nhãn "Tên gói"), canh giữa, co chữ cho vừa 1 dòng -->
         <div class="m-name" appFit><h3 data-fit><span [innerHTML]="plan().name | rich"></span></h3></div>

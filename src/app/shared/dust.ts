@@ -295,7 +295,7 @@ function inkBox(b: Builder, el: HTMLElement, r: DOMRect, cx: number, cy: number)
           col = `rgb(${quant(px.data[k])},${quant(px.data[k + 1])},${quant(px.data[k + 2])})`;
         } else {
           const q = Math.random();
-          col = q < 0.5 ? 'rgb(236,230,255)' : q < 0.8 ? 'rgb(167,139,250)' : 'rgb(124,58,237)';
+          col = q < 0.5 ? 'rgb(236,230,255)' : q < 0.8 ? 'rgb(139,92,246)' : 'rgb(139,92,246)';
         }
         b.add(col, sx - cx, sy - cy, px ? 0.95 : 0.6, 2);
       }

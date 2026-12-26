@@ -144,6 +144,7 @@ async function addAlert(b) {
   return { ok: true };
 }
 
+// liked / unliked vẫn nằm đây vì SeRa báo kết quả thì ghi đè trạng thái (xem sync), nhưng không gửi thông báo
 const RESULT_TEXT = {
   liked: '❤️ Đã tim',
   unliked: '💔 Đã gỡ tim',
@@ -164,9 +165,10 @@ async function sync(b) {
     if (RESULT_TEXT[s.result]) {
       const rows = await patch(`sera_items?id=eq.${s.id}`, { ...body, dirty: false }, true);
       const it = rows && rows[0];
-      if (it) {
+      // tim / gỡ tim xong thì không báo, chỉ báo khi lỗi
+      if (it && /failed/.test(s.result)) {
         await notifyPhones({
-          channelId: /failed/.test(s.result) ? 'sera' : 'sera_quiet', // xong việc thì báo lặng, lỗi mới kêu
+          channelId: 'sera',
           title: `${RESULT_TEXT[s.result]} · ${PAGES[it.page] || ''}`,
           body: [it.author, it.content.slice(0, 200)].filter(Boolean).join('\n'),
           data: { seraId: it.id },

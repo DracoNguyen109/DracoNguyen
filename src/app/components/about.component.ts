@@ -33,7 +33,7 @@ import { slidePanel } from '../shared/space';
         <!-- Bố cục: Tiểu sử | Thông tin | Thiết bị → Kinh nghiệm (các ô số xếp ngang) → Địa điểm / email / điện thoại -->
         <!-- điện thoại: lúc đầu GẬP — chỉ tên + Tiểu sử + hé 1 phần mục kế (mờ dần); bấm mũi tên xuống mới mở hết -->
         <div class="o-item about-card" #card [style.--cols]="cols()" [class.fold]="folded()">
-          <div class="card-bg glass" data-suck="whole" data-suck-late></div>
+          <div class="card-bg glass dense" data-suck="whole" data-suck-late></div>
 
           <!-- Tên + vai trò bên trái tiểu sử (sửa ở Thông tin cá nhân) -->
           @if (p().name || p().role) {
@@ -204,7 +204,6 @@ import { slidePanel } from '../shared/space';
       position: absolute;
       inset: 0;
       z-index: -1;
-      background: var(--orbit-card);
       border-color: var(--border-lit);
       backdrop-filter: blur(10px) saturate(150%);
       -webkit-backdrop-filter: blur(10px) saturate(150%);
