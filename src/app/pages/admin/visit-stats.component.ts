@@ -20,6 +20,7 @@ const SOURCES: Source[] = [
   { key: 'instagram', label: 'Instagram', color: 'var(--src-instagram)' },
   { key: 'messenger', label: 'Messenger', color: 'var(--src-messenger)' },
   { key: 'qr', label: 'Quét mã QR', color: 'var(--src-qr)' },
+  { key: 'card', label: 'Card visit', color: 'var(--src-card)' },
   { key: 'search', label: 'Google / tìm kiếm', color: 'var(--src-search)' },
   { key: 'tiktok', label: 'TikTok', color: 'var(--src-tiktok)' },
   { key: 'direct', label: 'Trực tiếp', color: 'var(--src-direct)' },
@@ -184,6 +185,7 @@ function niceStep(max: number): number {
         Muốn đếm riêng thì tạo mã QR từ link <code>{{ origin }}/?qr</code>: vẫn đúng trang chủ, phần <code>?qr</code> tự biến mất khỏi thanh địa chỉ ngay khi mở.
         <button type="button" class="link" (click)="copyQr()">{{ copied() ? 'Đã copy' : 'Copy link QR' }}</button>
       </p>
+      <p><b>Card visit:</b> mã QR trên card dùng link <code>{{ origin }}/?card</code>, được đếm thành nguồn "Card visit", tách khỏi các mã QR khác.</p>
       <p class="muted">Trình duyệt chặn theo dõi / chế độ ẩn danh vẫn được đếm, nhưng nguồn có thể rơi vào "Trực tiếp".</p>
     </div>
   `,

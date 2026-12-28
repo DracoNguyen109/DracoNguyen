@@ -1,12 +1,12 @@
 // /api/usage?visits=1 (gộp vào api/usage.js vì gói Hobby của Vercel chỉ cho tối đa 12 hàm API).
 // THỐNG KÊ NGUỒN TRUY CẬP — không cần tạo link riêng cho từng nơi: nguồn đoán từ
-//   1) tham số ?qr (chỉ dùng cho mã QR in ra, trình duyệt tự xoá khỏi thanh địa chỉ),
+//   1) tham số ?card (mã QR trên card visit) hoặc ?qr (mã QR in ra chỗ khác), trình duyệt tự xoá khỏi thanh địa chỉ,
 //   2) trình duyệt trong app (User-Agent: Facebook, Messenger, Instagram, Threads, Zalo, TikTok),
 //   3) utm_source / zarsrc / fbclid mà các app tự gắn vào link,
 //   4) trang dẫn tới (document.referrer).
 // Không có gì ở trên = "Trực tiếp" (gõ địa chỉ, bookmark, quét QR bằng camera không có ?qr...).
 //
-// POST { r: host trang dẫn tới, qr: 0|1, utm: utm_source, zar: 0|1, fb: 0|1 }  (khách, 1 lần / tab) → 204
+// POST { r: host trang dẫn tới, qr: 0|1, card: 0|1, utm: utm_source, zar: 0|1, fb: 0|1 }  (khách, 1 lần / tab) → 204
 // GET  ?days=30  (chỉ admin) → { today: 'YYYY-MM-DD', rows: [{ day, source, hits }] }
 const { requireAdmin, requireSameOrigin, supabase, HttpError, clientIp } = require('./_lib');
 
@@ -26,7 +26,7 @@ function overLimit(ip) {
   return ++hit.count > PER_IP_MAX;
 }
 
-const SOURCES = ['facebook', 'messenger', 'instagram', 'threads', 'zalo', 'tiktok', 'search', 'qr', 'direct', 'other'];
+const SOURCES = ['facebook', 'messenger', 'instagram', 'threads', 'zalo', 'tiktok', 'search', 'qr', 'card', 'direct', 'other'];
 
 /** Từ khoá trong tên miền / utm_source / android-app:// → nguồn. Thứ tự quan trọng (messenger trước facebook). */
 const KEYWORDS = [
@@ -58,6 +58,7 @@ const match = (text) => {
 };
 
 function classify(body, ua, ownHost) {
+  if (body.card) return 'card';
   if (body.qr) return 'qr';
   for (const [src, re] of IN_APP) if (re.test(ua)) return src;
   const utm = match(body.utm);
