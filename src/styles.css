@@ -499,6 +499,14 @@ app-site-layout {
   -webkit-touch-callout: none;
   -webkit-tap-highlight-color: transparent;
 }
+/* Cảm ứng: ảnh không nhận chạm (cú chạm rơi xuống ô / nút chứa ảnh) → đè giữ không hiện bảng "Chép đường dẫn / Tải ảnh / Chia sẻ"
+   của trình duyệt trong app (Zalo...): các WebView này bỏ qua -webkit-touch-callout và preventDefault của contextmenu. */
+@media (pointer: coarse) {
+  app-site-layout img {
+    pointer-events: none;
+    -webkit-user-drag: none;
+  }
+}
 app-site-layout :is(input, textarea, [contenteditable='true']) {
   -webkit-user-select: text;
   user-select: text;
