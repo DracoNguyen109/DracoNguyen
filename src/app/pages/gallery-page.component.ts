@@ -14,6 +14,7 @@ import { RevealDirective } from '../animations/reveal.directive';
 import { EDIT_PREVIEW } from '../shared/edit-mode';
 import { EditedImgComponent } from '../shared/edited-img.component';
 import { DriveImage, DriveListing, driveFileUrl, driveFolderId, driveImageUrl, listDrive } from '../shared/drive';
+import { canShareFiles, fetchShareFile, isIos } from '../shared/ios-save';
 import { queueZip } from '../shared/downloads';
 import { stripRich } from '../shared/rich-text';
 import { VideoPlayerComponent } from '../components/video-player.component';
@@ -368,6 +369,19 @@ interface Flag {
         </div>
       }
     </section>
+
+    @if (ios(); as s) {
+      <!-- iPhone / iPad: chuẩn bị file rồi mở bảng Chia sẻ của máy (nổi trên cả ảnh phóng to) -->
+      <div class="ios-save glass dense" role="status" (click)="$event.stopPropagation()">
+        @if (s.files) {
+          <p>{{ iosText(g().iosReadyLabel, s) }}</p>
+          <button type="button" class="tool" (click)="iosShare()"><span [innerHTML]="g().iosSaveLabel | rich"></span></button>
+        } @else {
+          <p>{{ iosText(g().iosPreparingLabel, s) }}</p>
+        }
+        <button type="button" class="tool" (click)="iosCancel()"><span [innerHTML]="g().cancelLabel | rich"></span></button>
+      </div>
+    }
 
     @if (viewer() !== null) {
       @let img = viewItems()[viewer() ?? 0];
@@ -777,7 +791,7 @@ interface Flag {
       position: fixed;
       left: 50%;
       bottom: 24px;
-      z-index: 901;
+      z-index: 1102;
       transform: translateX(-50%);
       max-width: calc(100vw - 32px);
       padding: 10px 20px;
@@ -787,6 +801,8 @@ interface Flag {
       background: var(--nav-bg-solid);
     }
     .count strong { color: var(--text); }
+    .ios-save { position: fixed; left: 12px; right: 12px; bottom: calc(92px + env(safe-area-inset-bottom)); z-index: 1101; max-width: 440px; margin: 0 auto; border-radius: 20px; padding: 14px 18px; display: flex; align-items: center; flex-wrap: wrap; gap: 4px 18px; color: var(--text); font-size: 0.95rem; }
+    .ios-save p { flex: 1 1 100%; margin: 0; }
     .group { display: flex; align-items: center; gap: 4px 16px; flex-wrap: wrap; }
     .status { margin-left: auto; display: flex; align-items: center; gap: 6px 18px; flex-wrap: wrap; }
     .tool .n { margin-left: 5px; color: var(--primary-light); font-weight: 800; }
@@ -1396,6 +1412,7 @@ export class GalleryPageComponent {
     if (typeof document !== 'undefined') {
       document.addEventListener('visibilitychange', refresh);
       inject(DestroyRef).onDestroy(() => document.removeEventListener('visibilitychange', refresh));
+      inject(DestroyRef).onDestroy(() => this.iosCancel());
     }
     // Màn cảm ứng hay chuột (máy lai có thể đổi khi gắn / tháo chuột)
     if (typeof matchMedia !== 'undefined') {
@@ -1964,6 +1981,7 @@ export class GalleryPageComponent {
    * đúng tên file gốc. KHÔNG dùng mở link (<a>.click) vì mở link mới sẽ huỷ lượt tải trước → nhiều file chỉ tải được 1.
    */
   downloadOne(f: DriveImage): void {
+    if (isIos()) return void this.iosPrepare([f]);
     const frame = document.createElement('iframe');
     frame.style.display = 'none';
     frame.src = driveFileUrl(f.id);
@@ -1980,6 +1998,7 @@ export class GalleryPageComponent {
     const list = this.targets();
     const gal = this.gallery();
     if (!list.length || this.progress() || !gal) return;
+    if (isIos()) return this.iosPrepare(list);
     if (list.length === 1) return this.downloadOne(list[0]);
     if (!this.touchUi()) {
       const folder = this.trail().length ? this.trail()[this.trail().length - 1].name : '';
@@ -2002,6 +2021,59 @@ export class GalleryPageComponent {
       if (this.abort === ctrl) this.abort = null;
       this.progress.set(null);
     }
+  }
+
+  // iPhone / iPad: lấy file về (mỗi đợt tối đa IOS_BATCH để không hết bộ nhớ) → khách bấm "Lưu vào máy" → đợt kế
+  private readonly IOS_BATCH = 10;
+  readonly ios = signal<{ done: number; total: number; files: File[] | null } | null>(null);
+  private iosQueue: DriveImage[] = [];
+  private iosAbort: AbortController | null = null;
+
+  async iosPrepare(list: DriveImage[]): Promise<void> {
+    this.iosCancel();
+    if (!canShareFiles()) return this.say(this.g().iosUnsupported);
+    const ctrl = (this.iosAbort = new AbortController());
+    const batch = list.slice(0, this.IOS_BATCH);
+    this.iosQueue = list.slice(this.IOS_BATCH);
+    const files: File[] = [];
+    this.ios.set({ done: 0, total: batch.length, files: null });
+    try {
+      for (const f of batch) {
+        files.push(await fetchShareFile(f, ctrl.signal));
+        if (ctrl.signal.aborted) return;
+        this.ios.set({ done: files.length, total: batch.length, files: null });
+      }
+      this.ios.set({ done: files.length, total: batch.length, files });
+    } catch {
+      if (ctrl.signal.aborted) return;
+      this.iosCancel();
+      this.say(this.g().downloadError);
+    }
+  }
+
+  async iosShare(): Promise<void> {
+    const files = this.ios()?.files;
+    if (!files) return;
+    try {
+      await navigator.share({ files });
+    } catch (e) {
+      // khách đóng bảng Chia sẻ: giữ nguyên để bấm lại
+      if ((e as Error).name !== 'AbortError') this.say(this.g().iosUnsupported);
+      return;
+    }
+    if (this.iosQueue.length) void this.iosPrepare(this.iosQueue);
+    else this.iosCancel();
+  }
+
+  iosCancel(): void {
+    this.iosAbort?.abort();
+    this.iosAbort = null;
+    this.iosQueue = [];
+    this.ios.set(null);
+  }
+
+  iosText(label: string, s: { done: number; total: number }): string {
+    return label.replaceAll('{done}', String(s.done)).replaceAll('{total}', String(s.total)).replaceAll('{n}', String(s.total));
   }
 
   cancelDownload(): void {

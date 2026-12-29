@@ -250,6 +250,11 @@ export interface PortfolioData {
     /** Nút nhỏ đưa về đầu trang (chỉ đọc bởi trình đọc màn hình). */
     toTopLabel: string;
     videoDownloadLabel: string;
+    /** iPhone / iPad: tải về qua bảng Chia sẻ của máy (FIXED). */
+    iosPreparingLabel: string;
+    iosReadyLabel: string;
+    iosSaveLabel: string;
+    iosUnsupported: string;
     /** Hướng dẫn lần đầu (trang Ảnh của bạn). */
     hintZoomPc: string;
     hintZoomTouch: string;
@@ -554,6 +559,10 @@ export const DEFAULT_DATA: PortfolioData = {
     removeFlagLabel: 'Gỡ cờ',
     toTopLabel: 'Lên đầu trang',
     videoDownloadLabel: 'Tải về để xem',
+    iosPreparingLabel: 'Đang chuẩn bị {done}/{total}...',
+    iosReadyLabel: '{n} file đã sẵn sàng. Bấm Lưu, rồi chọn "Lưu hình ảnh".',
+    iosSaveLabel: 'Lưu vào máy',
+    iosUnsupported: 'Trình duyệt này không tải được. Bạn bấm ••• rồi chọn "Mở bằng Safari" nhé.',
     hintZoomPc: 'Nhấn đúp vào ảnh để phóng to',
     hintZoomTouch: 'Bấm vào ảnh để phóng to',
     hintPick: 'Giữ lâu để chọn nhiều ảnh cùng lúc',
