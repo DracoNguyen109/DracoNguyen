@@ -107,6 +107,7 @@ import { ZoomDirective } from '../shared/zoom.directive';
 import { baseImageUrl, editAspect, parseImage } from '../shared/image-edit';
 import { EditTargetDirective } from '../shared/edit-target.directive';
 import { FitTextDirective } from '../shared/fit-text.directive';
+import { TabLineDirective } from '../shared/ui-motion';
 
 /** Tỉ lệ rộng / cao của ảnh album đã đọc được (nhớ trong tab) + ảnh đang tải để đọc. */
 const RATIOS = new Map<string, number>();
@@ -128,7 +129,7 @@ interface StripState {
 
 @Component({
   selector: 'app-projects',
-  imports: [RichPipe, PlainPipe, EditedImgComponent, EditTargetDirective, FitTextDirective, ZoomDirective],
+  imports: [TabLineDirective, RichPipe, PlainPipe, EditedImgComponent, EditTargetDirective, FitTextDirective, ZoomDirective],
   host: { '[class.orbit]': 'orbit()' },
   template: `
     <section id="projects-scene" class="scene" [class.section]="!orbit()" [class.section-alt]="!orbit()" #scene>
@@ -147,7 +148,7 @@ interface StripState {
             @if (categories().length) {
               <div class="filters">
                 <!-- điện thoại: các nút thể loại luôn 1 hàng vừa trang; tên dài thì cả hàng cùng co chữ (appFit) -->
-                <div class="pills" role="tablist" appFit="row" [fitOn]="mobile()">
+                <div class="pills" role="tablist" appTabLine appFit="row" [fitOn]="mobile()">
                   @for (c of categories(); track c) {
                     <button
                       type="button"

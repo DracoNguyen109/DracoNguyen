@@ -10,9 +10,10 @@ import { loadGsap, prefersReducedMotion, useMotion } from '../animations/motion'
 
 import { EditedImgComponent } from '../shared/edited-img.component';
 import { EditTargetDirective } from '../shared/edit-target.directive';
+import { TabLineDirective } from '../shared/ui-motion';
 @Component({
   selector: 'app-navbar',
-  imports: [EditTargetDirective, PlainPipe, RouterLink, EditedImgComponent],
+  imports: [TabLineDirective, EditTargetDirective, PlainPipe, RouterLink, EditedImgComponent],
   template: `
     <header class="navbar" [style.opacity]="introHidden ? 0 : null" [style.visibility]="introHidden ? 'hidden' : null" appEdit="site:logo" appEditLabel="logo">
       <div class="container inner">
@@ -28,7 +29,7 @@ import { EditTargetDirective } from '../shared/edit-target.directive';
           ☰
         </button>
 
-        <nav [class.open]="open()">
+        <nav appTabLine [class.open]="open()">
           @for (link of links; track link.id) {
             <a
               class="tab"
@@ -136,7 +137,8 @@ import { EditTargetDirective } from '../shared/edit-target.directive';
     :host-context(html.m-ui) .toggle { display: none !important; }
     :host-context(html.m-ui) nav {
       display: flex !important;
-      position: static;
+      position: relative;
+      inset: auto;
       flex-direction: row;
       gap: 2px;
       padding: 0;

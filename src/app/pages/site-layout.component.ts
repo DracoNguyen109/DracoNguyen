@@ -1,4 +1,4 @@
-import { Component, DestroyRef, computed, effect, inject, signal } from '@angular/core';
+import { Component, DestroyRef, ElementRef, computed, effect, inject, signal } from '@angular/core';
 import { useMobileUi } from '../shared/orbit';
 import { coverOn } from '../shared/cover';
 import { applyMoves } from '../shared/layout-moves';
@@ -10,6 +10,7 @@ import { NavbarComponent } from '../components/navbar.component';
 import { FooterComponent } from '../components/footer.component';
 import { ChatbotComponent } from '../components/chatbot.component';
 import { BlackHoleComponent } from '../components/black-hole.component';
+import { pressEffect } from '../shared/ui-motion';
 import { StarFieldComponent } from '../components/star-field.component';
 import { DownloadPanelComponent } from '../components/download-panel.component';
 import { downloadPanelShown } from '../shared/download-state';
@@ -110,7 +111,9 @@ export class SiteLayoutComponent {
       if (e instanceof NavigationEnd) this.path.set(e.urlAfterRedirects);
     });
     addEventListener('keydown', this.blockKeys, true);
+    const unpress = pressEffect(inject<ElementRef<HTMLElement>>(ElementRef).nativeElement);
     inject(DestroyRef).onDestroy(() => {
+      unpress();
       removeEventListener('keydown', this.blockKeys, true);
       nav.unsubscribe();
       document.documentElement.classList.remove('m-ui', 'm-cover');

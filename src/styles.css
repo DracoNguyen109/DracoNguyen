@@ -507,6 +507,23 @@ app-site-layout {
     -webkit-user-drag: none;
   }
 }
+/* Vạch sáng chạy theo tab đang chọn (shared/ui-motion.ts, appTabLine) */
+/* 0 độ ưu tiên: khung nào đã tự đặt position (menu màn hẹp = absolute) thì giữ nguyên */
+:where(.has-tab-line) { position: relative; }
+.tab-line {
+  position: absolute;
+  left: 0;
+  top: 0;
+  height: 2px;
+  border-radius: 2px;
+  pointer-events: none;
+  opacity: 0;
+  background: var(--toggle-line);
+  box-shadow: var(--toggle-line-glow);
+  transition: translate 0.34s cubic-bezier(0.3, 1.35, 0.5, 1), width 0.34s cubic-bezier(0.3, 1.35, 0.5, 1);
+}
+app-site-layout .has-tab-line .active.active::after { content: none; }
+
 app-site-layout :is(input, textarea, [contenteditable='true']) {
   -webkit-user-select: text;
   user-select: text;

@@ -11,6 +11,7 @@ import { loadAnime, loadGsap, prefersReducedMotion, useMotion } from '../animati
 import { BookingFormComponent, BookingState, extraPrice, serviceName } from './booking-form.component';
 import { useMobileUi, useOrbitMode } from '../shared/orbit';
 import { FitTextDirective } from '../shared/fit-text.directive';
+import { TabLineDirective } from '../shared/ui-motion';
 
 
 /** Thẻ gói hẹp nhất còn dễ đọc + khoảng cách giữa các thẻ (khớp CSS .row gap). */
@@ -19,7 +20,7 @@ const GAP = 28;
 
 @Component({
   selector: 'app-pricing',
-  imports: [EditTargetDirective, RichPipe, PlainPipe, RevealDirective, NgTemplateOutlet, BookingFormComponent, FitTextDirective],
+  imports: [TabLineDirective, EditTargetDirective, RichPipe, PlainPipe, RevealDirective, NgTemplateOutlet, BookingFormComponent, FitTextDirective],
   template: `
     <section id="pricing" class="section" appEdit="pricing:intro,note,noteInfo" appEditLabel="mục Bảng giá" appEditAdd="pricing/categories" appEditAddLabel="Thêm loại gói">
       <div class="container">
@@ -31,7 +32,7 @@ const GAP = 28;
         <div class="side">
         @if (cats().length > 1) {
           <!-- điện thoại: luôn 1 hàng vừa trang, tên dài thì cả hàng cùng co chữ (giống Dự án) -->
-          <div class="pills" role="tablist" appReveal appFit="row" [fitOn]="mobile()">
+          <div class="pills" role="tablist" appTabLine appReveal appFit="row" [fitOn]="mobile()">
             @for (c of cats(); track $index) {
               <button type="button" class="pill" role="tab" [class.active]="$index === active()" [attr.aria-selected]="$index === active()"
                 [appEdit]="'pricing/categories/' + $index" appEditLabel="loại gói" [appEditAdd]="'pricing/categories/' + $index + '/plans'" appEditAddLabel="Thêm gói chụp"

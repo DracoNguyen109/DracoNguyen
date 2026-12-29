@@ -24,6 +24,7 @@ import { loadGsap, prefersReducedMotion, useMotion } from '../animations/motion'
 
 import { Gallery, GalleryMemory } from '../shared/gallery-memory';
 import { accessToken, dropAccess, saveAccess } from '../shared/gallery-access';
+import { TabLineDirective } from '../shared/ui-motion';
 
 type State = { status: 'idle' | 'loading' | 'locked' | 'notfound' | 'error' } | { status: 'ok'; gallery: Gallery };
 
@@ -50,7 +51,7 @@ interface Flag {
 @Component({
   selector: 'app-gallery-page',
   host: { '[class.fx-wait]': 'fxWait()' },
-  imports: [FormsModule, NgTemplateOutlet, RichPipe, PlainPipe, RevealDirective, EditedImgComponent, VideoPlayerComponent, ZoomDirective, GalleryHintComponent],
+  imports: [TabLineDirective, FormsModule, NgTemplateOutlet, RichPipe, PlainPipe, RevealDirective, EditedImgComponent, VideoPlayerComponent, ZoomDirective, GalleryHintComponent],
   template: `
     <section class="section page arc-top" [class.touch]="touchUi()" [class.pick]="pickMode()" (click)="backgroundClick($event)">
       <!-- có link mà máy chưa nhập đúng mã kho này (status locked) → vẫn phải nhập mã -->
@@ -73,7 +74,7 @@ interface Flag {
             </div>
 
             <!-- 2 tab dưới tên khách: Ảnh / Gắn cờ (tab đang xem chữ trắng đậm + gạch chân, như menu) -->
-            <nav class="vtabs" role="tablist" #vtabs>
+            <nav class="vtabs" role="tablist" appTabLine #vtabs>
               <button type="button" role="tab" class="vtab" [class.active]="!flagView()" [attr.aria-selected]="!flagView()" (click)="closeFlagged()">
                 <span [innerHTML]="g().photosTabLabel | rich"></span>
               </button>
@@ -1743,9 +1744,17 @@ export class GalleryPageComponent {
   }
 
   /** Đổi thư mục / tab: máy tính → những gì sắp đổi bị hút thẳng vào tâm hố đen, rồi nội dung mới đi từ sau màn hình ra. */
+  private slideIn(): void {
+    if (prefersReducedMotion()) return;
+    for (const el of Array.from(this.host.nativeElement.querySelectorAll(SWAP_ALL)) as HTMLElement[]) {
+      el.animate?.([{ opacity: 0, translate: '28px 0' }, { opacity: 1, translate: '0 0' }], { duration: 260, easing: 'ease-out' });
+    }
+  }
+
   private async swapTo(nav: () => Promise<boolean>): Promise<void> {
     if (!this.fx()) {
-      nav();
+      // nội dung mới trượt nhẹ vào (giống chuyển tab trên app)
+      nav().then((ok) => ok && requestAnimationFrame(() => this.slideIn()));
       return;
     }
     if (this.swapping) return;
