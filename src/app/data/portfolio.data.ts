@@ -255,6 +255,8 @@ export interface PortfolioData {
     iosReadyLabel: string;
     iosSaveLabel: string;
     iosUnsupported: string;
+    iosFailedLabel: string;
+    iosRetryLabel: string;
     /** Hướng dẫn lần đầu (trang Ảnh của bạn). */
     hintZoomPc: string;
     hintZoomTouch: string;
@@ -562,6 +564,8 @@ export const DEFAULT_DATA: PortfolioData = {
     iosPreparingLabel: 'Đang chuẩn bị {done}/{total}...',
     iosReadyLabel: '{n} file đã sẵn sàng. Bấm Lưu, rồi chọn "Lưu hình ảnh".',
     iosSaveLabel: 'Lưu vào máy',
+    iosFailedLabel: '{n} file chưa tải được.',
+    iosRetryLabel: 'Thử lại',
     iosUnsupported: 'Trình duyệt này không tải được. Bạn bấm ••• rồi chọn "Mở bằng Safari" nhé.',
     hintZoomPc: 'Nhấn đúp vào ảnh để phóng to',
     hintZoomTouch: 'Bấm vào ảnh để phóng to',

@@ -374,7 +374,10 @@ interface Flag {
     @if (ios(); as s) {
       <!-- iPhone / iPad: chuẩn bị file rồi mở bảng Chia sẻ của máy (nổi trên cả ảnh phóng to) -->
       <div class="ios-save glass dense" role="status" (click)="$event.stopPropagation()">
-        @if (s.files) {
+        @if (s.failed) {
+          <p>{{ iosText(g().iosFailedLabel, s) }}</p>
+          <button type="button" class="tool" (click)="iosRetry()"><span [innerHTML]="g().iosRetryLabel | rich"></span></button>
+        } @else if (s.files) {
           <p>{{ iosText(g().iosReadyLabel, s) }}</p>
           <button type="button" class="tool" (click)="iosShare()"><span [innerHTML]="g().iosSaveLabel | rich"></span></button>
         } @else {
@@ -1684,6 +1687,7 @@ export class GalleryPageComponent {
   /** "Nhập mã khác": (máy tính) giao diện kho ảnh / thẻ báo lỗi bị hút vào tâm hố đen rồi mới hiện lại thẻ nhập mã. */
   async otherCode(): Promise<void> {
     if (this.swapping) return;
+    this.iosCancel(); // không để khung "Lưu vào máy" của kho ảnh cũ còn lại
     const slug = this.memory.slug || (this.slug() ?? '').trim();
     if (slug) dropAccess(slug); // bỏ quyền vào kho này khỏi tab → muốn vào lại phải nhập mã
     this.memory.forget();
@@ -2034,30 +2038,45 @@ export class GalleryPageComponent {
 
   // iPhone / iPad: lấy file về (mỗi đợt tối đa IOS_BATCH để không hết bộ nhớ) → khách bấm "Lưu vào máy" → đợt kế
   private readonly IOS_BATCH = 10;
-  readonly ios = signal<{ done: number; total: number; files: File[] | null } | null>(null);
+  readonly ios = signal<{ done: number; total: number; files: File[] | null; failed?: number } | null>(null);
   private iosQueue: DriveImage[] = [];
+  private iosFailed: DriveImage[] = []; // file lấy không được: bỏ qua, cuối cùng mời thử lại
   private iosAbort: AbortController | null = null;
 
   async iosPrepare(list: DriveImage[]): Promise<void> {
     this.iosCancel();
     if (!canShareFiles()) return this.say(this.g().iosUnsupported);
+    this.iosQueue = [...list];
+    await this.iosBatch();
+  }
+
+  private async iosBatch(): Promise<void> {
     const ctrl = (this.iosAbort = new AbortController());
-    const batch = list.slice(0, this.IOS_BATCH);
-    this.iosQueue = list.slice(this.IOS_BATCH);
+    const batch = this.iosQueue.splice(0, this.IOS_BATCH);
     const files: File[] = [];
-    this.ios.set({ done: 0, total: batch.length, files: null });
-    try {
-      for (const f of batch) {
-        files.push(await fetchShareFile(f, ctrl.signal));
-        if (ctrl.signal.aborted) return;
-        this.ios.set({ done: files.length, total: batch.length, files: null });
-      }
-      this.ios.set({ done: files.length, total: batch.length, files });
-    } catch {
+    let done = 0;
+    this.ios.set({ done, total: batch.length, files: null });
+    for (const f of batch) {
+      const file = await fetchShareFile(f, ctrl.signal).catch(() => null); // 1 file lỗi không làm hỏng cả đợt
       if (ctrl.signal.aborted) return;
-      this.iosCancel();
-      this.say(this.g().downloadError);
+      if (file) files.push(file);
+      else this.iosFailed.push(f);
+      this.ios.set({ done: ++done, total: batch.length, files: null });
     }
+    if (files.length) this.ios.set({ done: files.length, total: files.length, files });
+    else this.iosNext();
+  }
+
+  /** Đợt kế; hết hàng đợi thì đóng khung, hoặc báo số file lỗi + nút Thử lại. */
+  private iosNext(): void {
+    if (this.iosQueue.length) return void this.iosBatch();
+    const failed = this.iosFailed.length;
+    if (!failed) return this.iosCancel();
+    this.ios.set({ done: 0, total: failed, files: null, failed });
+  }
+
+  iosRetry(): void {
+    void this.iosPrepare(this.iosFailed);
   }
 
   async iosShare(): Promise<void> {
@@ -2070,14 +2089,14 @@ export class GalleryPageComponent {
       if ((e as Error).name !== 'AbortError') this.say(this.g().iosUnsupported);
       return;
     }
-    if (this.iosQueue.length) void this.iosPrepare(this.iosQueue);
-    else this.iosCancel();
+    this.iosNext();
   }
 
   iosCancel(): void {
     this.iosAbort?.abort();
     this.iosAbort = null;
     this.iosQueue = [];
+    this.iosFailed = [];
     this.ios.set(null);
   }
 
