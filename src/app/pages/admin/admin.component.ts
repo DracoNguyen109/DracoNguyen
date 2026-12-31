@@ -510,12 +510,24 @@ export class AdminComponent {
   /** Trạng thái chatbot ĐÃ LƯU (đang áp dụng trên trang). */
   readonly chatbotOn = computed(() => this.portfolio.data().chatbot.enabled);
 
+  /** Bot AI có đang trả lời không (ĐÃ LƯU). Tắt = tắt ở mọi cuộc trò chuyện. */
+  readonly botOn = computed(() => !this.portfolio.data().chatbot.botOff);
+
   /** Bật/tắt chatbot và lưu ngay, không đụng tới các thay đổi khác đang chưa lưu. */
   async toggleChatbot(): Promise<void> {
     const next = !this.chatbotOn();
+    await this.saveChatFlag('enabled', next, next ? 'Đã hiện khung chat trên trang.' : 'Đã ẩn khung chat trên trang.');
+  }
+
+  async toggleBotAll(): Promise<void> {
+    const on = !this.botOn();
+    await this.saveChatFlag('botOff', !on, on ? 'Đã bật bot AI.' : 'Đã tắt bot AI cho mọi cuộc trò chuyện.');
+  }
+
+  private async saveChatFlag(key: 'enabled' | 'botOff', value: boolean, done: string): Promise<void> {
     const current = this.portfolio.data();
     const mine = structuredClone(current);
-    mine.chatbot.enabled = next;
+    mine.chatbot[key] = value;
     this.busy.set(true);
     try {
       const saved = await this.api.save(current, mine, (s) => this.pickVersion(s));
@@ -523,11 +535,11 @@ export class AdminComponent {
       const wasDirty = this.dirty;
       this.portfolio.set(saved); // chưa sửa gì → bản nháp tự cập nhật theo
       if (wasDirty) {
-        this.draft.chatbot.enabled = next;
-        this.base.chatbot.enabled = next; // phần khác của bản nháp vẫn dựa trên bản cũ, lúc Lưu sẽ gộp tiếp
+        this.draft.chatbot[key] = value;
+        this.base.chatbot[key] = value; // phần khác của bản nháp vẫn dựa trên bản cũ, lúc Lưu sẽ gộp tiếp
         this.draftTick.update((n) => n + 1);
       }
-      this.showToast(next ? 'Đã hiện khung chat trên trang.' : 'Đã ẩn khung chat trên trang.');
+      this.showToast(done);
     } catch (e) {
       this.showToast(errorText(e), true);
     } finally {

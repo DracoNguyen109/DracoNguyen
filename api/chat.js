@@ -150,6 +150,12 @@ async function setName(conversationId, name) {
   });
 }
 
+/** Admin đã tắt bot AI cho MỌI cuộc trò chuyện (Chat → Chatbot). Không đọc được thì coi như bot đang bật. */
+async function botOffForAll() {
+  const saved = await readPortfolio().catch(() => null);
+  return Boolean(saved && saved.data && saved.data.chatbot && saved.data.chatbot.botOff);
+}
+
 async function pauseBot(conversationId) {
   await supabase(`/rest/v1/chat_conversations?id=eq.${conversationId}`, {
     method: 'PATCH',
@@ -219,12 +225,13 @@ module.exports = handle(async (req, res) => {
     requireSameOrigin(req, { allowMissingOrigin: true });
     await rateLimit(req, [{ key: `chat-poll:${clientIp(req)}`, max: 120, windowSec: 600, memoryOnly: true }]);
     const conversationId = conversationIdOf(req.query && req.query.c);
-    const [messages, info] = await Promise.all([
+    const [messages, info, allOff] = await Promise.all([
       loadMessages(conversationId, afterOf(req.query && req.query.after)),
       conversationInfo(conversationId),
+      botOffForAll(),
     ]);
     // gone = admin đã xoá cuộc trò chuyện → khách xoá lịch sử trên máy, lần nhắn sau bắt đầu cuộc mới
-    return res.status(200).json({ messages, botPaused: Boolean(info && info.botPaused), gone: Boolean(info && !info.exists) });
+    return res.status(200).json({ messages, botPaused: allOff || Boolean(info && info.botPaused), gone: Boolean(info && !info.exists) });
   }
 
   if (req.method !== 'POST') throw new HttpError(405, 'Method not allowed');
@@ -264,11 +271,12 @@ module.exports = handle(async (req, res) => {
   }
 
   // báo app Draco Admin chạy song song với Gemini; luôn chờ xong TRƯỚC khi trả lời (Vercel dừng hàm ngay sau khi trả lời)
-  const notified = saved ? notifyApp(conversationId, name, text, Boolean(saved.bot_paused)) : Promise.resolve();
+  const allOff = await botOffForAll();
+  const notified = saved ? notifyApp(conversationId, name, text, allOff || Boolean(saved.bot_paused)) : Promise.resolve();
 
-  // 2) Admin đã tạm dừng bot ở cuộc trò chuyện này (đang tự trả lời) → không gọi Gemini.
-  if (saved && saved.bot_paused) {
-    const [messages] = await Promise.all([loadMessages(conversationId, after), notified]);
+  // 2) Admin đã tạm dừng bot (riêng cuộc này, hoặc tắt hết) → không gọi Gemini.
+  if (allOff || (saved && saved.bot_paused)) {
+    const [messages] = await Promise.all([saved ? loadMessages(conversationId, after) : [{ id: 0, role: 'user', text }], notified]);
     return res.status(200).json({ messages, botPaused: true, reset });
   }
 

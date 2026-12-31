@@ -195,6 +195,12 @@
           } @else {
             @let v = settingsView();
             @if (v) {
+            @if (v.section.id === 'chatbotRules') {
+              <button type="button" class="btn btn-outline chat-toggle small bot-all" [class.on]="botOn()" (click)="toggleBotAll()" [disabled]="busy()"
+                [attr.aria-pressed]="botOn()" title="Bật/tắt bot AI ở mọi cuộc trò chuyện (lưu ngay)">
+                <span class="dot"></span>Bot AI cho mọi cuộc trò chuyện: {{ botOn() ? 'Đang bật' : 'Đang tắt' }}
+              </button>
+            }
             @if (v.fields.length) {
               <div class="panel">
                 @for (f of v.fields; track f.key) {

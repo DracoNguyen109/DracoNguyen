@@ -55,9 +55,9 @@ const POLL_MS = 15_000;
               <strong>{{ label(c) }}</strong>
               <small>Bắt đầu {{ fullTime(c.created_at) }}</small>
             </div>
-            <button type="button" class="btn btn-outline bot-toggle" [class.on]="!botPaused()" (click)="toggleBot()" [disabled]="busy()"
+            <button type="button" class="btn btn-outline bot-toggle" [class.on]="!botPaused() && !allOff()" (click)="toggleBot()" [disabled]="busy()"
               title="Khi tạm dừng, bot AI không tự trả lời cuộc trò chuyện này nữa">
-              <span class="dot"></span>Bot AI: {{ botPaused() ? 'Đang tạm dừng' : 'Đang trả lời' }}
+              <span class="dot"></span>Bot AI: {{ allOff() ? 'Đang tắt hết' : botPaused() ? 'Đang tạm dừng' : 'Đang trả lời' }}
             </button>
             <button type="button" class="btn btn-outline danger" (click)="remove()" [disabled]="busy()">Xoá</button>
           </header>
@@ -361,6 +361,8 @@ export class ChatInboxComponent implements OnInit, OnDestroy {
   readonly active = computed(() => this.conversations().find((c) => c.id === this.activeId()) ?? null);
   readonly messages = signal<ChatMessageRow[]>([]);
   readonly botPaused = signal(false);
+  /** Bot đang bị tắt cho mọi cuộc trò chuyện (nút ở Chat → Chatbot). */
+  readonly allOff = computed(() => Boolean(this.portfolio.data().chatbot.botOff));
   readonly draft = signal('');
   readonly busy = signal(false);
   readonly loadingList = signal(false);

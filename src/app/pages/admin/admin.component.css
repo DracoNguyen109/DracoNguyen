@@ -1442,3 +1442,6 @@ select option {
 .panel.item[hidden] { display: none; }
 
 /* Ô sửa ngay trên đầu mục (vd giá thêm giờ: [ô] đ/30 phút) */
+
+/* nút bật / tắt bot AI cho mọi cuộc trò chuyện (đầu tab Chatbot) */
+.bot-all { margin-bottom: 16px; }

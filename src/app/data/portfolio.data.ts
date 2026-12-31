@@ -278,6 +278,8 @@ export interface PortfolioData {
     launcherLabel: string;
     title: string;
     subtitle: string;
+    /** Tắt bot AI ở MỌI cuộc trò chuyện (khung chat vẫn hiện, Draco tự trả lời). */
+    botOff: boolean;
     /** Ảnh đại diện trợ lý: dùng cho cả nút mở lẫn khung chat. */
     avatar: string;
     greeting: string;
@@ -592,6 +594,7 @@ export const DEFAULT_DATA: PortfolioData = {
     launcherLabel: 'Chat với Draco',
     title: 'Draco',
     subtitle: '',
+    botOff: false,
     avatar: '',
     /** Lời chào (cố định, 1 tin): {messenger} / {zalo} = link tím tới Messenger / Zalo của booking. */
     greeting: 'Xin chào! Mình là trợ lý của Draco. Nếu cần Draco phản hồi sớm hơn, bạn có thể nhắn trực tiếp qua {messenger} hoặc {zalo} nhé.\nBạn muốn tìm hiểu thêm về các gói chụp, bảng giá hay những dự án Draco đã thực hiện?',
