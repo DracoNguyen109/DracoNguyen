@@ -4,8 +4,8 @@
 //
 // 3 kiểu người gọi:
 //  - SeRa chưa kết nối : POST { action: 'connect', code }                     (mã 8 số lấy trên điện thoại, dùng 1 lần, hạn 10 phút)
-//  - SeRa đã kết nối   : POST + header x-sera-key: { action: 'post' | 'alert' | 'sync' | 'test' | 'stop', ... }. Khoá này KHÔNG mở được gì khác.
-//  - App (admin)       : GET (danh sách) · POST { action: 'act' | 'seen' | 'pair' | 'unpair', ... }
+//  - SeRa đã kết nối   : POST + header x-sera-key: { action: 'post' | 'alert' | 'sync' | 'test' | 'stop' | 'control', ... }. Khoá này KHÔNG mở được gì khác.
+//  - App (admin)       : GET (danh sách) · POST { action: 'act' | 'seen' | 'pair' | 'unpair' | 'power', ... }
 //
 // Nút Tim: điện thoại bấm → đổi `state` + bật `dirty`; SeRa hỏi 'sync' thấy dirty thì làm theo rồi xác nhận (ack) → tắt dirty.
 // Nhờ vậy tắt máy tính bao lâu thì lệnh vẫn chờ, không bị mất.
@@ -91,6 +91,8 @@ async function requireSera(req) {
   if (!d || !sameHash(d.key_hash, sha(req.headers['x-sera-key'] || ''))) {
     throw new HttpError(401, 'SeRa chưa được kết nối hoặc đã bị ngắt. Hãy kết nối lại bằng mã trong app Draco Admin.');
   }
+  // 'control' (hỏi lệnh bật/tắt, gửi cả khi không quét) không được tính là đang chạy
+  if (req.body && req.body.action === 'control') return;
   // ghi "liên lạc gần nhất" tối đa 1 lần / phút cho nhẹ database
   const stopped = isStopped(d);
   // SeRa gửi gì khác 'stop' sau khi đã báo tắt = đang chạy lại → xoá dấu ngay, không chờ hết 1 phút
@@ -105,6 +107,80 @@ async function requireSera(req) {
 async function stop() {
   await patch('sera_device?id=eq.1&pair_hash=is.null', { pair_expires: STOPPED_AT });
   return { ok: true };
+}
+
+// ---------- Bật / tắt SeRa từ app ----------
+// SeRa hỏi 'control' 15 giây / lần (cả khi ngừng quét). Lưu 2 dòng riêng trong sera_items (khỏi phải chạy SQL):
+//   'control' = SeRa ghi (đang chạy không, đã làm lệnh nào) · 'command' = app ghi (lệnh mới nhất).
+// Tách 2 dòng để hai bên ghi cùng lúc không đè mất lệnh. Id không phải 12 ký tự hex nên không trùng bài nào.
+const ONLINE_MS = 60000;
+const CMD_MS = 2 * 60000;
+const ERROR_SHOWN_MS = 10 * 60000;
+
+async function powerRows() {
+  const rows = (await db('sera_items?id=in.(control,command)&select=id,content')) || [];
+  const read = (id) => {
+    try {
+      return JSON.parse(rows.find((r) => r.id === id).content);
+    } catch {
+      return null;
+    }
+  };
+  return { state: read('control'), command: read('command') };
+}
+const savePower = (id, value) =>
+  db('sera_items?on_conflict=id', {
+    method: 'POST',
+    headers: { ...JSON_HEADERS, Prefer: 'resolution=merge-duplicates,return=minimal' },
+    // created_at mới mỗi lần ghi để không bị dọn như bài cũ
+    body: JSON.stringify({ id, kind: 'alert', content: JSON.stringify(value), seen: true, created_at: new Date().toISOString() }),
+  });
+const fresh = (at, ms) => Boolean(at) && Date.now() - Date.parse(at) < ms;
+
+function powerView({ state, command }) {
+  const online = fresh(state && state.at, ONLINE_MS);
+  const done = Boolean(command && state && state.doneId === command.id);
+  const waiting = Boolean(command && !done && fresh(command.at, CMD_MS));
+  let error = null;
+  if (command && !waiting && fresh(command.at, ERROR_SHOWN_MS)) {
+    error = done ? state.error || null : 'SeRa không phản hồi lệnh. Hãy thử lại.';
+  }
+  return {
+    online,
+    running: online && Boolean(state.running),
+    stopping: online && Boolean(state.stopping),
+    pending: waiting ? command.want : null,
+    error,
+  };
+}
+
+/** SeRa báo tình trạng + nhận lệnh đang chờ. Trả lệnh tới khi nhận done cùng id, quá 2 phút thì bỏ. */
+async function control(b) {
+  const { state, command } = await powerRows();
+  const next = {
+    at: new Date().toISOString(),
+    running: Boolean(b.running),
+    stopping: Boolean(b.stopping),
+    doneId: (state && state.doneId) || null,
+    error: (state && state.error) || null,
+  };
+  if (b.done && typeof b.done.id === 'string') {
+    next.doneId = clean(b.done.id, 40);
+    next.error = b.done.ok ? null : clean(b.done.error, 300) || 'SeRa không làm được lệnh.';
+  }
+  await savePower('control', next);
+  const waiting = command && command.id !== next.doneId && fresh(command.at, CMD_MS);
+  return { cmd: waiting ? { id: command.id, want: command.want } : null };
+}
+
+/** App bấm bật / tắt. */
+async function power(b) {
+  if (typeof b.on !== 'boolean') throw new HttpError(400, 'Thao tác không hợp lệ.');
+  const { state } = await powerRows();
+  if (!fresh(state && state.at, ONLINE_MS)) throw new HttpError(409, 'Máy tính đang tắt hoặc SeRa chưa mở.');
+  const command = { id: crypto.randomBytes(6).toString('hex'), want: b.on ? 'start' : 'stop', at: new Date().toISOString() };
+  await savePower('command', command);
+  return { power: powerView({ state, command }) };
 }
 
 /** SeRa gửi 1 bài. Gửi trùng (mất mạng rồi gửi lại) thì không báo lần 2, chỉ trả trạng thái đang có. */
@@ -206,17 +282,22 @@ async function sync(b) {
 // ---------- App Draco Admin ----------
 
 async function listForApp() {
-  const [items, d] = await Promise.all([
-    db(`sera_items?select=id,kind,page,url,author,content,seller,far,posted_at,scanned_at,created_at,state,prior,seen&order=created_at.desc&limit=${LIST_MAX}`),
+  const [items, d, rows] = await Promise.all([
+    db(`sera_items?id=not.in.(control,command)&select=id,kind,page,url,author,content,seller,far,posted_at,scanned_at,created_at,state,prior,seen&order=created_at.desc&limit=${LIST_MAX}`),
     device(),
+    powerRows(),
   ]);
+  const connected = Boolean(d && d.key_hash);
+  const view = powerView(connected ? rows : {});
   return {
+    power: view,
     items: items || [],
     unread: (items || []).filter((x) => !x.seen).length,
-    connected: Boolean(d && d.key_hash),
+    connected,
     pairing: Boolean(d && d.pair_hash && Date.parse(d.pair_expires) > Date.now()),
     lastSeen: (d && d.last_seen) || null,
-    running: Boolean(d && d.key_hash && !isStopped(d) && d.last_seen && Date.now() - Date.parse(d.last_seen) < RUNNING_MS),
+    // bản SeRa có 'control' báo thẳng đang quét hay không; bản cũ thì đoán theo lần liên lạc gần nhất
+    running: view.online ? view.running : Boolean(connected && !isStopped(d) && d.last_seen && Date.now() - Date.parse(d.last_seen) < RUNNING_MS),
   };
 }
 
@@ -241,7 +322,7 @@ module.exports = async function seraHandler(req, res) {
 
   if (req.headers['x-sera-key'] !== undefined) {
     await requireSera(req);
-    const run = { post: () => addPost(b), alert: () => addAlert(b), sync: () => sync(b), test: testFromSera, stop }[b.action];
+    const run = { post: () => addPost(b), alert: () => addAlert(b), sync: () => sync(b), test: testFromSera, stop, control: () => control(b) }[b.action];
     if (!run) throw new HttpError(400, 'Thao tác không hợp lệ.');
     return res.status(200).json(await run());
   }
@@ -250,6 +331,7 @@ module.exports = async function seraHandler(req, res) {
   if (req.method === 'GET') return res.status(200).json(await listForApp());
   if (req.method !== 'POST') throw new HttpError(405, 'Method not allowed');
   if (b.action === 'act') return res.status(200).json(await act(b));
+  if (b.action === 'power') return res.status(200).json(await power(b));
   if (b.action === 'seen') {
     // chỉ đánh dấu tới bài mới nhất app ĐÃ hiện, bài vừa tới sau đó vẫn là chưa xem
     // (giữ nguyên chuỗi server đã trả: đổi qua Date sẽ mất phần triệu giây và sót đúng bài mới nhất)
